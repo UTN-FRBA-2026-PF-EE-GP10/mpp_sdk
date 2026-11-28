@@ -14,6 +14,8 @@
 \usepackage{float}
 \usepackage{booktabs}
 \usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{needspace}
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage{fancyhdr}
 \usepackage[hidelinks]{hyperref}
@@ -44,27 +46,55 @@
 % Name of the column header style used by every table.
 \newcommand{\hd}[1]{\textbf{#1}}
 
+% Every table that grows with the data is a longtable: it breaks across pages and repeats its
+% header. Fixed-width columns keep long ids and texts inside the page.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcommand{\LTstart}{\begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}}
+
+% Head of the curve facts table. The same text opens the table and each following page.
+\newcommand{\FactsHead}{%
+  \toprule
+  \hd{Curve} & \hd{$V_{oc}$ [V]} & \hd{$I_{sc}$ [A]} & \hd{$P_{max}$ [W]} &
+  \hd{$V$ at $P_{max}$ [V]} & \hd{$I$ at $P_{max}$ [A]} & \hd{Local max.} & \hd{Points} \\
+  \midrule}
+\newcommand{\MetricsHead}{%
+  \toprule
+  \hd{Run} & \hd{Algorithm} & \hd{$\eta_{ss}$ [\%]} & \hd{$D_{trap}$ [\%]} & \hd{$T_c$ [s]} &
+  \hd{$T_c$ [steps]} & \hd{$E_{loss}$ [J]} & \hd{nRMSE [\%]} & \hd{$\Delta V_{pp}$ [V]} &
+  \hd{Hit} \\
+  \midrule}
+\newcommand{\AggregateHead}{%
+  \toprule
+  \hd{Algorithm} & \hd{n} & \hd{$\eta_{ss}$ [\%]} & \hd{$D_{trap}$ [\%]} & \hd{$T_c$ [s]} &
+  \hd{$E_{loss}$ [J]} & \hd{nRMSE [\%]} & \hd{$\Delta V_{pp}$ [V]} & \hd{Hits} \\
+  \midrule}
+
+% Facts table of one or more curves. #1 = key of the rows.
+\newcommand{\FactsTable}[1]{%
+  \LTstart
+  \begin{longtable}[l]{@{}L{4.4cm}R{1.3cm}R{1.3cm}R{1.4cm}R{1.5cm}R{1.5cm}R{1.3cm}R{1.2cm}@{}}
+    \FactsHead \endfirsthead
+    \FactsHead \endhead
+    \bottomrule \endfoot
+    \Rows{#1}
+  \end{longtable}
+  \endgroup}
+
 % One reference curve: facts, figures, run metrics. #1 = file key, #2 = title.
 \newcommand{\ReportCurve}[2]{%
   \subsection{#2}
-  \begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
-  \begin{tabularx}{\linewidth}{@{}Xrrrrrrr@{}}
-    \toprule
-    \hd{Curve} & \hd{$V_{oc}$ [V]} & \hd{$I_{sc}$ [A]} & \hd{$P_{max}$ [W]} &
-    \hd{$V$ at $P_{max}$ [V]} & \hd{$I$ at $P_{max}$ [A]} & \hd{Local max.} & \hd{Points} \\
-    \midrule
-    \Rows{#1_facts}
-    \bottomrule
-  \end{tabularx}
-  \endgroup
+  \FactsTable{#1_facts}
 
+  \IfRows{#1_figs}{%
   \begin{figure}[!htbp]
     \centering
     \includegraphics[width=\linewidth]{#1_iv.pdf}
     \caption{I-V and P-V curve of the sweep. The star marks the best sweep point.}
-  \end{figure}
+  \end{figure}}{}
 
   \IfRows{#1_metrics}{%
+    \IfRows{#1_figs}{%
     \begin{figure}[!htbp]
       \centering
       \includegraphics[width=\linewidth]{#1_power.pdf}
@@ -75,32 +105,32 @@
       \includegraphics[width=\linewidth]{#1_traj.pdf}
       \caption{Run trajectories on the P-V curve. Dots are the tail samples used for the
         steady-state metrics.}
-    \end{figure}
-    \begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
-    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{1.7cm}rrrrrrrr@{}}
-      \toprule
-      \hd{Run} & \hd{Algorithm} & \hd{$\eta_{ss}$ [\%]} & \hd{$D_{trap}$ [\%]} & \hd{$T_c$ [s]} &
-      \hd{$T_c$ [steps]} & \hd{$E_{loss}$ [J]} & \hd{nRMSE [\%]} & \hd{$\Delta V_{pp}$ [V]} &
-      \hd{Hit} \\
-      \midrule
+    \end{figure}}{}
+    \LTstart
+    \begin{longtable}[l]{@{}L{3.1cm}L{1.9cm}R{1.2cm}R{1.2cm}R{1.1cm}R{1.2cm}R{1.2cm}R{1.2cm}R{1.2cm}R{0.8cm}@{}}
+      \MetricsHead \endfirsthead
+      \MetricsHead \endhead
+      \bottomrule \endfoot
       \Rows{#1_metrics}
-      \bottomrule
-    \end{tabularx}
-    \IfRows{#1_above}{\par\smallskip$^{\dagger}$ Above reference: $\eta_{ss}$ is over
-      100 \%. The sweep is the reference and a coarse sweep can miss the true peak.}{}
+    \end{longtable}
+    \par\footnotesize
+    \IfRows{#1_above}{$^{\dagger}$ Above reference: $\eta_{ss}$ is over
+      100 \%. The sweep is the reference and a coarse sweep can miss the true peak.\par}{}
+    Times are counted from the start of the run record.
+    Hit uses a $\pm\rptHitPct$ \% band around the global best. A run above the band
+    (more than $100+\rptHitPct$ \%) counts as no hit and means that the reference sweep
+    missed a higher point.\par
     \endgroup
     \IfRows{#1_aggregate}{%
       \par\medskip\textbf{Runs per algorithm} (mean $\pm$ standard deviation, algorithms with at
       least two runs)\par\nopagebreak
-      \begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
-      \begin{tabularx}{\linewidth}{@{}Xrrrrrrrr@{}}
-        \toprule
-        \hd{Algorithm} & \hd{n} & \hd{$\eta_{ss}$ [\%]} & \hd{$D_{trap}$ [\%]} & \hd{$T_c$ [s]} &
-        \hd{$E_{loss}$ [J]} & \hd{nRMSE [\%]} & \hd{$\Delta V_{pp}$ [V]} & \hd{Hits} \\
-        \midrule
+      \LTstart
+      \begin{longtable}[l]{@{}L{2.2cm}R{0.6cm}R{1.6cm}R{1.6cm}R{2.5cm}R{2.2cm}R{1.4cm}R{1.7cm}R{0.9cm}@{}}
+        \AggregateHead \endfirsthead
+        \AggregateHead \endhead
+        \bottomrule \endfoot
         \Rows{#1_aggregate}
-        \bottomrule
-      \end{tabularx}
+      \end{longtable}
       \endgroup
     }{}
   }{}
@@ -109,19 +139,17 @@
 
 % One block of the appendix: runs that share their settings. #1 = file key, #2 = run count.
 \newcommand{\SettingsBlock}[2]{%
-  \par\medskip\begin{minipage}{\linewidth}
-  \textbf{#2 run(s) with these settings}\par\nopagebreak
-  \begingroup\footnotesize
-  \begin{tabularx}{\linewidth}{@{}p{3.3cm}Xp{3.6cm}X@{}}
+  \Needspace{7\baselineskip}
+  \par\medskip\noindent\textbf{#2 run(s) with these settings}\par\nopagebreak
+  \LTstart
+  \begin{longtable}[l]{@{}L{3.3cm}L{3.3cm}L{3.3cm}L{3.3cm}@{}}
     \toprule
     \Rows{#1_settings}
     \bottomrule
-  \end{tabularx}
+  \end{longtable}
+  \nopagebreak
+  \noindent\textbf{Runs:} \raggedright\input{frag/#1_runs.tex}\par
   \endgroup
-  \begin{itemize}\footnotesize\itemsep0pt\parsep0pt\topsep2pt
-    \input{frag/#1_runs.tex}
-  \end{itemize}
-  \end{minipage}\par
 }
 
 \begin{document}
@@ -156,28 +184,34 @@
 \section{Setup}
 The values below are the setup fields of the session.
 
-\begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\linewidth}{@{}p{4.5cm}X@{}}
+\LTstart
+\begin{longtable}[l]{@{}L{4.5cm}L{10.3cm}@{}}
   \toprule
   \hd{Field} & \hd{Value} \\
-  \midrule
+  \midrule \endfirsthead
+  \toprule
+  \hd{Field} & \hd{Value} \\
+  \midrule \endhead
+  \bottomrule \endfoot
   \Rows{setup}
-  \bottomrule
-\end{tabularx}
+\end{longtable}
 \endgroup
 
 \subsection*{Checklist outcome}
 \rptStepsTotal{} steps: \rptStepsDone{} done, \rptStepsSkipped{} skipped,
 \rptStepsFailed{} failed, \rptStepsTodo{} not started.
 
-\begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.5cm}p{1.6cm}X@{}}
+\LTstart
+\begin{longtable}[l]{@{}L{5.5cm}L{1.6cm}L{7.5cm}@{}}
   \toprule
   \hd{Step not done} & \hd{Status} & \hd{Note} \\
-  \midrule
+  \midrule \endfirsthead
+  \toprule
+  \hd{Step not done} & \hd{Status} & \hd{Note} \\
+  \midrule \endhead
+  \bottomrule \endfoot
   \Rows{notdone}
-  \bottomrule
-\end{tabularx}
+\end{longtable}
 \endgroup
 
 % ---- Reference curves and runs -----------------------------------------
@@ -187,28 +221,22 @@ Each reference curve is a sweep of the panels. The runs that were graded against
 the curve.
 \IfRows{barecurves}{%
   \subsection*{Curves without runs}
-  \begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
-  \begin{tabularx}{\linewidth}{@{}Xrrrrrrr@{}}
-    \toprule
-    \hd{Curve} & \hd{$V_{oc}$ [V]} & \hd{$I_{sc}$ [A]} & \hd{$P_{max}$ [W]} &
-    \hd{$V$ at $P_{max}$ [V]} & \hd{$I$ at $P_{max}$ [A]} & \hd{Local max.} & \hd{Points} \\
-    \midrule
-    \Rows{barecurves}
-    \bottomrule
-  \end{tabularx}
-  \endgroup
+  \FactsTable{barecurves}
 }{}
 \IfRows{noref}{%
   \subsection*{Runs without a reference curve}
   No metrics are computed for these runs.
-  \begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.5cm}p{2cm}>{\raggedright\arraybackslash}p{3cm}X@{}}
+  \LTstart
+  \begin{longtable}[l]{@{}L{4.2cm}L{2.0cm}L{3.2cm}L{5.2cm}@{}}
     \toprule
     \hd{Run} & \hd{Algorithm} & \hd{Reference} & \hd{Reason} \\
-    \midrule
+    \midrule \endfirsthead
+    \toprule
+    \hd{Run} & \hd{Algorithm} & \hd{Reference} & \hd{Reason} \\
+    \midrule \endhead
+    \bottomrule \endfoot
     \Rows{noref}
-    \bottomrule
-  \end{tabularx}
+  \end{longtable}
   \endgroup
 }{}
 \IfFileExists{frag/curves.tex}{\input{frag/curves.tex}}{}

@@ -36,8 +36,27 @@ def algorithm_colors(algorithms: Sequence[str]) -> dict[str, str]:
 
 
 def _plain(text: str) -> str:
-    """Stop matplotlib reading user text as math."""
+    """Stop matplotlib reading user text as math. Glyphs the font lacks become `?`."""
+    from matplotlib import font_manager
+
+    covered = _covered_codepoints(font_manager)
+    text = "".join(c if ord(c) in covered or c.isascii() else "?" for c in text)
+    text = "".join(c if c.isprintable() else " " for c in text)
     return text.replace("$", r"\$")
+
+
+_COVERED: set[int] = set()
+
+
+def _covered_codepoints(font_manager) -> set[int]:
+    """Code points of the default plot font, cached."""
+    if not _COVERED:
+        from matplotlib import rcParams
+        from matplotlib.ft2font import FT2Font
+
+        path = font_manager.findfont(rcParams["font.sans-serif"][0], fallback_to_default=True)
+        _COVERED.update(FT2Font(path).get_charmap())
+    return _COVERED
 
 
 def _save(fig, path: Path) -> None:

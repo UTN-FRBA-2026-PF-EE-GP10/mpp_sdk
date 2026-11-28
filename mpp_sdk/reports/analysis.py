@@ -87,9 +87,15 @@ def count_local_maxima(power: np.ndarray) -> int:
     return max(n, 1)
 
 
-def curve_facts(curve: CurveRecord) -> CurveFacts:
-    """Voc, Isc, best sweep point and local-maxima count of one sweep."""
+def curve_facts(curve: CurveRecord) -> CurveFacts | None:
+    """Voc, Isc, best sweep point and local-maxima count of one sweep.
+
+    None if the sweep has no usable point, so one bad curve does not stop the report.
+    """
     pts = sorted_points(curve)
+    pts = pts[np.all(np.isfinite(pts), axis=1)]
+    if pts.shape[0] == 0:
+        return None
     power = pts[:, 0] * pts[:, 1]
     k = int(np.argmax(power))
     return CurveFacts(
@@ -108,15 +114,34 @@ def run_power(run: RunRecord) -> np.ndarray:
     return np.array([s.voltage * s.current for s in run.samples], dtype=float)
 
 
+def not_graded_reason(run: RunRecord, curve: CurveRecord) -> str | None:
+    """Why `run` cannot be graded against `curve`, or None if it can."""
+    power = run_power(run)
+    if power.size == 0:
+        return "no samples"
+    times = np.array([s.t for s in run.samples], dtype=float)
+    volts = np.array([s.voltage for s in run.samples], dtype=float)
+    if not (
+        np.all(np.isfinite(power)) and np.all(np.isfinite(times)) and np.all(np.isfinite(volts))
+    ):
+        return "NaN samples"
+    facts = curve_facts(curve)
+    if facts is None or facts.p_max <= 0:
+        return "no reference power"
+    if power.max() <= 0:
+        return "negative power"
+    return None
+
+
 def run_metrics(run_id: str, run: RunRecord, curve: CurveRecord) -> RunMetrics | None:
     """Metrics of `run` against the best sweep point of `curve`.
 
-    None if the run has no samples or the reference power is not positive.
+    None if `not_graded_reason` gives a reason.
     """
+    if not_graded_reason(run, curve) is not None:
+        return None
     power = run_power(run)
     p_mpp = curve_facts(curve).p_max
-    if power.size == 0 or p_mpp <= 0:
-        return None
     last_n = tail_length(power.size)
     times = [s.t for s in run.samples]
     volts = [s.voltage for s in run.samples]

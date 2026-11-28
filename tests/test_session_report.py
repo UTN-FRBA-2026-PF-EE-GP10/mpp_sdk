@@ -76,3 +76,111 @@ def test_hostile_text_does_not_break_the_build(tmp_path):
     session = replace(session, title=r"\input{/etc/passwd} 100% $\alpha$ \u4e2d_x")
     pdf = build_session_report(session, curves, runs, tmp_path / "r.pdf")
     assert pdf.is_file()
+
+
+def test_bench_metrics_exact_values():
+    # Pinned so a change of the tail window or of a metric rule is caught.
+    _, curves, runs = load_from_directory(BENCH)
+    po = an.run_metrics("run_po_B90", runs["run_po_B90"], curves["curve_B90"])
+    assert po.eta_ss == pytest.approx(1.00361, abs=1e-3)
+    assert po.e_loss_j == pytest.approx(4.5360, abs=1e-3)
+    assert po.settling_steps == 44
+    assert po.nrmse == pytest.approx(0.005545, abs=1e-5)  # depends on the tail window
+    st = an.run_metrics("run_scan_track_B45", runs["run_scan_track_B45"], curves["curve_B45"])
+    assert st.eta_ss == pytest.approx(1.06441, abs=1e-3)
+    assert st.e_loss_j == pytest.approx(2.08761, abs=1e-3)
+    assert st.settling_steps == 22
+
+
+def _only_pdflatex(tex, monkeypatch):
+    monkeypatch.setattr(
+        tex.shutil, "which", lambda name: "/usr/bin/pdflatex" if name == "pdflatex" else None
+    )
+
+
+def test_compile_pdf_command_and_environment(tmp_path, monkeypatch):
+    import subprocess
+
+    from mpp_sdk.reports import tex
+
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append((cmd, kwargs))
+        (tmp_path / "report.pdf").write_bytes(b"%PDF")
+        return subprocess.CompletedProcess(cmd, 0, b"", b"")
+
+    _only_pdflatex(tex, monkeypatch)
+    monkeypatch.setattr(tex.subprocess, "run", fake_run)
+    tex.compile_pdf(tmp_path)
+    assert len(calls) == 2
+    for cmd, kw in calls:
+        assert cmd[0] == "pdflatex"
+        for flag in ("-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error"):
+            assert flag in cmd
+        assert kw["shell"] is False
+        assert kw["env"]["openin_any"] == "p"
+        assert kw["env"]["openout_any"] == "p"
+        assert 0 < kw["timeout"] <= tex.TIMEOUT_S
+        assert kw["cwd"] == tmp_path
+
+
+def test_overfull_vbox_and_lost_floats_fail_the_build():
+    from mpp_sdk.reports import tex
+
+    with pytest.raises(ReportError, match="Overfull"):
+        tex.check_log("x\nOverfull \\vbox (12.0pt too high) has occurred\n")
+    with pytest.raises(ReportError, match="lost"):
+        tex.check_log("LaTeX Warning: Float(s) lost.\n")
+    tex.check_log("Overfull \\hbox (3.0pt too wide) in paragraph\n")
+
+
+def test_overfull_vbox_in_a_real_log_raises(tmp_path, monkeypatch):
+    import subprocess
+
+    from mpp_sdk.reports import tex
+
+    def fake_run(cmd, **kwargs):
+        (tmp_path / "report.log").write_text("Overfull \\vbox (1pt too high)\n")
+        (tmp_path / "report.pdf").write_bytes(b"%PDF")
+        return subprocess.CompletedProcess(cmd, 0, b"", b"")
+
+    _only_pdflatex(tex, monkeypatch)
+    monkeypatch.setattr(tex.subprocess, "run", fake_run)
+    with pytest.raises(ReportError, match="Overfull"):
+        tex.compile_pdf(tmp_path)
+
+
+def test_paths_are_scrubbed_from_messages():
+    from mpp_sdk.reports.tex import scrub_paths
+
+    assert scrub_paths("cannot read /home/someone/data/x.json: bad") == "cannot read x.json: bad"
+
+
+@needs_tex
+@pytest.mark.skipif(shutil.which("pdftotext") is None, reason="no pdftotext")
+def test_every_run_of_a_long_session_is_in_the_pdf(tmp_path):
+    import re
+    import subprocess
+    from dataclasses import replace
+
+    session, curves, runs = load_from_directory(BENCH)
+    base = runs["run_po_B90"]
+    many = {f"run_synthetic-{i:03d}.v2": replace(base, label=f"r{i}") for i in range(150)}
+    pdf = build_session_report(
+        session, {"curve_B90": curves["curve_B90"]}, many, tmp_path / "r.pdf"
+    )
+    text = subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True).stdout
+    flat = re.sub(r"\s+", "", text)
+    for rid in many:
+        assert rid in flat, rid
+
+
+def test_not_graded_reasons():
+    from dataclasses import replace
+
+    _, curves, runs = load_from_directory(BENCH)
+    run = runs["run_po_B90"]
+    assert an.not_graded_reason(run, curves["curve_B90"]) is None
+    assert an.not_graded_reason(replace(run, samples=()), curves["curve_B90"]) == "no samples"
+    assert an.run_metrics("x", replace(run, samples=()), curves["curve_B90"]) is None

@@ -7,6 +7,7 @@ is user input. It must pass through `latex_escape` before it reaches a
 
 from __future__ import annotations
 
+import math
 import unicodedata
 
 _ASCII_MAP = {
@@ -102,4 +103,4 @@ def macro(name: str, value: object, *, multiline: bool = False) -> str:
 
 def num(x: float | None, digits: int = 2, none: str = "--") -> str:
     """A number as text, or `none` for a missing value."""
-    return none if x is None else f"{x:.{digits}f}"
+    return none if x is None or not math.isfinite(x) else f"{x:.{digits}f}"

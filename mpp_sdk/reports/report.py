@@ -8,6 +8,7 @@ names inside the folder come from counters, never from record text.
 
 from __future__ import annotations
 
+import math
 import shutil
 import tempfile
 from collections.abc import Mapping
@@ -37,8 +38,9 @@ def _esc(x: object) -> str:
 
 
 def _id(x: object) -> str:
-    """Escaped id that may break after an underscore."""
-    return _esc(x).replace("\\_", "\\_\\allowbreak{}")
+    """Escaped id that may break after an underscore, hyphen or dot."""
+    text = _esc(x).replace("\\_", "\\_\\allowbreak{}")
+    return text.replace("-", "-\\allowbreak{}").replace(".", ".\\allowbreak{}")
 
 
 def _note_item(title: str, text: str) -> str:
@@ -89,7 +91,7 @@ def _field_rows(session: SessionRecord) -> list[list[str]]:
 
 
 def _pct(x: float | None, digits: int = 1) -> str:
-    return "--" if x is None else f"{100 * x:.{digits}f}"
+    return "--" if x is None or not math.isfinite(x) else f"{100 * x:.{digits}f}"
 
 
 def _pm(
@@ -137,8 +139,14 @@ def _aggregate_row(a: an.Aggregate) -> list[str]:
     ]
 
 
+def _not_graded_row(run_id: str, run: RunRecord, reason: str) -> list[str]:
+    return [_id(run_id), _esc(run.algorithm), f"\\multicolumn{{8}}{{l}}{{not graded: {reason}}}"]
+
+
 def _facts_row(label: str, curve: CurveRecord) -> list[str]:
     f = an.curve_facts(curve)
+    if f is None:
+        return [_esc(label), "\\multicolumn{7}{l}{not graded: curve has no points}"]
     return [
         _esc(label),
         num(f.voc),
@@ -220,18 +228,18 @@ def _settings_rows(run: RunRecord) -> list[list[str]]:
         rows.append(
             [
                 "Algorithm parameters",
-                _esc(", ".join(f"{k} = {v}" for k, v in sorted(shared.items()))),
-                "",
-                "",
+                "\\multicolumn{3}{L{10.6cm}}{"
+                + _esc(", ".join(f"{k} = {v}" for k, v in sorted(shared.items())))
+                + "}",
             ]
         )
     if other:
         rows.append(
             [
                 "Other settings",
-                _esc(", ".join(f"{k} = {v}" for k, v in sorted(other.items()))),
-                "",
-                "",
+                "\\multicolumn{3}{L{10.6cm}}{"
+                + _esc(", ".join(f"{k} = {v}" for k, v in sorted(other.items())))
+                + "}",
             ]
         )
     return rows
@@ -247,8 +255,9 @@ def _run_list(members: list[tuple[str, RunRecord]]) -> str:
     items = []
     for (rid, _), seed in zip(members, seeds, strict=True):
         extra = f" (seed {_esc(seed)})" if show_seed and seed is not None else ""
-        items.append(f"\\item {_id(rid)}{extra}\n")
-    return "".join(items)
+        items.append(f"{_id(rid)}{extra}")
+    # A paragraph, not a boxed list, so a block of many runs can break across pages.
+    return ",\\ ".join(items) + "\n"
 
 
 def write_report_sources(
@@ -329,15 +338,23 @@ def write_report_sources(
         title = f"{curve.label} ({cid})"
         calls.append(f"\\ReportCurve{{{key}}}{{{_esc(title)}}}\n")
         store[f"{key}_facts"] = _rows([_facts_row(title, curve)])
-        figures.plot_curve(curve, fig / f"{key}_iv.pdf")
-        figures.plot_power_time(graded, facts.p_max, colors, fig / f"{key}_power.pdf")
-        figures.plot_trajectories(curve, graded, colors, fig / f"{key}_traj.pdf")
+        if facts is not None:
+            store[f"{key}_figs"] = "\n"
+            figures.plot_curve(curve, fig / f"{key}_iv.pdf")
+            ok_runs = [(r, x) for r, x in graded if an.not_graded_reason(x, curve) is None]
+            figures.plot_power_time(ok_runs, facts.p_max, colors, fig / f"{key}_power.pdf")
+            figures.plot_trajectories(curve, ok_runs, colors, fig / f"{key}_traj.pdf")
         results = []
+        rows = []
         for rid, run in graded:
+            reason = an.not_graded_reason(run, curve)
+            if reason is not None:
+                rows.append(_not_graded_row(rid, run, reason))
+                continue
             mt = an.run_metrics(rid, run, curve)
-            if mt is not None:
-                results.append((mt, run))
-        store[f"{key}_metrics"] = _rows([_run_row(mt, run) for mt, run in results])
+            results.append((mt, run))
+            rows.append(_run_row(mt, run))
+        store[f"{key}_metrics"] = _rows(rows)
         if any(mt.above_reference for mt, _ in results):
             store[f"{key}_above"] = "\n"
         groups: dict[str, list[an.RunMetrics]] = {}

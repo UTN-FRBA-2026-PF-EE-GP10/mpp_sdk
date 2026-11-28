@@ -17,7 +17,7 @@ from ..runs import library as run_library
 from ..runs.record import RunRecord
 from ..sessions import library as session_library
 from ..sessions.record import SessionRecord
-from .tex import ReportError
+from .tex import ReportError, scrub_paths
 
 _ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
@@ -39,7 +39,9 @@ def load_from_libraries(session_id: str) -> Loaded:
     try:
         session = session_library.load(path)
     except ValueError as exc:
-        raise ReportError(f"session {session_id!r} cannot be read: {exc}") from exc
+        raise ReportError(
+            f"session {session_id!r} cannot be read: {scrub_paths(str(exc))}"
+        ) from exc
 
     wanted_curves = {c for s in session.steps for c in s.curve_ids}
     wanted_runs = {r for s in session.steps for r in s.run_ids}
@@ -61,14 +63,14 @@ def load_from_directory(directory: Path, session: str = "session") -> Loaded:
     """
     directory = Path(directory)
     if not directory.is_dir():
-        raise ReportError(f"{directory} is not a directory")
+        raise ReportError("the data folder is not a directory")
     session_path = directory / f"{session}.json"
     if not session_path.is_file():
-        raise ReportError(f"no session file {session_path.name} in {directory}")
+        raise ReportError(f"no session file {session_path.name} in the data folder")
     try:
         record = session_library.load(session_path)
     except ValueError as exc:
-        raise ReportError(f"{session_path.name} cannot be read: {exc}") from exc
+        raise ReportError(f"{session_path.name} cannot be read: {scrub_paths(str(exc))}") from exc
     curves: dict[str, CurveRecord] = {}
     runs: dict[str, RunRecord] = {}
     for path in sorted(directory.glob("*.json")):
@@ -77,7 +79,7 @@ def load_from_directory(directory: Path, session: str = "session") -> Loaded:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            raise ReportError(f"{path.name} cannot be read: {exc}") from exc
+            raise ReportError(f"{path.name} cannot be read: {scrub_paths(str(exc))}") from exc
         if not isinstance(data, dict):
             continue
         try:
@@ -86,7 +88,7 @@ def load_from_directory(directory: Path, session: str = "session") -> Loaded:
             elif "points" in data:
                 curves[path.stem] = CurveRecord.from_dict(data)
         except ValueError as exc:
-            raise ReportError(f"{path.name} cannot be read: {exc}") from exc
+            raise ReportError(f"{path.name} cannot be read: {scrub_paths(str(exc))}") from exc
     return record, curves, runs
 
 

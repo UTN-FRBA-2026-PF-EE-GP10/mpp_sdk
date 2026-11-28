@@ -17,8 +17,9 @@ sudo apt install latexmk texlive-latex-base texlive-latex-recommended \
 
 Packages the template uses and where each one comes from:
 
-- `texlive-latex-base`: `fancyhdr`, `tabularx`, `hyperref`, `geometry`, `graphicx`, `textcomp`.
+- `texlive-latex-base`: `fancyhdr`, `tabularx`, `longtable`, `hyperref`, `geometry`, `graphicx`, `textcomp`.
 - `texlive-latex-recommended`: `booktabs`, `microtype`, `xcolor`, `float`, `caption`.
+- `texlive-latex-extra`: `needspace`.
 - `lmodern` (pulled in by `texlive-fonts-recommended`): the Latin Modern font.
 
 `latexmk` is optional. Without it the build runs `pdflatex` twice.
@@ -67,6 +68,16 @@ build_session_report(*load_from_libraries("SESSION_ID"), "report.pdf")
 
 The reference power $P_{mpp}$ is the best point of the linked sweep. A run can reach more than 100 %
 of it. The value is not clipped. It is marked in the table.
+
+- A run that cannot be graded (no samples, NaN values, no reference power) gets a row that says
+  "not graded" and the reason. It is not left out.
+- The hit test uses a band of 5 % around the global best. A run above the band is not a hit.
+- Times in the tables are counted from the start of the run record, as in `bench_session_metrics.md`.
+- Tables that grow with the data are `longtable`s. They break over pages and repeat their header.
+- The build fails with an error if TeX cuts content at the bottom of a page (`Overfull \vbox`) or loses a
+  figure or table (`Float(s) lost`). A report is never silently incomplete.
+- One time limit of 90 s covers all TeX passes.
+- Error messages show file names only, not local paths.
 
 ## Change the layout
 

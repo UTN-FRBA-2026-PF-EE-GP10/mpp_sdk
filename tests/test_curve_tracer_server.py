@@ -3272,3 +3272,34 @@ def test_session_report_with_bench_data(client):
     served.write_bytes(r.content)
     cli = build_session_report(*load_from_directory(bench), curve_dir.parent / "cli.pdf")
     assert pages(served) == pages(cli) > 1
+
+
+def test_session_report_builds_never_overlap(client, monkeypatch):
+    sid = _create_session(client).json()["id"]
+    state = {"now": 0, "max": 0}
+    guard = threading.Lock()
+
+    def slow_build(session, curves, runs, out):
+        with guard:
+            state["now"] += 1
+            state["max"] = max(state["max"], state["now"])
+        time.sleep(0.15)
+        with guard:
+            state["now"] -= 1
+        Path(out).write_bytes(b"%PDF-1.4")
+        return Path(out)
+
+    monkeypatch.setattr("scripts.curve_tracer.routes_sessions.build_session_report", slow_build)
+    codes = []
+    threads = [
+        threading.Thread(
+            target=lambda: codes.append(client.get(f"/api/sessions/{sid}/report.pdf").status_code)
+        )
+        for _ in range(2)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert codes == [200, 200]
+    assert state["max"] == 1
