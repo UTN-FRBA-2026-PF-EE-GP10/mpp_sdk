@@ -12,7 +12,7 @@ import {
   Thermometer,
   Zap,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -38,6 +38,136 @@ export type ConfigFieldKey =
   | 'psu_vout_target_mv'
   | 'psu_fixed_duty'
 
+const FIELD_KEYS: ConfigFieldKey[] = [
+  'vin_range',
+  'vout_range',
+  'ron_mohm',
+  'max31865',
+  'i_max_ma',
+  'v_max_mv',
+  'psu_mode',
+  'psu_vout_target_mv',
+  'psu_fixed_duty',
+]
+const DEFAULT_SELECTED = new Set<ConfigFieldKey>(['vin_range', 'vout_range', 'i_max_ma', 'v_max_mv'])
+const RANGE_HINT = { low: '~27.3V', mid: '~51.5V', full: '~75.6V' }
+
+const selectionOf = (pick: (k: ConfigFieldKey) => boolean) =>
+  Object.fromEntries(FIELD_KEYS.map((k) => [k, pick(k)])) as Record<ConfigFieldKey, boolean>
+
+function FieldRow({
+  label,
+  hint,
+  selected,
+  onToggle,
+  onSend,
+  sendDisabled,
+  sendLabel,
+  gap = 'gap-2',
+  children,
+}: {
+  label: ReactNode
+  hint: string
+  selected: boolean
+  onToggle: () => void
+  onSend: () => void
+  sendDisabled: boolean
+  sendLabel?: string
+  gap?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={cn('flex flex-col rounded-lg border p-3.5 bg-card/50', gap)}>
+      <div className="flex items-center justify-between">
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={onToggle}
+            className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
+          />
+          <span>{label}</span>
+        </label>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={sendLabel}
+          onClick={onSend}
+          disabled={sendDisabled}
+          className="h-7 px-2 text-xs gap-1"
+        >
+          <Send className="size-3" />
+          Send
+        </Button>
+      </div>
+      {children}
+      <span className="text-[11px] text-muted-foreground">{hint}</span>
+    </div>
+  )
+}
+
+function ChoiceButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'flex flex-col items-center justify-center rounded-md border p-2 text-xs transition-all',
+        active
+          ? 'border-primary bg-primary/10 font-semibold text-primary shadow-xs'
+          : 'border-border/60 hover:bg-muted/50 text-muted-foreground',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+function NumberInput({
+  value,
+  onChange,
+  unit,
+  suffix,
+  ariaLabel,
+  min,
+  max,
+  step,
+}: {
+  value: number
+  onChange: (v: number) => void
+  unit: string
+  suffix?: string
+  ariaLabel?: string
+  min: number
+  max: number
+  step?: number
+}) {
+  return (
+    <div className="flex items-center gap-2 pt-1">
+      <input
+        type="number"
+        aria-label={ariaLabel}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Math.max(0, parseInt(e.target.value, 10) || 0))}
+        className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring"
+      />
+      <span className="text-sm font-medium text-muted-foreground">{unit}</span>
+      {suffix && <span className="text-xs text-muted-foreground whitespace-nowrap">{suffix}</span>}
+    </div>
+  )
+}
+
 export function PicoConfigPane({
   connected = true,
 }: {
@@ -58,17 +188,9 @@ export function PicoConfigPane({
   } | null>(null)
 
   // Selection checkboxes for which configs to include in the batch send
-  const [selectedFields, setSelectedFields] = useState<Record<ConfigFieldKey, boolean>>({
-    vin_range: true,
-    vout_range: true,
-    ron_mohm: false,
-    max31865: false,
-    i_max_ma: true,
-    v_max_mv: true,
-    psu_mode: false,
-    psu_vout_target_mv: false,
-    psu_fixed_duty: false,
-  })
+  const [selectedFields, setSelectedFields] = useState<Record<ConfigFieldKey, boolean>>(() =>
+    selectionOf((k) => DEFAULT_SELECTED.has(k)),
+  )
 
   // Editable form values
   const [vinRange, setVinRange] = useState<'low' | 'mid' | 'full'>('low')
@@ -131,17 +253,7 @@ export function PicoConfigPane({
   }
 
   const selectAll = (select: boolean) => {
-    setSelectedFields({
-      vin_range: select,
-      vout_range: select,
-      ron_mohm: select,
-      max31865: select,
-      i_max_ma: select,
-      v_max_mv: select,
-      psu_mode: select,
-      psu_vout_target_mv: select,
-      psu_fixed_duty: select,
-    })
+    setSelectedFields(selectionOf(() => select))
   }
 
   const resetFormToDefaults = () => {
@@ -300,6 +412,19 @@ export function PicoConfigPane({
     }
   }
 
+  const edit = (key: ConfigFieldKey, apply: () => void) => {
+    apply()
+    setSelectedFields((p) => ({ ...p, [key]: true }))
+  }
+  const cardBorder = (...keys: ConfigFieldKey[]) =>
+    keys.some((k) => selectedFields[k]) ? 'border-primary/40' : ''
+  const rowProps = (key: ConfigFieldKey, sendName: string) => ({
+    selected: selectedFields[key],
+    onToggle: () => toggleField(key),
+    onSend: () => handleSendSingle(key, sendName),
+    sendDisabled: sendingSingle === key || (!connected && !isDemo),
+  })
+
   const selectedCount = Object.values(selectedFields).filter(Boolean).length
 
   return (
@@ -445,8 +570,7 @@ export function PicoConfigPane({
 
       {/* Grid of configuration sections */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* 1. ADC Voltage Divider Jumpers */}
-        <Card className={cn(selectedFields.vin_range || selectedFields.vout_range ? 'border-primary/40' : '')}>
+        <Card className={cardBorder('vin_range', 'vout_range')}>
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -462,110 +586,30 @@ export function PicoConfigPane({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
-            {/* Vin Range */}
-            <div className="flex flex-col gap-2 rounded-lg border p-3.5 bg-card/50">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedFields.vin_range}
-                    onChange={() => toggleField('vin_range')}
-                    className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
-                  />
-                  <span>Vin Divider Range (ADC_PWR)</span>
-                </label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleSendSingle('vin_range', 'Vin Divider')}
-                  disabled={sendingSingle === 'vin_range' || (!connected && !isDemo)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Send className="size-3" />
-                  Send
-                </Button>
-              </div>
-
+            <FieldRow {...rowProps('vin_range', 'Vin Divider')} label="Vin Divider Range (ADC_PWR)" hint="Default: Low (1x 75k divider, 27.3 V max)">
               <div className="grid grid-cols-3 gap-2 pt-1">
                 {(['low', 'mid', 'full'] as const).map((range) => (
-                  <button
-                    key={range}
-                    type="button"
-                    onClick={() => {
-                      setVinRange(range)
-                      setSelectedFields((p) => ({ ...p, vin_range: true }))
-                    }}
-                    className={cn(
-                      'flex flex-col items-center justify-center rounded-md border p-2 text-xs transition-all',
-                      vinRange === range
-                        ? 'border-primary bg-primary/10 font-semibold text-primary shadow-xs'
-                        : 'border-border/60 hover:bg-muted/50 text-muted-foreground',
-                    )}
-                  >
+                  <ChoiceButton key={range} active={vinRange === range} onClick={() => edit('vin_range', () => setVinRange(range))}>
                     <span className="capitalize">{range}</span>
-                    <span className="text-[10px] opacity-75">
-                      {range === 'low' ? '~27.3V' : range === 'mid' ? '~51.5V' : '~75.6V'}
-                    </span>
-                  </button>
+                    <span className="text-[10px] opacity-75">{RANGE_HINT[range]}</span>
+                  </ChoiceButton>
                 ))}
               </div>
-              <span className="text-[11px] text-muted-foreground">Default: Low (1x 75k divider, 27.3 V max)</span>
-            </div>
-
-            {/* Vout Range */}
-            <div className="flex flex-col gap-2 rounded-lg border p-3.5 bg-card/50">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedFields.vout_range}
-                    onChange={() => toggleField('vout_range')}
-                    className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
-                  />
-                  <span>Vout Divider Range (ADC_VOUT)</span>
-                </label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleSendSingle('vout_range', 'Vout Divider')}
-                  disabled={sendingSingle === 'vout_range' || (!connected && !isDemo)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Send className="size-3" />
-                  Send
-                </Button>
-              </div>
-
+            </FieldRow>
+            <FieldRow {...rowProps('vout_range', 'Vout Divider')} label="Vout Divider Range (ADC_VOUT)" hint="Default: Low (1x 75k divider, 27.3 V max)">
               <div className="grid grid-cols-3 gap-2 pt-1">
                 {(['low', 'mid', 'full'] as const).map((range) => (
-                  <button
-                    key={range}
-                    type="button"
-                    onClick={() => {
-                      setVoutRange(range)
-                      setSelectedFields((p) => ({ ...p, vout_range: true }))
-                    }}
-                    className={cn(
-                      'flex flex-col items-center justify-center rounded-md border p-2 text-xs transition-all',
-                      voutRange === range
-                        ? 'border-primary bg-primary/10 font-semibold text-primary shadow-xs'
-                        : 'border-border/60 hover:bg-muted/50 text-muted-foreground',
-                    )}
-                  >
+                  <ChoiceButton key={range} active={voutRange === range} onClick={() => edit('vout_range', () => setVoutRange(range))}>
                     <span className="capitalize">{range}</span>
-                    <span className="text-[10px] opacity-75">
-                      {range === 'low' ? '~27.3V' : range === 'mid' ? '~51.5V' : '~75.6V'}
-                    </span>
-                  </button>
+                    <span className="text-[10px] opacity-75">{RANGE_HINT[range]}</span>
+                  </ChoiceButton>
                 ))}
               </div>
-              <span className="text-[11px] text-muted-foreground">Default: Low (1x 75k divider, 27.3 V max)</span>
-            </div>
+            </FieldRow>
           </CardContent>
         </Card>
 
-        {/* 2. Hardware Safety Cutoffs */}
-        <Card className={cn(selectedFields.i_max_ma || selectedFields.v_max_mv ? 'border-primary/40' : '')}>
+        <Card className={cardBorder('i_max_ma', 'v_max_mv')}>
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -581,100 +625,16 @@ export function PicoConfigPane({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
-            {/* Current Cutoff */}
-            <div className="flex flex-col gap-2 rounded-lg border p-3.5 bg-card/50">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedFields.i_max_ma}
-                    onChange={() => toggleField('i_max_ma')}
-                    className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
-                  />
-                  <span>Max Current Limit (I_max)</span>
-                </label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleSendSingle('i_max_ma', 'Current Limit')}
-                  disabled={sendingSingle === 'i_max_ma' || (!connected && !isDemo)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Send className="size-3" />
-                  Send
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="number"
-                  min={100}
-                  max={1000}
-                  step={50}
-                  value={iMaxMa}
-                  onChange={(e) => {
-                    setIMaxMa(Math.max(0, parseInt(e.target.value, 10) || 0))
-                    setSelectedFields((p) => ({ ...p, i_max_ma: true }))
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring"
-                />
-                <span className="text-sm font-medium text-muted-foreground">mA</span>
-                <span className="text-xs text-muted-foreground whitespace-nowrap">
-                  ({(iMaxMa / 1000).toFixed(2)} A)
-                </span>
-              </div>
-              <span className="text-[11px] text-muted-foreground">Default: 1000 mA (1.0 A)</span>
-            </div>
-
-            {/* Voltage Cutoff */}
-            <div className="flex flex-col gap-2 rounded-lg border p-3.5 bg-card/50">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedFields.v_max_mv}
-                    onChange={() => toggleField('v_max_mv')}
-                    className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
-                  />
-                  <span>Max Voltage Limit (V_max)</span>
-                </label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleSendSingle('v_max_mv', 'Voltage Limit')}
-                  disabled={sendingSingle === 'v_max_mv' || (!connected && !isDemo)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Send className="size-3" />
-                  Send
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="number"
-                  min={1000}
-                  max={40000}
-                  step={500}
-                  value={vMaxMv}
-                  onChange={(e) => {
-                    setVMaxMv(Math.max(0, parseInt(e.target.value, 10) || 0))
-                    setSelectedFields((p) => ({ ...p, v_max_mv: true }))
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring"
-                />
-                <span className="text-sm font-medium text-muted-foreground">mV</span>
-                <span className="text-xs text-muted-foreground whitespace-nowrap">
-                  ({(vMaxMv / 1000).toFixed(1)} V)
-                </span>
-              </div>
-              <span className="text-[11px] text-muted-foreground">Default: 40000 mV (40.0 V)</span>
-            </div>
+            <FieldRow {...rowProps('i_max_ma', 'Current Limit')} label="Max Current Limit (I_max)" hint="Default: 1000 mA (1.0 A)">
+              <NumberInput min={100} max={1000} step={50} value={iMaxMa} unit="mA" suffix={`(${(iMaxMa / 1000).toFixed(2)} A)`} onChange={(v) => edit('i_max_ma', () => setIMaxMa(v))} />
+            </FieldRow>
+            <FieldRow {...rowProps('v_max_mv', 'Voltage Limit')} label="Max Voltage Limit (V_max)" hint="Default: 40000 mV (40.0 V)">
+              <NumberInput min={1000} max={40000} step={500} value={vMaxMv} unit="mV" suffix={`(${(vMaxMv / 1000).toFixed(1)} V)`} onChange={(v) => edit('v_max_mv', () => setVMaxMv(v))} />
+            </FieldRow>
           </CardContent>
         </Card>
 
-        {/* 3. Hardware Characteristics & Sensors */}
-        <Card className={cn(selectedFields.ron_mohm || selectedFields.max31865 ? 'border-primary/40' : '')}>
+        <Card className={cardBorder('ron_mohm', 'max31865')}>
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -690,78 +650,19 @@ export function PicoConfigPane({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
-            {/* Ron Switch Resistance */}
-            <div className="flex flex-col gap-2 rounded-lg border p-3.5 bg-card/50">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedFields.ron_mohm}
-                    onChange={() => toggleField('ron_mohm')}
-                    className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
-                  />
-                  <span>Switch Resistance (R_on)</span>
-                </label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Send Ron"
-                  onClick={() => handleSendSingle('ron_mohm', 'R_on')}
-                  disabled={sendingSingle === 'ron_mohm' || (!connected && !isDemo)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Send className="size-3" />
-                  Send
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="number"
-                  aria-label="On-resistance"
-                  min={1}
-                  max={500}
-                  value={ronMohm}
-                  onChange={(e) => {
-                    setRonMohm(Math.max(0, parseInt(e.target.value, 10) || 0))
-                    setSelectedFields((p) => ({ ...p, ron_mohm: true }))
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring"
-                />
-                <span className="text-sm font-medium text-muted-foreground">mΩ</span>
-              </div>
-              <span className="text-[11px] text-muted-foreground">
-                Default: 6 mΩ (Infineon IPP060N06N MOSFET)
-              </span>
-            </div>
-
-            {/* MAX31865 Temperature Sensor */}
-            <div className="flex flex-col gap-2 rounded-lg border p-3.5 bg-card/50">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedFields.max31865}
-                    onChange={() => toggleField('max31865')}
-                    className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
-                  />
-                  <span className="flex items-center gap-1.5">
-                    <Thermometer className="size-4 text-rose-500" />
-                    MAX31865 RTD PT100 Sensor
-                  </span>
-                </label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleSendSingle('max31865', 'MAX31865 Sensor')}
-                  disabled={sendingSingle === 'max31865' || (!connected && !isDemo)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Send className="size-3" />
-                  Send
-                </Button>
-              </div>
-
+            <FieldRow {...rowProps('ron_mohm', 'R_on')} sendLabel="Send Ron" label="Switch Resistance (R_on)" hint="Default: 6 mΩ (Infineon IPP060N06N MOSFET)">
+              <NumberInput ariaLabel="On-resistance" min={1} max={500} value={ronMohm} unit="mΩ" onChange={(v) => edit('ron_mohm', () => setRonMohm(v))} />
+            </FieldRow>
+            <FieldRow
+              {...rowProps('max31865', 'MAX31865 Sensor')}
+              label={
+                <span className="flex items-center gap-1.5">
+                  <Thermometer className="size-4 text-rose-500" />
+                  MAX31865 RTD PT100 Sensor
+                </span>
+              }
+              hint="Default: Disabled (turn on when PT100 temperature probe is connected)"
+            >
               <div className="flex items-center justify-between pt-1">
                 <div className="text-xs text-muted-foreground">
                   Status:{' '}
@@ -771,10 +672,7 @@ export function PicoConfigPane({
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setMax31865(!max31865)
-                    setSelectedFields((p) => ({ ...p, max31865: true }))
-                  }}
+                  onClick={() => edit('max31865', () => setMax31865(!max31865))}
                   className={cn(
                     'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
                     max31865 ? 'bg-primary' : 'bg-muted',
@@ -788,15 +686,11 @@ export function PicoConfigPane({
                   />
                 </button>
               </div>
-              <span className="text-[11px] text-muted-foreground">
-                Default: Disabled (turn on when PT100 temperature probe is connected)
-              </span>
-            </div>
+            </FieldRow>
           </CardContent>
         </Card>
 
-        {/* 4. Bench Power Supply Mode */}
-        <Card className={cn(selectedFields.psu_mode || selectedFields.psu_vout_target_mv || selectedFields.psu_fixed_duty ? 'border-primary/40' : '')}>
+        <Card className={cardBorder('psu_mode', 'psu_vout_target_mv', 'psu_fixed_duty')}>
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -812,174 +706,50 @@ export function PicoConfigPane({
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-5">
-            {/* Mode & Loop Toggle */}
-            <div className="flex flex-col gap-3 rounded-lg border p-3.5 bg-card/50">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedFields.psu_mode}
-                    onChange={() => toggleField('psu_mode')}
-                    className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
-                  />
-                  <span>Firmware Operating Mode</span>
-                </label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleSendSingle('psu_mode', 'PSU Mode')}
-                  disabled={sendingSingle === 'psu_mode' || (!connected && !isDemo)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Send className="size-3" />
-                  Send
-                </Button>
-              </div>
-
+            <FieldRow {...rowProps('psu_mode', 'PSU Mode')} gap="gap-3" label="Firmware Operating Mode" hint="Default: MPPT Tracker / ClosedLoop">
               <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPsuEnabled(false)
-                    setSelectedFields((p) => ({ ...p, psu_mode: true }))
-                  }}
-                  className={cn(
-                    'flex flex-col items-center justify-center rounded-md border p-2 text-xs transition-all',
-                    !psuEnabled
-                      ? 'border-primary bg-primary/10 font-semibold text-primary shadow-xs'
-                      : 'border-border/60 hover:bg-muted/50 text-muted-foreground',
-                  )}
-                >
+                <ChoiceButton active={!psuEnabled} onClick={() => edit('psu_mode', () => setPsuEnabled(false))}>
                   <span>MPPT Tracker</span>
                   <span className="text-[10px] opacity-75">Host algorithm drive</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPsuEnabled(true)
-                    setSelectedFields((p) => ({ ...p, psu_mode: true }))
-                  }}
-                  className={cn(
-                    'flex flex-col items-center justify-center rounded-md border p-2 text-xs transition-all',
-                    psuEnabled
-                      ? 'border-primary bg-primary/10 font-semibold text-primary shadow-xs'
-                      : 'border-border/60 hover:bg-muted/50 text-muted-foreground',
-                  )}
-                >
+                </ChoiceButton>
+                <ChoiceButton active={psuEnabled} onClick={() => edit('psu_mode', () => setPsuEnabled(true))}>
                   <span>Power Supply</span>
                   <span className="text-[10px] opacity-75">Bench supply mode</span>
-                </button>
+                </ChoiceButton>
               </div>
 
               {psuEnabled && (
                 <div className="flex items-center justify-between border-t pt-2.5 mt-1">
                   <span className="text-xs font-medium">Regulation Loop:</span>
                   <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPsuOpenLoop(false)
-                        setSelectedFields((p) => ({ ...p, psu_mode: true }))
-                      }}
-                      className={cn(
-                        'rounded px-2.5 py-1 text-xs transition-colors',
-                        !psuOpenLoop
-                          ? 'bg-primary text-primary-foreground font-medium'
-                          : 'bg-muted text-muted-foreground hover:bg-muted/80',
-                      )}
-                    >
-                      Closed Loop (PI)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPsuOpenLoop(true)
-                        setSelectedFields((p) => ({ ...p, psu_mode: true }))
-                      }}
-                      className={cn(
-                        'rounded px-2.5 py-1 text-xs transition-colors',
-                        psuOpenLoop
-                          ? 'bg-primary text-primary-foreground font-medium'
-                          : 'bg-muted text-muted-foreground hover:bg-muted/80',
-                      )}
-                    >
-                      Open Loop (Fixed D)
-                    </button>
+                    {[
+                      { open: false, text: 'Closed Loop (PI)' },
+                      { open: true, text: 'Open Loop (Fixed D)' },
+                    ].map(({ open, text }) => (
+                      <button
+                        key={text}
+                        type="button"
+                        onClick={() => edit('psu_mode', () => setPsuOpenLoop(open))}
+                        className={cn(
+                          'rounded px-2.5 py-1 text-xs transition-colors',
+                          psuOpenLoop === open
+                            ? 'bg-primary text-primary-foreground font-medium'
+                            : 'bg-muted text-muted-foreground hover:bg-muted/80',
+                        )}
+                      >
+                        {text}
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
-              <span className="text-[11px] text-muted-foreground">Default: MPPT Tracker / ClosedLoop</span>
-            </div>
+            </FieldRow>
 
-            {/* Target Vout */}
-            <div className="flex flex-col gap-2 rounded-lg border p-3.5 bg-card/50">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedFields.psu_vout_target_mv}
-                    onChange={() => toggleField('psu_vout_target_mv')}
-                    className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
-                  />
-                  <span>Target Output Voltage (V_out setpoint)</span>
-                </label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleSendSingle('psu_vout_target_mv', 'Target Vout')}
-                  disabled={sendingSingle === 'psu_vout_target_mv' || (!connected && !isDemo)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Send className="size-3" />
-                  Send
-                </Button>
-              </div>
+            <FieldRow {...rowProps('psu_vout_target_mv', 'Target Vout')} label="Target Output Voltage (V_out setpoint)" hint="Default: 5000 mV (5.0 V)">
+              <NumberInput min={1000} max={25000} step={250} value={psuVoutTargetMv} unit="mV" suffix={`(${(psuVoutTargetMv / 1000).toFixed(2)} V)`} onChange={(v) => edit('psu_vout_target_mv', () => setPsuVoutTargetMv(v))} />
+            </FieldRow>
 
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="number"
-                  min={1000}
-                  max={25000}
-                  step={250}
-                  value={psuVoutTargetMv}
-                  onChange={(e) => {
-                    setPsuVoutTargetMv(Math.max(0, parseInt(e.target.value, 10) || 0))
-                    setSelectedFields((p) => ({ ...p, psu_vout_target_mv: true }))
-                  }}
-                  className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm ring-offset-background focus:outline-hidden focus:ring-2 focus:ring-ring"
-                />
-                <span className="text-sm font-medium text-muted-foreground">mV</span>
-                <span className="text-xs text-muted-foreground whitespace-nowrap">
-                  ({(psuVoutTargetMv / 1000).toFixed(2)} V)
-                </span>
-              </div>
-              <span className="text-[11px] text-muted-foreground">Default: 5000 mV (5.0 V)</span>
-            </div>
-
-            {/* Fixed Duty */}
-            <div className="flex flex-col gap-2 rounded-lg border p-3.5 bg-card/50">
-              <div className="flex items-center justify-between">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedFields.psu_fixed_duty}
-                    onChange={() => toggleField('psu_fixed_duty')}
-                    className="size-4 rounded border-muted-foreground/40 text-primary focus:ring-primary"
-                  />
-                  <span>Open-Loop Fixed Duty Cycle</span>
-                </label>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleSendSingle('psu_fixed_duty', 'Fixed Duty')}
-                  disabled={sendingSingle === 'psu_fixed_duty' || (!connected && !isDemo)}
-                  className="h-7 px-2 text-xs gap-1"
-                >
-                  <Send className="size-3" />
-                  Send
-                </Button>
-              </div>
-
+            <FieldRow {...rowProps('psu_fixed_duty', 'Fixed Duty')} label="Open-Loop Fixed Duty Cycle" hint="Default: 50% (D = 0.50)">
               <div className="flex items-center gap-3 pt-1">
                 <input
                   type="range"
@@ -987,18 +757,14 @@ export function PicoConfigPane({
                   max={0.9}
                   step={0.01}
                   value={psuFixedDuty}
-                  onChange={(e) => {
-                    setPsuFixedDuty(parseFloat(e.target.value))
-                    setSelectedFields((p) => ({ ...p, psu_fixed_duty: true }))
-                  }}
+                  onChange={(e) => edit('psu_fixed_duty', () => setPsuFixedDuty(parseFloat(e.target.value)))}
                   className="flex-1 accent-primary"
                 />
                 <span className="w-16 font-mono text-xs font-semibold text-right">
                   {(psuFixedDuty * 100).toFixed(0)} %
                 </span>
               </div>
-              <span className="text-[11px] text-muted-foreground">Default: 50% (D = 0.50)</span>
-            </div>
+            </FieldRow>
           </CardContent>
         </Card>
       </div>
