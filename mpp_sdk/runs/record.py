@@ -76,8 +76,9 @@ class RunRecord:
     # session is later deleted.
     session_id: str | None = field(default=None)
     # How the run was taken, so runs can be compared later. Keys:
-    # algorithm_params, averaging, adc_divider_range, load,
-    # firmware_commit, control_period_ms. An unknown value is None. The
+    # algorithm_params (step sizes, seed, restart thresholds), initial_duty,
+    # averaging, adc_divider_range, load, firmware_commit, control_period_ms.
+    # An unknown value is None. The
     # whole block is None in a file written before it existed.
     settings: dict | None = field(default=None)
     # Measured time between control steps, in ms. None if unknown or

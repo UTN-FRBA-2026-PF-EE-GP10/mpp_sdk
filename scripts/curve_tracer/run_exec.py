@@ -83,6 +83,7 @@ def _execute_run(
             algorithm,
             control_period_ms=request.control_period_ms,
             session_fields=session_fields,
+            initial_duty=request.initial_duty,
         )
         if request.lamp is not None:
             settings["lamp"] = request.lamp
