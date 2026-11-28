@@ -1619,11 +1619,21 @@ executes the plan step by step.</p>
 period. A 10 s plateau is too short. A run lasts 4 x 20 = 80 s. The block has a
 calibration sweep for each of the three levels, before and after the runs (6
 sweeps). Each plateau has a <code>curve_ref</code> to the sweep of its level. Plateaus 1
-and 4 share one. The reference P_mpp(t) is a staircase aligned with the plateau
-start times.</p>
-<p>What the runner (PR 4) must do: send the angle of each plateau to the dimmer at
-its start time, through the existing lamp controller. The lamp route works
-while a run is active. Any abort switches the lamp off.</p>
+and 4 share one. A later analysis step can build the reference P_mpp(t) as a staircase
+from these sweeps and the plateau start times. This is not done yet. <code>start_s</code>
+is counted from the end of the warm-up (the run start).</p>
+<p>What the runner (PR 4) must do:</p>
+<ul>
+<li>Send the angle of each plateau to the dimmer at its start time, through the
+  lamp controller. The lamp route works while a run is active.</li>
+<li>Set <code>max_on_s</code> for each plateau. The default of <code>/api/dimmer</code> is 30 s, below
+  the rest-of-run window. The planner checks the window (rest of run plus
+  margin) against the limit.</li>
+<li>Switch the lamp off on abort. The server lamp option does this in a <code>finally</code>
+  block, but a runner that drives the lamp controller itself must do it too.</li>
+</ul>
+<p>Block <code>dyn</code> has its own operator item (<code>b90-operator</code>) in <code>two-panel-dynamic</code>.
+In <code>two-panel-full</code> it has none, because the angle does not change.</p>
 <p>The PDF report does not draw dynamic runs yet (a later PR). The function for
 the re-acquisition time after each step (<code>reacquisition_time</code> in
 <code>mpp_sdk/metrics.py</code>) exists. The time-varying energy efficiency is planned.</p>
