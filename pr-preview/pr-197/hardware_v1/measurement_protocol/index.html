@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -785,6 +785,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#s3-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        S3 profile
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#setup-items" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -818,10 +829,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#time-of-the-full-two-panel-campaign" class="md-nav__link">
+  <a href="#time-of-the-presets" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Time of the full two-panel campaign
+        Time of the presets
       
     </span>
   </a>
@@ -1427,6 +1438,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#s3-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        S3 profile
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#setup-items" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1460,10 +1482,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#time-of-the-full-two-panel-campaign" class="md-nav__link">
+  <a href="#time-of-the-presets" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Time of the full two-panel campaign
+        Time of the presets
       
     </span>
   </a>
@@ -1515,6 +1537,16 @@ executes the plan step by step.</p>
 <td>two in series</td>
 <td>B at 90 degrees (S1), B at 45 degrees (S2)</td>
 </tr>
+<tr>
+<td><code>two-panel-dynamic</code></td>
+<td>two in series</td>
+<td>B at 90 degrees (S3), needs a lamp</td>
+</tr>
+<tr>
+<td><code>two-panel-full</code></td>
+<td>two in series</td>
+<td>S1 at 90, S3 at 90, S2 at 45 degrees; needs a lamp</td>
+</tr>
 </tbody>
 </table>
 <p>Get one with <code>get_protocol(id)</code>. List them with <code>list_protocols()</code>.</p>
@@ -1528,9 +1560,73 @@ executes the plan step by step.</p>
   10-run split rotates by algorithm, so each start duty gets 10 runs in total. PSO has a different seed in
   each run. The seed is stored in the plan. The server run request does not
   accept it yet, so it is applied once the runner passes it.</li>
-<li><strong>S3, dynamic lamp.</strong> Not planned. It needs lamp changes during a run, and
-  that does not exist yet.</li>
+<li><strong>S3, dynamic lamp.</strong> Panel B at 90 degrees (one clean peak). The lamp goes
+  through a staircase during each run. All five algorithms, 3 runs each, start
+  duty 0.5: 15 runs. The levels are fractions of the base lamp setting you give
+  to <code>plan_session(lamp=...)</code>. Without a lamp, S3 is refused with a ValueError.
+  The plan keeps both the angle (<code>alpha_deg</code>, the value the server sends to the
+  dimmer over I2C) and the power fraction of each plateau.</li>
 </ul>
+<h2 id="s3-profile">S3 profile<a class="headerlink" href="#s3-profile" title="Permanent link">&para;</a></h2>
+<p>Example for a base lamp angle of 60 degrees (power 0.80):</p>
+<table>
+<thead>
+<tr>
+<th>Plateau</th>
+<th>Start (s)</th>
+<th>Length (s)</th>
+<th>Fraction</th>
+<th>Power</th>
+<th>Angle (deg)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>0</td>
+<td>20</td>
+<td>1.0</td>
+<td>0.80</td>
+<td>60.0</td>
+</tr>
+<tr>
+<td>2</td>
+<td>20</td>
+<td>20</td>
+<td>0.6</td>
+<td>0.48</td>
+<td>91.6</td>
+</tr>
+<tr>
+<td>3</td>
+<td>40</td>
+<td>20</td>
+<td>0.3</td>
+<td>0.24</td>
+<td>114.8</td>
+</tr>
+<tr>
+<td>4</td>
+<td>60</td>
+<td>20</td>
+<td>1.0</td>
+<td>0.80</td>
+<td>60.0</td>
+</tr>
+</tbody>
+</table>
+<p>A plateau is 20 s because Fuzzy needed about 12 s to settle at a 100 ms control
+period. A 10 s plateau is too short. A run lasts 4 x 20 = 80 s. The block has a
+calibration sweep for each of the three levels, before and after the runs (6
+sweeps). Each plateau has a <code>curve_ref</code> to the sweep of its level. Plateaus 1
+and 4 share one. The reference P_mpp(t) is a staircase aligned with the plateau
+start times.</p>
+<p>What the runner (PR 4) must do: send the angle of each plateau to the dimmer at
+its start time, through the existing lamp controller. The lamp route works
+while a run is active. Any abort switches the lamp off.</p>
+<p>The PDF report does not draw dynamic runs yet (a later PR). The function for
+the re-acquisition time after each step (<code>reacquisition_time</code> in
+<code>mpp_sdk/metrics.py</code>) exists. The time-varying energy efficiency is planned.</p>
 <h2 id="setup-items">Setup items<a class="headerlink" href="#setup-items" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1604,16 +1700,57 @@ the runner maps it to the curve it saved), and a unique label such as
 <code>po-b45-d035-r2</code>. The plan is JSON (<code>to_dict</code>, <code>from_dict</code>) and a
 <code>SessionRecord</code> can keep it in the optional fields <code>protocol_id</code> and <code>plan</code>.</p>
 <p><code>Plan.lamp_problems()</code> lists the items where the lamp would stay on longer
-than the limit of the server (110 s with 5 s margin).</p>
+than the limit of the server (110 s with 5 s margin). For a dynamic run it also
+checks the window that each plateau opens (the rest of the run plus the margin).</p>
 <h2 id="control-period-and-duration">Control period and duration<a class="headerlink" href="#control-period-and-duration" title="Permanent link">&para;</a></h2>
 <p>The control period is 100 ms. Fuzzy needed 119 steps to settle in the old
 data. A 30 s run (S1) gives about 300 steps and a 40 s run (S2) gives about 400
 steps. S2 is longer because the global algorithms scan first.</p>
-<h2 id="time-of-the-full-two-panel-campaign">Time of the full two-panel campaign<a class="headerlink" href="#time-of-the-full-two-panel-campaign" title="Permanent link">&para;</a></h2>
-<p>105 runs (55 at 35 s, 50 at 45 s), 4 sweeps, 2 operator pauses: about
-4400 s, or 1.2 hours. The sweep time (20 s) and the pause time (60 s) are
-planning estimates, not measurements. A lamp warm-up adds to each step.</p>
-<p>Run <code>uv run python examples/protocol_plan.py</code> to print the plan.</p>
+<h2 id="time-of-the-presets">Time of the presets<a class="headerlink" href="#time-of-the-presets" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Runs</th>
+<th>Sweeps</th>
+<th>Operator pauses</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>single-panel</code></td>
+<td>55</td>
+<td>2</td>
+<td>0</td>
+<td>about 0.55 h</td>
+</tr>
+<tr>
+<td><code>two-panel-static</code></td>
+<td>105</td>
+<td>4</td>
+<td>2</td>
+<td>about 1.2 h</td>
+</tr>
+<tr>
+<td><code>two-panel-dynamic</code></td>
+<td>15</td>
+<td>6</td>
+<td>1</td>
+<td>about 0.4 h (with lamp warm-up)</td>
+</tr>
+<tr>
+<td><code>two-panel-full</code></td>
+<td>120</td>
+<td>10</td>
+<td>2</td>
+<td>about 1.7 h (with lamp warm-up)</td>
+</tr>
+</tbody>
+</table>
+<p>The sweep time (20 s) and the pause time (60 s) are planning estimates, not
+measurements. A lamp warm-up (3 s by default) adds to each step.</p>
+<p>Run <code>uv run python examples/protocol_plan.py [preset-id]</code> to print a plan.</p>
 
 
 
