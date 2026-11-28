@@ -38,11 +38,9 @@ from mpp_sdk.runs import save as runs_save
 # for one release so existing `from scripts.run_algorithm import ...` lines
 # keep working.
 from mpp_sdk.runs.loop import (  # noqa: F401
-    _BAD_FRAMES_LINK_DOWN,
     BOARD_I_MAX,
     BOARD_V_MAX,
     BOARD_V_OUT_MAX,
-    MAX_CONTROL_PERIOD_MS,
     build_run_settings,
     run_control_loop,
 )

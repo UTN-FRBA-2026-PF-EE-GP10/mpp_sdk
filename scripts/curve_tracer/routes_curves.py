@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Response
 
@@ -13,6 +14,7 @@ from scripts.curve_tracer.cache import _SweepCache
 from scripts.curve_tracer.library_paths import (
     _curve_path,
     _delete_batch,
+    _list_library,
     _validate_active_session_id,
 )
 from scripts.curve_tracer.limits import (
@@ -25,43 +27,35 @@ from scripts.curve_tracer.limits import (
 from scripts.curve_tracer.models import _BatchDeleteRequest, _SaveCurveRequest
 
 
+def _curve_entry(path: Path) -> dict:
+    # Curve files are hand-edited by operators (see library.load's docstring).
+    r = curve_library.load(path)
+    return {
+        "id": path.stem,
+        "path": str(path),
+        "captured_at": r.captured_at.isoformat(),
+        "label": r.label,
+        "measurement": r.measurement,
+        "panels": [p.to_dict() for p in r.panels],
+        "notes": r.notes,
+        "n_points": len(r.points),
+        "source": r.source,
+        "session_id": r.session_id,
+        "voc": r.open_circuit_voltage,
+        "isc": r.short_circuit_current,
+        "p_mpp": r.mpp()[2],
+        # Amps, matching voc/isc/p_mpp above and the
+        # on-disk record (CurveRecord.to_dict) - GET
+        # /api/data is the only route that speaks
+        # milliamps, for the live-capture UI's own reasons.
+        "points": [{"v": v, "i": i} for v, i in r.points],
+    }
+
+
 def register_curve_routes(app: FastAPI, cache: _SweepCache) -> None:
     @app.get("/api/curves")
     def get_curves() -> list[dict]:
-        directory = curve_library.default_dir()
-        paths = sorted(directory.glob("*.json")) if directory.exists() else []
-        entries = []
-        for path in paths:
-            # Curve files are hand-edited by operators (see library.load's
-            # docstring), so a single malformed or empty-points file must
-            # not take the whole listing down - report it and move on.
-            try:
-                r = curve_library.load(path)
-                entries.append(
-                    {
-                        "id": path.stem,
-                        "path": str(path),
-                        "captured_at": r.captured_at.isoformat(),
-                        "label": r.label,
-                        "measurement": r.measurement,
-                        "panels": [p.to_dict() for p in r.panels],
-                        "notes": r.notes,
-                        "n_points": len(r.points),
-                        "source": r.source,
-                        "session_id": r.session_id,
-                        "voc": r.open_circuit_voltage,
-                        "isc": r.short_circuit_current,
-                        "p_mpp": r.mpp()[2],
-                        # Amps, matching voc/isc/p_mpp above and the
-                        # on-disk record (CurveRecord.to_dict) - GET
-                        # /api/data is the only route that speaks
-                        # milliamps, for the live-capture UI's own reasons.
-                        "points": [{"v": v, "i": i} for v, i in r.points],
-                    }
-                )
-            except ValueError as exc:
-                entries.append({"id": path.stem, "path": str(path), "error": str(exc)})
-        return entries
+        return _list_library(curve_library.default_dir(), _curve_entry)
 
     @app.delete("/api/curves/{curve_id}", status_code=204, response_class=Response)
     def delete_curve(curve_id: str) -> Response:

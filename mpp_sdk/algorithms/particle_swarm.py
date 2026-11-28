@@ -98,6 +98,7 @@ class ParticleSwarm(MPPTAlgorithm):
         self._c2 = social
         self._max_iter = max_iterations
         self._track_step = track_step
+        self._seed = seed
         self._rng = random.Random(seed)
         self._n = n_particles
         self._detector = restart._make_restart_detector(restart_threshold, restart_samples)

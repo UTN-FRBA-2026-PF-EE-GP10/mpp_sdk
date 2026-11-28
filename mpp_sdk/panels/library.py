@@ -11,37 +11,33 @@ measurement.
 from __future__ import annotations
 
 import contextlib
-import dataclasses
 import json
 import logging
 import os
-import re
 import tempfile
-from dataclasses import replace
 from pathlib import Path
 
-from .._files import read_json_object
+from .._store import _REPO_ROOT, RecordStore  # noqa: F401  (kept for tests that locate the repo)
 from .defaults import list_default_panels
 from .record import PanelModelRecord
 
 _log = logging.getLogger(__name__)
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-_SLUG_MAX_LEN = 40
+_store = RecordStore(
+    PanelModelRecord,
+    env_var="MPP_SDK_PANEL_DIR",
+    subdir="panels",
+    slug_fallback="panel",
+    noun="panel model",
+    id_from_stem=True,
+    validate_on_update=True,
+)
 
 
 def default_dir() -> Path:
     """`data/panels/` under the repo root, overridable via
     `MPP_SDK_PANEL_DIR` (tests use this to avoid touching the real
     directory)."""
-    override = os.environ.get("MPP_SDK_PANEL_DIR")
-    if override:
-        return Path(override)
-    return _REPO_ROOT / "data" / "panels"
-
-
-def _slug(name: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-    return slug[:_SLUG_MAX_LEN].rstrip("-") or "panel"
+    return _store.default_dir()
 
 
 def save(record: PanelModelRecord, directory: Path | None = None) -> tuple[PanelModelRecord, Path]:
@@ -55,23 +51,7 @@ def save(record: PanelModelRecord, directory: Path | None = None) -> tuple[Panel
     check-then-write on `Path.exists()`: two saves landing at once must
     not be able to race each other into overwriting one another's file.
     """
-    directory = directory if directory is not None else default_dir()
-    directory.mkdir(parents=True, exist_ok=True)
-
-    base_id = record.id
-    suffix = 0
-    while True:
-        panel_id = base_id if suffix == 0 else f"{base_id}-{suffix + 1}"
-        candidate = record if panel_id == record.id else replace(record, id=panel_id)
-        path = directory / f"{panel_id}.json"
-        body = json.dumps(candidate.to_dict(), indent=2, allow_nan=False) + "\n"
-        try:
-            with path.open("x", encoding="utf-8") as f:
-                f.write(body)
-        except FileExistsError:
-            suffix += 1
-            continue
-        return candidate, path
+    return _store.save_by_id(record, directory)
 
 
 def create(
@@ -91,7 +71,7 @@ def create(
     taken from the caller - a panel model's id is an internal handle, not
     something an operator types."""
     record = PanelModelRecord(
-        id=_slug(name),
+        id=_store.slug(name),
         name=name,
         manufacturer=manufacturer,
         model=model,
@@ -112,17 +92,7 @@ def load(path: Path) -> PanelModelRecord:
     and the offending field on a missing key, a bad type, or an unknown
     `schema` - these files are hand-editable, not just written by this
     code."""
-    data = read_json_object(path)
-    try:
-        record = PanelModelRecord.from_dict(data)
-    except ValueError as exc:
-        raise ValueError(f"{path}: {exc}") from exc
-    # The file name is the record's identity: `update` writes to
-    # `{id}.json`. A copied or renamed file keeps the old id in its body,
-    # and an update would then overwrite the original file.
-    if record.id != path.stem:
-        record = dataclasses.replace(record, id=path.stem)
-    return record
+    return _store.load(path)
 
 
 def update(record: PanelModelRecord, directory: Path | None = None) -> Path:
@@ -132,22 +102,7 @@ def update(record: PanelModelRecord, directory: Path | None = None) -> Path:
     must already name a file; a missing file means something upstream
     resolved the wrong id, so this raises rather than silently creating
     one."""
-    directory = directory if directory is not None else default_dir()
-    path = directory / f"{record.id}.json"
-    if not path.exists():
-        raise FileNotFoundError(f"{path}: no such panel model to update")
-    record.validate()
-    body = json.dumps(record.to_dict(), indent=2, allow_nan=False) + "\n"
-    fd, tmp_name = tempfile.mkstemp(dir=directory, prefix=f".{record.id}-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(body)
-        os.replace(tmp_name, path)
-    except BaseException:
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(tmp_name)
-        raise
-    return path
+    return _store.update(record, directory)
 
 
 def delete(path: Path, directory: Path | None = None) -> bool:
@@ -155,26 +110,14 @@ def delete(path: Path, directory: Path | None = None) -> bool:
     reasoning as `mpp_sdk.curves.library.delete`: returns `True` if a
     file was removed, `False` if it was already gone; raises `ValueError`
     if `path` resolves outside `directory` (default `default_dir()`)."""
-    directory = directory if directory is not None else default_dir()
-    resolved_dir = directory.resolve()
-    resolved_path = path.resolve()
-    if resolved_dir not in resolved_path.parents:
-        raise ValueError(f"{path}: refusing to delete outside {directory}")
-    try:
-        resolved_path.unlink()
-    except FileNotFoundError:
-        return False
-    return True
+    return _store.delete(path, directory)
 
 
 def load_all(directory: Path | None = None) -> list[PanelModelRecord]:
     """Load every `*.json` record in `directory` (default `default_dir()`).
     A file that fails to parse raises rather than being skipped - a
     silently-dropped panel model is worse than a loud error."""
-    directory = directory if directory is not None else default_dir()
-    if not directory.exists():
-        return []
-    return [load(path) for path in sorted(directory.glob("*.json"))]
+    return _store.load_all(directory)
 
 
 # Which shipped ids this directory has ever been seeded with. Not a
