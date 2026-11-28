@@ -1,0 +1,130 @@
+# Measurement protocol
+
+A protocol is data. It says what the operator sets up and checks, and the
+ordered list of automatic measurements (the plan). Code is in
+`mpp_sdk/sessions/protocol.py`. It does not run anything. A later runner
+executes the plan step by step.
+
+## Presets
+
+| Id | Panels | Blocks |
+|----|--------|--------|
+| `single-panel` | one | one block, no angle, baseline sweep, scenario S1 |
+| `two-panel-static` | two in series | B at 90 degrees (S1), B at 45 degrees (S2) |
+| `two-panel-dynamic` | two in series | B at 90 degrees (S3), needs a lamp |
+| `two-panel-full` | two in series | S1 at 90, S3 at 90, S2 at 45 degrees; needs a lamp |
+
+Get one with `get_protocol(id)`. List them with `list_protocols()`.
+
+## Scenarios
+
+- **S1, single peak.** Local algorithms (P&O, InCond, Fuzzy) at start duty
+  0.20, 0.35 and 0.50, 5 repeats each: 45 runs. Scan&Track and PSO, 5 repeats
+  each: 10 runs. Total 55 runs.
+- **S2, multi peak.** All five algorithms, 10 runs each: 50 runs. The local
+  algorithms cycle through the three start duties, and the extra run of the
+  10-run split rotates by algorithm, so each start duty gets 10 runs in total. PSO has a different seed in
+  each run. The seed is stored in the plan. The server run request does not
+  accept it yet, so it is applied once the runner passes it.
+- **S3, dynamic lamp.** Panel B at 90 degrees (one clean peak). The lamp goes
+  through a staircase during each run. All five algorithms, 3 runs each, start
+  duty 0.5: 15 runs. The levels are fractions of the base lamp setting you give
+  to `plan_session(lamp=...)`. Without a lamp, S3 is refused with a ValueError.
+  The plan keeps both the angle (`alpha_deg`, the value the server sends to the
+  dimmer over I2C) and the power fraction of each plateau.
+
+## S3 profile
+
+Example for a base lamp angle of 60 degrees (power 0.80):
+
+| Plateau | Start (s) | Length (s) | Fraction | Power | Angle (deg) |
+|---------|-----------|------------|----------|-------|-------------|
+| 1 | 0 | 20 | 1.0 | 0.80 | 60.0 |
+| 2 | 20 | 20 | 0.6 | 0.48 | 91.6 |
+| 3 | 40 | 20 | 0.3 | 0.24 | 114.8 |
+| 4 | 60 | 20 | 1.0 | 0.80 | 60.0 |
+
+A plateau is 20 s because Fuzzy needed about 12 s to settle at a 100 ms control
+period. A 10 s plateau is too short. A run lasts 4 x 20 = 80 s. The block has a
+calibration sweep for each of the three levels, before and after the runs (6
+sweeps). Each plateau has a `curve_ref` to the sweep of its level. Plateaus 1
+and 4 share one. A later analysis step can build the reference P_mpp(t) as a staircase
+from these sweeps and the plateau start times. This is not done yet. `start_s`
+is counted from the end of the warm-up (the run start).
+
+What the runner (PR 4) must do:
+
+- Send the angle of each plateau to the dimmer at its start time, through the
+  lamp controller. The lamp route works while a run is active.
+- Set `max_on_s` for each plateau. The default of `/api/dimmer` is 30 s, below
+  the rest-of-run window. The planner checks the window (rest of run plus
+  margin) against the limit.
+- Switch the lamp off on abort. The server lamp option does this in a `finally`
+  block, but a runner that drives the lamp controller itself must do it too.
+
+Block `dyn` has its own operator item (`b90-operator`) in `two-panel-dynamic`.
+In `two-panel-full` it has none, because the angle does not change.
+
+The PDF report does not draw dynamic runs yet (a later PR). The function for
+the re-acquisition time after each step (`reacquisition_time` in
+`mpp_sdk/metrics.py`) exists. The time-varying energy efficiency is planned.
+
+## Setup items
+
+| Item | Expected (single / two panels) | Software check |
+|------|-------------------------------|----------------|
+| Panel placement | no angle / A at 90 degrees, B set per block | none |
+| Wiring | polarity checked / two panels in series | none |
+| Bypass diodes | two panels only: both present | none |
+| Load resistor | 10 Ohm, 10 W / 20 Ohm (two 10 Ohm, 10 W in series) | `load_ohm` |
+| ADC range | Low (27.3 V) / Mid (51.5 V) | `adc_range` |
+| Probe and board | powered and linked | `link` |
+| Dimmer safety | read the dimmer README | none |
+| Lamp | connected, off | `lamp_link` |
+
+Full scale values: Low 27.3 V, Mid 51.5 V, Full 75.6 V. One panel gives about
+23.5 V open circuit, so Low is enough. Two panels in series give about 35 V
+(up to 44 V when cold), so they need Mid. See `calibration.md`. Values for the load and range
+come from the session templates `single-panel-characterization.json` and
+`full-setup-characterization.json`.
+
+## Plan
+
+`plan_session(protocol, seed=..., b_angles=None, lamp=None)` returns a `Plan`.
+The plan is a tuple of items of three kinds:
+
+- `sweep`: a reference curve.
+- `run`: one algorithm run.
+- `operator`: a pause. The operator moves a panel and presses Continue.
+
+Each block is: operator pause (when there is an angle), sweep before, the runs,
+sweep after. The sweeps show the drift. The run order in a block is random but
+comes from the seed, so the same seed gives the same plan. Every run has a
+`curve_ref`, the id of the plan sweep item before it (not a saved curve id:
+the runner maps it to the curve it saved), and a unique label such as
+`po-b45-d035-r2`. The plan is JSON (`to_dict`, `from_dict`) and a
+`SessionRecord` can keep it in the optional fields `protocol_id` and `plan`.
+
+`Plan.lamp_problems()` lists the items where the lamp would stay on longer
+than the limit of the server (110 s with 5 s margin). For a dynamic run it also
+checks the window that each plateau opens (the rest of the run plus the margin).
+
+## Control period and duration
+
+The control period is 100 ms. Fuzzy needed 119 steps to settle in the old
+data. A 30 s run (S1) gives about 300 steps and a 40 s run (S2) gives about 400
+steps. S2 is longer because the global algorithms scan first.
+
+## Time of the presets
+
+| Preset | Runs | Sweeps | Operator pauses | Time |
+|--------|------|--------|-----------------|------|
+| `single-panel` | 55 | 2 | 0 | about 0.55 h |
+| `two-panel-static` | 105 | 4 | 2 | about 1.2 h |
+| `two-panel-dynamic` | 15 | 6 | 1 | about 0.4 h (with lamp warm-up) |
+| `two-panel-full` | 120 | 10 | 2 | about 1.7 h (with lamp warm-up) |
+
+The sweep time (20 s) and the pause time (60 s) are planning estimates, not
+measurements. A lamp warm-up (3 s by default) adds to each step.
+
+Run `uv run python examples/protocol_plan.py [preset-id]` to print a plan.
