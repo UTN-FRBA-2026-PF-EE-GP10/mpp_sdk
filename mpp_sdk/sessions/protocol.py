@@ -18,11 +18,12 @@ CHECK_KEYS = ("adc_range", "link", "load_ohm", "lamp_link")
 a `check` is for the operator only."""
 
 # Copied from scripts/curve_tracer/limits.py (_LAMP_STEP_MAX_ON_S and
-# _LAMP_STEP_MARGIN_S, _LAMP_WARMUP_DEFAULT_S); mpp_sdk must not import
+# _LAMP_STEP_MARGIN_S, _LAMP_WARMUP_DEFAULT_S, _LAMP_WARMUP_MAX_S); mpp_sdk must not import
 # scripts/. A test reads that file and fails if a number changes.
 LAMP_STEP_MAX_ON_S = 110.0
 LAMP_STEP_MARGIN_S = 5.0
 LAMP_WARMUP_DEFAULT_S = 3.0
+LAMP_WARMUP_MAX_S = 30.0
 
 RUN_OVERHEAD_S = 5.0
 # A sweep has no timing in the code or docs. This is a planning estimate only.
@@ -56,13 +57,16 @@ class AlgoPlan:
     """One algorithm in a scenario. `algorithm` is the label the server run
     request accepts (matched without case). `d0` is the list of start duties.
     Normally `repeats` runs are made for each start duty. With `cycle_d0`,
-    `repeats` is the total and run k starts at `d0[k % len(d0)]`."""
+    `repeats` is the total and run k starts at `d0[(k + d0_offset) % len(d0)]`.
+    Each algorithm gets a different offset, so the extra run of an uneven
+    split rotates and all start duties get the same total."""
 
     algorithm: str
     d0: tuple[float, ...]
     repeats: int
     uses_seed: bool = False
     cycle_d0: bool = False
+    d0_offset: int = 0
 
     @property
     def n_runs(self) -> int:
@@ -202,7 +206,7 @@ TWO_PANEL_SETUP = (
         "adc-range",
         "ADC range",
         "Set the board to the Mid range (51.5 V full scale). "
-        "Two panels in series give up to about 47 V open circuit.",
+        "Two panels in series give about 35 V open circuit (up to 44 V when cold).",
         "Mid",
         "The board reports Mid. The reading agrees with a meter within 1 percent.",
         "adc_range",
@@ -232,7 +236,7 @@ SCENARIO_S2 = Scenario(
     "S2",
     "Multi peak",
     (
-        *(AlgoPlan(a, _D0, 10, cycle_d0=True) for a in _LOCAL),
+        *(AlgoPlan(a, _D0, 10, cycle_d0=True, d0_offset=i) for i, a in enumerate(_LOCAL)),
         AlgoPlan("Scan&Track", (0.5,), 10),
         AlgoPlan("PSO", (0.5,), 10, uses_seed=True),
     ),
@@ -365,7 +369,18 @@ def _lamp_option(lamp: dict | None) -> dict | None:
     levels = [k for k in ("alpha_deg", "power") if lamp.get(k) is not None]
     if len(levels) != 1:
         raise ValueError("lamp needs exactly one of alpha_deg and power")
-    return {levels[0]: lamp[levels[0]], "warmup_s": lamp.get("warmup_s", LAMP_WARMUP_DEFAULT_S)}
+    key = levels[0]
+    value = lamp[key]
+    warm = lamp.get("warmup_s", LAMP_WARMUP_DEFAULT_S)
+    # The server accepts the closed ranges. A plan also refuses the OFF values
+    # (alpha 180, power 0), because a lamp-on step with the lamp off is a mistake.
+    if key == "alpha_deg" and not 0.0 <= value < 180.0:
+        raise ValueError("lamp alpha_deg must be from 0 up to, not including, 180")
+    if key == "power" and not 0.0 < value <= 1.0:
+        raise ValueError("lamp power must be above 0 and at most 1")
+    if not 0.0 <= warm <= LAMP_WARMUP_MAX_S:
+        raise ValueError(f"lamp warmup_s must be from 0 to {LAMP_WARMUP_MAX_S:g}")
+    return {key: value, "warmup_s": warm}
 
 
 def plan_session(
@@ -417,7 +432,7 @@ def plan_session(
         for a in blk.scenario.algorithms:
             for r in range(a.n_runs):
                 if a.cycle_d0:
-                    runs.append((a, a.d0[r % len(a.d0)], r + 1))
+                    runs.append((a, a.d0[(r + a.d0_offset) % len(a.d0)], r + 1))
                 else:
                     runs.append((a, a.d0[r // a.repeats], r % a.repeats + 1))
         rng.shuffle(runs)

@@ -20,8 +20,10 @@ Get one with `get_protocol(id)`. List them with `list_protocols()`.
   0.20, 0.35 and 0.50, 5 repeats each: 45 runs. Scan&Track and PSO, 5 repeats
   each: 10 runs. Total 55 runs.
 - **S2, multi peak.** All five algorithms, 10 runs each: 50 runs. The local
-  algorithms cycle through the three start duties. PSO has a different seed in
-  each run, and the seed is stored in the plan.
+  algorithms cycle through the three start duties, and the extra run of the
+  10-run split rotates by algorithm, so each start duty gets 10 runs in total. PSO has a different seed in
+  each run. The seed is stored in the plan. The server run request does not
+  accept it yet, so it is applied once the runner passes it.
 - **S3, dynamic lamp.** Not planned. It needs lamp changes during a run, and
   that does not exist yet.
 
@@ -39,8 +41,8 @@ Get one with `get_protocol(id)`. List them with `list_protocols()`.
 | Lamp | connected, off | `lamp_link` |
 
 Full scale values: Low 27.3 V, Mid 51.5 V, Full 75.6 V. One panel gives about
-23.5 V open circuit, so Low is enough. Two panels in series give up to about
-47 V, so they need Mid. See `calibration.md`. Values for the load and range
+23.5 V open circuit, so Low is enough. Two panels in series give about 35 V
+(up to 44 V when cold), so they need Mid. See `calibration.md`. Values for the load and range
 come from the session templates `single-panel-characterization.json` and
 `full-setup-characterization.json`.
 
@@ -56,7 +58,8 @@ The plan is a tuple of items of three kinds:
 Each block is: operator pause (when there is an angle), sweep before, the runs,
 sweep after. The sweeps show the drift. The run order in a block is random but
 comes from the seed, so the same seed gives the same plan. Every run has a
-`curve_ref`, the id of the sweep before it, and a unique label such as
+`curve_ref`, the id of the plan sweep item before it (not a saved curve id:
+the runner maps it to the curve it saved), and a unique label such as
 `po-b45-d035-r2`. The plan is JSON (`to_dict`, `from_dict`) and a
 `SessionRecord` can keep it in the optional fields `protocol_id` and `plan`.
 

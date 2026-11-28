@@ -101,6 +101,7 @@ def test_lamp_constants_match_server_limits():
         ("_LAMP_STEP_MAX_ON_S", proto.LAMP_STEP_MAX_ON_S),
         ("_LAMP_STEP_MARGIN_S", proto.LAMP_STEP_MARGIN_S),
         ("_LAMP_WARMUP_DEFAULT_S", proto.LAMP_WARMUP_DEFAULT_S),
+        ("_LAMP_WARMUP_MAX_S", proto.LAMP_WARMUP_MAX_S),
     ):
         assert float(re.search(rf"^{name} = ([\d.]+)", text, re.M).group(1)) == value
 
@@ -145,3 +146,69 @@ def test_session_record_with_and_without_protocol():
     new = SessionRecord.from_dict(_record(protocol_id=TWO.id, plan=plan))
     assert SessionRecord.from_dict(new.to_dict()) == new
     assert new.to_dict()["plan"] == plan
+
+
+def _run_protocol(duration):
+    return proto.Protocol(
+        "x",
+        "x",
+        1,
+        (),
+        (
+            proto.Block(
+                None, proto.Scenario("S", "S", (proto.AlgoPlan("P&O", (0.5,), 1),), duration)
+            ),
+        ),
+    )
+
+
+def test_lamp_margin_boundary():
+    lamp = {"power": 0.5, "warmup_s": 3.0}
+    assert plan_session(_run_protocol(102.0), seed=1, lamp=lamp).lamp_problems() == []
+    assert plan_session(_run_protocol(102.1), seed=1, lamp=lamp).lamp_problems()
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [
+        {"alpha_deg": 180},
+        {"alpha_deg": -1},
+        {"power": 0},
+        {"power": 1.1},
+        {"power": 0.5, "warmup_s": -0.1},
+        {"power": 0.5, "warmup_s": 30.1},
+        {},
+    ],
+)
+def test_bad_lamp_refused(lamp):
+    with pytest.raises(ValueError):
+        plan_session(TWO, seed=1, lamp=lamp)
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [
+        {"alpha_deg": 0},
+        {"alpha_deg": 179.9},
+        {"power": 1},
+        {"power": 0.01},
+        {"power": 0.5, "warmup_s": 0},
+        {"power": 0.5, "warmup_s": 30},
+    ],
+)
+def test_edge_lamp_accepted(lamp):
+    assert plan_session(TWO, seed=1, lamp=lamp).items[0].kind == "operator"
+
+
+def test_s2_start_duties_balanced():
+    from collections import Counter
+
+    runs = _runs(plan_session(TWO, seed=1), "b45")
+    for algo in ("P&O", "InCond", "Fuzzy"):
+        assert sorted(Counter(r.initial_duty for r in runs if r.algorithm == algo).values()) == [
+            3,
+            3,
+            4,
+        ]
+    total = Counter(r.initial_duty for r in runs if r.algorithm in ("P&O", "InCond", "Fuzzy"))
+    assert set(total.values()) == {10}
