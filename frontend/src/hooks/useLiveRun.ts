@@ -18,7 +18,7 @@ const POLL_MS = 400
  * is merely done must not read as "a run just completed" the moment this
  * hook mounts. `phase` only ever advances forward (idle -> live -> done);
  * `reset()` is the one way back to idle, for "start another run". */
-export type RunPhase = 'idle' | 'live' | 'done'
+type RunPhase = 'idle' | 'live' | 'done'
 
 export interface UseLiveRun {
   phase: RunPhase

@@ -29,12 +29,12 @@ export const SESSION_SCHEMA = 1
  * stringifying tens of megabytes into memory first. */
 export const MAX_SESSION_BYTES = 50 * 1024 * 1024
 
-export interface SessionCurveEntry {
+interface SessionCurveEntry {
   id: string
   record: CurveRecord
 }
 
-export interface SessionRunEntry {
+interface SessionRunEntry {
   id: string
   record: RunDetail
 }
