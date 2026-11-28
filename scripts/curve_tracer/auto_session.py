@@ -1,0 +1,514 @@
+"""Runs a planned measurement session by itself (see docs/hardware_v1/automated_session.md).
+
+One background thread walks the plan of a session. It starts sweeps and runs
+through `AutoIO`, the same code paths as the manual buttons, and it saves the
+result of each item in the session file. The lamp is switched off in a
+`finally` on every way out (done, failed, abort, exception, shutdown).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from typing import Any
+
+from mpp_sdk.sessions import Plan, PlanItem
+from scripts.curve_tracer.lamp import checked_power
+from scripts.curve_tracer.limits import (
+    _LAMP_STEP_MARGIN_S,
+    _LAMP_STEP_MAX_ON_S,
+    _SWEEP_PENDING_TIMEOUT_S,
+)
+
+STATES = ("idle", "running", "waiting_operator", "paused", "done", "aborted", "failed")
+ACTIVE_STATES = ("running", "waiting_operator", "paused")
+_POLL_S = 0.05
+_RUN_GRACE_S = 30.0
+
+
+class AutoError(Exception):
+    """A refusal with an HTTP status code."""
+
+    def __init__(self, status_code: int, detail: str) -> None:
+        super().__init__(detail)
+        self.status_code = status_code
+        self.detail = detail
+
+
+class _Aborted(Exception):
+    pass
+
+
+class ItemFailed(Exception):
+    """One item failed. The runner pauses and lets the operator decide."""
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def scale_plan(plan: Plan, k: float) -> Plan:
+    """Shorter times, for tests and demo only. Real mode never calls this."""
+    if k == 1.0:
+        return plan
+    items = []
+    for it in plan.items:
+        prof = it.lamp_profile
+        if prof:
+            prof = tuple(
+                {**p, "start_s": p["start_s"] * k, "duration_s": p["duration_s"] * k} for p in prof
+            )
+        lamp = it.lamp and {**it.lamp, "warmup_s": it.lamp.get("warmup_s", 0.0) * k}
+        items.append(
+            replace(
+                it,
+                duration_s=it.duration_s and it.duration_s * k,
+                est_seconds=it.est_seconds * k,
+                lamp=lamp,
+                lamp_profile=prof,
+            )
+        )
+    return replace(plan, items=tuple(items))
+
+
+@dataclass
+class AutoIO:
+    """What the runner needs from the server. The routes build it from the
+    existing handlers, so tests can also use fakes."""
+
+    busy: Callable[[], str | None]  # reason a manual action is active, or None
+    start_sweep: Callable[[dict | None], None]
+    sweep_state: Callable[[], dict]  # {seq, pending, active, error, n_points}
+    save_curve: Callable[[PlanItem, int, str], str]  # (item, sweep seq, session id) -> id
+    start_run: Callable[[PlanItem, str | None, str, bool], None]  # item, curve id, session, lamp
+    run_state: Callable[[], dict]  # run_cache snapshot
+    stop_run: Callable[[], None]
+    lamp: Any  # _LampController or None
+    load_session: Callable[[str], Any]
+    save_results: Callable[[str, dict], None]
+
+
+class AutoSessionRunner:
+    def __init__(self, *, poll_s: float = _POLL_S, time_scale: float = 1.0) -> None:
+        self._io: AutoIO | None = None
+        self._poll_s = poll_s
+        self._time_scale = time_scale  # tests and demo only
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._abort = threading.Event()
+        self._continue = threading.Event()
+        self._decided = threading.Event()
+        self._decision: str | None = None
+        self._state = "idle"
+        self._session_id: str | None = None
+        self._plan: Plan | None = None
+        self._results: dict[str, dict] = {}
+        self._resumed = False
+        self._current: PlanItem | None = None
+        self._item_started = 0.0
+        self._lamp_phase: str | None = None
+        self._error: str | None = None
+        self._started = 0.0
+        self.lamp_calls: list[tuple] = []  # kept for tests and the status page
+
+    def bind(self, io: AutoIO) -> None:
+        self._io = io
+
+    # -- state ------------------------------------------------------------------
+
+    def active(self) -> bool:
+        with self._lock:
+            return self._state in ACTIVE_STATES
+
+    def _set(self, state: str, error: str | None = None) -> None:
+        with self._lock:
+            self._state = state
+            if error is not None:
+                self._error = error
+
+    @staticmethod
+    def _message(state: str, it: PlanItem | None, index: int, n: int) -> str:
+        if it is None:
+            return {"done": "All measurements are done.", "aborted": "Stopped."}.get(state, "")
+        if state == "waiting_operator":
+            return it.text or "Do the step, then press Continue."
+        if state == "paused":
+            return f"{it.name} failed. Retry, skip or abort."
+        if it.kind == "sweep":
+            return f"Measuring a reference curve ({it.name})"
+        d0 = f" at D0 {it.initial_duty:g}" if it.initial_duty is not None else ""
+        return f"Measuring {it.algorithm}{d0} (item {index + 1} of {n})"
+
+    def snapshot(self) -> dict:
+        """Cheap: copies a few values under the lock, measures nothing."""
+        with self._lock:
+            plan, res = self._plan, dict(self._results)
+            state, cur, err = self._state, self._current, self._error
+            sid, started, t_item = self._session_id, self._started, self._item_started
+            phase = self._lamp_phase
+        if plan is None:
+            return {"state": state, "session_id": sid, "last_error": err}
+        counts = {"done": 0, "failed": 0, "skipped": 0, "pending": 0}
+        remaining = 0.0
+        ratio, n_ratio = 0.0, 0
+        for it in plan.items:
+            st = res.get(it.id, {}).get("status", "pending")
+            if st == "running":
+                st = "pending"
+            counts[st if st in counts else "pending"] += 1
+            if st in ("pending", "failed"):
+                remaining += it.est_seconds
+            if st == "done" and res[it.id].get("seconds"):
+                ratio += res[it.id]["seconds"] / max(it.est_seconds, 1e-9)
+                n_ratio += 1
+        eta = remaining * (ratio / n_ratio if n_ratio else 1.0)
+        index = next((i for i, it in enumerate(plan.items) if cur and it.id == cur.id), 0)
+        current = None
+        if cur is not None:
+            current = {
+                "id": cur.id,
+                "kind": cur.kind,
+                "label": cur.name,
+                "description": cur.text,
+                "algorithm": cur.algorithm,
+                "block": cur.block,
+                "elapsed_s": (time.monotonic() - t_item) if t_item else 0.0,
+                "duration_s": cur.duration_s,
+                "lamp_phase": phase,
+            }
+        running = state in ACTIVE_STATES
+        return {
+            "state": state,
+            "session_id": sid,
+            "protocol_id": plan.protocol_id,
+            "resumed": self._resumed,
+            "item_index": index,
+            "item_count": len(plan.items),
+            "current": current,
+            "counts": counts,
+            "eta_s": eta if running else 0.0,
+            "elapsed_s": (time.monotonic() - started) if started and running else 0.0,
+            "message": self._message(state, cur, index, len(plan.items)),
+            "results": {k: v.get("status") for k, v in res.items()},
+            "last_error": err,
+        }
+
+    # -- control ------------------------------------------------------------------
+
+    def start(self, session_id: str) -> dict:
+        """Start a session, or resume it: items that are done or skipped stay so."""
+        io = self._io
+        assert io is not None
+        with self._lock:
+            if self._state in ACTIVE_STATES:
+                raise AutoError(409, "an automatic session is already running")
+        reason = io.busy()
+        if reason:
+            raise AutoError(409, reason)
+        record = io.load_session(session_id)
+        if not record.plan:
+            raise AutoError(400, "this session has no plan")
+        try:
+            plan = scale_plan(Plan.from_dict(record.plan), self._time_scale)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise AutoError(400, f"the plan of this session is not valid: {exc}") from exc
+        problems = plan.lamp_problems() if self._time_scale == 1.0 else []
+        if problems:
+            raise AutoError(422, "lamp limits: " + "; ".join(problems))
+        if any(i.lamp or i.lamp_profile for i in plan.items):
+            if io.lamp is None:
+                raise AutoError(503, "this plan needs the lamp but no dimmer is configured")
+            snap = io.lamp.snapshot()
+            if not snap.get("available", True) or not snap.get("link_ok", True):
+                raise AutoError(503, f"the dimmer is not available: {snap.get('error')}")
+            if snap.get("state") in ("on", "tripped"):
+                raise AutoError(409, f"the lamp is {snap['state']}: switch it off first")
+        results = {
+            k: v for k, v in dict(record.results).items() if v.get("status") in ("done", "skipped")
+        }
+        with self._lock:
+            if self._state in ACTIVE_STATES:
+                raise AutoError(409, "an automatic session is already running")
+            self._plan, self._session_id, self._results = plan, session_id, results
+            self._resumed = bool(results)
+            self._current, self._error, self._lamp_phase = None, None, None
+            self._state = "running"
+            self._started = time.monotonic()
+            self._abort.clear()
+            self._continue.clear()
+            self._decided.clear()
+            self._decision = None
+            self._thread = threading.Thread(target=self._main, daemon=True, name="auto-session")
+            self._thread.start()
+        return self.snapshot()
+
+    def continue_(self) -> dict:
+        with self._lock:
+            if self._state != "waiting_operator":
+                raise AutoError(409, "the session is not waiting for the operator")
+        self._continue.set()
+        return self.snapshot()
+
+    def decide(self, choice: str) -> dict:
+        """`retry` or `skip` for the failed item of a paused session."""
+        with self._lock:
+            if self._state != "paused":
+                raise AutoError(409, "the session is not paused")
+            self._decision = choice
+        self._decided.set()
+        return self.snapshot()
+
+    def abort(self) -> dict:
+        with self._lock:
+            if self._state not in ACTIVE_STATES:
+                raise AutoError(409, "no automatic session is running")
+        self._abort.set()
+        return self.snapshot()
+
+    def shutdown(self) -> None:
+        self._abort.set()
+        thread = self._thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=15.0)
+            self._lamp_off()  # only after a session ran: the server also sends OFF
+
+    # -- the thread -----------------------------------------------------------------
+
+    def _main(self) -> None:
+        plan = self._plan
+        assert plan is not None
+        try:
+            for item in plan.items:
+                self._check_abort()
+                if self._results.get(item.id, {}).get("status") in ("done", "skipped"):
+                    continue
+                while True:
+                    with self._lock:
+                        self._current, self._state = item, "running"
+                        self._item_started = time.monotonic()
+                    self._mark(item, "running", started_at=_now())
+                    try:
+                        self._execute(item)
+                        break
+                    except ItemFailed as exc:
+                        self._stop_run_if_any()
+                        self._lamp_off()
+                        self._mark(item, "failed", error=str(exc), finished_at=_now())
+                        if self._pause(str(exc)) == "skip":
+                            self._mark(item, "skipped", error=str(exc), finished_at=_now())
+                            break
+            with self._lock:
+                self._current = None
+            self._set("done")
+        except _Aborted:
+            self._stop_run_if_any()
+            self._set("aborted")
+        except Exception as exc:
+            self._stop_run_if_any()
+            self._mark(self._current, "failed", error=str(exc), finished_at=_now())
+            self._set("failed", str(exc))
+        finally:
+            self._lamp_off()
+
+    def _pause(self, reason: str) -> str:
+        """Wait for retry or skip. No lamp is on here. Abort ends the wait."""
+        self._decided.clear()
+        with self._lock:
+            self._decision = None
+            self._state, self._error = "paused", reason
+        while not self._decided.wait(self._poll_s):
+            self._check_abort()
+        self._check_abort()
+        with self._lock:
+            self._error = None
+        return self._decision or "retry"
+
+    def _execute(self, item: PlanItem) -> None:
+        if item.kind == "operator":
+            self._operator(item)
+        elif item.kind == "sweep":
+            self._sweep(item)
+        else:
+            self._run(item)
+
+    def _check_abort(self) -> None:
+        if self._abort.is_set():
+            raise _Aborted
+
+    def _sleep(self, seconds: float) -> None:
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self._check_abort()
+            time.sleep(min(self._poll_s, max(0.0, end - time.monotonic())))
+
+    def _mark(self, item: PlanItem | None, status: str, **extra: Any) -> None:
+        """Record the result of an item in the session file."""
+        if item is None or self._session_id is None or self._io is None:
+            return
+        with self._lock:
+            old = self._results.get(item.id, {})
+            entry = {**{k: v for k, v in old.items() if k != "error"}, "status": status, **extra}
+            if status in ("done", "failed") and self._item_started:
+                entry["seconds"] = time.monotonic() - self._item_started
+            self._results[item.id] = entry
+            results = {k: dict(v) for k, v in self._results.items()}
+        self._io.save_results(self._session_id, results)
+
+    def _lamp_off(self) -> None:
+        io = self._io
+        self._lamp_phase = None
+        if io is None or io.lamp is None:
+            return
+        with contextlib.suppress(Exception):  # OFF must never stop the cleanup
+            io.lamp.off()
+
+    def _stop_run_if_any(self) -> None:
+        io = self._io
+        try:
+            if io is not None and io.run_state().get("status") == "running":
+                io.stop_run()
+                end = time.monotonic() + 10.0
+                while io.run_state().get("status") == "running" and time.monotonic() < end:
+                    time.sleep(self._poll_s)
+        except Exception:
+            pass
+
+    def _operator(self, item: PlanItem) -> None:
+        self._lamp_off()
+        self._continue.clear()
+        self._set("waiting_operator")
+        while not self._continue.wait(self._poll_s):
+            self._check_abort()
+        self._check_abort()
+        self._set("running")
+        self._mark(item, "done", finished_at=_now())
+
+    @staticmethod
+    def _call(fn: Callable[[], Any]) -> Any:
+        """A refusal of a route handler is a failure of the item, not a crash."""
+        try:
+            return fn()
+        except AutoError as exc:
+            raise ItemFailed(exc.detail) from exc
+        except Exception as exc:
+            detail = getattr(exc, "detail", None)
+            if detail is None:
+                raise
+            raise ItemFailed(str(detail)) from exc
+
+    def _sweep(self, item: PlanItem) -> None:
+        io = self._io
+        assert io is not None
+        before = io.sweep_state()["seq"]
+        self._lamp_phase = "warming" if item.lamp else None
+        self._call(lambda: io.start_sweep(item.lamp))
+        warm = (item.lamp or {}).get("warmup_s", 0.0)
+        end = time.monotonic() + _SWEEP_PENDING_TIMEOUT_S + warm + 5.0
+        try:
+            while True:
+                self._check_abort()
+                st = io.sweep_state()
+                if st.get("error"):
+                    raise ItemFailed(f"sweep failed: {st['error']}")
+                if st["seq"] > before and not st["pending"] and not st["active"]:
+                    break
+                if time.monotonic() > end:
+                    raise ItemFailed("sweep did not finish in time")
+                time.sleep(self._poll_s)
+        finally:
+            self._lamp_phase = None
+        if st["n_points"] == 0:
+            raise ItemFailed("the sweep has no points (dark or disconnected panel?)")
+        curve_id = self._call(lambda: io.save_curve(item, st["seq"], self._session_id or ""))
+        self._mark(item, "done", curve_id=curve_id, finished_at=_now())
+
+    def _curve_for(self, item: PlanItem) -> str | None:
+        ref = item.curve_ref
+        if ref is None and item.lamp_profile:
+            ref = item.lamp_profile[0].get("curve_ref")
+        if ref is None:
+            return None
+        res = self._results.get(ref, {})
+        if res.get("status") != "done" or not res.get("curve_id"):
+            raise ItemFailed(f"reference sweep {ref!r} has no saved curve")
+        return res["curve_id"]
+
+    def _run(self, item: PlanItem) -> None:
+        io = self._io
+        assert io is not None
+        curve_id = self._curve_for(item)
+        sid = self._session_id or ""
+        if item.lamp_profile:
+            self._dynamic_run(item, curve_id, sid)
+        else:
+            self._call(lambda: io.start_run(item, curve_id, sid, True))
+            self._wait_run(item)
+
+    def _wait_run(self, item: PlanItem, hook: Callable[[float], None] | None = None) -> None:
+        io = self._io
+        assert io is not None
+        t0 = time.monotonic()
+        limit = (item.duration_s or 0.0) + (item.lamp or {}).get("warmup_s", 0.0) + _RUN_GRACE_S
+        while True:
+            self._check_abort()
+            snap = io.run_state()
+            if snap.get("status") != "running":
+                break
+            if hook is not None:
+                hook(time.monotonic() - t0)
+            if time.monotonic() - t0 > limit:
+                raise ItemFailed("run did not finish in time")
+            time.sleep(self._poll_s)
+        if snap.get("aborted"):
+            raise ItemFailed(f"run aborted: {snap.get('abort_reason')}")
+        run_id = snap.get("saved_run_id")
+        if not run_id:
+            raise ItemFailed("run finished without a saved record")
+        self._mark(item, "done", run_id=run_id, finished_at=_now())
+
+    def _lamp_on(self, alpha: float, window_s: float) -> None:
+        io = self._io
+        assert io is not None and io.lamp is not None
+        window_s = min(window_s, _LAMP_STEP_MAX_ON_S)
+        self.lamp_calls.append(("on", alpha, window_s))
+
+        def go() -> None:
+            checked_power(None, alpha, io.lamp.max_power)
+            io.lamp.on(power=None, alpha_deg=alpha, max_on_s=window_s)
+
+        self._call(go)
+
+    def _dynamic_run(self, item: PlanItem, curve_id: str | None, sid: str) -> None:
+        """The lamp follows the profile. Each plateau opens a window for the rest
+        of the run plus the margin, so the dimmer limit holds on every plateau."""
+        io = self._io
+        assert io is not None and io.lamp is not None and item.lamp_profile
+        total = item.duration_s or 0.0
+        warm = (item.lamp or {}).get("warmup_s", 3.0)
+        plateaus = list(item.lamp_profile)
+
+        def window(p: dict) -> float:
+            return max(1.0, total - p["start_s"]) + _LAMP_STEP_MARGIN_S
+
+        try:
+            self._lamp_phase = "warming"
+            self._lamp_on(plateaus[0]["alpha_deg"], window(plateaus[0]) + warm)
+            self._sleep(warm)
+            self._lamp_phase = "measuring"
+            self._call(lambda: io.start_run(item, curve_id, sid, False))
+            nxt = [1]
+
+            def hook(elapsed: float) -> None:
+                while nxt[0] < len(plateaus) and elapsed >= plateaus[nxt[0]]["start_s"]:
+                    p = plateaus[nxt[0]]
+                    nxt[0] += 1
+                    self._lamp_on(p["alpha_deg"], window(p))
+
+            self._wait_run(item, hook)
+        finally:
+            self.lamp_calls.append(("off",))
+            self._lamp_off()

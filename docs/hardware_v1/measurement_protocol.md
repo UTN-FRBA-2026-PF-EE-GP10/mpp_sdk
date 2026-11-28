@@ -52,15 +52,14 @@ and 4 share one. A later analysis step can build the reference P_mpp(t) as a sta
 from these sweeps and the plateau start times. This is not done yet. `start_s`
 is counted from the end of the warm-up (the run start).
 
-What the runner (PR 4) must do:
+The runner (`scripts/curve_tracer/auto_session.py`, see
+`automated_session.md`) does this:
 
-- Send the angle of each plateau to the dimmer at its start time, through the
-  lamp controller. The lamp route works while a run is active.
-- Set `max_on_s` for each plateau. The default of `/api/dimmer` is 30 s, below
-  the rest-of-run window. The planner checks the window (rest of run plus
-  margin) against the limit.
-- Switch the lamp off on abort. The server lamp option does this in a `finally`
-  block, but a runner that drives the lamp controller itself must do it too.
+- It sends the angle of each plateau to the dimmer at its start time, through
+  the lamp controller.
+- It sets `max_on_s` for each plateau to the rest of the run plus the margin
+  (never above 110 s).
+- It switches the lamp off in a `finally` block on every exit.
 
 Block `dyn` has its own operator item (`b90-operator`) in `two-panel-dynamic`.
 In `two-panel-full` it has none, because the angle does not change.

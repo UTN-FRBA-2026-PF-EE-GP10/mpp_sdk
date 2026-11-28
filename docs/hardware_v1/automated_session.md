@@ -1,0 +1,73 @@
+# Automated session
+
+Status: tested in demo mode only. The dimmer bench in
+`docs/hardware_v1/dimmer_bench.md` has not been run. Nothing here ran on the
+real board or the lamp.
+
+## What the runner does
+
+- It runs the plan of a session (see `measurement_protocol.md`) by itself.
+- One background thread. One automatic session at a time.
+- It starts sweeps and runs through the same route handlers as the manual
+  buttons, so all the usual checks apply.
+- It saves each sweep as a curve and links each run to its reference curve
+  (`curve_ref`).
+- It sends the lamp angle to the dimmer. The operator never does this.
+- The operator only does the `operator` items (change the B panel angle),
+  then presses Continue.
+
+## API
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. |
+| `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `title`. The answer has `setup_items` (the checklist to show; not stored). |
+| `GET /api/sessions/{id}/auto` | Progress: state, item index, current item, counts, `eta_s`, message. |
+| `POST .../auto/start` | Start, or resume. |
+| `POST .../auto/continue` | The operator did the step. |
+| `POST .../auto/retry`, `.../auto/skip` | Decide on a failed item. |
+| `POST .../auto/abort` | Stop. |
+
+## States
+
+| State | Meaning | Leaves with |
+| --- | --- | --- |
+| `idle` | Nothing runs. | start |
+| `running` | An item runs. | done, failure, abort |
+| `waiting_operator` | An `operator` item is open. Lamp is off. | continue, abort |
+| `paused` | An item failed. Lamp is off. | retry, skip, abort |
+| `done` | All items are done or skipped. | start (resume) |
+| `aborted` | The operator stopped it. | start (resume) |
+| `failed` | An unexpected error. | start (resume) |
+
+## Safety rules
+
+- The lamp is switched off in a `finally` block on done, abort, failure,
+  exception and server shutdown.
+- The lamp is also off while the runner waits for the operator or for a decision.
+- For a dynamic run, each plateau opens a window of the rest of the run plus
+  5 s, never more than 110 s. The planner checks this before the session starts.
+- Start is refused (409) when a manual run, sweep or lamp step is active, or
+  when the lamp is on or tripped. It is refused with 503 when the plan needs
+  the lamp and no dimmer is available.
+- While a session runs, the manual sweep, run and dimmer-on routes answer 409.
+  `/api/dimmer/off` always works.
+
+## Failure handling
+
+- A failed sweep or run pauses the session. The operator chooses retry, skip
+  or abort.
+- A skipped item stays skipped. A run whose reference curve is missing fails.
+- Progress is saved in the session file (`results`) after each item.
+
+## Resume
+
+- Start on a session with saved results skips the items that are done or
+  skipped. Failed items run again.
+- The plan and the seed do not change, so the order stays the same.
+
+## Demo mode
+
+- With `--demo`, runs are simulated and sweeps come from the demo source.
+- Tests use `create_app(..., auto_time_scale=0.02)` to shorten all times.
+  The real server never uses a scale other than 1.

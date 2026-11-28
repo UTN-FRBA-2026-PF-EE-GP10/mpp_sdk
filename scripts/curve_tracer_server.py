@@ -95,6 +95,7 @@ except ModuleNotFoundError as exc:  # pragma: no cover
     ) from exc
 
 # Re-exported: tests and other scripts import these names from here.
+from scripts.curve_tracer.auto_session import AutoSessionRunner
 from scripts.curve_tracer.cache import _ConfigCache, _Snapshot, _SweepCache
 from scripts.curve_tracer.lamp import _LampController, _LampHolder
 from scripts.curve_tracer.lamp_step import _LampStepRunner
@@ -128,6 +129,7 @@ from scripts.curve_tracer.limits import (
 from scripts.curve_tracer.live_run import _downsample_samples, _LiveRunCache, _RunRequest
 from scripts.curve_tracer.models import _StartRunRequest
 from scripts.curve_tracer.poll import _apply_pico_config, _poll_loop
+from scripts.curve_tracer.routes_auto import register_auto_routes
 from scripts.curve_tracer.routes_curves import register_curve_routes
 from scripts.curve_tracer.routes_hardware import register_hardware_routes
 from scripts.curve_tracer.routes_lamp import register_lamp_routes
@@ -214,6 +216,7 @@ def create_app(
     commands: queue.Queue[object],
     *,
     demo: bool = False,
+    auto_time_scale: float = 1.0,
     config_cache: _ConfigCache | None = None,
     run_cache: _LiveRunCache | None = None,
     run_requests: queue.Queue[_RunRequest] | None = None,
@@ -266,6 +269,7 @@ def create_app(
     # (a debounced note and a status click) can interleave and one edit is
     # lost. One lock for both is enough at bench request rates.
     patch_lock = threading.Lock()
+    auto_runner = AutoSessionRunner(time_scale=auto_time_scale)
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -276,6 +280,7 @@ def create_app(
             # SIGTERM and Ctrl-C end uvicorn through here. The poll thread's
             # source closing also sends OFF, but it may be busy in a run.
             # A lamp-assisted step ends first: its thread switches the lamp off.
+            auto_runner.shutdown()
             lamp_steps.shutdown()
             lamp.shutdown_off()
 
@@ -318,6 +323,18 @@ def create_app(
     )
     register_hardware_routes(app, cache, commands, run_cache, config_cache, lamp_steps)
     register_lamp_routes(app, lamp)
+    register_auto_routes(
+        app,
+        runner=auto_runner,
+        cache=cache,
+        commands=commands,
+        run_cache=run_cache,
+        lamp=lamp,
+        lamp_steps=lamp_steps,
+        patch_lock=patch_lock,
+        get_template=lambda template_id: get_session_template(template_id),
+        demo=demo,
+    )
 
     if _WEB_ROOT.exists():
         # Mounted last: FastAPI/Starlette match routes in registration

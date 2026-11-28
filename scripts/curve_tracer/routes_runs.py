@@ -45,7 +45,11 @@ from scripts.curve_tracer.live_run import (
     _RunRequest,
 )
 from scripts.curve_tracer.models import _BatchDeleteRequest, _StartRunRequest
-from scripts.curve_tracer.run_exec import _builtin_reference_points, _run_simulated
+from scripts.curve_tracer.run_exec import (
+    _builtin_reference_points,
+    _run_simulated,
+    check_algorithm_params,
+)
 
 
 def register_run_routes(
@@ -155,6 +159,10 @@ def register_run_routes(
         spec = specs.get(body.algorithm.lower())
         if spec is None:
             raise HTTPException(status_code=400, detail=f"unknown algorithm {body.algorithm!r}")
+        try:
+            check_algorithm_params(body.algorithm, body.algorithm_params or {})
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         curve_ref = body.curve_ref or None
         curve_points: tuple[tuple[float, float], ...] | None = None
         if body.reference_label is not None and body.curve_points is None:
@@ -303,6 +311,8 @@ def register_run_routes(
             session_id=body.session_id,
             control_period_ms=body.control_period_ms,
             lamp=lamp_plan.settings() if lamp_plan is not None else None,
+            seed=body.seed,
+            algorithm_params=dict(body.algorithm_params or {}),
         )
 
         def start_measurement() -> None:
