@@ -1532,7 +1532,7 @@ formulation, applicability, implementation status, and <strong>explicit selectio
 <td style="text-align: center;"><span class="arithmatex">\(RMSE\)</span></td>
 <td><span class="arithmatex">\(\displaystyle \sqrt{\frac{1}{M} \sum_{k=N-M+1}^{N} (P_k - P_{mpp})^2}\)</span></td>
 <td style="text-align: center;"><span class="arithmatex">\([W]\)</span></td>
-<td style="text-align: center;"><strong>Planned</strong></td>
+<td style="text-align: center;"><strong>Implemented</strong></td>
 <td style="text-align: center;"><strong>Secondary</strong></td>
 <td>Absolute dimensional error. Subsumed by normalized version (<span class="arithmatex">\(nRMSE\)</span>).</td>
 </tr>
@@ -1542,7 +1542,7 @@ formulation, applicability, implementation status, and <strong>explicit selectio
 <td style="text-align: center;"><span class="arithmatex">\(nRMSE\)</span></td>
 <td><span class="arithmatex">\(\displaystyle \frac{RMSE}{P_{mpp}} \times 100\%\)</span></td>
 <td style="text-align: center;"><span class="arithmatex">\(\%\)</span></td>
-<td style="text-align: center;"><strong>Planned</strong></td>
+<td style="text-align: center;"><strong>Implemented</strong></td>
 <td style="text-align: center;"><strong>Selected (Core)</strong></td>
 <td>Penalizes oscillations quadratically and normalizes across different light levels (e.g. 7.7 W vs 4.3 W).</td>
 </tr>
@@ -1572,7 +1572,7 @@ formulation, applicability, implementation status, and <strong>explicit selectio
 <td style="text-align: center;"><span class="arithmatex">\(E_{loss}\)</span></td>
 <td><span class="arithmatex">\(\displaystyle \sum_{k=1}^{T_c} (P_{mpp,k} - P_k) \cdot \Delta t\)</span></td>
 <td style="text-align: center;"><span class="arithmatex">\([J]\)</span></td>
-<td style="text-align: center;"><strong>Planned</strong></td>
+<td style="text-align: center;"><strong>Implemented</strong></td>
 <td style="text-align: center;"><strong>Selected (Core)</strong></td>
 <td>Quantifies the exact energy cost of the search transient in Joules. Differentiates algorithms that reach the same <span class="arithmatex">\(\eta_{ss}\)</span>.</td>
 </tr>
@@ -1592,7 +1592,7 @@ formulation, applicability, implementation status, and <strong>explicit selectio
 <td style="text-align: center;"><span class="arithmatex">\(HR_{GMPP}\)</span></td>
 <td><span class="arithmatex">\(\displaystyle \frac{N_{success}}{N_{attempts}} \times 100\%\)</span></td>
 <td style="text-align: center;"><span class="arithmatex">\([0, 100\%]\)</span></td>
-<td style="text-align: center;"><strong>Planned</strong></td>
+<td style="text-align: center;"><strong>Implemented</strong></td>
 <td style="text-align: center;"><strong>Selected (Core)</strong></td>
 <td><strong>Critical for global methods (PSO, Scan&amp;Track)</strong>. Evaluated over repeated runs under partial shading.</td>
 </tr>
@@ -1632,7 +1632,7 @@ formulation, applicability, implementation status, and <strong>explicit selectio
 <td style="text-align: center;"><span class="arithmatex">\(\Delta V_{pp}\)</span></td>
 <td><span class="arithmatex">\(\displaystyle \max_{k \in \text{tail}} V_k - \min_{k \in \text{tail}} V_k\)</span></td>
 <td style="text-align: center;"><span class="arithmatex">\([V]\)</span></td>
-<td style="text-align: center;"><strong>Planned</strong></td>
+<td style="text-align: center;"><strong>Implemented</strong></td>
 <td style="text-align: center;"><strong>Selected (Core)</strong></td>
 <td>Measures electrical stress and input bus voltage oscillation induced by the controller.</td>
 </tr>
