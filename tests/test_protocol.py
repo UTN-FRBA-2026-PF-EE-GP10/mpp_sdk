@@ -114,7 +114,12 @@ def test_b_angles_override():
 
 
 def test_registry():
-    assert {p.id for p in list_protocols()} == {"single-panel", "two-panel-static"}
+    assert {p.id for p in list_protocols()} == {
+        "single-panel",
+        "two-panel-static",
+        "two-panel-dynamic",
+        "two-panel-full",
+    }
     with pytest.raises(KeyError, match="unknown protocol"):
         get_protocol("nope")
     for p in list_protocols():

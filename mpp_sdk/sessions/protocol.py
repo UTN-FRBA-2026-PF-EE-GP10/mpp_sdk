@@ -11,6 +11,8 @@ import random
 import re
 from dataclasses import dataclass, field
 
+from mpp_sdk.io.dimmer import alpha_for_power, lamp_power_fraction
+
 PLAN_SCHEMA = 1
 
 CHECK_KEYS = ("adc_range", "link", "load_ohm", "lamp_link")
@@ -79,6 +81,23 @@ class Scenario:
     title: str
     algorithms: tuple[AlgoPlan, ...]
     duration_s: float
+    # Dynamic scenario: the lamp power goes through these fractions of the base
+    # lamp setting, `plateau_s` seconds each, during one run.
+    profile_fractions: tuple[float, ...] | None = None
+    plateau_s: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.profile_fractions is not None:
+            if not all(0.0 < f <= 1.0 for f in self.profile_fractions):
+                raise ValueError("profile fractions must be above 0 and at most 1")
+            if self.plateau_s <= 0.0:
+                raise ValueError("plateau_s must be above 0")
+            if abs(self.duration_s - self.plateau_s * len(self.profile_fractions)) > 1e-9:
+                raise ValueError("duration_s must equal the sum of the plateaus")
+
+    @property
+    def dynamic(self) -> bool:
+        return self.profile_fractions is not None
 
     @property
     def n_runs(self) -> int:
@@ -107,6 +126,10 @@ class Protocol:
     @property
     def n_runs(self) -> int:
         return sum(b.scenario.n_runs for b in self.blocks)
+
+    @property
+    def needs_lamp(self) -> bool:
+        return any(b.scenario.dynamic for b in self.blocks)
 
 
 _COMMON = (
@@ -214,6 +237,13 @@ TWO_PANEL_SETUP = (
     *_COMMON,
 )
 
+# Dynamic scenario S3: lamp power 100, 60, 30 and 100 percent of the base
+# setting. Fuzzy needed about 12 s to settle at a 100 ms control period, so a
+# 10 s plateau is too short. 20 s per plateau gives 4 x 20 = 80 s per run.
+S3_FRACTIONS = (1.0, 0.6, 0.3, 1.0)
+S3_PLATEAU_S = 20.0
+S3_REPEATS = 3
+
 # The control period is 100 ms and Fuzzy needed 119 steps to settle in the old
 # data. 30 s is about 300 steps for S1. S2 has more peaks and a scan, so 40 s
 # gives about 400 steps.
@@ -243,6 +273,18 @@ SCENARIO_S2 = Scenario(
     S2_DURATION_S,
 )
 
+SCENARIO_S3 = Scenario(
+    "S3",
+    "Dynamic lamp",
+    tuple(
+        AlgoPlan(a, (0.5,), S3_REPEATS, uses_seed=(a == "PSO"))
+        for a in (*_LOCAL, "Scan&Track", "PSO")
+    ),
+    S3_PLATEAU_S * len(S3_FRACTIONS),
+    S3_FRACTIONS,
+    S3_PLATEAU_S,
+)
+
 _PROTOCOLS = {
     p.id: p
     for p in (
@@ -253,6 +295,20 @@ _PROTOCOLS = {
             1,
             TWO_PANEL_SETUP,
             (Block(90, SCENARIO_S1), Block(45, SCENARIO_S2)),
+        ),
+        Protocol(
+            "two-panel-dynamic",
+            "Two panels in series, dynamic lamp",
+            1,
+            TWO_PANEL_SETUP,
+            (Block(90, SCENARIO_S3),),
+        ),
+        Protocol(
+            "two-panel-full",
+            "Two panels in series, static and dynamic",
+            1,
+            TWO_PANEL_SETUP,
+            (Block(90, SCENARIO_S1), Block(90, SCENARIO_S3), Block(45, SCENARIO_S2)),
         ),
     )
 }
@@ -290,12 +346,21 @@ class PlanItem:
     seed: int | None = None
     lamp: dict | None = None
     curve_ref: str | None = None
+    # Dynamic run: plateaus of {start_s, duration_s, alpha_deg, power, curve_ref}.
+    # The runner sends each alpha_deg to the dimmer at start_s.
+    lamp_profile: tuple[dict, ...] | None = None
 
     def to_dict(self) -> dict:
-        return dict(self.__dict__)
+        d = dict(self.__dict__)
+        if self.lamp_profile is not None:
+            d["lamp_profile"] = [dict(p) for p in self.lamp_profile]
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> PlanItem:
+        d = dict(d)
+        if d.get("lamp_profile") is not None:
+            d["lamp_profile"] = tuple(dict(p) for p in d["lamp_profile"])
         return cls(**d)
 
 
@@ -324,8 +389,16 @@ class Plan:
                 continue
             on = i.est_seconds - (RUN_OVERHEAD_S if i.kind == "run" else 0.0)
             on += LAMP_STEP_MARGIN_S
-            if on > LAMP_STEP_MAX_ON_S:
+            if on > LAMP_STEP_MAX_ON_S + 1e-9:
                 out.append(f"{i.id}: lamp on for {on:g} s, limit {LAMP_STEP_MAX_ON_S:g} s")
+            # Each plateau opens a window as long as the rest of the run.
+            for p in i.lamp_profile or ():
+                window = (i.duration_s or 0.0) - p["start_s"] + LAMP_STEP_MARGIN_S
+                if window > LAMP_STEP_MAX_ON_S + 1e-9:
+                    out.append(
+                        f"{i.id}: plateau at {p['start_s']:g} s needs a window of "
+                        f"{window:g} s, limit {LAMP_STEP_MAX_ON_S:g} s"
+                    )
         return out
 
     def to_dict(self) -> dict:
@@ -383,6 +456,88 @@ def _lamp_option(lamp: dict | None) -> dict | None:
     return {key: value, "warmup_s": warm}
 
 
+def _levels(lamp_opt: dict, fractions: tuple[float, ...]) -> list[dict]:
+    """Lamp option for each fraction of the base lamp setting. Both the angle
+    and the power fraction are stored. A fraction of 1 keeps the base angle."""
+    if "alpha_deg" in lamp_opt:
+        base_alpha = lamp_opt["alpha_deg"]
+        base_power = lamp_power_fraction(base_alpha)
+    else:
+        base_power = lamp_opt["power"]
+        base_alpha = alpha_for_power(base_power)
+    out = []
+    for f in fractions:
+        alpha = base_alpha if f == 1.0 else alpha_for_power(f * base_power)
+        level = {"alpha_deg": alpha, "warmup_s": lamp_opt["warmup_s"]}
+        _lamp_option(level)
+        out.append({"fraction": f, "alpha_deg": alpha, "power": f * base_power})
+    return out
+
+
+def _dynamic_block(
+    sc: Scenario,
+    bid: str,
+    lamp_opt: dict,
+    protocol: Protocol,
+    rng: random.Random,
+    seeds,
+) -> list[PlanItem]:
+    levels = _levels(lamp_opt, sc.profile_fractions or ())
+    warm = lamp_opt["warmup_s"]
+
+    def sweep(level: dict, when: str) -> PlanItem:
+        tag = f"l{round(level['fraction'] * 100):03d}"
+        return PlanItem(
+            id=f"{bid}-sweep-{when}-{tag}",
+            name=f"sweep-{bid}-{when}-{tag}",
+            kind="sweep",
+            block=bid,
+            est_seconds=SWEEP_EST_S + warm,
+            lamp={"alpha_deg": level["alpha_deg"], "warmup_s": warm},
+        )
+
+    distinct: dict[float, dict] = {}
+    for lv in levels:
+        distinct.setdefault(lv["fraction"], lv)
+    before = {f: sweep(lv, "before") for f, lv in distinct.items()}
+    profile = tuple(
+        {
+            "start_s": k * sc.plateau_s,
+            "duration_s": sc.plateau_s,
+            "alpha_deg": lv["alpha_deg"],
+            "power": lv["power"],
+            "curve_ref": before[lv["fraction"]].id,
+        }
+        for k, lv in enumerate(levels)
+    )
+    items = list(before.values())
+    runs = []
+    for a in sc.algorithms:
+        for r in range(a.n_runs):
+            runs.append((a, a.d0[0], r + 1))
+    rng.shuffle(runs)
+    for k, (a, d0, rep) in enumerate(runs, 1):
+        items.append(
+            PlanItem(
+                id=f"{bid}-run-{k:03d}",
+                name=run_label(a.algorithm, bid, None, rep),
+                kind="run",
+                block=bid,
+                est_seconds=sc.duration_s + warm + RUN_OVERHEAD_S,
+                algorithm=a.algorithm,
+                initial_duty=d0,
+                duration_s=sc.duration_s,
+                control_period_ms=protocol.control_period_ms,
+                seed=next(seeds) if a.uses_seed else None,
+                lamp={"alpha_deg": levels[0]["alpha_deg"], "warmup_s": warm},
+                curve_ref=profile[0]["curve_ref"],
+                lamp_profile=profile,
+            )
+        )
+    items.extend(sweep(lv, "after") for lv in distinct.values())
+    return items
+
+
 def plan_session(
     protocol: Protocol,
     *,
@@ -395,6 +550,8 @@ def plan_session(
     if b_angles is not None and len(b_angles) != len(protocol.blocks):
         raise ValueError(f"b_angles needs {len(protocol.blocks)} values")
     lamp_opt = _lamp_option(lamp if lamp is not None else protocol.lamp)
+    if protocol.needs_lamp and lamp_opt is None:
+        raise ValueError("this protocol has a dynamic lamp scenario and needs a lamp")
     warm = lamp_opt["warmup_s"] if lamp_opt else 0.0
     rng = random.Random(seed)
     # A separate stream, so the PSO seeds do not depend on the run order draws.
@@ -412,20 +569,27 @@ def plan_session(
             lamp=lamp_opt,
         )
 
+    prev_angle: int | None = None
     for n, blk in enumerate(protocol.blocks):
         angle = b_angles[n] if b_angles is not None else blk.b_angle
-        bid = "single" if angle is None else f"b{angle}"
-        if angle is not None:
+        dyn = blk.scenario.dynamic
+        bid = "dyn" if dyn else ("single" if angle is None else f"b{angle}")
+        # The operator is asked only when the angle changes.
+        if angle is not None and angle != prev_angle:
             items.append(
                 PlanItem(
-                    id=f"{bid}-operator",
-                    name=f"operator-{bid}",
+                    id=f"b{angle}-operator",
+                    name=f"operator-b{angle}",
                     kind="operator",
                     block=bid,
                     est_seconds=OPERATOR_EST_S,
                     text=f"Set panel B to {angle} degrees, then press Continue.",
                 )
             )
+        prev_angle = angle
+        if dyn:
+            items.extend(_dynamic_block(blk.scenario, bid, lamp_opt, protocol, rng, seeds))
+            continue
         before = sweep(bid, "before")
         items.append(before)
         runs = []
