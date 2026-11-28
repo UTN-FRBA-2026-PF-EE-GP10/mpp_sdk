@@ -79,7 +79,7 @@ _BUILTIN_REFERENCE_POINTS = 60
 # A run's URL id is its filename stem (library.save's naming scheme), never
 # a filesystem path - accepting a path directly in the URL would let a
 # client read or delete anything the server process can reach. The
-# character set matches what `library._slug` plus the `{captured_at}`
+# character set matches what `RecordStore.slug` plus the `{captured_at}`
 # timestamp can ever produce; in particular it excludes "/", so a path
 # segment can never smuggle in a directory component.
 _RUN_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
