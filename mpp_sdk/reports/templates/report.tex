@@ -47,7 +47,7 @@
 % One reference curve: facts, figures, run metrics. #1 = file key, #2 = title.
 \newcommand{\ReportCurve}[2]{%
   \subsection{#2}
-  \begingroup\small
+  \begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
   \begin{tabularx}{\linewidth}{@{}Xrrrrrrr@{}}
     \toprule
     \hd{Curve} & \hd{$V_{oc}$ [V]} & \hd{$I_{sc}$ [A]} & \hd{$P_{max}$ [W]} &
@@ -58,14 +58,14 @@
   \end{tabularx}
   \endgroup
 
-  \begin{figure}[H]
+  \begin{figure}[!htbp]
     \centering
     \includegraphics[width=\linewidth]{#1_iv.pdf}
     \caption{I-V and P-V curve of the sweep. The star marks the best sweep point.}
   \end{figure}
 
   \IfRows{#1_metrics}{%
-    \begin{figure}[H]
+    \begin{figure}[!htbp]
       \centering
       \includegraphics[width=\linewidth]{#1_power.pdf}
       \caption{Power over time of every run on this curve. The dashed line is $P_{mpp}$.}
@@ -156,7 +156,7 @@
 \section{Setup}
 The values below are the setup fields of the session.
 
-\begingroup\small
+\begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
 \begin{tabularx}{\linewidth}{@{}p{4.5cm}X@{}}
   \toprule
   \hd{Field} & \hd{Value} \\
@@ -170,7 +170,7 @@ The values below are the setup fields of the session.
 \rptStepsTotal{} steps: \rptStepsDone{} done, \rptStepsSkipped{} skipped,
 \rptStepsFailed{} failed, \rptStepsTodo{} not started.
 
-\begingroup\small
+\begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.5cm}p{1.6cm}X@{}}
   \toprule
   \hd{Step not done} & \hd{Status} & \hd{Note} \\
@@ -187,7 +187,7 @@ Each reference curve is a sweep of the panels. The runs that were graded against
 the curve.
 \IfRows{barecurves}{%
   \subsection*{Curves without runs}
-  \begingroup\small
+  \begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
   \begin{tabularx}{\linewidth}{@{}Xrrrrrrr@{}}
     \toprule
     \hd{Curve} & \hd{$V_{oc}$ [V]} & \hd{$I_{sc}$ [A]} & \hd{$P_{max}$ [W]} &
@@ -201,7 +201,7 @@ the curve.
 \IfRows{noref}{%
   \subsection*{Runs without a reference curve}
   No metrics are computed for these runs.
-  \begingroup\small
+  \begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.5cm}p{2cm}>{\raggedright\arraybackslash}p{3cm}X@{}}
     \toprule
     \hd{Run} & \hd{Algorithm} & \hd{Reference} & \hd{Reason} \\

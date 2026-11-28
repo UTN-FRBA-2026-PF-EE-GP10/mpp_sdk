@@ -3269,3 +3269,39 @@ def test_session_report_returns_pdf(client):
     assert r.headers["content-type"] == "application/pdf"
     assert f"{sid}_report.pdf" in r.headers["content-disposition"]
     assert r.content.startswith(b"%PDF")
+
+
+def test_session_report_with_bench_data(client):
+    import re
+    import shutil
+    import subprocess
+
+    from mpp_sdk.reports import build_session_report, load_from_directory
+
+    if shutil.which("pdflatex") is None or shutil.which("pdfinfo") is None:
+        pytest.skip("pdflatex or pdfinfo not installed")
+    bench = Path(__file__).resolve().parent.parent / "data" / "bench" / "two_panels_50R_20261017"
+    curve_dir = Path(curve_library.default_dir())
+    client.run_dir.mkdir(exist_ok=True)
+    for f in bench.glob("*.json"):
+        if f.name == "session.json":
+            dest = client.session_dir
+        elif f.name.startswith("curve_"):
+            dest = curve_dir
+        else:
+            dest = client.run_dir
+        dest.mkdir(exist_ok=True)
+        (dest / f.name).write_text(f.read_text())
+    r = client.get("/api/sessions/session/report.pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.content.startswith(b"%PDF")
+
+    def pages(path):
+        info = subprocess.run(["pdfinfo", str(path)], capture_output=True, text=True).stdout
+        return int(re.search(r"Pages:\s+(\d+)", info).group(1))
+
+    served = curve_dir.parent / "served.pdf"
+    served.write_bytes(r.content)
+    cli = build_session_report(*load_from_directory(bench), curve_dir.parent / "cli.pdf")
+    assert pages(served) == pages(cli) > 1
