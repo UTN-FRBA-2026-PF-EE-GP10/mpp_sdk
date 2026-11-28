@@ -804,3 +804,28 @@ def test_a_bool_control_period_raises():
             i_max=100.0,
             control_period_ms=True,
         )
+
+
+def test_run_settings_record_seed_restart_thresholds_and_initial_duty():
+    from mpp_sdk.algorithms import ParticleSwarm, ScanAndTrack
+    from mpp_sdk.runs.loop import build_run_settings
+
+    s = build_run_settings(
+        _FakeSource(),
+        ParticleSwarm(seed=7, track_step=0.002, restart_threshold=0.3, restart_samples=4),
+        control_period_ms=None,
+        initial_duty=0.45,
+    )
+    assert s["initial_duty"] == 0.45
+    p = s["algorithm_params"]
+    assert (p["seed"], p["track_step"]) == (7, 0.002)
+    assert (p["restart_threshold"], p["restart_samples"]) == (0.3, 4)
+
+    scan = build_run_settings(_FakeSource(), ScanAndTrack(scan_step=0.05), control_period_ms=None)
+    assert scan["algorithm_params"]["scan_step"] == 0.05
+    assert scan["initial_duty"] is None
+
+    off = build_run_settings(
+        _FakeSource(), ScanAndTrack(restart_threshold=None), control_period_ms=None
+    )
+    assert "restart_threshold" not in off["algorithm_params"]
