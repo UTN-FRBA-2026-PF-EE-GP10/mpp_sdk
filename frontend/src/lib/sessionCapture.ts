@@ -32,7 +32,7 @@ export class CaptureError extends Error {}
  * say. The caller should stop filing into it. */
 export class SessionGoneError extends CaptureError {}
 
-export interface CaptureTimings {
+interface CaptureTimings {
   /** How often the sweep or run is polled. */
   pollMs: number
   /** Backstop for a sweep that never reports completion (a dropped link).

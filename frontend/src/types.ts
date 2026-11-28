@@ -5,7 +5,7 @@
 
 export const MEASUREMENT_KINDS = ['baseline', 'tilted', 'dimmed', 'other'] as const
 
-export type MeasurementKind = (typeof MEASUREMENT_KINDS)[number]
+type MeasurementKind = (typeof MEASUREMENT_KINDS)[number]
 
 export interface PanelSetup {
   id: string
