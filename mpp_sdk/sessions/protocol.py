@@ -1,0 +1,463 @@
+"""Measurement protocols: what the operator sets up, and the ordered list of
+automatic measurements (the plan) for one session.
+
+Plain stdlib only (no numpy), like `record.py`. This module holds data and the
+planner. It does no hardware action and runs nothing.
+"""
+
+from __future__ import annotations
+
+import random
+import re
+from dataclasses import dataclass, field
+
+PLAN_SCHEMA = 1
+
+CHECK_KEYS = ("adc_range", "link", "load_ohm", "lamp_link")
+"""Names of the setup checks that software can do later. An item without
+a `check` is for the operator only."""
+
+# Copied from scripts/curve_tracer/limits.py (_LAMP_STEP_MAX_ON_S and
+# _LAMP_STEP_MARGIN_S, _LAMP_WARMUP_DEFAULT_S); mpp_sdk must not import
+# scripts/. A test reads that file and fails if a number changes.
+LAMP_STEP_MAX_ON_S = 110.0
+LAMP_STEP_MARGIN_S = 5.0
+LAMP_WARMUP_DEFAULT_S = 3.0
+
+RUN_OVERHEAD_S = 5.0
+# A sweep has no timing in the code or docs. This is a planning estimate only.
+SWEEP_EST_S = 20.0
+# Time for the operator to move a panel and press Continue (planning estimate).
+OPERATOR_EST_S = 60.0
+
+ITEM_KINDS = ("sweep", "run", "operator")
+
+_SAFE = re.compile(r"[a-z0-9][a-z0-9_-]*")
+
+
+@dataclass(frozen=True)
+class SetupItem:
+    """One thing the operator sets up or checks before the measurement."""
+
+    id: str
+    title: str
+    how: str
+    expected: str | None
+    pass_criteria: str
+    check: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.check is not None and self.check not in CHECK_KEYS:
+            raise ValueError(f"unknown check {self.check!r}")
+
+
+@dataclass(frozen=True)
+class AlgoPlan:
+    """One algorithm in a scenario. `algorithm` is the label the server run
+    request accepts (matched without case). `d0` is the list of start duties.
+    Normally `repeats` runs are made for each start duty. With `cycle_d0`,
+    `repeats` is the total and run k starts at `d0[k % len(d0)]`."""
+
+    algorithm: str
+    d0: tuple[float, ...]
+    repeats: int
+    uses_seed: bool = False
+    cycle_d0: bool = False
+
+    @property
+    def n_runs(self) -> int:
+        return self.repeats if self.cycle_d0 else self.repeats * len(self.d0)
+
+
+@dataclass(frozen=True)
+class Scenario:
+    id: str
+    title: str
+    algorithms: tuple[AlgoPlan, ...]
+    duration_s: float
+
+    @property
+    def n_runs(self) -> int:
+        return sum(a.n_runs for a in self.algorithms)
+
+
+@dataclass(frozen=True)
+class Block:
+    """Runs at one panel condition. `b_angle` is None when there is no angle
+    to set (single panel)."""
+
+    b_angle: int | None
+    scenario: Scenario
+
+
+@dataclass(frozen=True)
+class Protocol:
+    id: str
+    title: str
+    version: int
+    setup: tuple[SetupItem, ...]
+    blocks: tuple[Block, ...]
+    control_period_ms: float = 100.0
+    lamp: dict | None = None
+
+    @property
+    def n_runs(self) -> int:
+        return sum(b.scenario.n_runs for b in self.blocks)
+
+
+_COMMON = (
+    SetupItem(
+        "link",
+        "Probe and board",
+        "Power the board. Connect the probe. Open the workbench page.",
+        None,
+        "The PICO connected pill is shown.",
+        "link",
+    ),
+    SetupItem(
+        "dimmer-safety",
+        "Dimmer safety",
+        "The lamp is on mains power. Keep your hands away from the dimmer board. "
+        "Use the lamp only when you measure.",
+        None,
+        "You read hardware/dimmer/README.md.",
+    ),
+    SetupItem(
+        "lamp",
+        "Lamp",
+        "Connect the lamp to the dimmer. Check the dimmer link.",
+        None,
+        "The dimmer link is OK. The lamp is off.",
+        "lamp_link",
+    ),
+)
+
+SINGLE_SETUP = (
+    SetupItem(
+        "panel-placement",
+        "Panel placement",
+        "Put the panel in the light. Do not shade it.",
+        "angle: n/a",
+        "The panel stays in the same place for all runs.",
+    ),
+    SetupItem(
+        "wiring",
+        "Wiring",
+        "Connect the panel to the converter input. Check the polarity.",
+        None,
+        "Plus goes to plus. Minus goes to minus.",
+    ),
+    SetupItem(
+        "load",
+        "Load resistor",
+        "Connect the resistor to the converter output (J4).",
+        "10 Ohm, 10 W",
+        "The resistor is 10 Ohm with a 10 W rating.",
+        "load_ohm",
+    ),
+    SetupItem(
+        "adc-range",
+        "ADC range",
+        "Set the board to the Low range (27.3 V full scale). "
+        "One panel gives about 23.5 V open circuit.",
+        "Low",
+        "The board reports Low.",
+        "adc_range",
+    ),
+    *_COMMON,
+)
+
+TWO_PANEL_SETUP = (
+    SetupItem(
+        "panel-placement",
+        "Panel placement",
+        "Put both panels in the light. Panel A stays at 90 degrees. "
+        "The angle of panel B is set for each block.",
+        "A: 90 degrees",
+        "Panel A is fixed at 90 degrees.",
+    ),
+    SetupItem(
+        "wiring",
+        "Wiring",
+        "Connect the two panels in series. Check the polarity.",
+        "2 panels in series",
+        "Plus goes to plus. Minus goes to minus.",
+    ),
+    SetupItem(
+        "bypass-diodes",
+        "Bypass diodes",
+        "Check that each panel has its bypass diode, in the right direction.",
+        None,
+        "Both diodes are present and correct.",
+    ),
+    SetupItem(
+        "load",
+        "Load resistor",
+        "Connect two 10 Ohm, 10 W resistors in series to the converter output (J4).",
+        "20 Ohm (two 10 Ohm, 10 W in series)",
+        "The load is 20 Ohm and each resistor is rated 10 W.",
+        "load_ohm",
+    ),
+    SetupItem(
+        "adc-range",
+        "ADC range",
+        "Set the board to the Mid range (51.5 V full scale). "
+        "Two panels in series give up to about 47 V open circuit.",
+        "Mid",
+        "The board reports Mid. The reading agrees with a meter within 1 percent.",
+        "adc_range",
+    ),
+    *_COMMON,
+)
+
+# The control period is 100 ms and Fuzzy needed 119 steps to settle in the old
+# data. 30 s is about 300 steps for S1. S2 has more peaks and a scan, so 40 s
+# gives about 400 steps.
+S1_DURATION_S = 30.0
+S2_DURATION_S = 40.0
+_D0 = (0.20, 0.35, 0.50)
+_LOCAL = ("P&O", "InCond", "Fuzzy")
+
+SCENARIO_S1 = Scenario(
+    "S1",
+    "Single peak",
+    (
+        *(AlgoPlan(a, _D0, 5) for a in _LOCAL),
+        AlgoPlan("Scan&Track", (0.5,), 5),
+        AlgoPlan("PSO", (0.5,), 5, uses_seed=True),
+    ),
+    S1_DURATION_S,
+)
+SCENARIO_S2 = Scenario(
+    "S2",
+    "Multi peak",
+    (
+        *(AlgoPlan(a, _D0, 10, cycle_d0=True) for a in _LOCAL),
+        AlgoPlan("Scan&Track", (0.5,), 10),
+        AlgoPlan("PSO", (0.5,), 10, uses_seed=True),
+    ),
+    S2_DURATION_S,
+)
+
+_PROTOCOLS = {
+    p.id: p
+    for p in (
+        Protocol("single-panel", "Single panel", 1, SINGLE_SETUP, (Block(None, SCENARIO_S1),)),
+        Protocol(
+            "two-panel-static",
+            "Two panels in series, static light",
+            1,
+            TWO_PANEL_SETUP,
+            (Block(90, SCENARIO_S1), Block(45, SCENARIO_S2)),
+        ),
+    )
+}
+
+
+def list_protocols() -> list[Protocol]:
+    return list(_PROTOCOLS.values())
+
+
+def get_protocol(protocol_id: str) -> Protocol:
+    try:
+        return _PROTOCOLS[protocol_id]
+    except KeyError:
+        raise KeyError(
+            f"unknown protocol {protocol_id!r}; known: {', '.join(_PROTOCOLS)}"
+        ) from None
+
+
+@dataclass(frozen=True)
+class PlanItem:
+    """One step of a plan. `name` is unique in the plan and safe as a record
+    label. A run has `curve_ref`, the id of the sweep item it is graded against."""
+
+    id: str
+    name: str
+    kind: str
+    block: str
+    est_seconds: float
+    text: str = ""
+    algorithm: str | None = None
+    algorithm_params: dict = field(default_factory=dict)
+    initial_duty: float | None = None
+    duration_s: float | None = None
+    control_period_ms: float | None = None
+    seed: int | None = None
+    lamp: dict | None = None
+    curve_ref: str | None = None
+
+    def to_dict(self) -> dict:
+        return dict(self.__dict__)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> PlanItem:
+        return cls(**d)
+
+
+@dataclass(frozen=True)
+class Plan:
+    """The ordered measurements of one session. Same protocol and seed give the same plan."""
+
+    protocol_id: str
+    protocol_version: int
+    seed: int
+    items: tuple[PlanItem, ...]
+    schema: int = PLAN_SCHEMA
+
+    @property
+    def total_estimated_seconds(self) -> float:
+        return sum(i.est_seconds for i in self.items)
+
+    def counts(self) -> dict[str, int]:
+        return {k: sum(1 for i in self.items if i.kind == k) for k in ITEM_KINDS}
+
+    def lamp_problems(self) -> list[str]:
+        """Items whose lamp-on time is above the safe limit. Empty means OK."""
+        out = []
+        for i in self.items:
+            if i.lamp is None:
+                continue
+            on = i.est_seconds - (RUN_OVERHEAD_S if i.kind == "run" else 0.0)
+            on += LAMP_STEP_MARGIN_S
+            if on > LAMP_STEP_MAX_ON_S:
+                out.append(f"{i.id}: lamp on for {on:g} s, limit {LAMP_STEP_MAX_ON_S:g} s")
+        return out
+
+    def to_dict(self) -> dict:
+        return {
+            "schema": self.schema,
+            "protocol_id": self.protocol_id,
+            "protocol_version": self.protocol_version,
+            "seed": self.seed,
+            "items": [i.to_dict() for i in self.items],
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> Plan:
+        if d.get("schema") != PLAN_SCHEMA:
+            raise ValueError(f"unsupported plan schema {d.get('schema')!r}")
+        return cls(
+            protocol_id=d["protocol_id"],
+            protocol_version=d["protocol_version"],
+            seed=d["seed"],
+            items=tuple(PlanItem.from_dict(i) for i in d["items"]),
+        )
+
+
+def run_label(algorithm: str, block: str, d0: float | None, repeat: int) -> str:
+    """Readable, filesystem-safe label, for example `po-b45-d035-r2`."""
+    algo = {"p&o": "po", "scan&track": "scan"}.get(algorithm.lower(), algorithm.lower())
+    algo = re.sub(r"[^a-z0-9]+", "", algo)
+    parts = [algo, block]
+    if d0 is not None:
+        parts.append(f"d{round(d0 * 100):03d}")
+    parts.append(f"r{repeat}")
+    label = "-".join(parts)
+    if not _SAFE.fullmatch(label):
+        raise ValueError(f"unsafe label {label!r}")
+    return label
+
+
+def _lamp_option(lamp: dict | None) -> dict | None:
+    if lamp is None:
+        return None
+    levels = [k for k in ("alpha_deg", "power") if lamp.get(k) is not None]
+    if len(levels) != 1:
+        raise ValueError("lamp needs exactly one of alpha_deg and power")
+    return {levels[0]: lamp[levels[0]], "warmup_s": lamp.get("warmup_s", LAMP_WARMUP_DEFAULT_S)}
+
+
+def plan_session(
+    protocol: Protocol,
+    *,
+    seed: int,
+    b_angles: tuple[int | None, ...] | None = None,
+    lamp: dict | None = None,
+) -> Plan:
+    """Turn a protocol into an ordered plan. `b_angles` replaces the angle of
+    each block, in order. The run order inside a block comes from `seed`."""
+    if b_angles is not None and len(b_angles) != len(protocol.blocks):
+        raise ValueError(f"b_angles needs {len(protocol.blocks)} values")
+    lamp_opt = _lamp_option(lamp if lamp is not None else protocol.lamp)
+    warm = lamp_opt["warmup_s"] if lamp_opt else 0.0
+    rng = random.Random(seed)
+    # A separate stream, so the PSO seeds do not depend on the run order draws.
+    # All seeds of a plan are distinct.
+    seeds = iter(random.Random(f"{seed}-pso").sample(range(1, 2**31), 500))
+    items: list[PlanItem] = []
+
+    def sweep(block: str, when: str) -> PlanItem:
+        return PlanItem(
+            id=f"{block}-sweep-{when}",
+            name=f"sweep-{block}-{when}",
+            kind="sweep",
+            block=block,
+            est_seconds=SWEEP_EST_S + warm,
+            lamp=lamp_opt,
+        )
+
+    for n, blk in enumerate(protocol.blocks):
+        angle = b_angles[n] if b_angles is not None else blk.b_angle
+        bid = "single" if angle is None else f"b{angle}"
+        if angle is not None:
+            items.append(
+                PlanItem(
+                    id=f"{bid}-operator",
+                    name=f"operator-{bid}",
+                    kind="operator",
+                    block=bid,
+                    est_seconds=OPERATOR_EST_S,
+                    text=f"Set panel B to {angle} degrees, then press Continue.",
+                )
+            )
+        before = sweep(bid, "before")
+        items.append(before)
+        runs = []
+        for a in blk.scenario.algorithms:
+            for r in range(a.n_runs):
+                if a.cycle_d0:
+                    runs.append((a, a.d0[r % len(a.d0)], r + 1))
+                else:
+                    runs.append((a, a.d0[r // a.repeats], r % a.repeats + 1))
+        rng.shuffle(runs)
+        for k, (a, d0, rep) in enumerate(runs, 1):
+            items.append(
+                PlanItem(
+                    id=f"{bid}-run-{k:03d}",
+                    name=run_label(a.algorithm, bid, d0 if len(a.d0) > 1 else None, rep),
+                    kind="run",
+                    block=bid,
+                    est_seconds=blk.scenario.duration_s + warm + RUN_OVERHEAD_S,
+                    algorithm=a.algorithm,
+                    initial_duty=d0,
+                    duration_s=blk.scenario.duration_s,
+                    control_period_ms=protocol.control_period_ms,
+                    seed=next(seeds) if a.uses_seed else None,
+                    lamp=lamp_opt,
+                    curve_ref=before.id,
+                )
+            )
+        items.append(sweep(bid, "after"))
+
+    names = [i.name for i in items]
+    if len(set(names)) != len(names):
+        raise ValueError("plan names are not unique")
+    return Plan(protocol.id, protocol.version, seed, tuple(items))
+
+
+__all__ = [
+    "CHECK_KEYS",
+    "LAMP_STEP_MAX_ON_S",
+    "AlgoPlan",
+    "Block",
+    "Plan",
+    "PlanItem",
+    "Protocol",
+    "Scenario",
+    "SetupItem",
+    "get_protocol",
+    "list_protocols",
+    "plan_session",
+    "run_label",
+]

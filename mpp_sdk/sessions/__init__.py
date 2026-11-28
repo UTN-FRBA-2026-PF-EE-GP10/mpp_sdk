@@ -9,6 +9,16 @@ from mpp_sdk.sessions import list_templates, get_template
 """
 
 from .library import create, default_dir, delete, load, load_all, save, update
+from .protocol import (
+    Plan,
+    PlanItem,
+    Protocol,
+    SetupItem,
+    get_protocol,
+    list_protocols,
+    plan_session,
+    run_label,
+)
 from .record import STEP_KINDS, STEP_STATUSES, OpenQuestion, SessionRecord, SessionStep
 from .templates import (
     FieldDef,
@@ -20,6 +30,14 @@ from .templates import (
 )
 
 __all__ = [
+    "Plan",
+    "PlanItem",
+    "Protocol",
+    "SetupItem",
+    "get_protocol",
+    "list_protocols",
+    "plan_session",
+    "run_label",
     "SessionRecord",
     "SessionStep",
     "OpenQuestion",

@@ -1,0 +1,78 @@
+# Measurement protocol
+
+A protocol is data. It says what the operator sets up and checks, and the
+ordered list of automatic measurements (the plan). Code is in
+`mpp_sdk/sessions/protocol.py`. It does not run anything. A later runner
+executes the plan step by step.
+
+## Presets
+
+| Id | Panels | Blocks |
+|----|--------|--------|
+| `single-panel` | one | one block, no angle, baseline sweep, scenario S1 |
+| `two-panel-static` | two in series | B at 90 degrees (S1), B at 45 degrees (S2) |
+
+Get one with `get_protocol(id)`. List them with `list_protocols()`.
+
+## Scenarios
+
+- **S1, single peak.** Local algorithms (P&O, InCond, Fuzzy) at start duty
+  0.20, 0.35 and 0.50, 5 repeats each: 45 runs. Scan&Track and PSO, 5 repeats
+  each: 10 runs. Total 55 runs.
+- **S2, multi peak.** All five algorithms, 10 runs each: 50 runs. The local
+  algorithms cycle through the three start duties. PSO has a different seed in
+  each run, and the seed is stored in the plan.
+- **S3, dynamic lamp.** Not planned. It needs lamp changes during a run, and
+  that does not exist yet.
+
+## Setup items
+
+| Item | Expected (single / two panels) | Software check |
+|------|-------------------------------|----------------|
+| Panel placement | no angle / A at 90 degrees, B set per block | none |
+| Wiring | polarity checked / two panels in series | none |
+| Bypass diodes | two panels only: both present | none |
+| Load resistor | 10 Ohm, 10 W / 20 Ohm (two 10 Ohm, 10 W in series) | `load_ohm` |
+| ADC range | Low (27.3 V) / Mid (51.5 V) | `adc_range` |
+| Probe and board | powered and linked | `link` |
+| Dimmer safety | read the dimmer README | none |
+| Lamp | connected, off | `lamp_link` |
+
+Full scale values: Low 27.3 V, Mid 51.5 V, Full 75.6 V. One panel gives about
+23.5 V open circuit, so Low is enough. Two panels in series give up to about
+47 V, so they need Mid. See `calibration.md`. Values for the load and range
+come from the session templates `single-panel-characterization.json` and
+`full-setup-characterization.json`.
+
+## Plan
+
+`plan_session(protocol, seed=..., b_angles=None, lamp=None)` returns a `Plan`.
+The plan is a tuple of items of three kinds:
+
+- `sweep`: a reference curve.
+- `run`: one algorithm run.
+- `operator`: a pause. The operator moves a panel and presses Continue.
+
+Each block is: operator pause (when there is an angle), sweep before, the runs,
+sweep after. The sweeps show the drift. The run order in a block is random but
+comes from the seed, so the same seed gives the same plan. Every run has a
+`curve_ref`, the id of the sweep before it, and a unique label such as
+`po-b45-d035-r2`. The plan is JSON (`to_dict`, `from_dict`) and a
+`SessionRecord` can keep it in the optional fields `protocol_id` and `plan`.
+
+`Plan.lamp_problems()` lists the items where the lamp would stay on longer
+than the limit of the server (110 s with 5 s margin).
+
+## Control period and duration
+
+The control period is 100 ms. Fuzzy needed 119 steps to settle in the old
+data. A 30 s run (S1) gives about 300 steps and a 40 s run (S2) gives about 400
+steps. S2 is longer because the global algorithms scan first.
+
+## Time of the full two-panel campaign
+
+105 runs (55 at 35 s, 50 at 45 s), 4 sweeps, 2 operator pauses: about
+4400 s, or 1.2 hours. The sweep time (20 s) and the pause time (60 s) are
+planning estimates, not measurements. A lamp warm-up adds to each step.
+
+Run `uv run python examples/protocol_plan.py` to print the plan.
