@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1502,8 +1502,9 @@ is a hand-written template, so you can change it without touching Python.</p>
 </code></pre></div>
 <p>Packages the template uses and where each one comes from:</p>
 <ul>
-<li><code>texlive-latex-base</code>: <code>fancyhdr</code>, <code>tabularx</code>, <code>hyperref</code>, <code>geometry</code>, <code>graphicx</code>, <code>textcomp</code>.</li>
+<li><code>texlive-latex-base</code>: <code>fancyhdr</code>, <code>tabularx</code>, <code>longtable</code>, <code>hyperref</code>, <code>geometry</code>, <code>graphicx</code>, <code>textcomp</code>.</li>
 <li><code>texlive-latex-recommended</code>: <code>booktabs</code>, <code>microtype</code>, <code>xcolor</code>, <code>float</code>, <code>caption</code>.</li>
+<li><code>texlive-latex-extra</code>: <code>needspace</code>.</li>
 <li><code>lmodern</code> (pulled in by <code>texlive-fonts-recommended</code>): the Latin Modern font.</li>
 </ul>
 <p><code>latexmk</code> is optional. Without it the build runs <code>pdflatex</code> twice.</p>
@@ -1539,6 +1540,17 @@ a template change.</p>
 </ul>
 <p>The reference power <span class="arithmatex">\(P_{mpp}\)</span> is the best point of the linked sweep. A run can reach more than 100 %
 of it. The value is not clipped. It is marked in the table.</p>
+<ul>
+<li>A run that cannot be graded (no samples, NaN values, no reference power) gets a row that says
+  "not graded" and the reason. It is not left out.</li>
+<li>The hit test uses a band of 5 % around the global best. A run above the band is not a hit.</li>
+<li>Times in the tables are counted from the start of the run record, as in <code>bench_session_metrics.md</code>.</li>
+<li>Tables that grow with the data are <code>longtable</code>s. They break over pages and repeat their header.</li>
+<li>The build fails with an error if TeX cuts content at the bottom of a page (<code>Overfull \vbox</code>) or loses a
+  figure or table (<code>Float(s) lost</code>). A report is never silently incomplete.</li>
+<li>One time limit of 90 s covers all TeX passes.</li>
+<li>Error messages show file names only, not local paths.</li>
+</ul>
 <h2 id="change-the-layout">Change the layout<a class="headerlink" href="#change-the-layout" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Edit <code>mpp_sdk/reports/templates/report.tex</code>. It has no Python formatting.</li>
