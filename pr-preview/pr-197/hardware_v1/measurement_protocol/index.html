@@ -1524,8 +1524,10 @@ executes the plan step by step.</p>
   0.20, 0.35 and 0.50, 5 repeats each: 45 runs. Scan&amp;Track and PSO, 5 repeats
   each: 10 runs. Total 55 runs.</li>
 <li><strong>S2, multi peak.</strong> All five algorithms, 10 runs each: 50 runs. The local
-  algorithms cycle through the three start duties. PSO has a different seed in
-  each run, and the seed is stored in the plan.</li>
+  algorithms cycle through the three start duties, and the extra run of the
+  10-run split rotates by algorithm, so each start duty gets 10 runs in total. PSO has a different seed in
+  each run. The seed is stored in the plan. The server run request does not
+  accept it yet, so it is applied once the runner passes it.</li>
 <li><strong>S3, dynamic lamp.</strong> Not planned. It needs lamp changes during a run, and
   that does not exist yet.</li>
 </ul>
@@ -1582,8 +1584,8 @@ executes the plan step by step.</p>
 </tbody>
 </table>
 <p>Full scale values: Low 27.3 V, Mid 51.5 V, Full 75.6 V. One panel gives about
-23.5 V open circuit, so Low is enough. Two panels in series give up to about
-47 V, so they need Mid. See <code>calibration.md</code>. Values for the load and range
+23.5 V open circuit, so Low is enough. Two panels in series give about 35 V
+(up to 44 V when cold), so they need Mid. See <code>calibration.md</code>. Values for the load and range
 come from the session templates <code>single-panel-characterization.json</code> and
 <code>full-setup-characterization.json</code>.</p>
 <h2 id="plan">Plan<a class="headerlink" href="#plan" title="Permanent link">&para;</a></h2>
@@ -1597,7 +1599,8 @@ The plan is a tuple of items of three kinds:</p>
 <p>Each block is: operator pause (when there is an angle), sweep before, the runs,
 sweep after. The sweeps show the drift. The run order in a block is random but
 comes from the seed, so the same seed gives the same plan. Every run has a
-<code>curve_ref</code>, the id of the sweep before it, and a unique label such as
+<code>curve_ref</code>, the id of the plan sweep item before it (not a saved curve id:
+the runner maps it to the curve it saved), and a unique label such as
 <code>po-b45-d035-r2</code>. The plan is JSON (<code>to_dict</code>, <code>from_dict</code>) and a
 <code>SessionRecord</code> can keep it in the optional fields <code>protocol_id</code> and <code>plan</code>.</p>
 <p><code>Plan.lamp_problems()</code> lists the items where the lamp would stay on longer
