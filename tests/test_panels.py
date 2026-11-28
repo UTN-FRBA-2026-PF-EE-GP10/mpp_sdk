@@ -11,6 +11,7 @@ from dataclasses import replace
 
 import pytest
 
+from mpp_sdk._store import _REPO_ROOT
 from mpp_sdk.panels import PanelModelRecord, list_default_panels
 from mpp_sdk.panels import library as panel_library
 
@@ -560,7 +561,7 @@ def test_shipped_defaults_load_from_a_built_wheel(tmp_path):
     not have), and read the defaults back from there."""
     if shutil.which("uv") is None:
         pytest.skip("uv not on PATH - cannot build a wheel to check")
-    repo_root = panel_library._REPO_ROOT
+    repo_root = _REPO_ROOT
     build_dir = tmp_path / "dist"
     subprocess.run(
         ["uv", "build", "--wheel", "--out-dir", str(build_dir), str(repo_root)],

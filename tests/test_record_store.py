@@ -119,14 +119,19 @@ def test_slug_is_clean_bounded_and_has_fallback(case):
     assert store.slug("Both Panels, flat!") == "both-panels-flat"
     assert len(store.slug("x" * 100)) == 40
     assert store.slug("???") == store.slug_fallback
+    assert store.slug("!!x") == "x"
+    assert store.slug("x!!") == "x"
+    assert store.slug("--") == store.slug_fallback
 
 
 def test_load_all_sorted_and_empty_when_directory_missing(case, tmp_path):
     assert case.lib.load_all(tmp_path / "absent") == []
-    case.save(case.make("b label"), tmp_path)
-    case.save(case.make("a label"), tmp_path)
-    names = [p.name for p in sorted(tmp_path.glob("*.json"))]
-    assert len(case.lib.load_all(tmp_path)) == len(names) == 2
+    # Created in reverse name order, so an unsorted glob would not match.
+    for stem, label in (("zz", "z label"), ("mm", "m label"), ("aa", "a label")):
+        case.save(case.make(label), tmp_path).rename(tmp_path / f"{stem}.json")
+    files = sorted(tmp_path.glob("*.json"))
+    assert [p.stem for p in files] == ["aa", "mm", "zz"]
+    assert case.lib.load_all(tmp_path) == [case.lib.load(p) for p in files]
 
 
 def test_load_missing_file_raises(case, tmp_path):

@@ -17,7 +17,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from .._store import _REPO_ROOT, RecordStore  # noqa: F401  (kept for tests that locate the repo)
+from .._store import RecordStore
 from .defaults import list_default_panels
 from .record import PanelModelRecord
 
