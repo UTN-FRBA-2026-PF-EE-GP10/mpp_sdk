@@ -1969,18 +1969,19 @@ def test_luxen_default_carries_its_full_label(client):
     assert "STC" in luxen["notes"]
 
 
+def _panel_voc(client, panel_id):
+    return next(p for p in client.get("/api/panels").json() if p["id"] == panel_id)["voc"]
+
+
 def test_a_panel_model_with_unset_numbers_is_served_as_null_never_zero(client):
     # No shipped default has an unset number any more, so this is the
     # server-side coverage for "unknown stays unknown" - a synthetic one.
     created = _create_panel(client, name="Unknown Vmp", voc=21.0).json()
-    for r in (
-        client.get(f"/api/panels/{created['id']}").json(),
-        next(p for p in client.get("/api/panels").json() if p["id"] == created["id"]),
-    ):
-        assert r["voc"] == 21.0
-        assert r["vmp"] is None
-        assert r["imp"] is None
-        assert r["p_max_w"] is None
+    r = next(p for p in client.get("/api/panels").json() if p["id"] == created["id"])
+    assert r["voc"] == 21.0
+    assert r["vmp"] is None
+    assert r["imp"] is None
+    assert r["p_max_w"] is None
 
 
 def test_hissuma_default_carries_vmp_and_imp(client):
@@ -2078,23 +2079,6 @@ def test_post_create_panel_on_collision_appends_a_suffix_to_the_id(client):
     assert second["id"] == "acme-a-1-2"
 
 
-def test_get_panel_returns_the_full_record(client):
-    panel_id = _create_panel(client, name="Acme A-1").json()["id"]
-    r = client.get(f"/api/panels/{panel_id}")
-    assert r.status_code == 200
-    assert r.json()["id"] == panel_id
-
-
-def test_get_panel_unknown_id_is_404(client):
-    r = client.get("/api/panels/does-not-exist")
-    assert r.status_code == 404
-
-
-def test_get_panel_rejects_an_id_with_disallowed_characters(client):
-    r = client.get("/api/panels/weird id")
-    assert r.status_code == 400
-
-
 def test_panel_path_rejects_an_id_containing_a_slash(client):
     with pytest.raises(fastapi.HTTPException) as exc_info:
         _panel_path("../secret")
@@ -2136,7 +2120,7 @@ def test_patch_panel_persists_an_edit_to_a_shipped_default(client):
     r = client.patch("/api/panels/luxen-ln-10p", json={"voc": 23.9})
     assert r.status_code == 200
     assert r.json()["voc"] == 23.9
-    assert client.get("/api/panels/luxen-ln-10p").json()["voc"] == 23.9
+    assert _panel_voc(client, "luxen-ln-10p") == 23.9
 
 
 def test_patch_panel_rejects_an_empty_name(client):
@@ -2168,23 +2152,6 @@ def test_patch_panel_rejects_an_id_with_disallowed_characters(client):
     assert r.status_code == 400
 
 
-def test_delete_panel_removes_the_file(client):
-    panel_id = _create_panel(client, name="Acme A-1").json()["id"]
-    r = client.delete(f"/api/panels/{panel_id}")
-    assert r.status_code == 204
-    assert client.get(f"/api/panels/{panel_id}").status_code == 404
-
-
-def test_delete_panel_unknown_id_is_404(client):
-    r = client.delete("/api/panels/does-not-exist")
-    assert r.status_code == 404
-
-
-def test_delete_panel_rejects_an_id_with_disallowed_characters(client):
-    r = client.delete("/api/panels/weird id")
-    assert r.status_code == 400
-
-
 def test_get_panels_lists_a_malformed_file_without_failing_the_whole_list(client):
     client.get("/api/panels")  # seed defaults first
     client.panel_dir.mkdir(parents=True, exist_ok=True)
@@ -2206,19 +2173,19 @@ def test_the_seeded_ids_record_is_not_listed_as_a_broken_panel(client):
 def test_a_deleted_shipped_panel_stays_deleted_after_a_server_restart(
     client, monkeypatch, tmp_path
 ):
-    assert client.delete("/api/panels/luxen-ln-10p").status_code == 204
+    client.get("/api/panels")  # seed defaults first
+    (client.panel_dir / "luxen-ln-10p.json").unlink()
 
     # A restart is a fresh create_app() against the same directories.
     with _make_client(monkeypatch, tmp_path) as restarted:
         ids = {p["id"] for p in restarted.get("/api/panels").json()}
         assert ids == {"hissuma-psf10mono"}
-        assert restarted.get("/api/panels/luxen-ln-10p").status_code == 404
 
 
 def test_an_edited_shipped_panel_survives_a_server_restart(client, monkeypatch, tmp_path):
     assert client.patch("/api/panels/luxen-ln-10p", json={"voc": 23.9}).status_code == 200
     with _make_client(monkeypatch, tmp_path) as restarted:
-        assert restarted.get("/api/panels/luxen-ln-10p").json()["voc"] == 23.9
+        assert _panel_voc(restarted, "luxen-ln-10p") == 23.9
 
 
 def test_a_custom_panel_named_like_a_shipped_default_gets_a_suffixed_id(client):
@@ -2227,8 +2194,8 @@ def test_a_custom_panel_named_like_a_shipped_default_gets_a_suffixed_id(client):
     assert created.json()["id"] == "luxen-ln-10p-2"
 
     # Both exist, and the shipped one still has its own label values.
-    assert client.get("/api/panels/luxen-ln-10p-2").json()["voc"] == 99.0
-    assert client.get("/api/panels/luxen-ln-10p").json()["voc"] == 23.5
+    assert _panel_voc(client, "luxen-ln-10p-2") == 99.0
+    assert _panel_voc(client, "luxen-ln-10p") == 23.5
 
 
 def test_a_malformed_shipped_default_does_not_stop_the_server_starting(
