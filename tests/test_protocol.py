@@ -90,7 +90,8 @@ def test_lamp_safety():
         (),
         (proto.Block(None, proto.Scenario("S", "S", (proto.AlgoPlan("P&O", (0.5,), 1),), 120.0)),),
     )
-    assert plan_session(long, seed=1, lamp={"power": 0.5}).lamp_problems()
+    with pytest.raises(ValueError, match="lamp limits"):
+        plan_session(long, seed=1, lamp={"power": 0.5})
     with pytest.raises(ValueError):
         plan_session(TWO, seed=1, lamp={"power": 0.5, "alpha_deg": 10})
 
@@ -170,7 +171,8 @@ def _run_protocol(duration):
 def test_lamp_margin_boundary():
     lamp = {"power": 0.5, "warmup_s": 3.0}
     assert plan_session(_run_protocol(102.0), seed=1, lamp=lamp).lamp_problems() == []
-    assert plan_session(_run_protocol(102.1), seed=1, lamp=lamp).lamp_problems()
+    with pytest.raises(ValueError, match="lamp limits"):
+        plan_session(_run_protocol(102.1), seed=1, lamp=lamp)
 
 
 @pytest.mark.parametrize(

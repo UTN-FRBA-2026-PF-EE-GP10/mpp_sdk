@@ -48,12 +48,22 @@ A plateau is 20 s because Fuzzy needed about 12 s to settle at a 100 ms control
 period. A 10 s plateau is too short. A run lasts 4 x 20 = 80 s. The block has a
 calibration sweep for each of the three levels, before and after the runs (6
 sweeps). Each plateau has a `curve_ref` to the sweep of its level. Plateaus 1
-and 4 share one. The reference P_mpp(t) is a staircase aligned with the plateau
-start times.
+and 4 share one. A later analysis step can build the reference P_mpp(t) as a staircase
+from these sweeps and the plateau start times. This is not done yet. `start_s`
+is counted from the end of the warm-up (the run start).
 
-What the runner (PR 4) must do: send the angle of each plateau to the dimmer at
-its start time, through the existing lamp controller. The lamp route works
-while a run is active. Any abort switches the lamp off.
+What the runner (PR 4) must do:
+
+- Send the angle of each plateau to the dimmer at its start time, through the
+  lamp controller. The lamp route works while a run is active.
+- Set `max_on_s` for each plateau. The default of `/api/dimmer` is 30 s, below
+  the rest-of-run window. The planner checks the window (rest of run plus
+  margin) against the limit.
+- Switch the lamp off on abort. The server lamp option does this in a `finally`
+  block, but a runner that drives the lamp controller itself must do it too.
+
+Block `dyn` has its own operator item (`b90-operator`) in `two-panel-dynamic`.
+In `two-panel-full` it has none, because the angle does not change.
 
 The PDF report does not draw dynamic runs yet (a later PR). The function for
 the re-acquisition time after each step (`reacquisition_time` in

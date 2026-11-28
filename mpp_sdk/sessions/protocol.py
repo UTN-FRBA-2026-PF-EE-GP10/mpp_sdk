@@ -7,6 +7,7 @@ planner. It does no hardware action and runs nothing.
 
 from __future__ import annotations
 
+import math
 import random
 import re
 from dataclasses import dataclass, field
@@ -88,10 +89,12 @@ class Scenario:
 
     def __post_init__(self) -> None:
         if self.profile_fractions is not None:
-            if not all(0.0 < f <= 1.0 for f in self.profile_fractions):
+            if not self.profile_fractions:
+                raise ValueError("a dynamic scenario needs at least one plateau")
+            if not all(math.isfinite(f) and 0.0 < f <= 1.0 for f in self.profile_fractions):
                 raise ValueError("profile fractions must be above 0 and at most 1")
-            if self.plateau_s <= 0.0:
-                raise ValueError("plateau_s must be above 0")
+            if not math.isfinite(self.plateau_s) or self.plateau_s <= 0.0:
+                raise ValueError("plateau_s must be a finite number above 0")
             if abs(self.duration_s - self.plateau_s * len(self.profile_fractions)) > 1e-9:
                 raise ValueError("duration_s must equal the sum of the plateaus")
 
@@ -467,7 +470,12 @@ def _levels(lamp_opt: dict, fractions: tuple[float, ...]) -> list[dict]:
         base_alpha = alpha_for_power(base_power)
     out = []
     for f in fractions:
-        alpha = base_alpha if f == 1.0 else alpha_for_power(f * base_power)
+        try:
+            alpha = base_alpha if f == 1.0 else alpha_for_power(f * base_power)
+        except ValueError as e:
+            raise ValueError(
+                "lamp angle is too close to OFF (180 deg) to scale to a power fraction"
+            ) from e
         level = {"alpha_deg": alpha, "warmup_s": lamp_opt["warmup_s"]}
         _lamp_option(level)
         out.append({"fraction": f, "alpha_deg": alpha, "power": f * base_power})
@@ -622,7 +630,12 @@ def plan_session(
     names = [i.name for i in items]
     if len(set(names)) != len(names):
         raise ValueError("plan names are not unique")
-    return Plan(protocol.id, protocol.version, seed, tuple(items))
+    plan = Plan(protocol.id, protocol.version, seed, tuple(items))
+    # A plan that the server would refuse must not exist.
+    problems = plan.lamp_problems()
+    if problems:
+        raise ValueError("lamp limits: " + "; ".join(problems))
+    return plan
 
 
 __all__ = [

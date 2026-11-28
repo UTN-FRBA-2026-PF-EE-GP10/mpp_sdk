@@ -88,7 +88,8 @@ def _dyn(plateau):
 def test_lamp_limit_boundary():
     # run on-time = 4 * plateau + 3 s warm-up + 5 s margin, limit 110 s
     assert plan_session(_dyn(25.5), seed=1, lamp=BASE).lamp_problems() == []
-    assert plan_session(_dyn(25.6), seed=1, lamp=BASE).lamp_problems()
+    with pytest.raises(ValueError, match="lamp limits"):
+        plan_session(_dyn(25.6), seed=1, lamp=BASE)
     assert plan_session(DYN, seed=1, lamp=BASE).lamp_problems() == []
 
 
@@ -99,3 +100,35 @@ def test_bad_inputs_and_constants():
     assert proto.S3_PLATEAU_S == 20.0 and proto.S3_REPEATS == 3
     with pytest.raises(ValueError):
         proto.Scenario("S", "s", (), 50.0, (1.0, 0.5), 20.0)
+
+
+@pytest.mark.parametrize(
+    "fractions,plateau",
+    [
+        ((1.0, float("nan")), 20.0),
+        ((1.0, float("inf")), 20.0),
+        ((1.0, 0.5), float("nan")),
+        ((1.0, 0.5), float("inf")),
+        ((), 20.0),
+    ],
+)
+def test_scenario_rejects_bad_values(fractions, plateau):
+    with pytest.raises(ValueError):
+        proto.Scenario("S", "s", (), plateau * len(fractions), fractions, plateau)
+
+
+def test_alpha_near_off_message():
+    with pytest.raises(ValueError, match="too close to OFF"):
+        plan_session(DYN, seed=1, lamp={"alpha_deg": 179.999999})
+
+
+def test_dyn_block_order_and_pso_seeds():
+    plan = plan_session(DYN, seed=1, lamp=BASE)
+    kinds = [(i.kind, i.id) for i in plan.items if i.block == "dyn" and i.kind != "operator"]
+    idx = [n for n, (k, _) in enumerate(kinds) if k == "run"]
+    assert idx == list(range(3, 18))
+    assert all(k == "sweep" and "before" in i for k, i in kinds[:3])
+    assert all(k == "sweep" and "after" in i for k, i in kinds[18:])
+    seeds = [r.seed for r in _runs(plan) if r.algorithm == "PSO"]
+    assert len(seeds) == 3 and None not in seeds and len(set(seeds)) == 3
+    assert all(r.seed is None for r in _runs(plan) if r.algorithm != "PSO")
