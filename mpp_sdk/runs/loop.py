@@ -294,6 +294,11 @@ def _algorithm_params(algorithm) -> dict:
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 params[name] = value
                 break
+    # The restart thresholds live on the detector, not on the algorithm.
+    detector = getattr(algorithm, "_detector", None)
+    if detector is not None:
+        params["restart_threshold"] = detector._threshold
+        params["restart_samples"] = detector._samples
     return params
 
 
@@ -303,6 +308,7 @@ def build_run_settings(
     *,
     control_period_ms: float | None,
     session_fields: dict[str, str] | None = None,
+    initial_duty: float | None = None,
 ) -> dict:
     """The `RunRecord.settings` block. Anything the source or the session
     does not know is None. The firmware has no version readout, so its
@@ -311,6 +317,7 @@ def build_run_settings(
     ranges = (getattr(source, "vin_range", None), getattr(source, "vout_range", None))
     return {
         "algorithm_params": _algorithm_params(algorithm),
+        "initial_duty": initial_duty,
         "averaging": getattr(source, "averaging", None),
         "adc_divider_range": (
             {"vin": ranges[0], "vout": ranges[1]} if None not in ranges else None

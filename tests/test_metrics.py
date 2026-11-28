@@ -152,3 +152,88 @@ def test_summarize_keys():
         "steady_state_ripple",
         "overshoot",
     }
+
+
+# --- core comparison metrics ------------------------------------------------
+
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from mpp_sdk.metrics import (  # noqa: E402
+    gmpp_hit_rate,
+    nrmse,
+    reacquisition_time,
+    settling_time,
+    settling_time_steps,
+    steady_state_rmse,
+    transient_energy_loss,
+    voltage_ripple,
+)
+
+_BENCH = Path(__file__).resolve().parent.parent / "data" / "bench" / "two_panels_50R_20261017"
+
+
+def _bench_run(name):
+    samples = json.loads((_BENCH / f"run_{name}.json").read_text())["samples"]
+    t = np.array([s["t"] for s in samples])
+    v = np.array([s["v"] for s in samples])
+    i = np.array([s["i"] for s in samples])
+    return t, v, v * i
+
+
+def test_rmse_and_nrmse_on_a_known_tail():
+    p = [0.0, 0.0, 9.0, 11.0]
+    assert steady_state_rmse(p, 10.0, last_n=2) == pytest.approx(1.0)
+    assert nrmse(p, 10.0, last_n=2) == pytest.approx(0.1)
+    with pytest.raises(ValueError):
+        nrmse(p, 0.0)
+
+
+def test_settling_time_steps_and_times():
+    p = [1.0, 5.0, 9.6, 9.0, 9.7, 10.0]
+    assert settling_time_steps(p, 10.0) == 4
+    assert settling_time_steps([10.0, 10.0], 10.0) == 0
+    assert settling_time_steps([10.0, 1.0], 10.0) is None
+    assert settling_time(p, 10.0, dt=2.0) == 8.0  # old behaviour unchanged
+    assert settling_time(p, 10.0, times=[0.1, 0.3, 0.4, 0.7, 0.8, 1.0]) == pytest.approx(0.8)
+
+
+def test_transient_energy_loss_trapezoid_and_never_settles():
+    t = [0.0, 1.0, 2.0, 3.0]
+    assert transient_energy_loss([0.0, 10.0, 10.0, 10.0], 10.0, t) == pytest.approx(5.0)
+    # never settles: whole run, trapezoid of a constant 5 W deficit over 3 s
+    assert transient_energy_loss([5.0] * 4, 10.0, t) == pytest.approx(15.0)
+    with pytest.raises(ValueError):
+        transient_energy_loss([1.0, 2.0], 10.0, [0.0, 1.0, 2.0])
+
+
+def test_reacquisition_time():
+    t = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    p = [10.0, 10.0, 2.0, 3.0, 5.8, 6.0]
+    assert reacquisition_time(p, t, 2.0, 6.0) == pytest.approx(2.0)
+    assert reacquisition_time([10.0] * 3 + [2.0] * 3, t, 3.0, 6.0) is None
+    assert reacquisition_time(p, t, 9.0, 6.0) is None
+
+
+def test_voltage_ripple_and_hit_rate():
+    assert voltage_ripple([0.0, 20.0, 21.0, 19.5], last_n=3) == pytest.approx(1.5)
+    assert gmpp_hit_rate([4.29, 4.27, 3.77, 3.79], 4.29) == 0.5
+
+
+def test_bench_scenario_1_po_matches_the_documented_table():
+    t, v, p = _bench_run("po_B90")
+    n = round(0.3 * p.size)  # the doc's tail rule
+    assert settling_time_steps(p, 7.69) == 44
+    assert settling_time(p, 7.69, times=t) == pytest.approx(2.12, abs=0.01)
+    assert transient_energy_loss(p, 7.69, t) == pytest.approx(4.54, abs=0.02)
+    assert 100 * nrmse(p, 7.69, n) == pytest.approx(0.6, abs=0.1)  # 0.55 before rounding
+    assert voltage_ripple(v, n) == pytest.approx(1.27, abs=0.01)
+
+
+def test_bench_scenario_2_global_and_trap():
+    _, _, p = _bench_run("scan_track_B45")
+    assert settling_time_steps(p, 4.29) == 24
+    t, _, p = _bench_run("po_B45_d045")
+    assert settling_time_steps(p, 4.29) is None
+    assert transient_energy_loss(p, 4.29, t) == pytest.approx(5.31, abs=0.02)
+    assert 100 * nrmse(p, 4.29, round(0.3 * p.size)) == pytest.approx(12.4, abs=0.1)
