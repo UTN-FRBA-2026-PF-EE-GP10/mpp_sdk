@@ -785,6 +785,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#server-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-in-the-report" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1416,6 +1427,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#server-endpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server endpoint
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-in-the-report" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1499,6 +1521,13 @@ a template change.</p>
 
 <span class="n">build_session_report</span><span class="p">(</span><span class="o">*</span><span class="n">load_from_libraries</span><span class="p">(</span><span class="s2">&quot;SESSION_ID&quot;</span><span class="p">),</span> <span class="s2">&quot;report.pdf&quot;</span><span class="p">)</span>
 </code></pre></div>
+<h2 id="server-endpoint">Server endpoint<a class="headerlink" href="#server-endpoint" title="Permanent link">&para;</a></h2>
+<p><code>GET /api/sessions/{session_id}/report.pdf</code> builds the report from the server libraries and returns the PDF.</p>
+<ul>
+<li>Only one build runs at a time. The server runs it in a worker thread.</li>
+<li>Unknown session: 404. No TeX installed: 503, and <code>detail</code> holds the install hint.</li>
+<li>The Pi needs the same TeX packages as the host.</li>
+</ul>
 <h2 id="what-is-in-the-report">What is in the report<a class="headerlink" href="#what-is-in-the-report" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Title block, setup fields and the checklist steps that are not done.</li>
