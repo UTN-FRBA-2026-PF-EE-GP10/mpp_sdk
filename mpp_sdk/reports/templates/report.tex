@@ -1,0 +1,301 @@
+% Session measurement report for mpp-sdk. Hand-written layout; Python only
+% writes macros.tex, frag/*.tex (table rows) and fig/*.pdf (figures).
+% Build: pdflatex report.tex (twice), or latexmk -pdf report.tex
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage[a4paper,margin=2cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{needspace}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+% Table rows live in macros (rows.tex): tabularx cannot read a file with \input.
+\newcommand{\defrows}[2]{\expandafter\gdef\csname rows@#1\endcsname{#2}}
+\newcommand{\Rows}[1]{\csname rows@#1\endcsname}
+\makeatletter
+\newcommand{\IfRows}[1]{\ifcsname rows@#1\endcsname\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi}
+\makeatother
+\input{macros}
+\input{rows}
+
+\definecolor{warnred}{HTML}{B00020}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{3em}
+\renewcommand{\arraystretch}{1.15}
+\graphicspath{{fig/}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small mpp-sdk session report}
+\fancyhead[R]{\small \rptSessionId}
+\fancyfoot[C]{\small \thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+% Name of the column header style used by every table.
+\newcommand{\hd}[1]{\textbf{#1}}
+
+% Every table that grows with the data is a longtable: it breaks across pages and repeats its
+% header. Fixed-width columns keep long ids and texts inside the page.
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcommand{\LTstart}{\begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}}
+
+% Head of the curve facts table. The same text opens the table and each following page.
+\newcommand{\FactsHead}{%
+  \toprule
+  \hd{Curve} & \hd{$V_{oc}$ [V]} & \hd{$I_{sc}$ [A]} & \hd{$P_{max}$ [W]} &
+  \hd{$V$ at $P_{max}$ [V]} & \hd{$I$ at $P_{max}$ [A]} & \hd{Local max.} & \hd{Points} \\
+  \midrule}
+\newcommand{\MetricsHead}{%
+  \toprule
+  \hd{Run} & \hd{Algorithm} & \hd{$\eta_{ss}$ [\%]} & \hd{$D_{trap}$ [\%]} & \hd{$T_c$ [s]} &
+  \hd{$T_c$ [steps]} & \hd{$E_{loss}$ [J]} & \hd{nRMSE [\%]} & \hd{$\Delta V_{pp}$ [V]} &
+  \hd{Hit} \\
+  \midrule}
+\newcommand{\AggregateHead}{%
+  \toprule
+  \hd{Algorithm} & \hd{n} & \hd{$\eta_{ss}$ [\%]} & \hd{$D_{trap}$ [\%]} & \hd{$T_c$ [s]} &
+  \hd{$E_{loss}$ [J]} & \hd{nRMSE [\%]} & \hd{$\Delta V_{pp}$ [V]} & \hd{Hits} \\
+  \midrule}
+
+% Facts table of one or more curves. #1 = key of the rows.
+\newcommand{\FactsTable}[1]{%
+  \LTstart
+  \begin{longtable}[l]{@{}L{4.4cm}R{1.3cm}R{1.3cm}R{1.4cm}R{1.5cm}R{1.5cm}R{1.3cm}R{1.2cm}@{}}
+    \FactsHead \endfirsthead
+    \FactsHead \endhead
+    \bottomrule \endfoot
+    \Rows{#1}
+  \end{longtable}
+  \endgroup}
+
+% One reference curve: facts, figures, run metrics. #1 = file key, #2 = title.
+\newcommand{\ReportCurve}[2]{%
+  \subsection{#2}
+  \FactsTable{#1_facts}
+
+  \IfRows{#1_figs}{%
+  \begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1_iv.pdf}
+    \caption{I-V and P-V curve of the sweep. The star marks the best sweep point.}
+  \end{figure}}{}
+
+  \IfRows{#1_metrics}{%
+    \IfRows{#1_figs}{%
+    \begin{figure}[!htbp]
+      \centering
+      \includegraphics[width=\linewidth]{#1_power.pdf}
+      \caption{Power over time of every run on this curve. The dashed line is $P_{mpp}$.}
+    \end{figure}
+    \begin{figure}[H]
+      \centering
+      \includegraphics[width=\linewidth]{#1_traj.pdf}
+      \caption{Run trajectories on the P-V curve. Dots are the tail samples used for the
+        steady-state metrics.}
+    \end{figure}}{}
+    \LTstart
+    \begin{longtable}[l]{@{}L{3.1cm}L{1.9cm}R{1.2cm}R{1.2cm}R{1.1cm}R{1.2cm}R{1.2cm}R{1.2cm}R{1.2cm}R{0.8cm}@{}}
+      \MetricsHead \endfirsthead
+      \MetricsHead \endhead
+      \bottomrule \endfoot
+      \Rows{#1_metrics}
+    \end{longtable}
+    \par\footnotesize
+    \IfRows{#1_above}{$^{\dagger}$ Above reference: $\eta_{ss}$ is over
+      100 \%. The sweep is the reference and a coarse sweep can miss the true peak.\par}{}
+    Times are counted from the start of the run record.
+    Hit uses a $\pm\rptHitPct$ \% band around the global best. A run above the band
+    (more than $100+\rptHitPct$ \%) counts as no hit and means that the reference sweep
+    missed a higher point.\par
+    \endgroup
+    \IfRows{#1_aggregate}{%
+      \par\medskip\textbf{Runs per algorithm} (mean $\pm$ standard deviation, algorithms with at
+      least two runs)\par\nopagebreak
+      \LTstart
+      \begin{longtable}[l]{@{}L{2.2cm}R{0.6cm}R{1.6cm}R{1.6cm}R{2.5cm}R{2.2cm}R{1.4cm}R{1.7cm}R{0.9cm}@{}}
+        \AggregateHead \endfirsthead
+        \AggregateHead \endhead
+        \bottomrule \endfoot
+        \Rows{#1_aggregate}
+      \end{longtable}
+      \endgroup
+    }{}
+  }{}
+  \clearpage
+}
+
+% One block of the appendix: runs that share their settings. #1 = file key, #2 = run count.
+\newcommand{\SettingsBlock}[2]{%
+  \Needspace{7\baselineskip}
+  \par\medskip\noindent\textbf{#2 run(s) with these settings}\par\nopagebreak
+  \LTstart
+  \begin{longtable}[l]{@{}L{3.3cm}L{3.3cm}L{3.3cm}L{3.3cm}@{}}
+    \toprule
+    \Rows{#1_settings}
+    \bottomrule
+  \end{longtable}
+  \nopagebreak
+  \noindent\textbf{Runs:} \raggedright\input{frag/#1_runs.tex}\par
+  \endgroup
+}
+
+\begin{document}
+
+% ---- Title block ------------------------------------------------------
+\begin{center}
+  {\LARGE\bfseries Measurement report\par}
+  \vspace{4pt}
+  {\Large \rptSessionTitle\par}
+\end{center}
+
+\ifrptdemo
+  \begin{center}
+    \fcolorbox{warnred}{warnred!10}{\parbox{0.9\linewidth}{\centering\bfseries\color{warnred}
+      DEMO DATA, NOT A MEASUREMENT\\[2pt]
+      \normalfont\small Some records are not from the real converter (source: \rptDemoSources).}}
+  \end{center}
+\fi
+
+\begin{tabularx}{\linewidth}{@{}p{3.3cm}X@{}}
+  \toprule
+  \hd{Session date} & \rptDate \\
+  \hd{Operator} & \rptOperator \\
+  \hd{Firmware commit} & \rptFirmware \\
+  \hd{Checklist template} & \rptTemplateId \\
+  \hd{Session id} & \rptSessionId \\
+  \hd{Report generated} & \rptGenerated \\
+  \bottomrule
+\end{tabularx}
+
+% ---- Setup ------------------------------------------------------------
+\section{Setup}
+The values below are the setup fields of the session.
+
+\LTstart
+\begin{longtable}[l]{@{}L{4.5cm}L{10.3cm}@{}}
+  \toprule
+  \hd{Field} & \hd{Value} \\
+  \midrule \endfirsthead
+  \toprule
+  \hd{Field} & \hd{Value} \\
+  \midrule \endhead
+  \bottomrule \endfoot
+  \Rows{setup}
+\end{longtable}
+\endgroup
+
+\subsection*{Checklist outcome}
+\rptStepsTotal{} steps: \rptStepsDone{} done, \rptStepsSkipped{} skipped,
+\rptStepsFailed{} failed, \rptStepsTodo{} not started.
+
+\LTstart
+\begin{longtable}[l]{@{}L{5.5cm}L{1.6cm}L{7.5cm}@{}}
+  \toprule
+  \hd{Step not done} & \hd{Status} & \hd{Note} \\
+  \midrule \endfirsthead
+  \toprule
+  \hd{Step not done} & \hd{Status} & \hd{Note} \\
+  \midrule \endhead
+  \bottomrule \endfoot
+  \Rows{notdone}
+\end{longtable}
+\endgroup
+
+% ---- Reference curves and runs -----------------------------------------
+\clearpage
+\section{Reference curves and runs}
+Each reference curve is a sweep of the panels. The runs that were graded against it follow
+the curve.
+\IfRows{barecurves}{%
+  \subsection*{Curves without runs}
+  \FactsTable{barecurves}
+}{}
+\IfRows{noref}{%
+  \subsection*{Runs without a reference curve}
+  No metrics are computed for these runs.
+  \LTstart
+  \begin{longtable}[l]{@{}L{4.2cm}L{2.0cm}L{3.2cm}L{5.2cm}@{}}
+    \toprule
+    \hd{Run} & \hd{Algorithm} & \hd{Reference} & \hd{Reason} \\
+    \midrule \endfirsthead
+    \toprule
+    \hd{Run} & \hd{Algorithm} & \hd{Reference} & \hd{Reason} \\
+    \midrule \endhead
+    \bottomrule \endfoot
+    \Rows{noref}
+  \end{longtable}
+  \endgroup
+}{}
+\IfFileExists{frag/curves.tex}{\input{frag/curves.tex}}{}
+
+% ---- Method notes --------------------------------------------------------
+\section{Method notes}
+\begin{description}
+  \item[$P_{mpp}$ and $P_{global}$.] The best point of the sweep of the linked reference
+    curve: the largest $V \cdot I$ of its points. A coarse sweep can miss a narrow peak, so
+    a run can reach more than 100 \% of this value. The value is never clipped. It is shown
+    as measured and marked ``above reference''.
+  \item[Tail window.] The last \rptTailPct{} \% of the samples of a run. It is used for
+    $\eta_{ss}$, $D_{trap}$, nRMSE, $\Delta V_{pp}$ and the hit test.
+  \item[Settling band.] A run has settled at the first sample after which the power stays at
+    or above $(1 - \rptBandPct/100)\,P_{mpp}$ to the end of the run (one-sided band).
+  \item[{$\eta_{ss}$ [\%].}] Steady-state efficiency: mean power of the tail divided by
+    $P_{mpp}$.
+  \item[{$D_{trap}$ [\%].}] Mean power of the tail divided by $P_{global}$. Here $P_{global}$ is
+    the best sweep point, so it equals $\eta_{ss}$. It differs only if the two references
+    differ.
+  \item[{$T_c$ [s, steps].}] Time of the settling sample, and its index in control steps.
+    ``never'' if the run does not settle.
+  \item[{$E_{loss}$ [J].}] Energy lost before settling: trapezoid integral of
+    $P_{mpp} - P(t)$ from the start to the settling sample. The whole run if it never
+    settles.
+  \item[{nRMSE [\%].}] Root-mean-square error of the tail power against $P_{mpp}$, divided by
+    $P_{mpp}$.
+  \item[{$\Delta V_{pp}$ [V].}] Peak-to-peak panel voltage in the tail.
+  \item[Hit.] ``yes'' if the mean tail power is within $\pm\rptHitPct$ \% of $P_{global}$.
+    The hit rate of an algorithm is the number of hits over the number of runs, $k/n$.
+  \item[Statistics.] Mean and sample standard deviation over the runs of one algorithm on one
+    curve. No standard deviation is shown for a single value. ``(m/n)'' means that only m of
+    the n runs have a value, for example runs that never settle have no $T_c$. Runs with
+    different settings are pooled; the appendix lists the settings of each run.
+  \item[Curve values.] $V_{oc}$ and $I_{sc}$ are the largest measured voltage and current of
+    the sweep, not extrapolated. Local maxima are counted on the sampled power without
+    smoothing.
+\end{description}
+
+% ---- Notes and open questions ---------------------------------------------
+\section{Notes and open questions}
+\subsection*{Open questions}
+\IfFileExists{frag/questions.tex}{%
+  \begin{itemize}
+    \input{frag/questions.tex}
+  \end{itemize}
+}{None.}
+\subsection*{Notes recorded during the session}
+\IfFileExists{frag/notes.tex}{%
+  \begin{itemize}
+    \input{frag/notes.tex}
+  \end{itemize}
+}{None.}
+
+% ---- Appendix --------------------------------------------------------------
+\appendix
+\section{Run settings}
+Runs with the same settings are in one block. A value that was not recorded is marked as such.
+
+\input{frag/appendix.tex}
+
+\end{document}

@@ -33,6 +33,7 @@ _COMMANDS: dict[str, tuple[str, bool]] = {
     "curve-tracer-bench-test": ("scripts.curve_tracer_bench_test", True),
     "run-algorithm": ("scripts.run_algorithm", True),
     "plot-run": ("scripts.plot_run", True),
+    "session-report": ("harness.session_report", True),
     "quickstart": ("main", False),
 }
 
