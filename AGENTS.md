@@ -31,6 +31,7 @@ mpp_sdk/
 ├── curves/         # Captured I-V curve library (CurveRecord, feeds MeasuredPanel)
 ├── runs/           # Captured closed-loop MPPT runs (RunRecord)
 ├── sessions/       # Bench session checklists (SessionRecord, templates)
+├── reports/        # PDF session report (LaTeX template, needs system TeX Live)
 ├── panels/         # Panel model library (label values)
 ├── metrics.py      # Comparison metrics
 └── visualization.py

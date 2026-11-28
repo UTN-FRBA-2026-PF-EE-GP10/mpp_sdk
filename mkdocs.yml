@@ -40,6 +40,7 @@ nav:
       - Dimmer Link: hardware_v1/dimmer_link.md
       - Dimmer Bench Tests: hardware_v1/dimmer_bench.md
       - Bench Session Metrics: hardware_v1/bench_session_metrics.md
+      - Session Report (PDF): hardware_v1/session_report.md
       - Measurement Protocol: hardware_v1/measurement_protocol.md
       - Automated Session: hardware_v1/automated_session.md
   - Results:

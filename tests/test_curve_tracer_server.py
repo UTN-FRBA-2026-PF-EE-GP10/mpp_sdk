@@ -3202,3 +3202,104 @@ def test_start_run_rejects_a_bad_control_period(client, value):
         json={"algorithm": "P&O", "simulated": True, "control_period_ms": value},
     )
     assert r.status_code in (400, 422)
+
+
+# ---------------------------------------------------------------------------
+# GET /api/sessions/{id}/report.pdf
+# ---------------------------------------------------------------------------
+
+
+def test_session_report_unknown_session_is_404(client):
+    assert client.get("/api/sessions/nope/report.pdf").status_code == 404
+
+
+def test_session_report_invalid_id_is_400(client):
+    assert client.get("/api/sessions/bad%20id/report.pdf").status_code == 400
+
+
+def test_session_report_without_tex_is_503(client, monkeypatch):
+    sid = _create_session(client).json()["id"]
+    monkeypatch.setattr("mpp_sdk.reports.tex.shutil.which", lambda _name: None)
+    r = client.get(f"/api/sessions/{sid}/report.pdf")
+    assert r.status_code == 503
+    assert "apt install" in r.json()["detail"]
+
+
+def test_session_report_returns_pdf(client):
+    import shutil
+
+    if shutil.which("pdflatex") is None:
+        pytest.skip("pdflatex not installed")
+    sid = _create_session(client).json()["id"]
+    r = client.get(f"/api/sessions/{sid}/report.pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert f"{sid}_report.pdf" in r.headers["content-disposition"]
+    assert r.content.startswith(b"%PDF")
+
+
+def test_session_report_with_bench_data(client):
+    import re
+    import shutil
+    import subprocess
+
+    from mpp_sdk.reports import build_session_report, load_from_directory
+
+    if shutil.which("pdflatex") is None or shutil.which("pdfinfo") is None:
+        pytest.skip("pdflatex or pdfinfo not installed")
+    bench = Path(__file__).resolve().parent.parent / "data" / "bench" / "two_panels_50R_20261017"
+    curve_dir = Path(curve_library.default_dir())
+    client.run_dir.mkdir(exist_ok=True)
+    for f in bench.glob("*.json"):
+        if f.name == "session.json":
+            dest = client.session_dir
+        elif f.name.startswith("curve_"):
+            dest = curve_dir
+        else:
+            dest = client.run_dir
+        dest.mkdir(exist_ok=True)
+        (dest / f.name).write_text(f.read_text())
+    r = client.get("/api/sessions/session/report.pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.content.startswith(b"%PDF")
+
+    def pages(path):
+        info = subprocess.run(["pdfinfo", str(path)], capture_output=True, text=True).stdout
+        return int(re.search(r"Pages:\s+(\d+)", info).group(1))
+
+    served = curve_dir.parent / "served.pdf"
+    served.write_bytes(r.content)
+    cli = build_session_report(*load_from_directory(bench), curve_dir.parent / "cli.pdf")
+    assert pages(served) == pages(cli) > 1
+
+
+def test_session_report_builds_never_overlap(client, monkeypatch):
+    sid = _create_session(client).json()["id"]
+    state = {"now": 0, "max": 0}
+    guard = threading.Lock()
+
+    def slow_build(session, curves, runs, out):
+        with guard:
+            state["now"] += 1
+            state["max"] = max(state["max"], state["now"])
+        time.sleep(0.15)
+        with guard:
+            state["now"] -= 1
+        Path(out).write_bytes(b"%PDF-1.4")
+        return Path(out)
+
+    monkeypatch.setattr("scripts.curve_tracer.routes_sessions.build_session_report", slow_build)
+    codes = []
+    threads = [
+        threading.Thread(
+            target=lambda: codes.append(client.get(f"/api/sessions/{sid}/report.pdf").status_code)
+        )
+        for _ in range(2)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert codes == [200, 200]
+    assert state["max"] == 1
