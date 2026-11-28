@@ -11,7 +11,7 @@ import type { CurvePoint } from '@/types'
  * CurveRecord['source'] in types.ts, so an unrecognised value still
  * type-checks instead of being narrowed away. Anything but "hardware"
  * means the converter was never driven - see ProvenanceBadge. */
-export type RunSource = 'hardware' | 'simulated' | 'unknown' | (string & {})
+type RunSource = 'hardware' | 'simulated' | 'unknown' | (string & {})
 
 export interface RunSummary {
   id: string
@@ -46,7 +46,7 @@ export interface RunSample {
  * otherwise clean run). Kept as an open union, same pattern as
  * CurveRecord['source'] in types.ts, so an unrecognised value still
  * type-checks instead of being narrowed away. */
-export type AbortReason =
+type AbortReason =
   | 'overvoltage'
   | 'overcurrent'
   | 'output-overvoltage'
