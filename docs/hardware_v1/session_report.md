@@ -48,6 +48,14 @@ from mpp_sdk.reports import build_session_report, load_from_libraries
 build_session_report(*load_from_libraries("SESSION_ID"), "report.pdf")
 ```
 
+## Server endpoint
+
+`GET /api/sessions/{session_id}/report.pdf` builds the report from the server libraries and returns the PDF.
+
+- Only one build runs at a time. The server runs it in a worker thread.
+- Unknown session: 404. No TeX installed: 503, and `detail` holds the install hint.
+- The Pi needs the same TeX packages as the host.
+
 ## What is in the report
 
 - Title block, setup fields and the checklist steps that are not done.

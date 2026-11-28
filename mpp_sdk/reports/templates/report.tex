@@ -107,18 +107,21 @@
   \clearpage
 }
 
-% Settings of one run in the appendix. #1 = file key, #2 = run id.
-\newcommand{\RunSettings}[2]{%
-  \begin{minipage}{\linewidth}
-  \textbf{#2}\par\nopagebreak
-  \begingroup\footnotesize\setlength{\tabcolsep}{3.5pt}
+% One block of the appendix: runs that share their settings. #1 = file key, #2 = run count.
+\newcommand{\SettingsBlock}[2]{%
+  \par\medskip\begin{minipage}{\linewidth}
+  \textbf{#2 run(s) with these settings}\par\nopagebreak
+  \begingroup\footnotesize
   \begin{tabularx}{\linewidth}{@{}p{3.3cm}Xp{3.6cm}X@{}}
     \toprule
     \Rows{#1_settings}
     \bottomrule
   \end{tabularx}
   \endgroup
-  \end{minipage}\par\medskip
+  \begin{itemize}\footnotesize\itemsep0pt\parsep0pt\topsep2pt
+    \input{frag/#1_runs.tex}
+  \end{itemize}
+  \end{minipage}\par
 }
 
 \begin{document}
@@ -208,7 +211,6 @@ the curve.
   \end{tabularx}
   \endgroup
 }{}
-\clearpage
 \IfFileExists{frag/curves.tex}{\input{frag/curves.tex}}{}
 
 % ---- Method notes --------------------------------------------------------
@@ -264,7 +266,7 @@ the curve.
 % ---- Appendix --------------------------------------------------------------
 \appendix
 \section{Run settings}
-How each run was taken. A value that was not recorded is marked as such.
+Runs with the same settings are in one block. A value that was not recorded is marked as such.
 
 \input{frag/appendix.tex}
 

@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import math
 import re
+import tempfile
 import threading
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Response
 
+from mpp_sdk.reports import ReportError, TexNotFoundError, build_session_report, load_from_libraries
 from mpp_sdk.sessions import STEP_STATUSES
 from mpp_sdk.sessions import library as session_library
 from mpp_sdk.sessions import list_templates as list_session_templates
@@ -25,6 +28,8 @@ from scripts.curve_tracer.limits import (
     _SESSION_TITLE_MAX_LEN,
 )
 from scripts.curve_tracer.models import _CreateSessionRequest, _PatchSessionRequest
+
+_REPORT_LOCK = threading.Lock()  # one TeX build at a time
 
 
 def register_session_routes(
@@ -160,6 +165,25 @@ def register_session_routes(
         except ValueError as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
         return r.to_dict()
+
+    @app.get("/api/sessions/{session_id}/report.pdf")
+    def get_session_report(session_id: str) -> Response:
+        # Plain def: the TeX build blocks for seconds, so FastAPI runs it in the threadpool.
+        _session_path(session_id)
+        with _REPORT_LOCK, tempfile.TemporaryDirectory() as tmp:
+            try:
+                session, curves, runs = load_from_libraries(session_id)
+                out = build_session_report(session, curves, runs, Path(tmp) / "report.pdf")
+            except TexNotFoundError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+            except ReportError as exc:
+                raise HTTPException(status_code=500, detail=str(exc)) from exc
+            data = out.read_bytes()
+        return Response(
+            content=data,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{session_id}_report.pdf"'},
+        )
 
     @app.patch("/api/sessions/{session_id}")
     def patch_session(session_id: str, body: _PatchSessionRequest) -> dict:

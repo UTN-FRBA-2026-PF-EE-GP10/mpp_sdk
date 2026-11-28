@@ -3235,3 +3235,37 @@ def test_start_run_rejects_a_bad_control_period(client, value):
         json={"algorithm": "P&O", "simulated": True, "control_period_ms": value},
     )
     assert r.status_code in (400, 422)
+
+
+# ---------------------------------------------------------------------------
+# GET /api/sessions/{id}/report.pdf
+# ---------------------------------------------------------------------------
+
+
+def test_session_report_unknown_session_is_404(client):
+    assert client.get("/api/sessions/nope/report.pdf").status_code == 404
+
+
+def test_session_report_invalid_id_is_400(client):
+    assert client.get("/api/sessions/bad%20id/report.pdf").status_code == 400
+
+
+def test_session_report_without_tex_is_503(client, monkeypatch):
+    sid = _create_session(client).json()["id"]
+    monkeypatch.setattr("mpp_sdk.reports.tex.shutil.which", lambda _name: None)
+    r = client.get(f"/api/sessions/{sid}/report.pdf")
+    assert r.status_code == 503
+    assert "apt install" in r.json()["detail"]
+
+
+def test_session_report_returns_pdf(client):
+    import shutil
+
+    if shutil.which("pdflatex") is None:
+        pytest.skip("pdflatex not installed")
+    sid = _create_session(client).json()["id"]
+    r = client.get(f"/api/sessions/{sid}/report.pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert f"{sid}_report.pdf" in r.headers["content-disposition"]
+    assert r.content.startswith(b"%PDF")

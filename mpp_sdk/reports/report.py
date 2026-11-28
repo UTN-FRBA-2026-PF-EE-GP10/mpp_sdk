@@ -64,6 +64,9 @@ def _source_names(curves: Mapping[str, CurveRecord], runs: Mapping[str, RunRecor
     return sorted(found - {"hardware"})
 
 
+_TITLE_FIELDS = {"operator", "firmware_commit"}  # shown in the title block
+
+
 def _field_rows(session: SessionRecord) -> list[list[str]]:
     try:
         template = get_template(session.template_id)
@@ -75,6 +78,8 @@ def _field_rows(session: SessionRecord) -> list[list[str]]:
     keys = [d.key for d in defs] + [k for k in session.fields if k not in labels]
     rows = []
     for key in keys:
+        if key in _TITLE_FIELDS:
+            continue
         value = session.fields.get(key, "").strip()
         if not value and key in readonly:
             continue
@@ -146,7 +151,48 @@ def _facts_row(label: str, curve: CurveRecord) -> list[str]:
     ]
 
 
+_SETTINGS_KNOWN = {
+    "algorithm_params",
+    "initial_duty",
+    "averaging",
+    "adc_divider_range",
+    "load",
+    "firmware_commit",
+    "control_period_ms",
+}
+
+
+def _settings_key(run: RunRecord) -> tuple:
+    """Runs with an equal key are listed in one block of the appendix.
+
+    The seed is left out of the key and shown per run, because it differs
+    between repeats of otherwise equal runs.
+    """
+    s = run.settings or {}
+    params = s.get("algorithm_params")
+    if isinstance(params, dict):
+        params = tuple(sorted((k, repr(v)) for k, v in params.items() if k != "seed"))
+    adc = s.get("adc_divider_range")
+    if isinstance(adc, dict):
+        adc = tuple(sorted((k, repr(v)) for k, v in adc.items()))
+    other = tuple(sorted((k, repr(v)) for k, v in s.items() if k not in _SETTINGS_KNOWN))
+    return (
+        run.algorithm,
+        run.source,
+        run.aborted,
+        s.get("control_period_ms"),
+        s.get("averaging"),
+        adc,
+        s.get("load"),
+        s.get("firmware_commit"),
+        s.get("initial_duty"),
+        params,
+        other,
+    )
+
+
 def _settings_rows(run: RunRecord) -> list[list[str]]:
+    """Table rows of the settings that all runs of one block share."""
     s = run.settings or {}
     nr = f"\\emph{{{_NOT_RECORDED}}}"
 
@@ -154,44 +200,31 @@ def _settings_rows(run: RunRecord) -> list[list[str]]:
         return nr if x is None or x == "" else _esc(x)
 
     params = s.get("algorithm_params")
-    if isinstance(params, dict) and params:
-        params_text = ", ".join(f"{k} = {v}" for k, v in sorted(params.items()))
-        params_cell = _esc(params_text)
-    else:
-        params_cell = nr
+    shared = {k: v for k, v in params.items() if k != "seed"} if isinstance(params, dict) else {}
     adc = s.get("adc_divider_range")
     adc_text = ", ".join(f"{k} {v}" for k, v in adc.items()) if isinstance(adc, dict) else adc
-    period = s.get("control_period_ms")
-    other = {
-        k: v
-        for k, v in s.items()
-        if k
-        not in {
-            "algorithm_params",
-            "initial_duty",
-            "averaging",
-            "adc_divider_range",
-            "load",
-            "firmware_commit",
-            "control_period_ms",
-        }
-    }
-    seed = params.get("seed") if isinstance(params, dict) else None
+    other = {k: v for k, v in s.items() if k not in _SETTINGS_KNOWN}
     rows = [
         ["Algorithm", val(run.algorithm), "Source", val(run.source)],
-        ["Reference curve", val(run.curve_ref), "Samples", str(len(run.samples))],
-        ["Control period [ms]", val(period), "Initial duty", val(s.get("initial_duty"))],
-        ["Averaging", val(s.get("averaging")), "Seed", val(seed)],
-        ["ADC range", val(adc_text), "Load", val(s.get("load"))],
         [
-            "Firmware commit",
-            val(s.get("firmware_commit")),
-            "Aborted",
-            "yes" if run.aborted else "no",
+            "Control period [ms]",
+            val(s.get("control_period_ms")),
+            "Initial duty",
+            val(s.get("initial_duty")),
         ],
-        ["Bad frames", val(run.bad_frames), "Settle failures", val(run.settle_failures)],
-        ["Suspect readings", val(run.suspect_readings), "Step period mean/max [ms]", _period(run)],
+        ["Averaging", val(s.get("averaging")), "ADC range", val(adc_text)],
+        ["Load", val(s.get("load")), "Firmware commit", val(s.get("firmware_commit"))],
+        ["Aborted", "yes" if run.aborted else "no", "", ""],
     ]
+    if shared:
+        rows.append(
+            [
+                "Algorithm parameters",
+                _esc(", ".join(f"{k} = {v}" for k, v in sorted(shared.items()))),
+                "",
+                "",
+            ]
+        )
     if other:
         rows.append(
             [
@@ -201,15 +234,21 @@ def _settings_rows(run: RunRecord) -> list[list[str]]:
                 "",
             ]
         )
-    rows.append(["Algorithm parameters", params_cell, "", ""])
     return rows
 
 
-def _period(run: RunRecord) -> str:
-    if run.step_period_mean_ms is None:
-        return f"\\emph{{{_NOT_RECORDED}}}"
-    mx = "--" if run.step_period_max_ms is None else f"{run.step_period_max_ms:.1f}"
-    return f"{run.step_period_mean_ms:.1f} / {mx}"
+def _run_list(members: list[tuple[str, RunRecord]]) -> str:
+    """Run ids of one block, with the seed of each run if the seeds differ."""
+    seeds = []
+    for _, run in members:
+        params = (run.settings or {}).get("algorithm_params")
+        seeds.append(params.get("seed") if isinstance(params, dict) else None)
+    show_seed = len({repr(x) for x in seeds}) > 1
+    items = []
+    for (rid, _), seed in zip(members, seeds, strict=True):
+        extra = f" (seed {_esc(seed)})" if show_seed and seed is not None else ""
+        items.append(f"\\item {_id(rid)}{extra}\n")
+    return "".join(items)
 
 
 def write_report_sources(
@@ -348,9 +387,13 @@ def write_report_sources(
 
     app = []
     ordered = [(rid, run) for cid in sorted(by_curve) for rid, run in by_curve[cid]] + noref
-    for n, (rid, run) in enumerate(ordered, start=1):
-        store[f"run{n}_settings"] = _rows(_settings_rows(run))
-        app.append(f"\\RunSettings{{run{n}}}{{{_esc(rid)}}}\n")
+    blocks: dict[tuple, list[tuple[str, RunRecord]]] = {}
+    for rid, run in ordered:
+        blocks.setdefault(_settings_key(run), []).append((rid, run))
+    for n, members in enumerate(blocks.values(), start=1):
+        store[f"block{n}_settings"] = _rows(_settings_rows(members[0][1]))
+        _write(frag / f"block{n}_runs.tex", _run_list(members))
+        app.append(f"\\SettingsBlock{{block{n}}}{{{len(members)}}}\n")
     _write(frag / "appendix.tex", "".join(app))
     # Table rows go into macros: tabularx cannot read a file with \\input.
     _write(
