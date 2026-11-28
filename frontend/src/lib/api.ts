@@ -98,16 +98,24 @@ export async function fetchLiveSweep(): Promise<LiveSweepState> {
   }
 }
 
+// A malformed on-disk library file is reported as {id, path, error} instead
+// of a full record. It is not renderable, so list calls drop it here.
+type LibraryErrorEntry = { id: string; path: string; error: string }
+
+function dropErrorEntries<T extends object>(payload: (T | LibraryErrorEntry)[]): T[] {
+  return payload.filter((entry): entry is T => !('error' in entry))
+}
+
 export async function fetchCurves(): Promise<CurveRecord[]> {
   const r = await fetch('/api/curves')
   const payload = (await parseJsonOrThrow(r, 'GET /api/curves')) as (
     | CurveRecord
-    | { id: string; path: string; error: string }
+    | LibraryErrorEntry
   )[]
   // A malformed on-disk file reports {id, path, error} instead of a full
   // record (see curve_tracer_server.py's get_curves) - not renderable as
   // a curve, so it's dropped here rather than pushed further into the UI.
-  return payload.filter((entry): entry is CurveRecord => !('error' in entry))
+  return dropErrorEntries<CurveRecord>(payload)
 }
 
 export async function deleteCurve(id: string): Promise<void> {
@@ -188,13 +196,13 @@ export async function fetchRuns(): Promise<RunSummary[]> {
   const r = await fetch('/api/runs')
   const payload = (await parseJsonOrThrow(r, 'GET /api/runs')) as (
     | RunSummary
-    | { id: string; path: string; error: string }
+    | LibraryErrorEntry
   )[]
   // A malformed on-disk file reports {id, path, error} instead of a full
   // summary (see curve_tracer_server.py's get_runs - same pattern as
   // fetchCurves above), so it's dropped here rather than pushed further
   // into the UI.
-  return payload.filter((entry): entry is RunSummary => !('error' in entry))
+  return dropErrorEntries<RunSummary>(payload)
 }
 
 // `maxSamples` caps how many samples come back - omit it to take the
@@ -356,11 +364,11 @@ export async function fetchSessions(): Promise<SessionSummary[]> {
   const r = await fetch('/api/sessions')
   const payload = (await parseJsonOrThrow(r, 'GET /api/sessions')) as (
     | SessionSummary
-    | { id: string; path: string; error: string }
+    | LibraryErrorEntry
   )[]
   // Same "a malformed file reports {id, path, error}" pattern as
   // fetchCurves/fetchRuns above (curve_tracer_server.py's get_sessions).
-  return payload.filter((entry): entry is SessionSummary => !('error' in entry))
+  return dropErrorEntries<SessionSummary>(payload)
 }
 
 export interface CreateSessionInput {
@@ -403,11 +411,11 @@ export async function fetchPanelModels(): Promise<PanelModelRecord[]> {
   const r = await fetch('/api/panels')
   const payload = (await parseJsonOrThrow(r, 'GET /api/panels')) as (
     | PanelModelRecord
-    | { id: string; path: string; error: string }
+    | LibraryErrorEntry
   )[]
   // Same "a malformed file reports {id, path, error}" pattern as
   // fetchCurves/fetchRuns/fetchSessions above.
-  return payload.filter((entry): entry is PanelModelRecord => !('error' in entry))
+  return dropErrorEntries<PanelModelRecord>(payload)
 }
 
 export async function createPanelModel(input: CreatePanelModelInput): Promise<PanelModelRecord> {
@@ -429,11 +437,6 @@ export async function patchPanelModel(
     body: JSON.stringify(patch),
   })
   return (await parseJsonOrThrow(r, 'PATCH /api/panels/{id}')) as PanelModelRecord
-}
-
-export async function deletePanelModel(id: string): Promise<void> {
-  const r = await fetch(`/api/panels/${encodeURIComponent(id)}`, { method: 'DELETE' })
-  await parseJsonOrThrow(r, 'DELETE /api/panels/{id}')
 }
 
 // --- Pico Dynamic Configuration ----------------------------------------
@@ -500,7 +503,7 @@ export async function resetPicoCutoff(): Promise<void> {
 
 // Lamp dimmer. The server owns the exposure window: a lamp-on request
 // carries its own length and the server switches the lamp off at the end.
-export type LampState = 'off' | 'on' | 'tripped' | 'unavailable'
+type LampState = 'off' | 'on' | 'tripped' | 'unavailable'
 
 export interface LampStatus {
   available: boolean

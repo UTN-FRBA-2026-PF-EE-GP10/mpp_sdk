@@ -36,10 +36,8 @@ from mpp_sdk.io.dimmer import DimmerStatus
 PASS, FAIL, INCONCLUSIVE, SKIP = "PASS", "FAIL", "INCONCLUSIVE", "SKIP"
 
 # Values that mirror firmware/dimmer-link and the Pico (see docs/hardware_v1/dimmer_link.md).
-EXPOSURE_MAX_S = 120.0
 EXPOSURE_RESUME_S = 60.0
 PICO_HOST_TIMEOUT_S = 3.0
-LINK_LOSS_S = 2.0
 # The Pico sends a cached dimmer status, up to about 1 s old, plus poll jitter.
 STATUS_LAG_S = 1.5
 OFF_DEG = 180.0
