@@ -146,4 +146,52 @@ describe('MeasurementPage recovery', () => {
     expect(start.disabled).toBe(true)
     expect(screen.getByText('Waiting for the lamp dimmer.')).toBeTruthy()
   })
+
+  it('shows the dimmer reason when the lamp is not ready', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
+    ])
+    vi.mocked(api.fetchLamp).mockResolvedValue({
+      available: false,
+      link_ok: false,
+      tripped: false,
+      error: 'Dimmer link is down',
+    } as never)
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Dynamic'))
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    await screen.findByText('Place panel')
+    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
+    expect(await screen.findByText('Dimmer link is down')).toBeTruthy()
+  })
+
+  it.each(['', '0', '150', 'abc'])('rejects lamp power "%s"', async (text) => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
+    ])
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Dynamic'))
+    const input = screen.getByLabelText(/Lamp power/) as HTMLInputElement
+    fireEvent.change(input, { target: { value: text } })
+    expect(screen.getByText('Lamp power: enter 1 to 100 percent')).toBeTruthy()
+    expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('pauses polling in a hidden tab and refreshes once when visible', async () => {
+    resume({ state: 'running' })
+    render(<MeasurementPage connected />)
+    await screen.findByRole('progressbar')
+    const hide = (v: 'hidden' | 'visible') => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: v })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    hide('hidden')
+    await new Promise((r) => setTimeout(r, 50))
+    const calls = vi.mocked(autoApi.fetchAutoStatus).mock.calls.length
+    await new Promise((r) => setTimeout(r, 2500))
+    expect(vi.mocked(autoApi.fetchAutoStatus).mock.calls.length).toBe(calls)
+    hide('visible')
+    await waitFor(() => expect(vi.mocked(autoApi.fetchAutoStatus).mock.calls.length).toBe(calls + 1))
+  })
 })

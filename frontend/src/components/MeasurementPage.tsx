@@ -152,7 +152,7 @@ function SetupForm({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [operator, setOperator] = useState('')
-  const [lampPct, setLampPct] = useState(LAMP_DEFAULT_PCT)
+  const [lampText, setLampText] = useState(String(LAMP_DEFAULT_PCT))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -172,6 +172,10 @@ function SetupForm({
   }, [])
 
   const selected = protocols?.find((p) => p.id === selectedId) ?? null
+  const lampPct = Number(lampText)
+  const lampBad =
+    selected?.needs_lamp === true &&
+    (lampText.trim() === '' || !Number.isFinite(lampPct) || lampPct < 1 || lampPct > 100)
 
   async function create() {
     if (!selected) return
@@ -221,7 +225,7 @@ function SetupForm({
               value={operator}
               maxLength={100}
               onChange={(e) => setOperator(e.target.value)}
-              className="h-9 rounded-lg border bg-background px-3 text-base"
+              className="h-11 rounded-lg border bg-background px-3 text-base"
             />
           </label>
           {selected?.needs_lamp && (
@@ -230,20 +234,22 @@ function SetupForm({
               <input
                 type="number"
                 inputMode="numeric"
-                min={10}
+                min={1}
                 max={100}
                 step={5}
-                value={lampPct}
-                onChange={(e) => setLampPct(Number(e.target.value))}
-                className="h-9 w-full rounded-lg border bg-background px-3 text-base sm:w-32"
+                value={lampText}
+                onChange={(e) => setLampText(e.target.value)}
+                aria-invalid={lampBad}
+                className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:w-32"
               />
+              {lampBad && <span className="text-destructive">Lamp power: enter 1 to 100 percent</span>}
             </label>
           )}
         </div>
 
         <ErrorLine text={error} />
         <div>
-          <Button size="lg" disabled={!selected || busy} onClick={create}>
+          <Button size="lg" className="min-h-11" disabled={!selected || busy || lampBad} onClick={create}>
             {busy && <Loader2 className="animate-spin" />}
             Next: check the bench
           </Button>
@@ -290,9 +296,9 @@ function Checklist({
   const all = ticked.size === items.length
   const lampReady = lamp !== null && lamp.available && lamp.link_ok && !lamp.tripped
   const blocker = !connected
-    ? 'Waiting for the Pico.'
+    ? 'The board is not connected. Power it and plug in the probe.'
     : needsLamp && !lampReady
-      ? 'Waiting for the lamp dimmer.'
+      ? (lamp?.error ?? 'Waiting for the lamp dimmer.')
       : !all
         ? 'Tick every item above.'
         : null
@@ -360,19 +366,19 @@ function Checklist({
         </div>
         <ErrorLine text={error} />
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="lg" disabled={blocker !== null || starting} onClick={onStart}>
+          <Button size="lg" className="min-h-11" disabled={blocker !== null || starting} onClick={onStart}>
             {starting && <Loader2 className="animate-spin" />}
             Start measuring
           </Button>
           {blocker && <span className="text-sm text-muted-foreground">{blocker}</span>}
           <Button
-            size="lg"
+            size="lg" className="min-h-11"
             variant="outline"
             onClick={() => setTicked(new Set(all ? [] : items.map((i) => i.id)))}
           >
             {all ? 'Clear all' : 'Tick all'}
           </Button>
-          <Button size="lg" variant="ghost" onClick={onCancel}>
+          <Button size="lg" className="min-h-11" variant="ghost" onClick={onCancel}>
             Back
           </Button>
         </div>
@@ -518,29 +524,29 @@ function MeasureView({
 
         <div className="flex flex-wrap gap-2">
           {state === 'waiting_operator' && (
-            <Button size="lg" disabled={off} onClick={() => onAction('continue')}>
+            <Button size="lg" className="min-h-11" disabled={off} onClick={() => onAction('continue')}>
               Continue
             </Button>
           )}
           {state === 'paused' && (
             <>
-              <Button size="lg" disabled={off} onClick={() => onAction('retry')}>
+              <Button size="lg" className="min-h-11" disabled={off} onClick={() => onAction('retry')}>
                 Try again
               </Button>
-              <Button size="lg" variant="outline" disabled={off} onClick={() => onAction('skip')}>
+              <Button size="lg" className="min-h-11" variant="outline" disabled={off} onClick={() => onAction('skip')}>
                 Skip it
               </Button>
             </>
           )}
           {(state === 'aborted' || state === 'failed') && (
             <>
-              <Button size="lg" disabled={off} onClick={() => onAction('start')}>
+              <Button size="lg" className="min-h-11" disabled={off} onClick={() => onAction('start')}>
                 Resume
               </Button>
-              <Button size="lg" variant="outline" disabled={report.busy} onClick={report.download}>
+              <Button size="lg" className="min-h-11" variant="outline" disabled={report.busy} onClick={report.download}>
                 <Download /> Get the report
               </Button>
-              <Button size="lg" variant="outline" onClick={onNew}>
+              <Button size="lg" className="min-h-11" variant="outline" onClick={onNew}>
                 New session
               </Button>
             </>
@@ -548,15 +554,15 @@ function MeasureView({
           {canStop &&
             (confirmAbort ? (
               <>
-                <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAction('abort')}>
+                <Button size="lg" className="min-h-11" variant="destructive" disabled={busy} onClick={() => onAction('abort')}>
                   Yes, stop now
                 </Button>
-                <Button size="lg" variant="ghost" onClick={() => setConfirmAbort(false)}>
+                <Button size="lg" className="min-h-11" variant="ghost" onClick={() => setConfirmAbort(false)}>
                   Keep going
                 </Button>
               </>
             ) : (
-              <Button size="lg" variant="outline" onClick={() => setConfirmAbort(true)}>
+              <Button size="lg" className="min-h-11" variant="outline" onClick={() => setConfirmAbort(true)}>
                 Stop
               </Button>
             ))}
@@ -597,11 +603,11 @@ function ReportView({
       <CardContent className="flex flex-col gap-4">
         <ErrorLine text={report.error} />
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" disabled={report.busy} onClick={report.download}>
+          <Button size="lg" className="min-h-11" disabled={report.busy} onClick={report.download}>
             {report.busy ? <Loader2 className="animate-spin" /> : <Download />}
             {report.busy ? 'Building the report...' : 'Download the report (PDF)'}
           </Button>
-          <Button size="lg" variant="outline" onClick={onNew}>
+          <Button size="lg" className="min-h-11" variant="outline" onClick={onNew}>
             New session
           </Button>
         </div>
@@ -637,20 +643,20 @@ function RunningElsewhere({
       <CardContent className="flex flex-col gap-4">
         <ErrorLine text={error} />
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" disabled={busy} onClick={onOpen}>
+          <Button size="lg" className="min-h-11" disabled={busy} onClick={onOpen}>
             Open it
           </Button>
           {confirm ? (
             <>
-              <Button size="lg" variant="destructive" disabled={busy} onClick={onStop}>
+              <Button size="lg" className="min-h-11" variant="destructive" disabled={busy} onClick={onStop}>
                 Yes, stop now
               </Button>
-              <Button size="lg" variant="ghost" onClick={() => setConfirm(false)}>
+              <Button size="lg" className="min-h-11" variant="ghost" onClick={() => setConfirm(false)}>
                 Keep going
               </Button>
             </>
           ) : (
-            <Button size="lg" variant="outline" onClick={() => setConfirm(true)}>
+            <Button size="lg" className="min-h-11" variant="outline" onClick={() => setConfirm(true)}>
               Stop
             </Button>
           )}

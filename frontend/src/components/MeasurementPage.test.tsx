@@ -62,7 +62,7 @@ describe('MeasurementPage setup', () => {
     screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
     const start = screen.getByRole('button', { name: 'Start measuring' })
     expect((start as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('Waiting for the Pico.')).toBeTruthy()
+    expect(screen.getByText('The board is not connected. Power it and plug in the probe.')).toBeTruthy()
   })
 })
 
