@@ -63,7 +63,7 @@ export function stepFor(state: AutoState | null): 1 | 2 | 3 {
 /** Short line about what is measured now. */
 export function currentLine(status: AutoStatus): string {
   // The server adds the raw item id in brackets. The operator does not need it.
-  if (status.message) return status.message.replace(/\s*\([a-z0-9]+(-[a-z0-9]+)+\)/gi, '')
+  if (status.message) return status.message.replace(/\s*\(([a-z0-9]+-)+[a-z0-9]+\)/gi, '').replace(/\b([a-z0-9]+-){2,}[a-z0-9]+\b/g, 'this step')
   const cur = status.current
   if (!cur) return ''
   if (cur.kind === 'sweep') return 'Measuring the panel curve'

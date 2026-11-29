@@ -49,7 +49,9 @@ function writeStored(id: string | null) {
 }
 
 function errorText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
+  const text = e instanceof Error ? e.message : String(e)
+  // Drop the route name the API layer puts in front.
+  return text.replace(/^(GET|POST) \S+: /, '')
 }
 
 function Stepper({ step }: { step: 1 | 2 | 3 }) {
@@ -428,7 +430,7 @@ function MeasureView({
 
         {state === 'waiting_operator' && (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-            The lamp is off. Do this step, then press Continue.
+            Do this step, then press Continue.
           </p>
         )}
 
@@ -596,6 +598,8 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
   usePolling(
     useCallback(() => fetchAutoStatus(sessionId ?? ''), [sessionId]),
     (s) => {
+      // An old action error is stale once the runner moved on.
+      if (s.state !== status?.state) setActionError(null)
       setStatus(s)
       setPollError(null)
     },
