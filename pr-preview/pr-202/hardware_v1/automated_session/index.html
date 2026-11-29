@@ -907,6 +907,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-web-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The web page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#demo-mode" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1582,6 +1593,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-web-page" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The web page
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#demo-mode" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1772,11 +1794,19 @@ real board or the lamp.</p>
   skipped. Failed items run again.</li>
 <li>The plan and the seed do not change, so the order stays the same.</li>
 </ul>
+<h2 id="the-web-page">The web page<a class="headerlink" href="#the-web-page" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The page Measurement in the workbench runs a whole session: Setup, Measure,
+  Report (the PDF).</li>
+<li>The old pages are in the sidebar group Advanced.</li>
+</ul>
 <h2 id="demo-mode">Demo mode<a class="headerlink" href="#demo-mode" title="Permanent link">&para;</a></h2>
 <ul>
 <li>With <code>--demo</code>, runs are simulated and sweeps come from the demo source.</li>
 <li>Tests use <code>create_app(..., auto_time_scale=0.02)</code> to shorten all times.
   The real server never uses a scale other than 1.</li>
+<li>The variable <code>MPP_DEMO_TIME_SCALE</code> (a number above 0 up to 1) shortens the
+  waits of a demo session. Without <code>--demo</code> the server ignores it.</li>
 </ul>
 
 
