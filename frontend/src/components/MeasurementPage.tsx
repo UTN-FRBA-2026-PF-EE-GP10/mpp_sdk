@@ -19,6 +19,7 @@ import {
 import {
   AUTO_SESSION_KEY,
   currentLine,
+  upperFirst,
   formatClock,
   formatEstimate,
   LAMP_DEFAULT_PCT,
@@ -426,7 +427,7 @@ function MeasureView({
         {state === 'cooling' && (
           <p className="rounded-lg border bg-muted/50 p-3 text-sm">
             The lamp is off while it cools down.
-            {status.current?.cooling_s_left !== undefined &&
+            {typeof status.current?.cooling_s_left === 'number' &&
               ` About ${formatClock(status.current.cooling_s_left)} left.`}{' '}
             The next step starts by itself.
           </p>
@@ -436,7 +437,7 @@ function MeasureView({
         {state === 'paused' && (
           <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
             {status.last_error
-              ? `${status.last_error}. `
+              ? `${upperFirst(status.last_error)}. `
               : 'This measurement did not work. '}
             Try it again, skip it, or stop the whole session.
           </p>
@@ -444,7 +445,7 @@ function MeasureView({
 
         {(state === 'failed' || state === 'aborted') && (
           <p className="text-sm text-muted-foreground">
-            {state === 'failed' && status.last_error ? `${status.last_error}. ` : ''}
+            {state === 'failed' && status.last_error ? `${upperFirst(status.last_error)}. ` : ''}
             What was measured is saved. Resume goes on after the last finished item.
           </p>
         )}

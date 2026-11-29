@@ -52,7 +52,7 @@ export interface AutoCurrent {
   duration_s: number
   lamp_phase: string | null
   /** Estimate while the lamp is off and the dimmer cools. Only in state cooling. */
-  cooling_s_left?: number
+  cooling_s_left?: number | null
 }
 
 export interface AutoStatus {
