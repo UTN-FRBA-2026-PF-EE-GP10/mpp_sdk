@@ -58,4 +58,16 @@ describe('currentLine', () => {
       'Measuring P&O',
     )
   })
+
+  it('hides the server message on the cooling card', () => {
+    expect(
+      currentLine({ state: 'cooling', session_id: 's', message: 'Lamp cooling down, about 0 s left.' }),
+    ).toBe('')
+  })
+
+  it('ignores an empty or None message', () => {
+    for (const message of ['', '  ', 'None', null]) {
+      expect(currentLine({ state: 'paused', session_id: 's', message } as never)).toBe('')
+    }
+  })
 })

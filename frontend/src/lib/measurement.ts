@@ -65,12 +65,20 @@ export function upperFirst(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+/** A server text, or null when it is empty or the literal None. */
+export function usableText(text: string | null | undefined): string | null {
+  const t = typeof text === 'string' ? text.trim() : ''
+  return t === '' || /^none$/i.test(t) || /^null$/i.test(t) ? null : t
+}
+
 /** Short line about what is measured now. */
 export function currentLine(status: AutoStatus): string {
   if (status.state === 'aborted') return 'This session stopped before it finished.'
   // The server adds the raw item id in brackets. The operator does not need it.
-  if (status.message) {
-    const text = status.message
+  // The cooling card already shows the time left.
+  const message = status.state === 'cooling' ? null : usableText(status.message)
+  if (message) {
+    const text = message
       .replace(/\s*\(([a-z0-9]+-)+[a-z0-9]+\)/gi, '')
       .replace(/^(item\s+)?([a-z0-9]+-){2,}[a-z0-9]+ failed\.?\s*Retry, skip or abort\.?$/i, 'A measurement did not finish.')
       .replace(/^item\s+/i, '')
