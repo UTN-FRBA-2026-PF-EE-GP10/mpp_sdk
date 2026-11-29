@@ -216,65 +216,8 @@ Set it from the dropdown next to the step. Steps come in four kinds:
 - **Check**: mark it done once you have verified something, e.g. firmware
   configuration.
 - **Number** or **text**: type a value, e.g. Voc read off the panel label.
-- **Curve**: link one or more saved curves. Pick one from the list, or
-  click **Link most recent curve** right after you save one.
-- **Run**: link one or more saved runs, the same way.
+- **Curve** and **Run**: the automatic session links what it saves. The
+  step shows how many records it holds.
 
 Notes are free text under each step, for anything the checklist itself
 does not capture.
-
-### Repeats and statistics
-
-- A curve or run step can ask for more than one repeat, for example 3
-  curves one after the other. The step shows "2 / 3 repeats".
-- With two or more linked, the workbench shows median, mean, standard
-  deviation, min and max. For curves: Voc, Isc, P at MPP. For runs: held
-  power, P over MPP_th, time to converge.
-- With one linked, it shows that value alone.
-
-### Printing and downloads
-
-- **Expand all** opens every linked chart. Use it before you print
-  (Ctrl+P or Cmd+P). The workbench also expands them when the print
-  dialog opens. **Collapse all** closes them.
-- **Download JSON** saves the session record.
-- **Download Markdown** saves a readable summary: each step, its value and
-  notes, and the statistics.
-- Both downloads hold the session alone, without the linked curves and
-  runs.
-
-## Sharing a session file
-
-A session file bundles curves and runs, and optionally the session, into
-one file. Someone else can open it with no board and no saved library.
-
-Export from a session:
-
-1. Open the session and click **Export session file**.
-2. The file holds the session record and every linked curve and run. A
-   linked item that was deleted is listed as missing.
-
-Export loose curves or runs:
-
-1. In **Curves** or **Runs**, click **Select** and tick the items.
-2. Click **Export N selected** and type a title. The title is the file
-   name. The file holds no session.
-
-The browser downloads `<title>.mppsession.json`.
-
-Open a file:
-
-1. Start `mpp-sdk curve-tracer-web --demo` on any machine.
-2. Click **Open session** in the header, or drag the file onto the page.
-3. A **Viewing: `<title>`** banner shows. Click **Close** to leave.
-
-While you view a file:
-
-- Capture, starting a run, deleting and remeasuring are off. Nothing is
-  sent to a server.
-- Curve and run views work as usual. The player reads the run samples from
-  the file.
-- **View session** opens the session read-only, if the file has one.
-
-A bad file (wrong format, too large, corrupted) shows an error. The current
-view stays as it was.

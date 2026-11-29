@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { createPanelModel, fetchPanelModels, patchPanelModel } from '@/lib/api'
 import type { PanelModelRecord } from '@/lib/panels'
-import { readOnlyReasonText, useReadOnly } from '@/lib/sessionFile'
+import { readOnlyReasonText, useReadOnly } from '@/lib/readOnly'
 
 interface FormState {
   name: string

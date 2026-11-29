@@ -121,8 +121,6 @@ class _PatchSessionStepRequest(BaseModel):
     status: str | None = None
     value: float | str | None = None
     notes: str | None = None
-    curve_ids: list[str] | None = None
-    run_ids: list[str] | None = None
 
 
 class _PatchOpenQuestionRequest(BaseModel):

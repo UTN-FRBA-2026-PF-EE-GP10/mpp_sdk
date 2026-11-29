@@ -19,8 +19,6 @@ import { useDemoCapture } from '@/hooks/useDemoCapture'
 import { stepBusyReason, useLampOption, useOtherStepPhase } from '@/hooks/useLampOption'
 import { useLiveSweep } from '@/hooks/useLiveSweep'
 import { saveCurve } from '@/lib/api'
-import { sessionGoneMessage, useActiveSession, useCaptureSession } from '@/lib/activeSession'
-import { isSessionNotFound } from '@/lib/apiError'
 import { formatCapturedAt } from '@/lib/format'
 import { useSetupMode } from '@/lib/setupMode'
 import { useUnits } from '@/lib/units'
@@ -45,54 +43,27 @@ function SaveCurveForm({
   hasCapture,
   demo,
   onSaved,
-  initialLabel,
-  initialNotes,
-  initialPanels,
 }: {
   kind: string
   hasCapture: boolean
   demo: boolean
-  /** Called with the kind just saved under - lets a remeasure in progress
-   * (App.tsx's `handleCurveSaved`) tell "this is the save it was waiting
-   * for" from "an unrelated save happened elsewhere in Measure". */
-  onSaved: (kind: string) => void
-  /** Remeasure's prefill (see App.tsx's `startRemeasure`) - read once as
-   * this form's starting state, same as any other initial-state prop:
-   * later changes to these don't reset what the operator has typed. */
-  initialLabel?: string
-  initialNotes?: string
-  initialPanels?: PanelSetup[]
+  /** Called after a curve has been saved. */
+  onSaved: () => void
 }) {
   const { mode: setupMode } = useSetupMode()
   const single = setupMode === 'single'
-  const captureSession = useCaptureSession()
-  const { clear: clearActiveSession } = useActiveSession()
-  // `initialPanels` is a "read once" remeasure prefill, same contract as
-  // `initialLabel`/`initialNotes` (see their doc comments): MeasurePane
-  // clears it from its parent shortly after mount (`onPrefillApplied`),
-  // so the *prop* goes back to undefined a moment later even mid-remeasure.
-  // Capturing it once here, instead of reading the live prop on every
-  // render, is what lets a two-panel remeasure keep showing panel B for
-  // its whole lifetime regardless of the current global setup.
-  const [isRemeasure] = useState(() => initialPanels !== undefined)
-  const [remeasureHasPanelB] = useState(() => (initialPanels?.length ?? 0) > 1)
-  const showPanelB = isRemeasure ? remeasureHasPanelB : !single
+  const showPanelB = !single
 
-  const [label, setLabel] = useState(initialLabel ?? '')
-  const [notes, setNotes] = useState(initialNotes ?? '')
-  const [panels, setPanels] = useState<PanelSetup[]>(
-    initialPanels ?? (single ? SINGLE_PANELS : DEFAULT_PANELS),
-  )
+  const [label, setLabel] = useState('')
+  const [notes, setNotes] = useState('')
+  const [panels, setPanels] = useState<PanelSetup[]>(single ? SINGLE_PANELS : DEFAULT_PANELS)
   const [status, setStatus] = useState<string>('')
   const [saving, setSaving] = useState(false)
 
-  // Only for a fresh capture (no remeasure prefill): flipping the global
-  // setup while this form is open must not leave a stale panel B in state
-  // once the field hides - otherwise a Single-mode save could still send
-  // two panels. A remeasure's own panel count is fixed at mount and never
-  // touched here.
+  // Flipping the global setup while this form is open must not leave a
+  // stale panel B in state once the field hides - otherwise a Single-mode
+  // save could still send two panels.
   useEffect(() => {
-    if (isRemeasure) return
     setPanels(single ? SINGLE_PANELS : DEFAULT_PANELS)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [single])
@@ -111,20 +82,13 @@ function SaveCurveForm({
         measurement: kind,
         panels,
         notes,
-        session_id: captureSession?.id ?? null,
       })
       setStatus(`saved: ${result.path}`)
       setLabel('')
       setNotes('')
-      onSaved(kind)
+      onSaved()
     } catch (e) {
-      if (captureSession !== null && isSessionNotFound(e)) {
-        // Deleted elsewhere: every later save would be refused the same way.
-        clearActiveSession()
-        setStatus(`save failed: ${sessionGoneMessage('curve')}`)
-      } else {
-        setStatus(`save failed: ${e instanceof Error ? e.message : String(e)}`)
-      }
+      setStatus(`save failed: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setSaving(false)
     }
@@ -190,11 +154,6 @@ function SaveCurveForm({
           Single setup: one panel (A), fixed at 90° facing the lamp squarely.
         </p>
       )}
-      {isRemeasure && remeasureHasPanelB && single && (
-        <p className="text-xs text-muted-foreground">
-          This curve has two panels - the replacement keeps both, even though setup is Single.
-        </p>
-      )}
       {demo && (
         <p className="text-xs text-muted-foreground">
           Saving is unavailable in demo mode - a replay must not enter your real curve library.
@@ -212,15 +171,12 @@ export function CurveWorkbench({
   onSaved,
   demo = false,
   emphasizeReplay = false,
-  initialLabel,
-  initialNotes,
-  initialPanels,
 }: {
   kind: string
   records: CurveRecord[]
   connected: boolean
   /** Forwarded to SaveCurveForm - see its own doc comment. */
-  onSaved: (kind: string) => void
+  onSaved: () => void
   /** CaptureMode 'simulated' (see lib/captureMode.ts): the two "Replay
    * curve" buttons replay a bundled fixture locally instead of over SPI;
    * Start Measurement, Hand panel to converter, and Save curve are
@@ -231,12 +187,6 @@ export function CurveWorkbench({
    * `connected`), this only swaps which button row reads as the primary
    * action - real SPI either way, never set alongside `demo`. */
   emphasizeReplay?: boolean
-  /** Remeasure's prefill for the Save form - forwarded straight through
-   * to SaveCurveForm. See MeasurePane, which only supplies these when
-   * this workbench's `kind` matches the prefill's. */
-  initialLabel?: string
-  initialNotes?: string
-  initialPanels?: PanelSetup[]
 }) {
   const info = getMeasurementKindInfo(kind)
   const { formatCurrent, formatPower } = useUnits()
@@ -371,9 +321,6 @@ export function CurveWorkbench({
           hasCapture={hasCapture}
           demo={demo}
           onSaved={onSaved}
-          initialLabel={initialLabel}
-          initialNotes={initialNotes}
-          initialPanels={initialPanels}
         />
 
         <Separator />

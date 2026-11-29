@@ -24,6 +24,7 @@ import {
   currentLine,
   formatEstimate,
   formatEta,
+  usableText,
   KNOWN_STATES,
   plainSetupItems,
   progressFraction,
@@ -497,8 +498,8 @@ function MeasureView({
 
         {state === 'paused' && (
           <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
-            {status.last_error
-              ? `${upperFirst(status.last_error)}. `
+            {usableText(status.last_error)
+              ? `${upperFirst(usableText(status.last_error) as string)}. `
               : 'This measurement did not work. '}
             Try it again, skip it, or stop the whole session.
           </p>
@@ -506,7 +507,7 @@ function MeasureView({
 
         {(state === 'failed' || state === 'aborted') && (
           <p className="text-sm text-muted-foreground">
-            {state === 'failed' && status.last_error ? `${upperFirst(status.last_error)}. ` : ''}
+            {state === 'failed' && usableText(status.last_error) ? `${upperFirst(usableText(status.last_error) as string)}. ` : ''}
             What was measured is saved. Resume goes on after the last finished measurement.
           </p>
         )}

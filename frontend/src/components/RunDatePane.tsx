@@ -1,8 +1,7 @@
-import { Download, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ProvenanceBadge } from '@/components/ProvenanceBadge'
 import { RunPlayerDialog } from '@/components/RunPlayerDialog'
-import { SessionScopeFilter } from '@/components/SessionScopeFilter'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,18 +14,10 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useBatchSelection } from '@/hooks/useBatchSelection'
-import { filterToSession, useCaptureSession, type SessionScope } from '@/lib/activeSession'
-import { deleteRunsBatch, fetchRun } from '@/lib/api'
+import { deleteRunsBatch } from '@/lib/api'
 import { formatCapturedAt, formatSeconds } from '@/lib/format'
-import type { RunDetail, RunSummary } from '@/lib/runs'
-import {
-  buildSessionFile,
-  downloadSessionFile,
-  readOnlyReasonText,
-  useImportedSession,
-  useReadOnly,
-} from '@/lib/sessionFile'
-import { useSetupMode } from '@/lib/setupMode'
+import type { RunSummary } from '@/lib/runs'
+import { readOnlyReasonText, useReadOnly } from '@/lib/readOnly'
 import type { CurveRecord } from '@/types'
 
 /**
@@ -37,13 +28,13 @@ import type { CurveRecord } from '@/types'
  * ever surfaces grouped under its date).
  *
  * Also owns this date's select mode - same "Select" / "Select all" /
- * "Export N selected" / "Delete N selected" shape as CurveCategoryPane's,
+ * "Delete N selected" shape as CurveCategoryPane's,
  * one POST /api/runs/delete-batch request instead of N separate DELETE
  * calls.
  */
 export function RunDatePane({
   date,
-  runs: allRuns,
+  runs,
   curves,
   onRunsChanged,
 }: {
@@ -52,22 +43,9 @@ export function RunDatePane({
   curves: CurveRecord[]
   onRunsChanged: () => void
 }) {
-  const captureSession = useCaptureSession()
-  const [scope, setScope] = useState<SessionScope>('all')
-  // Everything is shown whenever no session is active, whatever `scope`
-  // was last left at - the switch itself is hidden then.
-  const runs = useMemo(
-    () => filterToSession(allRuns, scope, captureSession?.id ?? null),
-    [allRuns, scope, captureSession?.id],
-  )
-  const filtered = captureSession !== null && scope === 'session'
   const [selected, setSelected] = useState<RunSummary | null>(null)
   const readOnly = useReadOnly()
-  const importedSession = useImportedSession()
-  const { mode: setupMode } = useSetupMode()
 
-  const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState<string | null>(null)
   const runIds = useMemo(() => runs.map((r) => r.id), [runs])
   const {
     selectMode,
@@ -81,37 +59,6 @@ export function RunDatePane({
     toggleSelectAll,
     deleteSelected,
   } = useBatchSelection({ selectableIds: runIds, deleteBatch: (ids) => deleteRunsBatch(ids), onChanged: onRunsChanged })
-
-  /** Downloads the selected runs as a session file - see lib/sessionFile.ts.
-   * A run's full samples are needed (max_samples=0), not just the summary
-   * already in `runs`: in view mode those samples are already in hand
-   * (importedSession.runs carries full RunDetail), everywhere else they're
-   * fetched one GET /api/runs/{id} at a time. */
-  async function handleExport() {
-    const ids = Array.from(selectedIds)
-    if (ids.length === 0 || exporting) return
-    const defaultTitle = `Runs from ${date}`
-    const title = window.prompt('Session title', defaultTitle)
-    if (title === null) return // cancelled
-    setExporting(true)
-    setExportError(null)
-    try {
-      const details: RunDetail[] = []
-      for (const id of ids) {
-        const fromImported = importedSession.active
-          ? importedSession.runs.find((r) => r.id === id)
-          : undefined
-        details.push(fromImported ?? (await fetchRun(id, 0)))
-      }
-      downloadSessionFile(
-        buildSessionFile({ title: title.trim() || defaultTitle, setup: setupMode, curves: [], runs: details }),
-      )
-    } catch (e) {
-      setExportError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setExporting(false)
-    }
-  }
 
   function handleBatchDelete() {
     if (readOnly.enabled) return // defense in depth
@@ -127,9 +74,6 @@ export function RunDatePane({
           <div>
             <CardTitle>{date}</CardTitle>
             <CardDescription>Closed-loop MPPT runs captured this day.</CardDescription>
-            <div className="mt-2">
-              <SessionScopeFilter scope={scope} onScopeChange={setScope} />
-            </div>
           </div>
 
           {runs.length > 0 &&
@@ -145,17 +89,6 @@ export function RunDatePane({
                   />
                   Select all
                 </label>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExport}
-                  disabled={selectedIds.size === 0 || exporting}
-                  focusableWhenDisabled
-                  title={selectedIds.size === 0 ? 'Select at least one run first' : undefined}
-                >
-                  <Download />
-                  {exporting ? 'Exporting...' : `Export ${selectedIds.size} selected`}
-                </Button>
                 <Button
                   variant="destructive"
                   size="sm"
@@ -190,12 +123,6 @@ export function RunDatePane({
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        {exportError && (
-          <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            Export failed: {exportError}
-          </p>
-        )}
-
         {batchFailed && batchFailed.length > 0 && (
           <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             Failed to delete {batchFailed.length} {batchFailed.length === 1 ? 'run' : 'runs'}:{' '}
@@ -208,9 +135,7 @@ export function RunDatePane({
 
         {runs.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {filtered
-              ? 'No runs from this date were captured in this session. Switch to Everything to see the rest.'
-              : 'No runs recorded for this date yet.'}
+            No runs recorded for this date yet.
           </p>
         ) : (
           <div className="overflow-x-auto">

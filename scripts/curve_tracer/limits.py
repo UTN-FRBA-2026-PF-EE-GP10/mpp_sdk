@@ -118,9 +118,6 @@ _RUN_LABEL_MAX_LEN = 200
 _SESSION_TITLE_MAX_LEN = 200
 _SESSION_NOTES_MAX_LEN = 5000
 _SESSION_FIELD_VALUE_MAX_LEN = 500
-_SESSION_MAX_LINKED_IDS = 100
-# Longer than any id the curve and run libraries create.
-_SESSION_LINKED_ID_MAX_LEN = 200
 
 # Ceiling on how many ids one POST /api/{curves,runs}/delete-batch request
 # may name. The workbench only ever offers "select all" over one already-

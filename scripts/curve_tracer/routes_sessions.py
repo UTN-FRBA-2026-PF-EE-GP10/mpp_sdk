@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import re
 import tempfile
 import threading
 from collections.abc import Callable
@@ -19,11 +18,7 @@ from mpp_sdk.sessions import list_templates as list_session_templates
 from mpp_sdk.sessions.record import now_utc as sessions_now_utc
 from scripts.curve_tracer.library_paths import _list_library, _session_path
 from scripts.curve_tracer.limits import (
-    _CURVE_ID_RE,
-    _RUN_ID_RE,
     _SESSION_FIELD_VALUE_MAX_LEN,
-    _SESSION_LINKED_ID_MAX_LEN,
-    _SESSION_MAX_LINKED_IDS,
     _SESSION_NOTES_MAX_LEN,
     _SESSION_TITLE_MAX_LEN,
 )
@@ -119,13 +114,6 @@ def register_session_routes(
         locked = sorted(set(fields) & readonly_keys)
         if locked:
             raise HTTPException(status_code=400, detail=f"field {locked[0]!r} is read-only")
-
-    def _check_linked_ids(ids: list[str], pattern: re.Pattern[str], kind: str) -> None:
-        # Linked ids are stored, never opened as paths, but they must look
-        # like real library ids so a session cannot grow without limit.
-        for linked in ids:
-            if len(linked) > _SESSION_LINKED_ID_MAX_LEN or not pattern.fullmatch(linked):
-                raise HTTPException(status_code=400, detail=f"invalid {kind} id {linked!r:.80}")
 
     @app.post("/api/sessions")
     def post_create_session(body: _CreateSessionRequest) -> dict:
@@ -246,22 +234,6 @@ def register_session_routes(
                             detail=f"notes must be at most {_SESSION_NOTES_MAX_LEN} characters",
                         )
                     changes["notes"] = step_patch.notes
-                if step_patch.curve_ids is not None:
-                    if len(step_patch.curve_ids) > _SESSION_MAX_LINKED_IDS:
-                        raise HTTPException(
-                            status_code=400,
-                            detail=f"at most {_SESSION_MAX_LINKED_IDS} linked curve ids per step",
-                        )
-                    _check_linked_ids(step_patch.curve_ids, _CURVE_ID_RE, "curve")
-                    changes["curve_ids"] = tuple(step_patch.curve_ids)
-                if step_patch.run_ids is not None:
-                    if len(step_patch.run_ids) > _SESSION_MAX_LINKED_IDS:
-                        raise HTTPException(
-                            status_code=400,
-                            detail=f"at most {_SESSION_MAX_LINKED_IDS} linked run ids per step",
-                        )
-                    _check_linked_ids(step_patch.run_ids, _RUN_ID_RE, "run")
-                    changes["run_ids"] = tuple(step_patch.run_ids)
                 steps[idx] = replace(steps[idx], **changes)
 
         open_questions = list(r.open_questions)

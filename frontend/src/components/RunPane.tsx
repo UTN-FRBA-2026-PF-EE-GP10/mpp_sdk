@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActiveSessionNotice } from '@/components/ActiveSessionNotice'
 import { ProvenanceBadge } from '@/components/ProvenanceBadge'
 import { LampOptionFields, LampPhaseLine } from '@/components/LampOptionFields'
 import { Field } from '@/components/RunReadouts'
@@ -10,8 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { stepBusyReason, useLampOption, useOtherStepPhase } from '@/hooks/useLampOption'
 import { useLiveRun } from '@/hooks/useLiveRun'
-import { sessionGoneMessage, useActiveSession, useCaptureSession } from '@/lib/activeSession'
-import { ApiError, isSessionNotFound } from '@/lib/apiError'
+import { ApiError } from '@/lib/apiError'
 import { fetchRunConfig, fetchRuns, type RunConfig } from '@/lib/api'
 import type { StartRunInput } from '@/lib/api'
 import { formatCapturedAt } from '@/lib/format'
@@ -48,19 +46,11 @@ export function RunPane({
   const sandbox = useSandbox()
   const [runConfig, setRunConfig] = useState<RunConfig | null>(null)
   const [algorithmsError, setAlgorithmsError] = useState<string | null>(null)
-  const { clear: clearActiveSession } = useActiveSession()
   const { phase, live, starting, startError, stopping, stopError, start, stop, reset } = useLiveRun({
-    // The session this run was to be filed into is gone (deleted in another
-    // tab): turn filing off, or every later start is refused the same way.
-    onStartError: (e) => {
-      // The lamp refusals (too long, tripped or budget, no link) carry their
-      // own explanation: show it as the server wrote it.
-      if (e instanceof ApiError && [409, 422, 503].includes(e.status) && !isSessionNotFound(e))
-        return e.detail
-      if (!isSessionNotFound(e)) return undefined
-      clearActiveSession()
-      return sessionGoneMessage('run')
-    },
+    // The lamp refusals (too long, tripped or budget, no link) carry their
+    // own explanation: show it as the server wrote it.
+    onStartError: (e) =>
+      e instanceof ApiError && [409, 422, 503].includes(e.status) ? e.detail : undefined,
   })
   const [openRun, setOpenRun] = useState<RunSummary | null>(null)
   const [openRunError, setOpenRunError] = useState<string | null>(null)
@@ -232,7 +222,6 @@ function RunSetupForm({
   const [iMax, setIMax] = useState<number | null>(null)
   const [vOutMax, setVOutMax] = useState<number | null>(null)
   const { mode: setupMode } = useSetupMode()
-  const captureSession = useCaptureSession()
   const loadHint =
     setupMode === 'single'
       ? '10 Ohm, 10 W on the output (MPP near D = 0.37)'
@@ -313,7 +302,6 @@ function RunSetupForm({
       // StartRunInput's own doc comment on reference_label.
       reference_label: simulated && chosen ? chosen.id : null,
       simulated,
-      session_id: captureSession?.id ?? null,
       ...(lampOption.request ? { lamp: lampOption.request } : {}),
     })
   }
@@ -439,7 +427,6 @@ function RunSetupForm({
 
       {!simulated && <LampOptionFields option={lampOption} />}
 
-      <ActiveSessionNotice what="run" />
 
       <Button
         onClick={handleStart}

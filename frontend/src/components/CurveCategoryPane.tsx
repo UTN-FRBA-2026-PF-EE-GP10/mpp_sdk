@@ -1,15 +1,12 @@
-import { Download, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CurveDashboardPane } from '@/components/CurveDashboardPane'
 import { CurveDetailDialog } from '@/components/CurveDetailDialog'
-import { SessionScopeFilter } from '@/components/SessionScopeFilter'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useBatchSelection } from '@/hooks/useBatchSelection'
-import { filterToSession, useCaptureSession, type SessionScope } from '@/lib/activeSession'
 import { deleteCurvesBatch } from '@/lib/api'
-import { buildSessionFile, downloadSessionFile, readOnlyReasonText, useReadOnly } from '@/lib/sessionFile'
-import { useSetupMode } from '@/lib/setupMode'
+import { readOnlyReasonText, useReadOnly } from '@/lib/readOnly'
 import { getMeasurementKindInfo, type CurveRecord } from '@/types'
 
 /**
@@ -21,7 +18,6 @@ import { getMeasurementKindInfo, type CurveRecord } from '@/types'
  *
  * Also owns this kind's select mode: "Select" turns on a checkbox per
  * tile (CurveDashboardPane's own `selectable` prop) plus "Select all",
- * "Export N selected" (a session file - see lib/sessionFile.ts) and
  * "Delete N selected" (one POST /api/curves/delete-batch request instead
  * of N separate DELETE calls - see lib/api.ts).
  */
@@ -29,42 +25,20 @@ export function CurveCategoryPane({
   kind,
   records: allRecords,
   onDeleted,
-  onRemeasure,
-  remeasurePendingId = null,
 }: {
   kind: string
   records: CurveRecord[]
-  /** Refetch the curve list after a pane's own delete, the delete a
-   * completed remeasure fires, or a batch delete here - App.tsx bumps its
-   * reload token either way. Optional so this component still renders
-   * standalone in tests that don't care about any of these workflows. */
+  /** Refetch the curve list after a pane's own delete or a
+   * batch delete here - App.tsx bumps its reload token either way. Optional
+   * so this component still renders standalone in tests. */
   onDeleted?: () => void
-  onRemeasure?: (record: CurveRecord) => void
-  /** The curve id App.tsx currently has a pending remeasure for, if any
-   * - passed through so that one pane can grey out its own delete/
-   * remeasure controls while its replacement is in flight. */
-  remeasurePendingId?: string | null
 }) {
   const info = getMeasurementKindInfo(kind)
-  const captureSession = useCaptureSession()
-  const [scope, setScope] = useState<SessionScope>('all')
-  // Everything is shown whenever no session is active, whatever `scope`
-  // was last left at - the switch itself is hidden then.
-  const records = useMemo(
-    () => filterToSession(allRecords, scope, captureSession?.id ?? null),
-    [allRecords, scope, captureSession?.id],
-  )
-  const filtered = captureSession !== null && scope === 'session'
+  const records = allRecords
   const [selected, setSelected] = useState<CurveRecord | null>(null)
   const readOnly = useReadOnly()
-  const { mode: setupMode } = useSetupMode()
 
-  // A curve with a remeasure pending is promised to stay until its
-  // replacement saves (see App.tsx), so it can never be batch-selected.
-  const selectableIds = useMemo(
-    () => records.map((r) => r.id).filter((id) => id !== remeasurePendingId),
-    [records, remeasurePendingId],
-  )
+  const selectableIds = useMemo(() => records.map((r) => r.id), [records])
   const {
     selectMode,
     setSelectMode,
@@ -77,21 +51,6 @@ export function CurveCategoryPane({
     toggleSelectAll,
     deleteSelected,
   } = useBatchSelection({ selectableIds, deleteBatch: (ids) => deleteCurvesBatch(ids), onChanged: onDeleted })
-
-  /** Downloads the selected curves as a session file - see lib/sessionFile.ts.
-   * No fetch needed: `records` already carries every point (GET
-   * /api/curves serves full records), in either live or view mode. */
-  function handleExport() {
-    const ids = Array.from(selectedIds)
-    if (ids.length === 0) return
-    const chosen = records.filter((r) => ids.includes(r.id))
-    const defaultTitle = `${info.title} curves`
-    const title = window.prompt('Session title', defaultTitle)
-    if (title === null) return // cancelled
-    downloadSessionFile(
-      buildSessionFile({ title: title.trim() || defaultTitle, setup: setupMode, curves: chosen, runs: [] }),
-    )
-  }
 
   function handleBatchDelete() {
     if (readOnly.enabled) return // defense in depth
@@ -106,9 +65,6 @@ export function CurveCategoryPane({
         <div>
           <h2 className="text-lg font-semibold tracking-tight">{info.title}</h2>
           <p className="text-sm text-muted-foreground">{info.description}</p>
-          <div className="mt-2">
-            <SessionScopeFilter scope={scope} onScopeChange={setScope} />
-          </div>
         </div>
 
         {records.length > 0 &&
@@ -124,17 +80,6 @@ export function CurveCategoryPane({
                 />
                 Select all
               </label>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExport}
-                disabled={selectedIds.size === 0}
-                focusableWhenDisabled
-                title={selectedIds.size === 0 ? 'Select at least one curve first' : undefined}
-              >
-                <Download />
-                {`Export ${selectedIds.size} selected`}
-              </Button>
               <Button
                 variant="destructive"
                 size="sm"
@@ -178,9 +123,7 @@ export function CurveCategoryPane({
           <CardHeader>
             <CardTitle>Nothing saved yet</CardTitle>
             <CardDescription>
-              {filtered
-                ? `No curves under \u201c${kind}\u201d were captured in this session. Switch to Everything to see the rest.`
-                : `No curves saved under \u201c${kind}\u201d yet. Capture one from Measure.`}
+              {`No curves saved under \u201c${kind}\u201d yet. Capture one from Measure.`}
             </CardDescription>
           </CardHeader>
         </Card>
@@ -192,8 +135,6 @@ export function CurveCategoryPane({
               record={record}
               onOpen={() => setSelected(record)}
               onDeleted={onDeleted ?? (() => {})}
-              onRemeasure={onRemeasure ?? (() => {})}
-              remeasurePending={remeasurePendingId === record.id}
               selectable={selectMode}
               selected={selectedIds.has(record.id)}
               onToggleSelected={() => toggleSelected(record.id)}

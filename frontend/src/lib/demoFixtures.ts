@@ -352,13 +352,6 @@ export const DEMO_SESSIONS: SessionSummary[] = [
   },
 ]
 
-/** Every linked run this fixture session points at that actually resolves
- * (DEMO_RUN itself) - keyed by id, matching SessionView's `runDetails` prop
- * shape, so demo mode can show per-step run statistics with no fetch. */
-export const DEMO_RUN_DETAILS: Record<string, RunDetail> = {
-  [DEMO_RUN.id]: DEMO_RUN,
-}
-
 export const DEMO_PICO_CONFIG = {
   config: {
     vin_range: 'low' as const,
