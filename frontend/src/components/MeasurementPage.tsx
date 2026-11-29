@@ -51,7 +51,11 @@ function writeStored(id: string | null) {
 function errorText(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e)
   // Drop the route name the API layer puts in front.
-  return text.replace(/^(GET|POST) \S+: /, '')
+  const plain = text.replace(/^(GET|POST) \S+: /, '')
+  if (/already running/i.test(plain)) {
+    return 'Another measurement session is still running on this bench. Stop it first.'
+  }
+  return plain
 }
 
 function Stepper({ step }: { step: 1 | 2 | 3 }) {
@@ -428,11 +432,6 @@ function MeasureView({
           </p>
         )}
 
-        {state === 'waiting_operator' && (
-          <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-            Do this step, then press Continue.
-          </p>
-        )}
 
         {state === 'paused' && (
           <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
