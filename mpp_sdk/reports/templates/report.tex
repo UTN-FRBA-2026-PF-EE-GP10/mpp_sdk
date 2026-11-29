@@ -241,6 +241,8 @@ the curve.
 }{}
 \IfFileExists{frag/curves.tex}{\input{frag/curves.tex}}{}
 
+\IfFileExists{frag/dynamic.tex}{\input{frag/dynamic.tex}}{}
+
 % ---- Method notes --------------------------------------------------------
 \section{Method notes}
 \begin{description}
@@ -271,6 +273,7 @@ the curve.
     curve. No standard deviation is shown for a single value. ``(m/n)'' means that only m of
     the n runs have a value, for example runs that never settle have no $T_c$. Runs with
     different settings are pooled; the appendix lists the settings of each run.
+  \IfFileExists{frag/dynamic_notes.tex}{\input{frag/dynamic_notes.tex}}{}
   \item[Curve values.] $V_{oc}$ and $I_{sc}$ are the largest measured voltage and current of
     the sweep, not extrapolated. Local maxima are counted on the sampled power without
     smoothing.

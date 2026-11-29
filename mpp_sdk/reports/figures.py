@@ -161,3 +161,61 @@ def plot_trajectories(
     _style(ax)
     fig.tight_layout()
     _save(fig, path)
+
+
+def plot_dynamic_power(
+    rows: Sequence[tuple[str, Sequence[tuple[str, RunRecord]]]],
+    plateaus: Sequence[tuple[float, float, float | None]],
+    colors: dict[str, str],
+    path: Path,
+) -> None:
+    """Power over time of the dynamic runs, one panel per algorithm.
+
+    `rows` is `(algorithm, [(run_id, run), ...])`. `plateaus` is
+    `(start_s, end_s, p_ref)`. Thin lines are the repeats, the thick line is
+    their mean on a common time grid, the dashed line is the reference staircase.
+    """
+    fig = _new_figure(6.4, 1.55 * len(rows) + 0.5)
+    axes = fig.subplots(len(rows), 1, sharex=True, sharey=True, squeeze=False)[:, 0]
+    top = max(
+        [r for *_, r in plateaus if r is not None]
+        + [float(np.max(run_power(run))) for _, runs in rows for _, run in runs if run.samples]
+        + [1e-9]
+    )
+    t_end = max(e for _, e, _ in plateaus)
+    for ax, (algo, runs) in zip(axes, rows, strict=True):
+        color = colors[algo]
+        series = []
+        for _, run in runs:
+            t = np.array([s.t for s in run.samples], dtype=float)
+            p = run_power(run)
+            series.append((t, p))
+            ax.plot(t, p, color=color, linewidth=0.5, alpha=0.5, label="run")
+        step = float(np.median([np.median(np.diff(t)) for t, _ in series if t.size > 1] or [0.1]))
+        grid = np.arange(0.0, t_end + 1e-9, max(step, 1e-3))
+        ys = np.array([np.interp(grid, t, p, left=np.nan, right=np.nan) for t, p in series])
+        count = np.sum(np.isfinite(ys), axis=0)
+        mean = np.where(count > 0, np.nansum(ys, axis=0) / np.maximum(count, 1), np.nan)
+        ax.plot(grid, mean, color=color, linewidth=1.5, label="mean of runs")
+        for k, (a, b, ref) in enumerate(plateaus):
+            if ref is not None:
+                ax.hlines(
+                    ref, a, b, color="#222222", linestyle="--", linewidth=1.0,
+                    label="$P_{ref}(t)$" if k == 0 else None,
+                )  # fmt: skip
+            if k > 0:
+                ax.axvline(a, color="#888888", linestyle=":", linewidth=0.6)
+        ax.set_title(f"{_plain(algo)}  ({len(runs)} run(s))", fontsize=8, loc="left")
+        ax.set_ylabel("Power [W]", fontsize=8)
+        ax.set_ylim(0, 1.12 * top)
+        ax.set_xlim(0, t_end)
+        _style(ax)
+    axes[-1].set_xlabel("Time since run start [s]", fontsize=9)
+    handles, labels = axes[0].get_legend_handles_labels()
+    keep = dict(zip(labels, handles, strict=True))
+    fig.legend(
+        keep.values(), keep.keys(), fontsize=7, frameon=False, ncol=3, loc="upper center",
+        bbox_to_anchor=(0.5, 1.0),
+    )  # fmt: skip
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    _save(fig, path)

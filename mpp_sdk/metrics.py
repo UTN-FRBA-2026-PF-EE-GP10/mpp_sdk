@@ -113,6 +113,39 @@ def energy_efficiency(power: Sequence[float], p_mpp: float | Sequence[float]) ->
     return float(p.sum() / ref.sum())
 
 
+def staircase_energy_efficiency(
+    power: Sequence[float],
+    times: Sequence[float],
+    starts: Sequence[float],
+    levels: Sequence[float],
+) -> float:
+    r"""Captured over ideal energy against a piecewise-constant reference.
+
+    Level ``levels[k]`` holds from ``starts[k]`` to ``starts[k+1]``. The first
+    level also holds before ``starts[0]`` and the last one after ``starts[-1]``.
+    Both integrals run from the first to the last sample time. Each power
+    sample is held until the next sample, so uneven sample spacing is
+    weighted by time (``energy_efficiency`` weights every sample the same).
+    """
+    p = _as_array(power)
+    t = _times_like(times, p)
+    if p.size < 2:
+        raise ValueError("need at least two samples")
+    s = np.asarray(starts, dtype=float)
+    lv = np.asarray(levels, dtype=float)
+    if s.ndim != 1 or s.shape != lv.shape or s.size == 0:
+        raise ValueError("starts and levels must be non-empty 1-D sequences of equal length")
+    if np.any(np.diff(s) <= 0):
+        raise ValueError("starts must be strictly increasing")
+    if not np.all(lv > 0):
+        raise ValueError("levels must be > 0")
+    lo = np.concatenate(([-np.inf], s[1:]))
+    hi = np.concatenate((s[1:], [np.inf]))
+    overlap = np.clip(np.minimum(hi, t[-1]) - np.maximum(lo, t[0]), 0.0, None)
+    ideal = float(np.dot(lv, overlap))
+    return float(np.dot(p[:-1], np.diff(t)) / ideal)
+
+
 def final_efficiency(power: Sequence[float], p_mpp: float, last_n: int = 100) -> float:
     """Steady-state efficiency: mean of the last ``last_n`` samples over ``p_mpp``.
 

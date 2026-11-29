@@ -48,8 +48,8 @@ A plateau is 20 s because Fuzzy needed about 12 s to settle at a 100 ms control
 period. A 10 s plateau is too short. A run lasts 4 x 20 = 80 s. The block has a
 calibration sweep for each of the three levels, before and after the runs (6
 sweeps). Each plateau has a `curve_ref` to the sweep of its level. Plateaus 1
-and 4 share one. A later analysis step can build the reference P_mpp(t) as a staircase
-from these sweeps and the plateau start times. This is not done yet. `start_s`
+and 4 share one. The PDF report builds the reference P_mpp(t) as a staircase
+from these sweeps and the plateau start times (see `session_report.md`). `start_s`
 is counted from the end of the warm-up (the run start).
 
 The runner (`scripts/curve_tracer/auto_session.py`, see
@@ -64,9 +64,8 @@ The runner (`scripts/curve_tracer/auto_session.py`, see
 Block `dyn` has its own operator item (`b90-operator`) in `two-panel-dynamic`.
 In `two-panel-full` it has none, because the angle does not change.
 
-The PDF report does not draw dynamic runs yet (a later PR). The function for
-the re-acquisition time after each step (`reacquisition_time` in
-`mpp_sdk/metrics.py`) exists. The time-varying energy efficiency is planned.
+The PDF report has a section for the dynamic runs. It uses `reacquisition_time`,
+`transient_energy_loss` and `staircase_energy_efficiency` from `mpp_sdk/metrics.py`.
 
 ## Setup items
 
