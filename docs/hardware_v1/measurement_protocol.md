@@ -126,6 +126,9 @@ steps. S2 is longer because the global algorithms scan first.
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not
 measurements. A lamp warm-up (3 s by default) adds to each step.
 
+The table shows each preset without a lamp, unless the preset needs one. A started
+session uses its real plan: with the lamp and with cooling, so it takes longer.
+
 Lamp items also wait for the dimmer to cool (heat counter: 1 s per second
 on, minus 1 s per second off, limit 120 s). The estimate adds this wait with a
 simple model in `mpp_sdk/sessions/heat.py`. The same model gives the ETA of

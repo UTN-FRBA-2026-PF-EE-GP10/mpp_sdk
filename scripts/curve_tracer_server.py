@@ -69,7 +69,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import ipaddress
-import math
 import queue
 import socket
 import threading
@@ -293,14 +292,10 @@ def create_app(
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, exc: RequestValidationError):
-        # A NaN or infinity in the body is echoed in the error's "input" and
-        # cannot be written as JSON, so the default 422 would become a 500.
-        errors = [
-            {**e, "input": repr(e["input"])}
-            if isinstance(e.get("input"), float) and not math.isfinite(e["input"])
-            else e
-            for e in exc.errors()
-        ]
+        # A NaN or infinity in the body is echoed in the error's "input" (also inside
+        # a dict) and cannot be written as JSON, so the default 422 would become a
+        # 500. The input and the context are dropped from every error.
+        errors = [{k: v for k, v in e.items() if k not in ("input", "ctx")} for e in exc.errors()]
         return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
     @app.middleware("http")

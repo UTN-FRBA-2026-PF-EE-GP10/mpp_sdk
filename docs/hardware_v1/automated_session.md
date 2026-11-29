@@ -21,7 +21,7 @@ real board or the lamp.
 | Route | What it does |
 | --- | --- |
 | `GET /api/auto/current` | `{session_id, state}` of the running session, both null when none runs. |
-| `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. |
+| `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. `estimated_s` is without a lamp unless the preset needs one; `estimated_s_with_lamp` is with it. |
 | `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `title`. The answer has `setup_items` (the checklist to show; not stored). |
 | `GET /api/sessions/{id}/setup-items` | The setup checklist of the session protocol. 404 without a protocol. |
 | `GET /api/sessions/{id}/auto` | Progress: state, item index, current item, counts, `eta_s`, message. |

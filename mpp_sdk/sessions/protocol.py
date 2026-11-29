@@ -663,7 +663,7 @@ __all__ = [
     "LAMP_STEP_MAX_ON_S",
     "AlgoPlan",
     "Block",
-    Plan,
+    "Plan",
     "PlanItem",
     "Protocol",
     "Scenario",

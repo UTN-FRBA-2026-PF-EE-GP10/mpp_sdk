@@ -398,7 +398,11 @@ class AutoSessionRunner:
                 else:
                     self._run(item)
             finally:
-                self._lamp_off()  # whatever the item did, the lamp is off before the next one
+                # Whatever the item did, the lamp is off before the next one. When the
+                # OFF failed, the state is unknown: stop here, do not go on.
+                failed = self._lamp_off()
+                if failed and not self._abort.is_set():
+                    raise ItemFailed(failed)
 
     def _wait_idle(self) -> None:
         """The step of the item before ends in its own thread a few ticks after its
@@ -481,13 +485,18 @@ class AutoSessionRunner:
             results = {k: dict(v) for k, v in self._results.items()}
         self._io.save_results(self._session_id, results)
 
-    def _lamp_off(self) -> None:
+    def _lamp_off(self) -> str | None:
+        """Send OFF. Returns the message when the controller says the OFF failed."""
         io = self._io
         self._lamp_phase = None
         if io is None or io.lamp is None:
-            return
-        with contextlib.suppress(Exception):  # OFF must never stop the cleanup
-            io.lamp.off()
+            return None
+        try:  # OFF must never stop the cleanup
+            snap = io.lamp.off()
+        except Exception:
+            return None
+        err = str((snap or {}).get("error") or "")
+        return err if err.startswith("OFF failed") else None
 
     def _stop_run_if_any(self) -> None:
         io = self._io

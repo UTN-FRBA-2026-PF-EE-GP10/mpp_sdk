@@ -199,8 +199,12 @@ def register_auto_routes(
         out = []
         for p in list_protocols():
             plan = plan_session(p, seed=0, lamp={"alpha_deg": 90} if p.needs_lamp else None)
+            with_lamp = None
+            with contextlib.suppress(ValueError):
+                with_lamp = plan_session(p, seed=0, lamp={"alpha_deg": 90})
             out.append(
                 {
+                    "estimated_s_with_lamp": with_lamp and with_lamp.total_with_cooling_seconds,
                     "id": p.id,
                     "title": p.title,
                     "run_count": p.n_runs,
