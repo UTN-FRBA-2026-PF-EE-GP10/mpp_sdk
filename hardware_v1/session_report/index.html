@@ -807,6 +807,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dynamic-lamp-scenario" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic lamp scenario
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#change-the-layout" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1505,6 +1516,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#dynamic-lamp-scenario" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dynamic lamp scenario
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#change-the-layout" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1591,6 +1613,7 @@ a template change.</p>
 <li>For each reference curve: I-V and P-V figure, power over time, trajectories on the P-V curve and a table of
   metrics per run.</li>
 <li>A table of mean and standard deviation for each algorithm that has two or more runs on a curve.</li>
+<li>A separate section for the dynamic lamp scenario (S3), when the session plan has runs with a lamp profile.</li>
 <li>Method notes (definitions of the metrics), open questions, session notes and the settings of each run.</li>
 <li>A red banner if any record is not from the real converter.</li>
 </ul>
@@ -1606,6 +1629,38 @@ of it. The value is not clipped. It is marked in the table.</p>
   figure or table (<code>Float(s) lost</code>). A report is never silently incomplete.</li>
 <li>One time limit of 90 s covers all TeX passes.</li>
 <li>Error messages show file names only, not local paths.</li>
+</ul>
+<h2 id="dynamic-lamp-scenario">Dynamic lamp scenario<a class="headerlink" href="#dynamic-lamp-scenario" title="Permanent link">&para;</a></h2>
+<p>The section is built from the plan items that have a <code>lamp_profile</code>. The report analyses these runs apart from
+the static runs, and their calibration sweeps do not appear in the static curve section.</p>
+<ul>
+<li>The reference power of a plateau is the <span class="arithmatex">\(P_{mpp}\)</span> of the calibration sweep at that lamp level.</li>
+<li>It is the mean of the sweep before and the sweep after the runs when both exist. With one sweep, that sweep
+  is used and the table says so.</li>
+<li>If the two sweeps differ by more than 5 % of their mean, the plateau is flagged. The lamp or the panel
+  drifted, so the reference is uncertain.</li>
+<li>The reference over time <span class="arithmatex">\(P_{ref}(t)\)</span> is constant on each plateau. The first plateau also covers the time
+  before it and the last one the time after it.</li>
+<li>A run that was aborted is saved, but the runner does not store its run id in the session results. The report
+  finds it by the label of the planned item. It is graded on the plateaus it reached and is shown once, in
+  this section, never in the static section. If it has no usable samples, the row says "not graded" and why.</li>
+<li>A reference power of zero or less counts as no reference.</li>
+<li>A plateau with no calibration sweep is not graded. A run that reaches it gets no <span class="arithmatex">\(\eta_{dyn}\)</span>.</li>
+<li>Plateau times are counted from the start of the run record. The runner starts the run after the warm-up and
+  sends each lamp command at the first poll after a plateau start. The record has no marker of the real step
+  times, so the alignment is nominal. The report says so.</li>
+</ul>
+<p>Metrics:</p>
+<ul>
+<li><span class="arithmatex">\(\eta_{dyn}\)</span>: energy of the run over the energy of <span class="arithmatex">\(P_{ref}(t)\)</span>, in the same time span.</li>
+<li>Per plateau: tail mean over <span class="arithmatex">\(P_{ref}\)</span>, hit (5 % band), re-acquisition time <span class="arithmatex">\(T_{reacq}\)</span> (not for plateau 1)
+  and the energy lost below <span class="arithmatex">\(P_{ref}\)</span> until the power is back in the band.</li>
+<li>After a downward step, <span class="arithmatex">\(T_{reacq}\)</span> is 0 by definition: the power of the higher level is already above the
+  band of the new level. The table shows "n/a" there. Only the upward step (30 % to 100 %) is informative.</li>
+<li>A plateau that the run did not reach to its end is not graded. An aborted run still has the plateaus it
+  reached.</li>
+<li>Per algorithm: mean and standard deviation of <span class="arithmatex">\(\eta_{dyn}\)</span> and of the plateau values, and the hit counts.</li>
+<li>Figures: power over time with the reference staircase, one panel per algorithm, at most three per figure.</li>
 </ul>
 <h2 id="change-the-layout">Change the layout<a class="headerlink" href="#change-the-layout" title="Permanent link">&para;</a></h2>
 <ul>
