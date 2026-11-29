@@ -169,6 +169,8 @@ firing angle through the Pico. The Pico is the I2C master of the dimmer board
 - The server has `/api/dimmer` endpoints and a `lamp` option on sweep and run
   requests, so the lamp is on only around a measurement. The web UI has a Lamp
   card. The rules are in `docs/hardware_v1/dimmer_link.md` and `docs/pi_setup.md`.
+- `scripts/curve_tracer/auto_session.py` runs a planned session by itself (one thread,
+  lamp off in `finally`). See `docs/hardware_v1/automated_session.md`.
 - Nothing about the lamp chain has run on hardware yet. The bench procedure is
   `docs/hardware_v1/dimmer_bench.md`. The board switches mains: read
   `hardware/dimmer/README.md` before any bench work.

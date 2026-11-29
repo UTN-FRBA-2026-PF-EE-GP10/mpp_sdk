@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import contextlib
+import math
+import random
 import threading
 
 import numpy as np
@@ -35,6 +37,59 @@ from scripts.curve_tracer.limits import (
 from scripts.curve_tracer.live_run import _LiveRunCache, _RunRequest
 
 
+def _apply_seed(algorithm: object, seed: int | None) -> None:
+    """Re-seed an algorithm that has a random generator (PSO). The algorithm
+    keeps its own seed attribute, so the run record shows the seed used."""
+    if seed is None or not hasattr(algorithm, "_rng"):
+        return
+    algorithm._seed = seed
+    algorithm._rng = random.Random(seed)
+    reseed = getattr(algorithm, "_seed_swarm", None)
+    if reseed is not None:
+        reseed()
+
+
+ALGORITHM_PARAM_KEYS = {
+    "PSO": ("rescan_period", "restart_threshold", "restart_samples"),
+    "SCAN&TRACK": ("rescan_period", "restart_threshold", "restart_samples"),
+}
+
+
+_PARAM_MAX = {"rescan_period": 100000, "restart_samples": 1000}
+
+
+def check_algorithm_params(algorithm: str, params: dict) -> None:
+    """Raise ValueError for an unknown key or a bad value."""
+    allowed = ALGORITHM_PARAM_KEYS.get(algorithm.upper(), ())
+    for key, value in params.items():
+        if key not in allowed:
+            raise ValueError(f"parameter {key!r} is not allowed for {algorithm}")
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            raise ValueError(f"parameter {key!r} must be a number")
+        if not math.isfinite(value):
+            raise ValueError(f"parameter {key!r} must be a finite number")
+        if key == "restart_threshold" and not 0.0 < value < 1.0:
+            raise ValueError("restart_threshold must be between 0 and 1 (exclusive)")
+        if key in ("rescan_period", "restart_samples"):
+            top = _PARAM_MAX[key]
+            if value != int(value) or not 1 <= value <= top:
+                raise ValueError(f"{key} must be a whole number from 1 to {top}")
+
+
+def _apply_params(algorithm: object, params: dict) -> None:
+    """Change the restart settings that the algorithm builds in its constructor."""
+    if not params:
+        return
+    from mpp_sdk.algorithms import restart
+
+    if "rescan_period" in params:
+        algorithm._rescan_period = int(params["rescan_period"])
+    if "restart_threshold" in params or "restart_samples" in params:
+        algorithm._detector = restart._make_restart_detector(
+            params.get("restart_threshold", 0.2), int(params.get("restart_samples", 3))
+        )
+
+
 def _execute_run(
     src,
     run_cache: _LiveRunCache,
@@ -56,6 +111,8 @@ def _execute_run(
     control loop and one abort path for the CLI and every caller here.
     """
     algorithm = request.spec.make(request.initial_duty)
+    _apply_params(algorithm, request.algorithm_params)
+    _apply_seed(algorithm, request.seed)
     # Passed into run_control_loop as its own `samples` list (rather than
     # letting it build one internally) so this survives an exception
     # raised mid-run: `samples` below still holds it, even though the
@@ -85,6 +142,9 @@ def _execute_run(
             session_fields=session_fields,
             initial_duty=request.initial_duty,
         )
+        settings["algorithm_params"] = {**settings["algorithm_params"], **request.algorithm_params}
+        if request.seed is not None:
+            settings["seed"] = request.seed
         if request.lamp is not None:
             settings["lamp"] = request.lamp
         record = RunRecord(

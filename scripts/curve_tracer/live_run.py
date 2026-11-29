@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import math
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from harness.common import AlgorithmSpec
 from mpp_sdk.runs.record import RunSample
@@ -41,6 +41,9 @@ class _RunRequest:
     # The lamp settings used (power or alpha_deg, warmup_s), recorded in the
     # saved run's settings. None when the run had no lamp option.
     lamp: dict | None = None
+    # Seed for a stochastic algorithm; None keeps the algorithm default.
+    seed: int | None = None
+    algorithm_params: dict = field(default_factory=dict)
 
 
 class _LiveRunCache:

@@ -52,15 +52,14 @@ and 4 share one. A later analysis step can build the reference P_mpp(t) as a sta
 from these sweeps and the plateau start times. This is not done yet. `start_s`
 is counted from the end of the warm-up (the run start).
 
-What the runner (PR 4) must do:
+The runner (`scripts/curve_tracer/auto_session.py`, see
+`automated_session.md`) does this:
 
-- Send the angle of each plateau to the dimmer at its start time, through the
-  lamp controller. The lamp route works while a run is active.
-- Set `max_on_s` for each plateau. The default of `/api/dimmer` is 30 s, below
-  the rest-of-run window. The planner checks the window (rest of run plus
-  margin) against the limit.
-- Switch the lamp off on abort. The server lamp option does this in a `finally`
-  block, but a runner that drives the lamp controller itself must do it too.
+- It sends the angle of each plateau to the dimmer at its start time, through
+  the lamp controller.
+- It sets `max_on_s` for each plateau to the rest of the run plus the margin
+  (never above 110 s).
+- It switches the lamp off in a `finally` block on every exit.
 
 Block `dyn` has its own operator item (`b90-operator`) in `two-panel-dynamic`.
 In `two-panel-full` it has none, because the angle does not change.
@@ -121,10 +120,18 @@ steps. S2 is longer because the global algorithms scan first.
 |--------|------|--------|-----------------|------|
 | `single-panel` | 55 | 2 | 0 | about 0.55 h |
 | `two-panel-static` | 105 | 4 | 2 | about 1.2 h |
-| `two-panel-dynamic` | 15 | 6 | 1 | about 0.4 h (with lamp warm-up) |
-| `two-panel-full` | 120 | 10 | 2 | about 1.7 h (with lamp warm-up) |
+| `two-panel-dynamic` | 15 | 6 | 1 | about 0.75 h (with lamp warm-up and cooling) |
+| `two-panel-full` | 120 | 10 | 2 | about 3.0 h (with lamp warm-up and cooling) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not
 measurements. A lamp warm-up (3 s by default) adds to each step.
+
+The table shows each preset without a lamp, unless the preset needs one. A started
+session uses its real plan: with the lamp and with cooling, so it takes longer.
+
+Lamp items also wait for the dimmer to cool (heat counter: 1 s per second
+on, minus 1 s per second off, limit 120 s). The estimate adds this wait with a
+simple model in `mpp_sdk/sessions/heat.py`. The same model gives the ETA of
+the runner. Presets without lamp have no cooling.
 
 Run `uv run python examples/protocol_plan.py [preset-id]` to print a plan.
