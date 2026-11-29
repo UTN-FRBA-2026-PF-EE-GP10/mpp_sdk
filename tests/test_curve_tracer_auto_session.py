@@ -3,6 +3,7 @@
 Demo mode, a fake dimmer and a fake sweep thread. Nothing here ran on a board."""
 
 import math
+import os
 import queue
 import threading
 import time
@@ -19,6 +20,9 @@ from scripts.curve_tracer_server import _LiveRunCache, _SweepCache, create_app  
 from tests.test_curve_tracer_lamp import FakeLampSource  # noqa: E402
 
 SCALE = 0.02
+SLOW = pytest.mark.skipif(
+    not os.environ.get("MPP_SLOW_TESTS"), reason="set MPP_SLOW_TESTS=1 (about 4 min)"
+)
 POINTS = [(v, 0.57 * (1 - math.exp((v - 23.0) / 1.6))) for v in (0.0, 5.0, 10.0, 15.0, 18.0, 20.0)]
 
 
@@ -412,3 +416,169 @@ def test_status_of_other_session_is_idle(rig):
     rig.wait(a, ("done",))
     assert rig.status(b)["state"] == "idle"
     assert rig.post(b, "abort").status_code == 409
+
+
+def _dyn_session(rig):
+    from dataclasses import replace
+
+    from mpp_sdk.sessions import library
+    from scripts.curve_tracer.library_paths import _session_path
+
+    sid = rig.create("two-panel-dynamic", lamp={"alpha_deg": 90, "warmup_s": 3}).json()["id"]
+    rec = library.load(_session_path(sid))
+    plan = dict(rec.plan)
+    sweep = next(i for i in plan["items"] if i["kind"] == "sweep")
+    dyn = next(i for i in plan["items"] if i["lamp_profile"])
+    plan["items"] = [sweep, dyn]
+    library.update(replace(rec, plan=plan))
+    return sid
+
+
+def test_manual_off_during_dynamic_run_pauses_without_new_on(rig):
+    sid = _dyn_session(rig)
+    rig.post(sid, "start")
+    end = time.monotonic() + 20
+    while time.monotonic() < end:
+        cur = rig.status(sid).get("current") or {}
+        if cur.get("lamp_phase") == "measuring":
+            break
+        time.sleep(0.01)
+    assert rig.client.post("/api/dimmer/off").status_code == 200
+    n_on = sum(c[0] == "alpha" for c in rig.source.calls)
+    s = rig.wait(sid, ("paused", "done", "failed"))
+    assert s["state"] == "paused" and "by hand" in s["last_error"]
+    assert sum(c[0] == "alpha" for c in rig.source.calls) == n_on
+    assert rig.source.alpha is None
+    assert rig.client.get("/api/runs/live").json()["status"] != "running"
+    rig.post(sid, "abort")
+
+
+def test_cooling_state_waits_for_budget(rig):
+    sid = _dyn_session(rig)
+    rig.source.budget_s = 0
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("cooling",))
+    assert "cooling down" in s["message"] and s["current"]["cooling_s_left"] is not None
+    assert not any(c[0] == "alpha" for c in rig.source.calls)
+    rig.source.budget_s = 120
+    assert rig.wait(sid, ("done", "paused", "failed"))["state"] == "done"
+
+
+def test_abort_while_cooling(rig):
+    sid = _dyn_session(rig)
+    rig.source.budget_s = 0
+    rig.post(sid, "start")
+    rig.wait(sid, ("cooling",))
+    rig.post(sid, "abort")
+    assert rig.wait(sid, ("aborted",))["state"] == "aborted"
+    assert not any(c[0] == "alpha" for c in rig.source.calls)
+
+
+def test_persistence_error_ends_failed_and_is_recoverable(rig, monkeypatch):
+    from mpp_sdk.sessions import library
+
+    sid = small_plan(rig, keep=3)
+    real = library.update
+
+    def broken(rec):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(library, "update", broken)
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("failed",))
+    assert s["last_error"] and rig.source.alpha is None
+    monkeypatch.setattr(library, "update", real)
+    assert rig.post(sid, "start").status_code == 200
+    assert rig.wait(sid, ("done",))["state"] == "done"
+
+
+def test_abort_after_failure_is_accepted(rig, monkeypatch):
+    from mpp_sdk.sessions import library
+
+    sid = small_plan(rig, keep=3)
+    monkeypatch.setattr(library, "update", lambda rec: (_ for _ in ()).throw(OSError("x")))
+    rig.post(sid, "start")
+    rig.wait(sid, ("failed",))
+    assert rig.post(sid, "abort").status_code == 200
+    assert rig.status(sid)["state"] == "aborted"
+
+
+def test_manual_hardware_posts_blocked_during_session(rig):
+    sid = small_plan(rig, "two-panel-static", keep=2)
+    rig.post(sid, "start")
+    rig.wait(sid, ("waiting_operator",))
+    assert rig.client.post("/api/release-relay").status_code == 409
+    assert rig.client.post("/api/pico-config", json={}).status_code == 409
+    rig.post(sid, "abort")
+    rig.wait(sid, ("aborted",))
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"rescan_period": float("inf")},
+        {"restart_samples": 10**6},
+        {"restart_threshold": float("nan")},
+        {"restart_threshold": 1.5},
+    ],
+)
+def test_bad_algorithm_params_are_rejected(params):
+    from scripts.curve_tracer.run_exec import check_algorithm_params
+
+    with pytest.raises(ValueError):
+        check_algorithm_params("PSO", params)
+
+
+def test_setup_items_endpoint(rig):
+    body = rig.create().json()
+    r = rig.client.get(f"/api/sessions/{body['id']}/setup-items")
+    assert r.status_code == 200 and r.json() == body["setup_items"]
+    plain = rig.client.post(
+        "/api/sessions", json={"template_id": "single-panel-characterization", "title": "t"}
+    ).json()["id"]
+    assert rig.client.get(f"/api/sessions/{plain}/setup-items").status_code == 404
+
+
+def test_start_refused_strictly_when_lamp_is_on(rig):
+    sid = small_plan(rig, keep=1)
+    assert rig.client.post("/api/dimmer", json={"alpha_deg": 90, "max_on_s": 30}).status_code == 200
+    assert rig.post(sid, "start").status_code == 409
+    rig.client.post("/api/dimmer/off")
+
+
+def test_abort_stops_active_run(rig):
+    sid = small_plan(rig, "two-panel-static", keep=3)
+    rig.post(sid, "start")
+    rig.wait(sid, ("waiting_operator",))
+    rig.post(sid, "continue")
+    end = time.monotonic() + 10
+    while rig.client.get("/api/runs/live").json()["status"] != "running" and time.monotonic() < end:
+        time.sleep(0.01)
+    rig.post(sid, "abort")
+    rig.wait(sid, ("aborted",))
+    assert rig.client.get("/api/runs/live").json()["status"] != "running"
+
+
+@pytest.mark.parametrize(
+    "protocol",
+    [
+        "two-panel-dynamic",
+        pytest.param("two-panel-full", marks=SLOW),
+        pytest.param("two-panel-static", marks=SLOW),
+    ],
+)
+def test_whole_lamp_plan_finishes_in_demo_wiring(rig, protocol):
+    """Every item done, no failure pause: back-to-back lamp steps must not collide."""
+    sid = rig.create(protocol, lamp={"alpha_deg": 90, "warmup_s": 3}).json()["id"]
+    rig.post(sid, "start")
+    end = time.monotonic() + 240
+    while time.monotonic() < end:
+        s = rig.status(sid)
+        if s["state"] == "waiting_operator":
+            rig.post(sid, "continue")
+        elif s["state"] in ("done", "paused", "failed"):
+            break
+        time.sleep(0.02)
+    assert s["state"] == "done", s.get("last_error")
+    assert s["counts"]["failed"] == 0 and s["counts"]["pending"] == 0
+    assert rig.source.alpha is None

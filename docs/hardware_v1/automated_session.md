@@ -22,6 +22,7 @@ real board or the lamp.
 | --- | --- |
 | `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. |
 | `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `title`. The answer has `setup_items` (the checklist to show; not stored). |
+| `GET /api/sessions/{id}/setup-items` | The setup checklist of the session protocol. 404 without a protocol. |
 | `GET /api/sessions/{id}/auto` | Progress: state, item index, current item, counts, `eta_s`, message. |
 | `POST .../auto/start` | Start, or resume. |
 | `POST .../auto/continue` | The operator did the step. |
@@ -34,6 +35,7 @@ real board or the lamp.
 | --- | --- | --- |
 | `idle` | Nothing runs. | start |
 | `running` | An item runs. | done, failure, abort |
+| `cooling` | The dimmer budget is too low for the next lamp item. Lamp is off. The answer has `cooling_s_left`. | running, abort |
 | `waiting_operator` | An `operator` item is open. Lamp is off. | continue, abort |
 | `paused` | An item failed. Lamp is off. | retry, skip, abort |
 | `done` | All items are done or skipped. | start (resume) |
@@ -53,7 +55,22 @@ real board or the lamp.
 - While a session runs, the manual sweep, run and dimmer-on routes answer 409.
   `/api/dimmer/off` always works.
 
+## Lamp heat budget
+
+- The dimmer heat counter rises while the lamp is on and falls while it is off. It trips at 120 s.
+- Before each item that uses the lamp, the runner waits with the lamp off.
+- It waits until the budget covers warm-up, duration and margin.
+- The state is `cooling`. The wait is part of `eta_s`.
+- The runner never uses the trip as a pause.
+
+## Manual lamp OFF
+
+- If somebody switches the lamp off by hand during an item, the runner sends no new ON.
+- It stops the run and pauses the session (retry, skip or abort).
+
 ## Failure handling
+
+- If saving the session file fails, the state becomes `failed` and the lamp is off. Start resumes. Abort also works.
 
 - A failed sweep or run pauses the session. The operator chooses retry, skip
   or abort.

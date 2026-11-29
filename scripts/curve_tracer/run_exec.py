@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import math
 import random
 import threading
 
@@ -54,6 +55,9 @@ ALGORITHM_PARAM_KEYS = {
 }
 
 
+_PARAM_MAX = {"rescan_period": 100000, "restart_samples": 1000}
+
+
 def check_algorithm_params(algorithm: str, params: dict) -> None:
     """Raise ValueError for an unknown key or a bad value."""
     allowed = ALGORITHM_PARAM_KEYS.get(algorithm.upper(), ())
@@ -62,10 +66,14 @@ def check_algorithm_params(algorithm: str, params: dict) -> None:
             raise ValueError(f"parameter {key!r} is not allowed for {algorithm}")
         if isinstance(value, bool) or not isinstance(value, int | float):
             raise ValueError(f"parameter {key!r} must be a number")
+        if not math.isfinite(value):
+            raise ValueError(f"parameter {key!r} must be a finite number")
         if key == "restart_threshold" and not 0.0 < value < 1.0:
             raise ValueError("restart_threshold must be between 0 and 1 (exclusive)")
-        if key in ("rescan_period", "restart_samples") and (value != int(value) or value < 1):
-            raise ValueError(f"{key} must be a whole number of at least 1")
+        if key in ("rescan_period", "restart_samples"):
+            top = _PARAM_MAX[key]
+            if value != int(value) or not 1 <= value <= top:
+                raise ValueError(f"{key} must be a whole number from 1 to {top}")
 
 
 def _apply_params(algorithm: object, params: dict) -> None:
