@@ -14,7 +14,7 @@ from dataclasses import replace
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 from mpp_sdk.sessions import (
     PlanItem,
@@ -43,12 +43,13 @@ _MANUAL_PATHS = (
     "/api/dimmer",
     "/api/release-relay",
     "/api/pico-config",
+    "/api/pico-config/reset-cutoff",
 )
 
 
 class _FromProtocolRequest(BaseModel):
     protocol_id: str
-    seed: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    seed: StrictInt | None = Field(default=None, ge=0, le=2**31 - 1)
     operator: str = ""
     fields: dict[str, str] = {}
     lamp: _LampOption | None = None
@@ -189,6 +190,10 @@ def register_auto_routes(
             for x in protocol.setup
         ]
 
+    @app.get("/api/auto/current")
+    def auto_current() -> dict:
+        return runner.current()
+
     @app.get("/api/protocols")
     def get_protocols() -> list[dict]:
         out = []
@@ -199,7 +204,7 @@ def register_auto_routes(
                     "id": p.id,
                     "title": p.title,
                     "run_count": p.n_runs,
-                    "estimated_s": plan.total_estimated_seconds,
+                    "estimated_s": plan.total_with_cooling_seconds,
                     "needs_lamp": p.needs_lamp,
                 }
             )

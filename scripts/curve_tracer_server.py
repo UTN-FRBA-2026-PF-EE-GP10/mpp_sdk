@@ -228,6 +228,9 @@ def create_app(
     as parameters rather than module globals so tests can construct one
     against a fake cache with no hardware and no running poll thread.
 
+    `auto_time_scale` (shorter automatic sessions) is for demo and tests only: any value
+    other than 1.0 needs `demo=True`.
+
     `demo` must reflect whether the poll thread this app's routes talk to
     was started with `--demo` (`DemoSweepSource`, which has no
     `read`/`write`) - `POST /api/runs/start` refuses to queue a run at all
@@ -249,6 +252,8 @@ def create_app(
     board). Its refresh thread starts and stops with the app, and the lamp is
     switched off when the app shuts down.
     """
+    if auto_time_scale != 1.0 and not demo:
+        raise ValueError("auto_time_scale other than 1.0 is for demo mode only")
     run_cache = run_cache if run_cache is not None else _LiveRunCache()
     run_requests = run_requests if run_requests is not None else queue.Queue()
     stop_event = stop_event if stop_event is not None else threading.Event()

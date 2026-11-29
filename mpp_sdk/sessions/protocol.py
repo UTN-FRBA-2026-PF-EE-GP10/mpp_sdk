@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 
 from mpp_sdk.io.dimmer import alpha_for_power, lamp_power_fraction
 
+from .heat import estimate_cooling
+
 PLAN_SCHEMA = 1
 
 CHECK_KEYS = ("adc_range", "link", "load_ohm", "lamp_link")
@@ -367,6 +369,13 @@ class PlanItem:
         return cls(**d)
 
 
+def lamp_on_seconds(item: PlanItem) -> float | None:
+    """Lamp-on time of an item, or None when it does not use the lamp."""
+    if item.lamp is None and not item.lamp_profile:
+        return None
+    return item.est_seconds - (RUN_OVERHEAD_S if item.kind == "run" else 0.0)
+
+
 @dataclass(frozen=True)
 class Plan:
     """The ordered measurements of one session. Same protocol and seed give the same plan."""
@@ -380,6 +389,17 @@ class Plan:
     @property
     def total_estimated_seconds(self) -> float:
         return sum(i.est_seconds for i in self.items)
+
+    @property
+    def estimated_cooling_seconds(self) -> float:
+        """Waiting for the dimmer to cool between lamp items (heat model, see heat.py)."""
+        return estimate_cooling(
+            (i.est_seconds, lamp_on_seconds(i)) for i in self.items if i.kind != "operator"
+        )
+
+    @property
+    def total_with_cooling_seconds(self) -> float:
+        return self.total_estimated_seconds + self.estimated_cooling_seconds
 
     def counts(self) -> dict[str, int]:
         return {k: sum(1 for i in self.items if i.kind == k) for k in ITEM_KINDS}
@@ -643,7 +663,7 @@ __all__ = [
     "LAMP_STEP_MAX_ON_S",
     "AlgoPlan",
     "Block",
-    "Plan",
+    Plan,
     "PlanItem",
     "Protocol",
     "Scenario",

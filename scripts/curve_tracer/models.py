@@ -183,9 +183,16 @@ class _StartRunRequest(BaseModel):
     # Lamp on only around the run: see scripts/curve_tracer/lamp_step.py.
     lamp: _LampOption | None = None
     # Seed of a stochastic algorithm (PSO). Ignored by the others.
-    seed: int | None = Field(default=None, ge=0, le=2**31 - 1)
+    seed: StrictInt | None = Field(default=None, ge=0, le=2**31 - 1)
     # Restart settings of PSO and Scan&Track; unknown keys are refused (422).
-    algorithm_params: dict[str, float] | None = None
+    algorithm_params: dict[str, StrictFloat | StrictInt] | None = None
+
+    @field_validator("algorithm_params", mode="after")
+    @classmethod
+    def _finite_params(cls, value: dict | None) -> dict | None:
+        for v in (value or {}).values():
+            _plain_finite_number(v)
+        return value
 
 
 class _BatchDeleteRequest(BaseModel):

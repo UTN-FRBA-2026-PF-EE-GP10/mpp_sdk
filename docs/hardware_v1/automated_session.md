@@ -20,6 +20,7 @@ real board or the lamp.
 
 | Route | What it does |
 | --- | --- |
+| `GET /api/auto/current` | `{session_id, state}` of the running session, both null when none runs. |
 | `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. |
 | `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `title`. The answer has `setup_items` (the checklist to show; not stored). |
 | `GET /api/sessions/{id}/setup-items` | The setup checklist of the session protocol. 404 without a protocol. |
@@ -61,6 +62,7 @@ real board or the lamp.
 - Before each item that uses the lamp, the runner waits with the lamp off.
 - It waits until the budget covers warm-up, duration and margin.
 - The state is `cooling`. The wait is part of `eta_s`.
+- The ETA uses the heat model of `mpp_sdk/sessions/heat.py`, with 10 s of headroom below the trip.
 - The runner never uses the trip as a pause.
 
 ## Manual lamp OFF
