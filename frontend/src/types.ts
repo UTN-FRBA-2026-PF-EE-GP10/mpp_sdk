@@ -63,17 +63,6 @@ export interface CurveRecord {
   points: CurvePoint[]
 }
 
-/** What Remeasure hands off to the Measure section - the old curve's
- * kind, label, notes, and panel setup, so a replacement capture starts
- * prefilled instead of blank. See CurveDashboardPane's `onRemeasure` and
- * App.tsx's `startRemeasure`. */
-export interface MeasurePrefill {
-  kind: string
-  label: string
-  notes: string
-  panels: PanelSetup[]
-}
-
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'demo'
 
 /** True for any status where a sweep can actually be triggered or drawn:

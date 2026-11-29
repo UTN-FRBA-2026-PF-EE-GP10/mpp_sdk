@@ -68,7 +68,6 @@ function baseProps(overrides: Partial<Parameters<typeof CurveDashboardPane>[0]> 
     record: record(),
     onOpen: vi.fn(),
     onDeleted: vi.fn(),
-    onRemeasure: vi.fn(),
     ...overrides,
   }
 }
@@ -150,51 +149,6 @@ describe('CurveDashboardPane - delete', () => {
   })
 })
 
-describe('CurveDashboardPane - remeasure', () => {
-  it('confirms first, then hands the whole record to onRemeasure - nothing deleted here', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    const props = baseProps()
-
-    renderPane(<CurveDashboardPane {...props} />)
-    fireEvent.click(screen.getByTitle('Capture a replacement, then remove this curve'))
-
-    expect(props.onRemeasure).toHaveBeenCalledWith(props.record)
-    expect(deleteCurve).not.toHaveBeenCalled()
-  })
-
-  it('does not start a remeasure when the confirmation is declined', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
-    const props = baseProps()
-
-    renderPane(<CurveDashboardPane {...props} />)
-    fireEvent.click(screen.getByTitle('Capture a replacement, then remove this curve'))
-
-    expect(props.onRemeasure).not.toHaveBeenCalled()
-  })
-
-  it('is disabled with an explanation in demo (simulated) mode', () => {
-    const confirmSpy = vi.spyOn(window, 'confirm')
-    const props = baseProps()
-
-    renderPaneInSandbox(<CurveDashboardPane {...props} />)
-    const button = screen.getByTitle('Remeasure needs real hardware - unavailable in demo mode')
-    expect(button.getAttribute('aria-disabled')).toBe('true')
-
-    fireEvent.click(button)
-    expect(confirmSpy).not.toHaveBeenCalled()
-    expect(props.onRemeasure).not.toHaveBeenCalled()
-  })
-
-  it('disables both remeasure and delete while a replacement for this curve is already pending', () => {
-    const props = baseProps({ remeasurePending: true })
-    renderPane(<CurveDashboardPane {...props} />)
-
-    const buttons = screen.getAllByTitle('A replacement capture is already pending for this curve')
-    expect(buttons).toHaveLength(2) // both remeasure and delete
-    for (const b of buttons) expect(b.getAttribute('aria-disabled')).toBe('true')
-  })
-})
-
 describe('CurveDashboardPane - accessible names', () => {
   // Icon-only buttons used to carry only a `title`, which is not a
   // reliable accessible name source and gives no way to tell one curve's
@@ -203,7 +157,6 @@ describe('CurveDashboardPane - accessible names', () => {
     const props = baseProps()
     renderPane(<CurveDashboardPane {...props} />)
     expect(screen.getByRole('button', { name: /^Download "both flat", captured / })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /^Remeasure "both flat", captured / })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Delete "both flat", captured / })).toBeTruthy()
   })
 

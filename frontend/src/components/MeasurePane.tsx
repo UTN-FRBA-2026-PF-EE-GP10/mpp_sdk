@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ActiveSessionNotice } from '@/components/ActiveSessionNotice'
 import { CurveWorkbench } from '@/components/CurveWorkbench'
 import { LampCard } from '@/components/LampCard'
 import { LampProvider } from '@/components/LampProvider'
@@ -12,7 +11,6 @@ import {
   getMeasurementKindInfo,
   type ConnectionStatus,
   type CurveRecord,
-  type MeasurePrefill,
 } from '@/types'
 
 type Section = 'curve' | 'run' | 'config'
@@ -34,8 +32,6 @@ export function MeasurePane({
   connectionStatus,
   onSaved,
   onRunSaved,
-  prefill = null,
-  onPrefillApplied,
 }: {
   kinds: string[]
   byKind: Map<string, CurveRecord[]>
@@ -47,27 +43,13 @@ export function MeasurePane({
    * (true for 'connected' or the server's own 'demo' status), a live run
    * needs a real board either way - see RunPane's own note on why. */
   connectionStatus: ConnectionStatus
-  /** Forwarded to CurveWorkbench/SaveCurveForm - called with the kind
-   * just saved under, so App.tsx's remeasure logic can tell an unrelated
-   * save (a different kind) from the one it's waiting for. */
-  onSaved: (kind: string) => void
+  /** Forwarded to CurveWorkbench/SaveCurveForm: called after a curve saved. */
+  onSaved: () => void
   /** Refetch the run list - called once a live run has actually saved. */
   onRunSaved: () => void
-  /** Set by Remeasure (App.tsx's `startRemeasure`) to preselect a kind
-   * tab and prefill the Save form from the curve being replaced. Read
-   * once, at mount - Remeasure only ever navigates here on a fresh
-   * mount (there's no Remeasure control inside Measure itself), so this
-   * component never needs to react to a prefill arriving mid-life. */
-  prefill?: MeasurePrefill | null
-  /** Tells the caller the prefill above has been read, so it can clear
-   * its own state - otherwise a later, unrelated visit to Measure would
-   * silently reapply a stale remeasure's values. */
-  onPrefillApplied?: () => void
 }) {
   const [section, setSection] = useState<Section>('curve')
-  const [kind, setKind] = useState<string>(() =>
-    prefill && kinds.includes(prefill.kind) ? prefill.kind : (kinds[0] ?? 'baseline'),
-  )
+  const [kind, setKind] = useState<string>(() => kinds[0] ?? 'baseline')
   const { mode } = useCaptureMode()
   const demo = mode === 'simulated'
   const emphasizeReplay = mode === 'firmware-replay'
@@ -84,19 +66,11 @@ export function MeasurePane({
     [kinds, single],
   )
 
-  useEffect(() => {
-    if (prefill) onPrefillApplied?.()
-    // Mount-only, deliberately: see the `prefill` prop's own doc comment
-    // above for why this never needs to re-run.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   // Switching to Single while Tilted is the selected tab would otherwise
   // leave `kind` pointing at a tab that just vanished from the row above -
   // jump to the first still-capturable kind instead. Only reacts to
   // `single` flipping, not to `kind`/`kinds` themselves, so it never fights
-  // an operator's own pick the rest of the time (same reasoning as the
-  // prefill effect above).
+  // an operator's own pick the rest of the time.
   useEffect(() => {
     if (single && kind === 'tilted') {
       setKind(capturableKinds[0] ?? kind)
@@ -123,7 +97,6 @@ export function MeasurePane({
 
       {section === 'curve' && (
         <>
-          <ActiveSessionNotice what="curve" />
           <div>
             <p className="mb-2 text-sm text-muted-foreground">Capturing under:</p>
             <Tabs value={kind} onValueChange={(value) => setKind(value as string)}>
@@ -150,9 +123,6 @@ export function MeasurePane({
             onSaved={onSaved}
             demo={demo}
             emphasizeReplay={emphasizeReplay}
-            initialLabel={prefill && prefill.kind === kind ? prefill.label : undefined}
-            initialNotes={prefill && prefill.kind === kind ? prefill.notes : undefined}
-            initialPanels={prefill && prefill.kind === kind ? prefill.panels : undefined}
           />
         </>
       )}

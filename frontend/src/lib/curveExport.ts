@@ -2,7 +2,6 @@
 // via GET /api/curves) - no server round trip, so no download endpoint
 // and no file-path input to validate against traversal.
 
-import { withoutCurveDirectories } from '@/lib/sessionFile'
 import type { CurveRecord } from '@/types'
 
 /** Collapses anything that isn't a-z/0-9 into a single hyphen and trims
@@ -36,7 +35,8 @@ export function curveToCsv(record: Pick<CurveRecord, 'points'>): string {
 /** The record as GET /api/curves served it, except `path` is cut down to
  * the file name so the download does not carry the server's directories. */
 export function curveToJson(record: CurveRecord): string {
-  return JSON.stringify(withoutCurveDirectories(record), null, 2)
+  const name = record.path.split(/[\\/]/).pop() ?? ''
+  return JSON.stringify({ ...record, path: name === '' ? `${record.id}.json` : name }, null, 2)
 }
 
 /** Triggers a browser download of `record` with no server involvement:

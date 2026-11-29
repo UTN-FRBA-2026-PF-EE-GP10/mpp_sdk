@@ -4,7 +4,7 @@ import { CurveWorkbench } from './CurveWorkbench'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { UnitsProvider } from '@/components/UnitsProvider'
 import { SetupModeContext, type SetupMode } from '@/lib/setupMode'
-import type { CurveRecord, PanelSetup } from '@/types'
+import type { CurveRecord } from '@/types'
 
 vi.mock('@/lib/api', () => ({
   fetchLiveSweep: vi.fn(() => new Promise(() => {})),
@@ -38,8 +38,7 @@ function renderWorkbench(
   opts: {
     emphasizeReplay?: boolean
     setup?: SetupMode
-    onSaved?: (kind: string) => void
-    initialPanels?: PanelSetup[]
+    onSaved?: () => void
     records?: CurveRecord[]
   } = {},
 ) {
@@ -54,7 +53,6 @@ function renderWorkbench(
             onSaved={opts.onSaved ?? vi.fn()}
             demo={demo}
             emphasizeReplay={opts.emphasizeReplay ?? false}
-            initialPanels={opts.initialPanels}
           />
         </SetupModeContext.Provider>
       </UnitsProvider>
@@ -228,43 +226,6 @@ describe('CurveWorkbench setup mode', () => {
     await waitFor(() => expect(saveCurve).toHaveBeenCalled())
     const call = vi.mocked(saveCurve).mock.calls[0][0]
     expect(call.panels).toHaveLength(2)
-  })
-
-  it('remeasuring a two-panel curve in Single setup keeps panel B, rather than silently dropping it', async () => {
-    await renderWithCapture({
-      setup: 'single',
-      initialPanels: [
-        { id: 'A', tilt_deg: 90 },
-        { id: 'B', tilt_deg: 60 },
-      ],
-    })
-    // The field itself is back, driven by the curve being replaced, even
-    // though the global setup is Single - and a note says why.
-    expect(screen.getByText('Panel B tilt')).toBeTruthy()
-    expect(screen.getByText(/keeps both, even though setup is Single/)).toBeTruthy()
-
-    fireEvent.click(button('Save curve'))
-
-    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
-    const call = vi.mocked(saveCurve).mock.calls[0][0]
-    expect(call.panels).toEqual([
-      { id: 'A', tilt_deg: 90 },
-      { id: 'B', tilt_deg: 60 },
-    ])
-  })
-
-  it('remeasuring a one-panel curve in Full setup does not gain a panel B it never had', async () => {
-    await renderWithCapture({
-      setup: 'full',
-      initialPanels: [{ id: 'A', tilt_deg: 90 }],
-    })
-    expect(screen.queryByText('Panel B tilt')).toBeNull()
-
-    fireEvent.click(button('Save curve'))
-
-    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
-    const call = vi.mocked(saveCurve).mock.calls[0][0]
-    expect(call.panels).toEqual([{ id: 'A', tilt_deg: 90 }])
   })
 })
 
