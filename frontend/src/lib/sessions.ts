@@ -107,8 +107,6 @@ export interface SessionStepPatch {
   status?: string
   value?: number | string
   notes?: string
-  curve_ids?: string[]
-  run_ids?: string[]
 }
 
 interface OpenQuestionPatch {

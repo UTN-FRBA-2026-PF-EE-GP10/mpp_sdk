@@ -46,7 +46,6 @@ from scripts.curve_tracer_server import (  # noqa: E402
     _PANEL_NOTES_MAX_LEN,
     _RUN_LABEL_MAX_LEN,
     _SESSION_FIELD_VALUE_MAX_LEN,
-    _SESSION_MAX_LINKED_IDS,
     _SESSION_NOTES_MAX_LEN,
     _SESSION_TITLE_MAX_LEN,
     _SWEEP_PENDING_TIMEOUT_S,
@@ -2435,24 +2434,6 @@ def test_patch_session_updates_a_step_status_value_and_notes(client):
     assert other["status"] == "todo"
 
 
-def test_patch_session_links_curve_and_run_ids(client):
-    session_id = _create_session(client).json()["id"]
-    r = client.patch(
-        f"/api/sessions/{session_id}",
-        json={
-            "steps": [
-                {"id": "baseline-curve", "curve_ids": ["some-curve-id"]},
-                {"id": "po-run", "run_ids": ["some-run-id"]},
-            ]
-        },
-    )
-    assert r.status_code == 200
-    curve_step = next(s for s in r.json()["steps"] if s["id"] == "baseline-curve")
-    run_step = next(s for s in r.json()["steps"] if s["id"] == "po-run")
-    assert curve_step["curve_ids"] == ["some-curve-id"]
-    assert run_step["run_ids"] == ["some-run-id"]
-
-
 def test_patch_session_updates_an_open_question_answer(client):
     session_id = _create_session(client).json()["id"]
     r = client.patch(
@@ -2514,22 +2495,6 @@ def test_patch_session_rejects_an_oversized_notes_field(client):
     r = client.patch(
         f"/api/sessions/{session_id}",
         json={"steps": [{"id": "po-held-power", "notes": "x" * (_SESSION_NOTES_MAX_LEN + 1)}]},
-    )
-    assert r.status_code == 400
-
-
-def test_patch_session_rejects_too_many_linked_curve_ids(client):
-    session_id = _create_session(client).json()["id"]
-    r = client.patch(
-        f"/api/sessions/{session_id}",
-        json={
-            "steps": [
-                {
-                    "id": "baseline-curve",
-                    "curve_ids": [f"c{i}" for i in range(_SESSION_MAX_LINKED_IDS + 1)],
-                }
-            ]
-        },
     )
     assert r.status_code == 400
 
@@ -2660,29 +2625,6 @@ def test_patch_session_rejects_a_non_finite_value(client, value):
     # The file on disk stays strict JSON.
     text = (client.session_dir / f"{session_id}.json").read_text()
     assert "NaN" not in text and "Infinity" not in text
-
-
-@pytest.mark.parametrize("bad_id", ["", "a/b", "../etc", "x" * 201, "space id"])
-@pytest.mark.parametrize(
-    ("step_id", "key"), [("baseline-curve", "curve_ids"), ("po-run", "run_ids")]
-)
-def test_patch_session_rejects_a_malformed_linked_id(client, bad_id, step_id, key):
-    session_id = _create_session(client).json()["id"]
-    r = client.patch(
-        f"/api/sessions/{session_id}", json={"steps": [{"id": step_id, key: [bad_id]}]}
-    )
-    assert r.status_code == 400
-
-
-def test_patch_session_accepts_several_linked_ids_for_repeats(client):
-    session_id = _create_session(client).json()["id"]
-    ids = [f"20260919T16000{n}Z-baseline" for n in range(3)]
-    r = client.patch(
-        f"/api/sessions/{session_id}", json={"steps": [{"id": "baseline-curve", "curve_ids": ids}]}
-    )
-    assert r.status_code == 200
-    step = next(s for s in r.json()["steps"] if s["id"] == "baseline-curve")
-    assert step["curve_ids"] == ids
 
 
 def test_post_create_session_rejects_a_field_the_template_does_not_define(client):
