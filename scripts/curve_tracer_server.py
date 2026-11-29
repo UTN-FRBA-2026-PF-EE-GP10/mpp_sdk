@@ -70,6 +70,7 @@ import argparse
 import contextlib
 import ipaddress
 import math
+import os
 import queue
 import socket
 import threading
@@ -209,6 +210,22 @@ def _host_allowed(host_header: str, allowed: frozenset[str]) -> bool:
     except ValueError:
         return hostname in allowed
     return True
+
+
+def _auto_time_scale(demo: bool) -> float:
+    """Speed knob of the automatic session, honoured in demo mode only.
+
+    `MPP_DEMO_TIME_SCALE` (a number above 0 and up to 1) shortens the waits
+    of a demo session so a whole run takes seconds. On a real board the scale
+    is always 1.0 and the variable is ignored.
+    """
+    if not demo:
+        return 1.0
+    try:
+        scale = float(os.environ.get("MPP_DEMO_TIME_SCALE", "1"))
+    except ValueError:
+        return 1.0
+    return scale if 0.0 < scale <= 1.0 else 1.0
 
 
 def create_app(
@@ -445,6 +462,7 @@ def main() -> None:
         cache,
         commands,
         demo=args.demo,
+        auto_time_scale=_auto_time_scale(args.demo),
         config_cache=config_cache,
         run_cache=run_cache,
         run_requests=run_requests,
