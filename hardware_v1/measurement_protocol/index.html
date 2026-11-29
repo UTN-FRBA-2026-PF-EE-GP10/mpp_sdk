@@ -16,7 +16,7 @@
         <link rel="prev" href="../session_report/">
       
       
-        <link rel="next" href="../../results/two_peak_compare/">
+        <link rel="next" href="../automated_session/">
       
       
         
@@ -876,6 +876,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../automated_session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automated Session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1650,15 +1678,14 @@ sweeps). Each plateau has a <code>curve_ref</code> to the sweep of its level. Pl
 and 4 share one. A later analysis step can build the reference P_mpp(t) as a staircase
 from these sweeps and the plateau start times. This is not done yet. <code>start_s</code>
 is counted from the end of the warm-up (the run start).</p>
-<p>What the runner (PR 4) must do:</p>
+<p>The runner (<code>scripts/curve_tracer/auto_session.py</code>, see
+<code>automated_session.md</code>) does this:</p>
 <ul>
-<li>Send the angle of each plateau to the dimmer at its start time, through the
-  lamp controller. The lamp route works while a run is active.</li>
-<li>Set <code>max_on_s</code> for each plateau. The default of <code>/api/dimmer</code> is 30 s, below
-  the rest-of-run window. The planner checks the window (rest of run plus
-  margin) against the limit.</li>
-<li>Switch the lamp off on abort. The server lamp option does this in a <code>finally</code>
-  block, but a runner that drives the lamp controller itself must do it too.</li>
+<li>It sends the angle of each plateau to the dimmer at its start time, through
+  the lamp controller.</li>
+<li>It sets <code>max_on_s</code> for each plateau to the rest of the run plus the margin
+  (never above 110 s).</li>
+<li>It switches the lamp off in a <code>finally</code> block on every exit.</li>
 </ul>
 <p>Block <code>dyn</code> has its own operator item (<code>b90-operator</code>) in <code>two-panel-dynamic</code>.
 In <code>two-panel-full</code> it has none, because the angle does not change.</p>
@@ -1775,19 +1802,25 @@ steps. S2 is longer because the global algorithms scan first.</p>
 <td>15</td>
 <td>6</td>
 <td>1</td>
-<td>about 0.4 h (with lamp warm-up)</td>
+<td>about 0.75 h (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
 <td><code>two-panel-full</code></td>
 <td>120</td>
 <td>10</td>
 <td>2</td>
-<td>about 1.7 h (with lamp warm-up)</td>
+<td>about 3.0 h (with lamp warm-up and cooling)</td>
 </tr>
 </tbody>
 </table>
 <p>The sweep time (20 s) and the pause time (60 s) are planning estimates, not
 measurements. A lamp warm-up (3 s by default) adds to each step.</p>
+<p>The table shows each preset without a lamp, unless the preset needs one. A started
+session uses its real plan: with the lamp and with cooling, so it takes longer.</p>
+<p>Lamp items also wait for the dimmer to cool (heat counter: 1 s per second
+on, minus 1 s per second off, limit 120 s). The estimate adds this wait with a
+simple model in <code>mpp_sdk/sessions/heat.py</code>. The same model gives the ETA of
+the runner. Presets without lamp have no cooling.</p>
 <p>Run <code>uv run python examples/protocol_plan.py [preset-id]</code> to print a plan.</p>
 
 
