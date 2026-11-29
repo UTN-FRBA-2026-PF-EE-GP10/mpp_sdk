@@ -137,6 +137,92 @@
   \clearpage
 }
 
+% ---- Dynamic lamp scenario ---------------------------------------------------
+\newcommand{\PlateauHead}{%
+  \toprule
+  \hd{\#} & \hd{Start [s]} & \hd{Length [s]} & \hd{Power} & \hd{Angle [deg]} &
+  \hd{$P_{mpp}$ before [W]} & \hd{$P_{mpp}$ after [W]} & \hd{Change [\%]} &
+  \hd{$P_{ref}$ [W]} & \hd{Basis} \\
+  \midrule}
+\newcommand{\DynRunHead}{%
+  \toprule
+  \hd{Run} & \hd{Algorithm} & \hd{$\eta_{dyn}$ [\%]} & \hd{Plateau hits} \\
+  \midrule}
+\newcommand{\DynAggHead}{%
+  \toprule
+  \hd{Algorithm} & \hd{n} & \hd{$\eta_{dyn}$ [\%]} & \hd{Hit ratio [\%]} & \hd{Hits} \\
+  \midrule}
+\newcommand{\DynStepHead}{%
+  \toprule
+  \hd{Algorithm} & \hd{Plateau} & \hd{Tail / $P_{ref}$ [\%]} & \hd{Hits} &
+  \hd{$T_{reacq}$ [s]} & \hd{$E_{loss}$ [J]} \\
+  \midrule}
+\newcommand{\DynFigure}[1]{%
+  \begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}
+    \caption{Power over time of the dynamic runs. The dashed line is the reference staircase
+      $P_{ref}(t)$ and dotted lines mark the plateau starts. Thin lines are single runs and the
+      thick line is their mean.}
+  \end{figure}}
+
+% One dynamic block. #1 = file key, #2 = title.
+\newcommand{\ReportDynamic}[2]{%
+  \subsection{#2}
+  \Needspace{8\baselineskip}
+  \textbf{Reference power per plateau.}\par\nopagebreak
+  \LTstart
+  \begin{longtable}[l]{@{}L{0.5cm}R{1.2cm}R{1.3cm}R{1.1cm}R{1.4cm}R{1.8cm}R{1.8cm}R{1.4cm}R{1.4cm}L{2.8cm}@{}}
+    \PlateauHead \endfirsthead
+    \PlateauHead \endhead
+    \bottomrule \endfoot
+    \Rows{#1_plateaus}
+  \end{longtable}
+  \par\footnotesize
+  \IfRows{#1_differs}{$^{\ddagger}$ The sweeps before and after the runs differ by more than
+    \rptCalPct\,\% of their mean. The lamp or the panel drifted, so $P_{ref}$ is uncertain.\par}{}
+  \IfRows{#1_noref}{A plateau without a calibration sweep has no reference. It is not graded and
+    $\eta_{dyn}$ is not computed for runs that reach it.\par}{}
+  \endgroup
+  \IfRows{#1_figs}{\input{frag/#1_figs.tex}}{}
+  \Needspace{8\baselineskip}
+  \textbf{Runs.}\par\nopagebreak
+  \LTstart
+  \begin{longtable}[l]{@{}L{4.6cm}L{2.6cm}R{4.2cm}R{3.2cm}@{}}
+    \DynRunHead \endfirsthead
+    \DynRunHead \endhead
+    \bottomrule \endfoot
+    \Rows{#1_runs}
+  \end{longtable}
+  \par\footnotesize
+  \IfRows{#1_above}{$^{\dagger}$ Above reference: $\eta_{dyn}$ is over 100 \%. A sweep can miss
+    the true peak of its level.\par}{}
+  \endgroup
+  \IfRows{#1_aggregate}{%
+    \Needspace{8\baselineskip}
+    \par\medskip\textbf{Runs per algorithm} (mean $\pm$ standard deviation)\par\nopagebreak
+    \LTstart
+    \begin{longtable}[l]{@{}L{2.4cm}R{0.8cm}R{3.4cm}R{3.4cm}R{1.6cm}@{}}
+      \DynAggHead \endfirsthead
+      \DynAggHead \endhead
+      \bottomrule \endfoot
+      \Rows{#1_aggregate}
+    \end{longtable}
+    \endgroup
+    \Needspace{8\baselineskip}
+    \par\medskip\textbf{Plateaus per algorithm}\par\nopagebreak
+    \LTstart
+    \begin{longtable}[l]{@{}L{2.4cm}R{1.2cm}R{3.4cm}R{1.6cm}R{2.8cm}R{2.8cm}@{}}
+      \DynStepHead \endfirsthead
+      \DynStepHead \endhead
+      \bottomrule \endfoot
+      \Rows{#1_steps}
+    \end{longtable}
+    \endgroup
+  }{}
+  \clearpage
+}
+
 % One block of the appendix: runs that share their settings. #1 = file key, #2 = run count.
 \newcommand{\SettingsBlock}[2]{%
   \Needspace{7\baselineskip}
@@ -241,6 +327,17 @@ the curve.
 }{}
 \IfFileExists{frag/curves.tex}{\input{frag/curves.tex}}{}
 
+\IfFileExists{frag/dynamic.tex}{%
+  \section{Dynamic lamp scenario}
+  In a dynamic run the lamp goes through a staircase of plateaus while the algorithm tracks.
+  The reference of a plateau is the best sweep point at that lamp level: the mean of the
+  calibration sweeps before and after the runs when both exist. The reference over time,
+  $P_{ref}(t)$, is constant on each plateau. Plateau times are counted from the start of the run
+  record. They are nominal: the record has no marker of the real lamp step times, and the lamp
+  needs some time to follow each command.
+  \input{frag/dynamic.tex}
+}{}
+
 % ---- Method notes --------------------------------------------------------
 \section{Method notes}
 \begin{description}
@@ -271,6 +368,13 @@ the curve.
     curve. No standard deviation is shown for a single value. ``(m/n)'' means that only m of
     the n runs have a value, for example runs that never settle have no $T_c$. Runs with
     different settings are pooled; the appendix lists the settings of each run.
+  \item[Dynamic scenario.] $\eta_{dyn}$ is the energy of the run divided by the energy of
+    $P_{ref}(t)$ over the same time span. Each power sample is held until the next one. Per plateau:
+    tail is the mean of the last \rptTailPct{} \% of the plateau samples. Hit is the
+    same test as above against the $P_{ref}$ of the plateau. $T_{reacq}$ is the time from the
+    plateau start until the power is back at or above $(1 - \rptBandPct/100)\,P_{ref}$ to the
+    end of the plateau (not shown for plateau 1). $E_{loss}$ is the energy below $P_{ref}$ up to
+    that point. A plateau that the run did not reach to its end is not graded.
   \item[Curve values.] $V_{oc}$ and $I_{sc}$ are the largest measured voltage and current of
     the sweep, not extrapolated. Local maxima are counted on the sampled power without
     smoothing.

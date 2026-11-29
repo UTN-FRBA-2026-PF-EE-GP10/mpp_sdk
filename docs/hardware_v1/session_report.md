@@ -63,6 +63,7 @@ build_session_report(*load_from_libraries("SESSION_ID"), "report.pdf")
 - For each reference curve: I-V and P-V figure, power over time, trajectories on the P-V curve and a table of
   metrics per run.
 - A table of mean and standard deviation for each algorithm that has two or more runs on a curve.
+- A separate section for the dynamic lamp scenario (S3), when the session plan has runs with a lamp profile.
 - Method notes (definitions of the metrics), open questions, session notes and the settings of each run.
 - A red banner if any record is not from the real converter.
 
@@ -78,6 +79,33 @@ of it. The value is not clipped. It is marked in the table.
   figure or table (`Float(s) lost`). A report is never silently incomplete.
 - One time limit of 90 s covers all TeX passes.
 - Error messages show file names only, not local paths.
+
+## Dynamic lamp scenario
+
+The section is built from the plan items that have a `lamp_profile`. The report analyses these runs apart from
+the static runs, and their calibration sweeps do not appear in the static curve section.
+
+- The reference power of a plateau is the $P_{mpp}$ of the calibration sweep at that lamp level.
+- It is the mean of the sweep before and the sweep after the runs when both exist. With one sweep, that sweep
+  is used and the table says so.
+- If the two sweeps differ by more than 5 % of their mean, the plateau is flagged. The lamp or the panel
+  drifted, so the reference is uncertain.
+- The reference over time $P_{ref}(t)$ is constant on each plateau. The first plateau also covers the time
+  before it and the last one the time after it.
+- A plateau with no calibration sweep is not graded. A run that reaches it gets no $\eta_{dyn}$.
+- Plateau times are counted from the start of the run record. The runner starts the run after the warm-up and
+  sends each lamp command at the first poll after a plateau start. The record has no marker of the real step
+  times, so the alignment is nominal. The report says so.
+
+Metrics:
+
+- $\eta_{dyn}$: energy of the run over the energy of $P_{ref}(t)$, in the same time span.
+- Per plateau: tail mean over $P_{ref}$, hit (5 % band), re-acquisition time $T_{reacq}$ (not for plateau 1)
+  and the energy lost below $P_{ref}$ until the power is back in the band.
+- A plateau that the run did not reach to its end is not graded. An aborted run still has the plateaus it
+  reached.
+- Per algorithm: mean and standard deviation of $\eta_{dyn}$ and of the plateau values, and the hit counts.
+- Figures: power over time with the reference staircase, one panel per algorithm, at most three per figure.
 
 ## Change the layout
 

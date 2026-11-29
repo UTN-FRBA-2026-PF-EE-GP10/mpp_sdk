@@ -21,6 +21,7 @@ from ..runs.record import RunRecord
 from ..sessions import get_template
 from ..sessions.record import SessionRecord
 from . import analysis as an
+from . import dynamic as dyn
 from . import figures
 from .latex import latex_escape, macro, num
 from .tex import ReportError, compile_pdf
@@ -260,6 +261,134 @@ def _run_list(members: list[tuple[str, RunRecord]]) -> str:
     return ",\\ ".join(items) + "\n"
 
 
+def _plateau_rows(g: dyn.DynGroup) -> list[list[str]]:
+    rows = []
+    for pl, cal in zip(g.plateaus, g.calibration, strict=True):
+        if cal.p_ref is None:
+            note = "not graded: no calibration sweep"
+            rows.append(
+                [str(pl.index), num(pl.start_s, 1), num(pl.duration_s, 1), num(pl.power),
+                 num(pl.alpha_deg, 1), "--", "--", "--", "--", note]
+            )  # fmt: skip
+            continue
+        note = {"mean": "mean of both", "before": "before sweep only", "after": "after sweep only"}[
+            cal.basis
+        ]
+        if cal.differs:
+            note += ", sweeps differ"
+        spread = cal.spread
+        change = "--" if spread is None else f"{100 * spread:+.1f}"
+        if cal.differs:
+            change += "$^{\\ddagger}$"
+        rows.append(
+            [str(pl.index), num(pl.start_s, 1), num(pl.duration_s, 1), num(pl.power),
+             num(pl.alpha_deg, 1), num(cal.p_before), num(cal.p_after),
+             change,
+             num(cal.p_ref), note]
+        )  # fmt: skip
+    return rows
+
+
+def _dyn_run_row(r: dyn.DynRun) -> list[str]:
+    flag = "$^{\\dagger}$" if r.above_reference else ""
+    name = _id(r.run_id) + (" (aborted)" if r.aborted else "")
+    if r.eta_dyn is None:
+        eta = f"-- ({_esc(r.eta_note)})" if r.eta_note else "--"
+    else:
+        eta = _pct(r.eta_dyn) + flag
+    hits = f"{r.n_hits}/{r.n_evaluated}"
+    n = len(r.plateaus)
+    if r.n_evaluated < n:
+        hits += f" of {n}"
+    return [name, _esc(r.algorithm), eta, hits]
+
+
+def _dyn_aggregate_rows(a: dyn.AlgoAggregate) -> list[str]:
+    return [
+        _esc(a.algorithm),
+        str(a.n),
+        _pm(a.eta_dyn, 100, 1, a.n),
+        _pm(a.hit_ratio, 100, 0, a.n),
+        f"{a.hits}/{a.n_evaluated}",
+    ]
+
+
+def _dyn_step_row(pa: dyn.PlateauAggregate) -> list[str]:
+    ratio = _pm(pa.ratio, 100, 1, pa.n_ok)
+    return [
+        _esc(pa.algorithm),
+        str(pa.index),
+        ratio,
+        f"{pa.hits}/{pa.n_ok}",
+        "--" if pa.index == 1 else _pm(pa.reacq_s, 1, 2, pa.n_ok),
+        _pm(pa.e_loss_j, 1, 2, pa.n_ok),
+    ]
+
+
+def _write_dynamic(
+    groups: list[dyn.DynGroup],
+    session: SessionRecord,
+    colors: dict[str, str],
+    store: dict[str, str],
+    frag: Path,
+    fig: Path,
+) -> None:
+    """Rows, figures and the call lines of the dynamic section."""
+    calls = []
+    for k, g in enumerate(groups, start=1):
+        key = f"dyn{k}"
+        graded = [e for e in g.entries if e.result is not None]
+        by_algo: dict[str, list[dyn.DynRun]] = {}
+        for e in graded:
+            by_algo.setdefault(e.result.algorithm, []).append(e.result)
+        title = f"Block {g.block}: {len(g.plateaus)} plateaus, {len(g.entries)} planned runs"
+        calls.append(f"\\ReportDynamic{{{key}}}{{{_esc(title)}}}\n")
+        store[f"{key}_plateaus"] = _rows(_plateau_rows(g))
+        rows = []
+        for e in sorted(g.entries, key=lambda e: (e.algorithm, e.item_id)):
+            if e.result is not None:
+                rows.append(_dyn_run_row(e.result))
+            else:
+                name = _id(e.run_id) if e.run_id else _id(e.item_id)
+                rows.append(
+                    [
+                        name,
+                        _esc(e.algorithm),
+                        f"\\multicolumn{{2}}{{l}}{{not graded: {_esc(e.reason)}}}",
+                    ]
+                )
+        store[f"{key}_runs"] = _rows(rows)
+        aggs = [dyn.aggregate(a, rs, len(g.plateaus)) for a, rs in sorted(by_algo.items())]
+        if aggs:
+            store[f"{key}_aggregate"] = _rows([_dyn_aggregate_rows(a) for a in aggs])
+            store[f"{key}_steps"] = _rows([_dyn_step_row(pa) for a in aggs for pa in a.plateaus])
+        if any(r.result is not None and r.result.above_reference for r in g.entries):
+            store[f"{key}_above"] = "\n"
+        if any(c.differs for c in g.calibration):
+            store[f"{key}_differs"] = "\n"
+        if any(c.p_ref is None for c in g.calibration):
+            store[f"{key}_noref"] = "\n"
+        if aggs:
+            spans = [
+                (pl.start_s, pl.end_s, c.p_ref)
+                for pl, c in zip(g.plateaus, g.calibration, strict=True)
+            ]
+            names = sorted(by_algo)
+            lines = []
+            for n, i in enumerate(range(0, len(names), 3), start=1):
+                chunk = names[i : i + 3]
+                figures.plot_dynamic_power(
+                    [(a, [(r.run_id, g.run_records[r.run_id]) for r in by_algo[a]]) for a in chunk],
+                    spans,
+                    colors,
+                    fig / f"{key}_power{n}.pdf",
+                )
+                lines.append(f"\\DynFigure{{{key}_power{n}.pdf}}\n")
+            _write(frag / f"{key}_figs.tex", "".join(lines))
+            store[f"{key}_figs"] = "\n"
+    _write(frag / "dynamic.tex", "".join(calls))
+
+
 def write_report_sources(
     session: SessionRecord,
     curves: Mapping[str, CurveRecord],
@@ -305,6 +434,7 @@ def write_report_sources(
     m.append(macro("rptTailPct", f"{100 * an.TAIL_FRACTION:.0f}"))
     m.append(macro("rptBandPct", f"{100 * an.SETTLING_BAND:.0f}"))
     m.append(macro("rptHitPct", f"{100 * an.HIT_TOLERANCE:.0f}"))
+    m.append(macro("rptCalPct", f"{100 * dyn.CALIBRATION_TOLERANCE:.0f}"))
     _write(directory / "macros.tex", "".join(m))
 
     # ---- setup and checklist ------------------------------------------
@@ -317,9 +447,15 @@ def write_report_sources(
     )
 
     # ---- group runs by reference curve --------------------------------
+    # Dynamic runs and their calibration sweeps have their own section.
+    dyn_groups = dyn.analyse_session(session, curves, runs)
+    dyn_runs, dyn_curves = dyn.dynamic_ids(session) if dyn_groups else (set(), set())
+    static_runs = {k: v for k, v in runs.items() if k not in dyn_runs}
+    kept = {an.resolve_reference(r, curves) for r in static_runs.values()}
+    static_curves = {k: v for k, v in curves.items() if k not in dyn_curves or k in kept}
     by_curve: dict[str, list[tuple[str, RunRecord]]] = {}
     noref: list[tuple[str, RunRecord]] = []
-    for rid, run in sorted(runs.items()):
+    for rid, run in sorted(static_runs.items()):
         key = an.resolve_reference(run, curves)
         (by_curve.setdefault(key, []) if key else noref).append((rid, run))
     algo_list = [r.algorithm for r in runs.values()]
@@ -327,7 +463,7 @@ def write_report_sources(
 
     calls = []
     bare_rows = []
-    for cid in sorted(curves):
+    for cid in sorted(static_curves):
         if cid not in by_curve:
             bare_rows.append(_facts_row(f"{curves[cid].label} ({cid})", curves[cid]))
     for k, cid in enumerate(sorted(by_curve), start=1):
@@ -364,6 +500,8 @@ def write_report_sources(
         if agg:
             store[f"{key}_aggregate"] = _rows([_aggregate_row(a) for a in agg])
     _write(frag / "curves.tex", "".join(calls))
+    if dyn_groups:
+        _write_dynamic(dyn_groups, session, colors, store, frag, fig)
     if bare_rows:
         store["barecurves"] = _rows(bare_rows)
     if noref:
@@ -404,6 +542,7 @@ def write_report_sources(
 
     app = []
     ordered = [(rid, run) for cid in sorted(by_curve) for rid, run in by_curve[cid]] + noref
+    ordered += [(rid, runs[rid]) for rid in sorted(dyn_runs) if rid in runs]
     blocks: dict[tuple, list[tuple[str, RunRecord]]] = {}
     for rid, run in ordered:
         blocks.setdefault(_settings_key(run), []).append((rid, run))
