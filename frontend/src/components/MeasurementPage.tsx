@@ -681,6 +681,7 @@ function statusFromResults(auto: AutoStatus, planIds: string[] | null): AutoStat
   return {
     ...auto,
     state: pending === 0 && failed === 0 ? 'done' : 'aborted',
+    message: 'This session stopped before it finished.',
     item_count: total,
     counts: { done, skipped, failed, pending },
   }

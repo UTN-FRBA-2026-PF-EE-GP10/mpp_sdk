@@ -31,7 +31,11 @@ The app opens on the Measurement page. It has three steps:
 
 The page follows the automatic session of the server (`src/lib/autoApi.ts`).
 It keeps the session id in the browser, so a page reload goes back to the same
-session. The older pages (Measure, Pico Config, Curves, Runs, Sessions) are in
+session. The id is dropped only when the server says the session does not
+exist. A finished session opens on Report. A stopped session opens with Resume
+and Get the report. The page also asks `GET /api/auto/current`, so a session
+that runs for another browser shows "A session is running" with Open it and
+Stop. The older pages (Measure, Pico Config, Curves, Runs, Sessions) are in
 the sidebar group Advanced. While an automatic session runs, they show a
 banner, because the server refuses manual measuring in that time.
 
