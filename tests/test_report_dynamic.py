@@ -91,6 +91,7 @@ def test_unusable_runs_get_a_reason():
     first_run = next(k for k, v in results.items() if v.get("run_id"))
     del runs[results[first_run]["run_id"]]
     second = next(k for k, v in results.items() if v.get("run_id") and k != first_run)
+    del runs[results[second]["run_id"]]
     results[second] = {"status": "failed"}
     session = replace(session, results=results)
     (g,) = dyn.analyse_session(session, curves, runs)

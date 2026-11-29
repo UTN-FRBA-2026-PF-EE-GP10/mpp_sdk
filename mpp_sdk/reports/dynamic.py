@@ -258,7 +258,7 @@ def analyse_run(
     reason = not_graded_reason(run)
     if reason is not None:
         return reason
-    refs = [c.p_ref for c in calibration]
+    refs = [c.p_ref if c.p_ref is not None and c.p_ref > 0 else None for c in calibration]
     if all(r is None for r in refs):
         return "no calibration sweep"
     t = np.array([s.t for s in run.samples], dtype=float)
@@ -317,6 +317,16 @@ def analyse_run(
     )
 
 
+def _orphan_run_id(item: PlanItem, runs: Mapping[str, RunRecord], taken: set[str]) -> str | None:
+    """Id of the newest saved run that carries the label of a planned run, if unclaimed."""
+    found = [
+        (r.captured_at, rid)
+        for rid, r in runs.items()
+        if r.label == item.name and rid.removesuffix(".json") not in taken
+    ]
+    return max(found)[1] if found else None
+
+
 def analyse_session(
     session: SessionRecord,
     curves: Mapping[str, CurveRecord],
@@ -330,6 +340,11 @@ def analyse_session(
             key = it.block + "|" + json.dumps(it.lamp_profile, sort_keys=True, default=str)
             groups.setdefault(key, []).append(it)
     out = []
+    taken = {
+        str(r["run_id"]).removesuffix(".json")
+        for r in session.results.values()
+        if isinstance(r, dict) and r.get("run_id")
+    }
     for members in groups.values():
         first = members[0]
         plateaus = _plateaus(first)
@@ -340,6 +355,12 @@ def analyse_session(
             res = session.results.get(it.id)
             run_id = res.get("run_id") if isinstance(res, dict) else None
             algo = it.algorithm or "?"
+            if not run_id:
+                # An aborted run is saved but the runner marks the item failed
+                # before it stores the run id, so look the record up by its label.
+                run_id = _orphan_run_id(it, runs, taken)
+                if run_id:
+                    taken.add(run_id)
             if not run_id:
                 status = res.get("status") if isinstance(res, dict) else None
                 why = {"failed": "run failed", "skipped": "run skipped"}.get(status, "not run")
@@ -359,10 +380,17 @@ def analyse_session(
     return out
 
 
-def dynamic_ids(session: SessionRecord) -> tuple[set[str], set[str]]:
-    """Run ids and calibration curve ids that belong to dynamic blocks (by result id)."""
+def dynamic_ids(
+    session: SessionRecord, runs: Mapping[str, RunRecord] | None = None
+) -> tuple[set[str], set[str]]:
+    """Run ids and calibration curve ids that belong to dynamic blocks.
+
+    Runs are found by result id and, for an aborted run that has no id in the
+    results, by the label of the planned item.
+    """
     items = plan_items(session)
     blocks = {i.block for i in items if is_dynamic(i)}
+    names = {i.name for i in items if is_dynamic(i)}
     run_ids, curve_ids = set(), set()
     for it in items:
         if it.block not in blocks:
@@ -374,6 +402,9 @@ def dynamic_ids(session: SessionRecord) -> tuple[set[str], set[str]]:
             run_ids.add(str(res["run_id"]).removesuffix(".json"))
         if it.kind == "sweep" and res.get("curve_id"):
             curve_ids.add(str(res["curve_id"]).removesuffix(".json"))
+    for rid, run in (runs or {}).items():
+        if run.label in names:
+            run_ids.add(rid.removesuffix(".json"))
     return run_ids, curve_ids
 
 

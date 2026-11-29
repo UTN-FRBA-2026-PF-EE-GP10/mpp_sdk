@@ -1,0 +1,98 @@
+% ---- Dynamic lamp scenario ---------------------------------------------------
+\newcommand{\PlateauHead}{%
+  \toprule
+  \hd{\#} & \hd{Start [s]} & \hd{Length [s]} & \hd{Power} & \hd{Angle [deg]} &
+  \hd{$P_{mpp}$ before [W]} & \hd{$P_{mpp}$ after [W]} & \hd{Change [\%]} &
+  \hd{$P_{ref}$ [W]} & \hd{Basis} \\
+  \midrule}
+\newcommand{\DynRunHead}{%
+  \toprule
+  \hd{Run} & \hd{Algorithm} & \hd{$\eta_{dyn}$ [\%]} & \hd{Plateau hits} \\
+  \midrule}
+\newcommand{\DynAggHead}{%
+  \toprule
+  \hd{Algorithm} & \hd{n} & \hd{$\eta_{dyn}$ [\%]} & \hd{Hit ratio [\%]} & \hd{Hits} \\
+  \midrule}
+\newcommand{\DynStepHead}{%
+  \toprule
+  \hd{Algorithm} & \hd{Plateau} & \hd{Tail / $P_{ref}$ [\%]} & \hd{Hits} &
+  \hd{$T_{reacq}$ [s]} & \hd{$E_{loss}$ [J]} \\
+  \midrule}
+\newcommand{\DynFigure}[1]{%
+  \begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\linewidth]{#1}
+    \caption{Power over time of the dynamic runs. The dashed line is the reference staircase
+      $P_{ref}(t)$ and dotted lines mark the plateau starts. Thin lines are single runs and the
+      thick line is their mean.}
+  \end{figure}}
+
+% One dynamic block. #1 = file key, #2 = title.
+\newcommand{\ReportDynamic}[2]{%
+  \subsection{#2}
+  \Needspace{8\baselineskip}
+  \textbf{Reference power per plateau.}\par\nopagebreak
+  \LTstart
+  \begin{longtable}[l]{@{}L{0.5cm}R{1.2cm}R{1.3cm}R{1.1cm}R{1.4cm}R{1.8cm}R{1.8cm}R{1.4cm}R{1.4cm}L{2.8cm}@{}}
+    \PlateauHead \endfirsthead
+    \PlateauHead \endhead
+    \bottomrule \endfoot
+    \Rows{#1_plateaus}
+  \end{longtable}
+  \par\footnotesize
+  \IfRows{#1_differs}{$^{\ddagger}$ The sweeps before and after the runs differ by more than
+    \rptCalPct\,\% of their mean. The lamp or the panel drifted, so $P_{ref}$ is uncertain.\par}{}
+  \IfRows{#1_noref}{A plateau without a calibration sweep has no reference. It is not graded and
+    $\eta_{dyn}$ is not computed for runs that reach it.\par}{}
+  \endgroup
+  \IfRows{#1_figs}{\input{frag/#1_figs.tex}}{}
+  \Needspace{8\baselineskip}
+  \textbf{Runs.}\par\nopagebreak
+  \LTstart
+  \begin{longtable}[l]{@{}L{4.6cm}L{2.6cm}R{4.2cm}R{3.2cm}@{}}
+    \DynRunHead \endfirsthead
+    \DynRunHead \endhead
+    \bottomrule \endfoot
+    \Rows{#1_runs}
+  \end{longtable}
+  \par\footnotesize
+  \IfRows{#1_above}{$^{\dagger}$ Above reference: $\eta_{dyn}$ is over 100 \%. A sweep can miss
+    the true peak of its level.\par}{}
+  \endgroup
+  \IfRows{#1_aggregate}{%
+    \Needspace{8\baselineskip}
+    \par\medskip\textbf{Runs per algorithm} (mean $\pm$ standard deviation)\par\nopagebreak
+    \LTstart
+    \begin{longtable}[l]{@{}L{2.4cm}R{0.8cm}R{3.4cm}R{3.4cm}R{1.6cm}@{}}
+      \DynAggHead \endfirsthead
+      \DynAggHead \endhead
+      \bottomrule \endfoot
+      \Rows{#1_aggregate}
+    \end{longtable}
+    \endgroup
+    \Needspace{8\baselineskip}
+    \par\medskip\textbf{Plateaus per algorithm}\par\nopagebreak
+    \LTstart
+    \begin{longtable}[l]{@{}L{2.4cm}R{1.2cm}R{3.4cm}R{1.6cm}R{2.8cm}R{2.8cm}@{}}
+      \DynStepHead \endfirsthead
+      \DynStepHead \endhead
+      \bottomrule \endfoot
+      \Rows{#1_steps}
+    \end{longtable}
+    \par\footnotesize
+    \IfRows{#1_down}{$^{\S}$ After a downward step the power of the higher level is already above
+      the band of the new level, so $T_{reacq}$ is 0 by definition. Only the upward step is
+      informative.\par}{}
+    \endgroup
+  }{}
+  \clearpage
+}
+
+\section{Dynamic lamp scenario}
+  In a dynamic run the lamp goes through a staircase of plateaus while the algorithm tracks.
+  The reference of a plateau is the best sweep point at that lamp level: the mean of the
+  calibration sweeps before and after the runs when both exist. The reference over time,
+  $P_{ref}(t)$, is constant on each plateau. Plateau times are counted from the start of the run
+  record. They are nominal: the record has no marker of the real lamp step times, and the lamp
+  needs some time to follow each command.
+  

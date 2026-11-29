@@ -92,6 +92,10 @@ the static runs, and their calibration sweeps do not appear in the static curve 
   drifted, so the reference is uncertain.
 - The reference over time $P_{ref}(t)$ is constant on each plateau. The first plateau also covers the time
   before it and the last one the time after it.
+- A run that was aborted is saved, but the runner does not store its run id in the session results. The report
+  finds it by the label of the planned item. It is graded on the plateaus it reached and is shown once, in
+  this section, never in the static section. If it has no usable samples, the row says "not graded" and why.
+- A reference power of zero or less counts as no reference.
 - A plateau with no calibration sweep is not graded. A run that reaches it gets no $\eta_{dyn}$.
 - Plateau times are counted from the start of the run record. The runner starts the run after the warm-up and
   sends each lamp command at the first poll after a plateau start. The record has no marker of the real step
@@ -102,6 +106,8 @@ Metrics:
 - $\eta_{dyn}$: energy of the run over the energy of $P_{ref}(t)$, in the same time span.
 - Per plateau: tail mean over $P_{ref}$, hit (5 % band), re-acquisition time $T_{reacq}$ (not for plateau 1)
   and the energy lost below $P_{ref}$ until the power is back in the band.
+- After a downward step, $T_{reacq}$ is 0 by definition: the power of the higher level is already above the
+  band of the new level. The table shows "n/a" there. Only the upward step (30 % to 100 %) is informative.
 - A plateau that the run did not reach to its end is not graded. An aborted run still has the plateaus it
   reached.
 - Per algorithm: mean and standard deviation of $\eta_{dyn}$ and of the plateau values, and the hit counts.

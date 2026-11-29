@@ -34,6 +34,10 @@ def _template_text() -> str:
     return resources.files("mpp_sdk.reports").joinpath("templates/report.tex").read_text("utf-8")
 
 
+def _dyn_template(name: str) -> str:
+    return resources.files("mpp_sdk.reports").joinpath("templates", name).read_text("utf-8")
+
+
 def _esc(x: object) -> str:
     return latex_escape(x)
 
@@ -313,14 +317,16 @@ def _dyn_aggregate_rows(a: dyn.AlgoAggregate) -> list[str]:
     ]
 
 
-def _dyn_step_row(pa: dyn.PlateauAggregate) -> list[str]:
+def _dyn_step_row(pa: dyn.PlateauAggregate, down: set[int]) -> list[str]:
     ratio = _pm(pa.ratio, 100, 1, pa.n_ok)
     return [
         _esc(pa.algorithm),
         str(pa.index),
         ratio,
         f"{pa.hits}/{pa.n_ok}",
-        "--" if pa.index == 1 else _pm(pa.reacq_s, 1, 2, pa.n_ok),
+        "--"
+        if pa.index == 1
+        else ("n/a$^{\\S}$" if pa.index in down else _pm(pa.reacq_s, 1, 2, pa.n_ok)),
         _pm(pa.e_loss_j, 1, 2, pa.n_ok),
     ]
 
@@ -338,6 +344,12 @@ def _write_dynamic(
     for k, g in enumerate(groups, start=1):
         key = f"dyn{k}"
         graded = [e for e in g.entries if e.result is not None]
+        refs = [c.p_ref for c in g.calibration]
+        down = {
+            k + 1
+            for k in range(1, len(refs))
+            if refs[k] is not None and refs[k - 1] is not None and refs[k] < refs[k - 1]
+        }
         by_algo: dict[str, list[dyn.DynRun]] = {}
         for e in graded:
             by_algo.setdefault(e.result.algorithm, []).append(e.result)
@@ -361,9 +373,13 @@ def _write_dynamic(
         aggs = [dyn.aggregate(a, rs, len(g.plateaus)) for a, rs in sorted(by_algo.items())]
         if aggs:
             store[f"{key}_aggregate"] = _rows([_dyn_aggregate_rows(a) for a in aggs])
-            store[f"{key}_steps"] = _rows([_dyn_step_row(pa) for a in aggs for pa in a.plateaus])
+            store[f"{key}_steps"] = _rows(
+                [_dyn_step_row(pa, down) for a in aggs for pa in a.plateaus]
+            )
         if any(r.result is not None and r.result.above_reference for r in g.entries):
             store[f"{key}_above"] = "\n"
+        if down:
+            store[f"{key}_down"] = "\n"
         if any(c.differs for c in g.calibration):
             store[f"{key}_differs"] = "\n"
         if any(c.p_ref is None for c in g.calibration):
@@ -386,7 +402,9 @@ def _write_dynamic(
                 lines.append(f"\\DynFigure{{{key}_power{n}.pdf}}\n")
             _write(frag / f"{key}_figs.tex", "".join(lines))
             store[f"{key}_figs"] = "\n"
-    _write(frag / "dynamic.tex", "".join(calls))
+    cal = f"\\newcommand{{\\rptCalPct}}{{{100 * dyn.CALIBRATION_TOLERANCE:.0f}}}\n"
+    _write(frag / "dynamic.tex", cal + _dyn_template("dynamic.tex") + "".join(calls))
+    _write(frag / "dynamic_notes.tex", _dyn_template("dynamic_notes.tex"))
 
 
 def write_report_sources(
@@ -434,7 +452,6 @@ def write_report_sources(
     m.append(macro("rptTailPct", f"{100 * an.TAIL_FRACTION:.0f}"))
     m.append(macro("rptBandPct", f"{100 * an.SETTLING_BAND:.0f}"))
     m.append(macro("rptHitPct", f"{100 * an.HIT_TOLERANCE:.0f}"))
-    m.append(macro("rptCalPct", f"{100 * dyn.CALIBRATION_TOLERANCE:.0f}"))
     _write(directory / "macros.tex", "".join(m))
 
     # ---- setup and checklist ------------------------------------------
@@ -449,7 +466,7 @@ def write_report_sources(
     # ---- group runs by reference curve --------------------------------
     # Dynamic runs and their calibration sweeps have their own section.
     dyn_groups = dyn.analyse_session(session, curves, runs)
-    dyn_runs, dyn_curves = dyn.dynamic_ids(session) if dyn_groups else (set(), set())
+    dyn_runs, dyn_curves = dyn.dynamic_ids(session, runs) if dyn_groups else (set(), set())
     static_runs = {k: v for k, v in runs.items() if k not in dyn_runs}
     kept = {an.resolve_reference(r, curves) for r in static_runs.values()}
     static_curves = {k: v for k, v in curves.items() if k not in dyn_curves or k in kept}
