@@ -1675,8 +1675,8 @@ executes the plan step by step.</p>
 period. A 10 s plateau is too short. A run lasts 4 x 20 = 80 s. The block has a
 calibration sweep for each of the three levels, before and after the runs (6
 sweeps). Each plateau has a <code>curve_ref</code> to the sweep of its level. Plateaus 1
-and 4 share one. A later analysis step can build the reference P_mpp(t) as a staircase
-from these sweeps and the plateau start times. This is not done yet. <code>start_s</code>
+and 4 share one. The PDF report builds the reference P_mpp(t) as a staircase
+from these sweeps and the plateau start times (see <code>session_report.md</code>). <code>start_s</code>
 is counted from the end of the warm-up (the run start).</p>
 <p>The runner (<code>scripts/curve_tracer/auto_session.py</code>, see
 <code>automated_session.md</code>) does this:</p>
@@ -1689,9 +1689,8 @@ is counted from the end of the warm-up (the run start).</p>
 </ul>
 <p>Block <code>dyn</code> has its own operator item (<code>b90-operator</code>) in <code>two-panel-dynamic</code>.
 In <code>two-panel-full</code> it has none, because the angle does not change.</p>
-<p>The PDF report does not draw dynamic runs yet (a later PR). The function for
-the re-acquisition time after each step (<code>reacquisition_time</code> in
-<code>mpp_sdk/metrics.py</code>) exists. The time-varying energy efficiency is planned.</p>
+<p>The PDF report has a section for the dynamic runs. It uses <code>reacquisition_time</code>,
+<code>transient_energy_loss</code> and <code>staircase_energy_efficiency</code> from <code>mpp_sdk/metrics.py</code>.</p>
 <h2 id="setup-items">Setup items<a class="headerlink" href="#setup-items" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
