@@ -69,7 +69,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import ipaddress
-import math
 import os
 import queue
 import socket
@@ -245,6 +244,9 @@ def create_app(
     as parameters rather than module globals so tests can construct one
     against a fake cache with no hardware and no running poll thread.
 
+    `auto_time_scale` (shorter automatic sessions) is for demo and tests only: any value
+    other than 1.0 needs `demo=True`.
+
     `demo` must reflect whether the poll thread this app's routes talk to
     was started with `--demo` (`DemoSweepSource`, which has no
     `read`/`write`) - `POST /api/runs/start` refuses to queue a run at all
@@ -266,6 +268,8 @@ def create_app(
     board). Its refresh thread starts and stops with the app, and the lamp is
     switched off when the app shuts down.
     """
+    if auto_time_scale != 1.0 and not demo:
+        raise ValueError("auto_time_scale other than 1.0 is for demo mode only")
     run_cache = run_cache if run_cache is not None else _LiveRunCache()
     run_requests = run_requests if run_requests is not None else queue.Queue()
     stop_event = stop_event if stop_event is not None else threading.Event()
@@ -305,14 +309,10 @@ def create_app(
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, exc: RequestValidationError):
-        # A NaN or infinity in the body is echoed in the error's "input" and
-        # cannot be written as JSON, so the default 422 would become a 500.
-        errors = [
-            {**e, "input": repr(e["input"])}
-            if isinstance(e.get("input"), float) and not math.isfinite(e["input"])
-            else e
-            for e in exc.errors()
-        ]
+        # A NaN or infinity in the body is echoed in the error's "input" (also inside
+        # a dict) and cannot be written as JSON, so the default 422 would become a
+        # 500. The input and the context are dropped from every error.
+        errors = [{k: v for k, v in e.items() if k not in ("input", "ctx")} for e in exc.errors()]
         return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
     @app.middleware("http")

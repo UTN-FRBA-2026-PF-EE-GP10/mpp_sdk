@@ -20,7 +20,8 @@ real board or the lamp.
 
 | Route | What it does |
 | --- | --- |
-| `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. |
+| `GET /api/auto/current` | `{session_id, state}` of the running session, both null when none runs. |
+| `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. `estimated_s` is without a lamp unless the preset needs one; `estimated_s_with_lamp` is with it. |
 | `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `title`. The answer has `setup_items` (the checklist to show; not stored). |
 | `GET /api/sessions/{id}/setup-items` | The setup checklist of the session protocol. 404 without a protocol. |
 | `GET /api/sessions/{id}/auto` | Progress: state, item index, current item, counts, `eta_s`, message. |
@@ -61,6 +62,7 @@ real board or the lamp.
 - Before each item that uses the lamp, the runner waits with the lamp off.
 - It waits until the budget covers warm-up, duration and margin.
 - The state is `cooling`. The wait is part of `eta_s`.
+- The ETA uses the heat model of `mpp_sdk/sessions/heat.py`, with 10 s of headroom below the trip.
 - The runner never uses the trip as a pause.
 
 ## Manual lamp OFF
@@ -92,7 +94,7 @@ real board or the lamp.
 ## Demo mode
 
 - With `--demo`, runs are simulated and sweeps come from the demo source.
-- The variable `MPP_DEMO_TIME_SCALE` (a number above 0 up to 1) shortens the
-  waits of a demo session. Without `--demo` the server ignores it.
 - Tests use `create_app(..., auto_time_scale=0.02)` to shorten all times.
   The real server never uses a scale other than 1.
+- The variable `MPP_DEMO_TIME_SCALE` (a number above 0 up to 1) shortens the
+  waits of a demo session. Without `--demo` the server ignores it.

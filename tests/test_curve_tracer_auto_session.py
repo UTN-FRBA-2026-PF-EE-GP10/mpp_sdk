@@ -27,7 +27,7 @@ POINTS = [(v, 0.57 * (1 - math.exp((v - 23.0) / 1.6))) for v in (0.0, 5.0, 10.0,
 
 
 class Rig:
-    def __init__(self, tmp_path, monkeypatch, *, lamp=True):
+    def __init__(self, tmp_path, monkeypatch, *, lamp=True, source=None):
         for env, sub in (
             ("RUN", "runs"),
             ("CURVE", "curves"),
@@ -35,7 +35,7 @@ class Rig:
             ("SESSION", "sessions"),
         ):
             monkeypatch.setenv(f"MPP_SDK_{env}_DIR", str(tmp_path / sub))
-        self.source = FakeLampSource()
+        self.source = source or FakeLampSource()
         holder = _LampHolder()
         if lamp:
             holder.set(self.source)
@@ -44,6 +44,8 @@ class Rig:
         self.commands: queue.Queue = queue.Queue()
         self.stop = threading.Event()
         self.sweeps = 0
+        self.alpha_at_sweep: list = []
+        self.alpha_at_sweep: list = []
         self.fail_sweep = False
         app = create_app(
             self.cache,
@@ -66,6 +68,8 @@ class Rig:
                 continue
             time.sleep(0.03)
             self.sweeps += 1
+            self.alpha_at_sweep.append(self.source.alpha)
+            self.alpha_at_sweep.append(self.source.alpha)
             if self.fail_sweep:
                 self.cache.set_command_error("no light")
             else:
@@ -126,7 +130,12 @@ def test_list_protocols(rig):
     data = rig.client.get("/api/protocols").json()
     assert {p["id"] for p in data} >= {"single-panel", "two-panel-full"}
     one = next(p for p in data if p["id"] == "single-panel")
-    assert one["run_count"] == 55 and one["needs_lamp"] is False and one["estimated_s"] > 0
+    assert (
+        one["run_count"] == 55
+        and one["needs_lamp"] is False
+        and one["estimated_s"] > 0
+        and one["estimated_s_with_lamp"] > one["estimated_s"]
+    )
     assert next(p for p in data if p["id"] == "two-panel-dynamic")["needs_lamp"] is True
 
 
@@ -581,4 +590,308 @@ def test_whole_lamp_plan_finishes_in_demo_wiring(rig, protocol):
         time.sleep(0.02)
     assert s["state"] == "done", s.get("last_error")
     assert s["counts"]["failed"] == 0 and s["counts"]["pending"] == 0
+    assert rig.source.alpha is None
+
+
+def test_on_is_atomic_with_manual_off(rig):
+    """An OFF that lands between the runner's check and its ON must not be followed by an ON."""
+    sid = _dyn_session(rig)
+    real = rig.lamp.on_tracked
+    count = [0]
+
+    def racing(**kw):
+        if kw.get("expect") is not None:  # a later plateau: the operator presses Off just before
+            count[0] += 1
+            if count[0] == 1:
+                rig.lamp.off()
+        return real(**kw)
+
+    rig.lamp.on_tracked = racing
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "done", "failed"))
+    assert count[0] >= 1
+    assert s["state"] == "paused" and "by hand" in s["last_error"]
+    calls = rig.source.calls
+    last_off = max(i for i, c in enumerate(calls) if c[0] == "off")
+    assert not any(c[0] == "alpha" for c in calls[last_off:])
+    assert rig.source.alpha is None
+    rig.post(sid, "abort")
+
+
+def test_start_right_after_a_failure_waits_for_the_lamp_step(rig, monkeypatch):
+    from mpp_sdk.sessions import library
+
+    sid = _dyn_session(rig)
+    real = library.update
+    monkeypatch.setattr(library, "update", lambda rec: (_ for _ in ()).throw(OSError("x")))
+    rig.post(sid, "start")
+    rig.wait(sid, ("failed",))
+    monkeypatch.setattr(library, "update", real)
+    assert rig.post(sid, "start").status_code == 200
+    rig.post(sid, "abort")
+
+
+def test_pico_cutoff_reset_blocked_but_stop_and_off_allowed(rig):
+    sid = small_plan(rig, "two-panel-static", keep=2)
+    rig.post(sid, "start")
+    rig.wait(sid, ("waiting_operator",))
+    assert rig.client.post("/api/pico-config/reset-cutoff").status_code == 409
+    assert rig.client.post("/api/dimmer/off").status_code == 200
+    rig.post(sid, "abort")
+
+
+def test_time_scale_needs_demo_mode():
+    with pytest.raises(ValueError):
+        create_app(_SweepCache(), queue.Queue(), demo=False, auto_time_scale=0.1)
+    create_app(_SweepCache(), queue.Queue(), demo=False, auto_time_scale=1.0)
+
+
+def test_cooling_tripped_limiter_fails_item(rig):
+    sid = _dyn_session(rig)
+    real = rig.lamp.snapshot
+
+    def snap():
+        out = real()
+        if threading.current_thread().name == "auto-session":
+            out = {**out, "tripped": True}
+        return out
+
+    rig.lamp.snapshot = snap
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "done", "failed"))
+    assert s["state"] == "paused" and "exposure limiter has tripped" in s["last_error"]
+    assert not any(c[0] == "alpha" for c in rig.source.calls)
+    rig.post(sid, "abort")
+
+
+def test_lamp_is_off_after_each_item_before_a_lamp_less_one(rig):
+    from dataclasses import replace
+
+    from mpp_sdk.sessions import library
+    from scripts.curve_tracer.library_paths import _session_path
+
+    sid = _dyn_session(rig)
+    rec = library.load(_session_path(sid))
+    plan = dict(rec.plan)
+    extra = {**plan["items"][0], "id": "extra-sweep", "name": "extra-sweep", "lamp": None}
+    plan["items"] = [*plan["items"], extra]
+    library.update(replace(rec, plan=plan))
+    rig.post(sid, "start")
+    assert rig.wait(sid, ("done", "paused", "failed"))["state"] == "done"
+    assert rig.alpha_at_sweep[-1] is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"seed": True},
+        {"seed": "7"},
+        {"algorithm_params": {"restart_threshold": True}},
+        {"algorithm_params": {"restart_threshold": "0.1"}},
+        {"algorithm_params": {"restart_threshold": float("nan")}},
+    ],
+)
+def test_seed_and_params_are_strict_numbers(body):
+    from pydantic import ValidationError
+
+    from scripts.curve_tracer.models import _StartRunRequest
+
+    base = {"algorithm": "PSO", "initial_duty": 0.4, "duration_s": 5}
+    with pytest.raises(ValidationError):
+        _StartRunRequest(**base, **body)
+
+
+def test_estimate_cooling_model():
+    from mpp_sdk.sessions.heat import estimate_cooling
+
+    assert estimate_cooling([(50.0, 40.0)] * 2) == 0.0
+    assert estimate_cooling([(60.0, None)] * 4) == 0.0
+    # Steady state: 45 s on + 15 s room, 5 s idle gap: about 40 s wait per item.
+    assert 250.0 < estimate_cooling([(50.0, 45.0)] * 10) < 400.0
+    # A warm dimmer at the start adds waiting.
+    assert estimate_cooling([(50.0, 45.0)], counter_s=100.0) > 0.0
+
+
+def test_plan_estimates_include_cooling():
+    from mpp_sdk.sessions import get_protocol, plan_session
+
+    dyn = plan_session(get_protocol("two-panel-dynamic"), seed=0, lamp={"alpha_deg": 90})
+    assert dyn.estimated_cooling_seconds > 0
+    assert dyn.total_with_cooling_seconds == pytest.approx(
+        dyn.total_estimated_seconds + dyn.estimated_cooling_seconds
+    )
+    single = plan_session(get_protocol("single-panel"), seed=0)
+    assert single.estimated_cooling_seconds == 0.0
+
+
+def test_eta_includes_cooling_for_lamp_items(rig):
+    sid = _dyn_session(rig)
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("running", "cooling"))
+    plan = rig.session(sid)["plan"]
+    base = sum(i["est_seconds"] for i in plan["items"]) * SCALE
+    assert s["eta_s"] >= base * 0.5
+    rig.post(sid, "abort")
+
+
+class HeatSource(FakeLampSource):
+    """Fake dimmer with the heat counter: +1 s per s on, -1 s per s off, trip at the limit."""
+
+    def __init__(self):
+        super().__init__()
+        self.limit = 120.0
+        self.heat, self.max_heat, self.trips = 0.0, 0.0, 0
+        self._t = time.monotonic()
+        self._lock = threading.Lock()
+
+    @property
+    def budget_s(self):
+        self._tick()
+        return self.limit - self.heat
+
+    @budget_s.setter
+    def budget_s(self, value):
+        pass
+
+    def _tick(self):
+        with self._lock:
+            now = time.monotonic()
+            dt, self._t = (now - self._t) / SCALE, now  # virtual real-time seconds
+            self.heat = self.heat + dt if self.alpha is not None else max(0.0, self.heat - dt)
+            self.max_heat = max(self.max_heat, self.heat)
+            if self.heat >= self.limit and self.alpha is not None:
+                self.trips += 1
+                self.alpha = self.window = None
+
+    def set_dimmer_alpha(self, alpha, *, max_on_s):
+        self._tick()
+        super().set_dimmer_alpha(alpha, max_on_s=max_on_s)
+
+    def dimmer_off(self):
+        self._tick()
+        super().dimmer_off()
+
+
+def test_dynamic_plan_keeps_heat_headroom(tmp_path, monkeypatch):
+    r = Rig(tmp_path, monkeypatch, source=HeatSource())
+    r.client.__enter__()
+    r.thread.start()
+    try:
+        sid = r.create("two-panel-dynamic", lamp={"alpha_deg": 90, "warmup_s": 3}).json()["id"]
+        r.post(sid, "start")
+        end = time.monotonic() + 240
+        while time.monotonic() < end:
+            s = r.status(sid)
+            if s["state"] == "waiting_operator":
+                r.post(sid, "continue")
+            elif s["state"] in ("done", "paused", "failed"):
+                break
+            time.sleep(0.02)
+        assert s["state"] == "done", s.get("last_error")
+        assert r.source.trips == 0
+        assert r.source.max_heat < 115.0  # never near the 120 s trip
+    finally:
+        r.stop.set()
+        r.client.__exit__(None, None, None)
+
+
+def test_auto_current_follows_the_session(rig):
+    assert rig.client.get("/api/auto/current").json() == {"session_id": None, "state": None}
+    sid = small_plan(rig, "two-panel-static", keep=3)
+    rig.post(sid, "start")
+    rig.wait(sid, ("waiting_operator",))
+    cur = rig.client.get("/api/auto/current").json()
+    assert cur == {"session_id": sid, "state": "waiting_operator"}
+    rig.post(sid, "continue")
+    rig.wait(sid, ("done",))
+    assert rig.client.get("/api/auto/current").json() == {"session_id": None, "state": None}
+
+
+def test_auto_current_paused_and_cooling(rig):
+    sid = small_plan(rig, keep=3)
+    rig.fail_sweep = True
+    rig.post(sid, "start")
+    rig.wait(sid, ("paused",))
+    assert rig.client.get("/api/auto/current").json() == {"session_id": sid, "state": "paused"}
+    rig.post(sid, "abort")
+    rig.wait(sid, ("aborted",))
+    assert rig.client.get("/api/auto/current").json()["session_id"] is None
+
+
+def test_auto_current_cooling(rig):
+    sid = _dyn_session(rig)
+    rig.source.budget_s = 0
+    assert rig.post(sid, "start").status_code == 200
+    rig.wait(sid, ("cooling",))
+    assert rig.client.get("/api/auto/current").json() == {"session_id": sid, "state": "cooling"}
+    rig.post(sid, "abort")
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity", "-Infinity", "1e999"])
+def test_non_finite_numbers_give_422_not_500(rig, value):
+    body = (
+        '{"algorithm": "PSO", "initial_duty": 0.4, "duration_s": 5,'
+        ' "algorithm_params": {"restart_threshold": VALUE}}'.replace("VALUE", value)
+    )
+    r = rig.client.post(
+        "/api/runs/start", content=body, headers={"content-type": "application/json"}
+    )
+    assert r.status_code == 422 and "input" not in r.text
+    body = '{"protocol_id": "single-panel", "seed": VALUE}'.replace("VALUE", value)
+    r = rig.client.post(
+        "/api/sessions/from-protocol", content=body, headers={"content-type": "application/json"}
+    )
+    assert r.status_code == 422
+
+
+def test_all_exports_are_strings():
+    import importlib
+
+    for name in ("mpp_sdk.sessions", "mpp_sdk.sessions.protocol", "mpp_sdk.sessions.heat"):
+        mod = importlib.import_module(name)
+        names = getattr(mod, "__all__", [])
+        assert all(isinstance(n, str) for n in names), name
+        exec(f"from {name} import *", {})
+
+
+def test_failed_off_pauses_the_session(rig):
+    sid = small_plan(rig, "two-panel-full", keep=3, lamp={"alpha_deg": 90, "warmup_s": 3})
+    rig.post(sid, "start")
+    rig.wait(sid, ("waiting_operator",))
+    rig.source.off_error = RuntimeError("spi down")
+    rig.post(sid, "continue")
+    s = rig.wait(sid, ("paused", "done", "failed"))
+    assert s["state"] == "paused" and "OFF failed" in s["last_error"]
+    rig.source.off_error = None
+    rig.post(sid, "abort")
+
+
+def test_lamp_off_when_pause_bookkeeping_fails(rig, monkeypatch):
+    import scripts.curve_tracer.auto_session as mod
+
+    sid = small_plan(rig, "two-panel-full", keep=3, lamp={"alpha_deg": 90, "warmup_s": 3})
+
+    def broken(self, item, status, **kw):
+        raise OSError("disk")
+
+    monkeypatch.setattr(mod.AutoSessionRunner, "_mark", broken)
+    rig.post(sid, "start")
+    rig.wait(sid, ("failed",))
+    assert rig.source.alpha is None
+
+
+def test_main_finally_switches_lamp_off_when_pause_crashes(rig, monkeypatch):
+    """The outer OFF covers a crash outside an item: here the pause itself fails."""
+    import scripts.curve_tracer.auto_session as mod
+
+    sid = small_plan(rig, keep=3)
+    rig.fail_sweep = True
+
+    def crash(self, reason):
+        rig.source.set_dimmer_alpha(90, max_on_s=5)  # the lamp is lit when the runner dies
+        raise RuntimeError("pause crashed")
+
+    monkeypatch.setattr(mod.AutoSessionRunner, "_pause", crash)
+    rig.post(sid, "start")
+    rig.wait(sid, ("failed",))
     assert rig.source.alpha is None

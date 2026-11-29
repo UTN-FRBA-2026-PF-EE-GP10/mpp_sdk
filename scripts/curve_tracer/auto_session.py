@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from mpp_sdk.sessions import Plan, PlanItem
+from mpp_sdk.sessions.heat import COOL_HEADROOM_S, HEAT_LIMIT_S, estimate_cooling
 from scripts.curve_tracer.lamp import checked_power
 from scripts.curve_tracer.limits import (
     _LAMP_STEP_MARGIN_S,
@@ -29,6 +30,10 @@ ACTIVE_STATES = ("running", "cooling", "waiting_operator", "paused")
 _POLL_S = 0.05
 _RUN_GRACE_S = 30.0
 _IDLE_TIMEOUT_S = 30.0
+# Extra heat headroom (s) the cooling wait keeps below the 120 s trip; the same value
+# as `mpp_sdk.sessions.heat.COOL_HEADROOM_S`. Scaled by the time scale in demo only.
+_COOL_HEADROOM_S = COOL_HEADROOM_S
+_HEAT_LIMIT_S = HEAT_LIMIT_S
 _MAX_COOL_S = 300.0  # a longer wait is a fault, not a pause
 
 
@@ -129,6 +134,13 @@ class AutoSessionRunner:
         with self._lock:
             return self._state in ACTIVE_STATES and self._alive()
 
+    def current(self) -> dict:
+        """The session that runs now: `{session_id, state}`, both None when none runs."""
+        with self._lock:
+            if self._state in ACTIVE_STATES and self._alive():
+                return {"session_id": self._session_id, "state": self._state}
+        return {"session_id": None, "state": None}
+
     def _alive(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
@@ -160,7 +172,7 @@ class AutoSessionRunner:
             state, cur, err = self._state, self._current, self._error
             sid, started, t_item = self._session_id, self._started, self._item_started
             phase = self._lamp_phase
-            cool_left, cooled = self._cooling_left, list(self._cooled)
+            cool_left = self._cooling_left
         if plan is None:
             return {"state": state, "session_id": sid, "last_error": err}
         counts = {"done": 0, "failed": 0, "skipped": 0, "pending": 0}
@@ -177,14 +189,24 @@ class AutoSessionRunner:
                 ratio += res[it.id]["seconds"] / max(it.est_seconds, 1e-9)
                 n_ratio += 1
         eta = remaining * (ratio / n_ratio if n_ratio else 1.0)
-        ahead = [
-            n
+        margin = _LAMP_STEP_MARGIN_S * self._time_scale
+        todo = [
+            (it.est_seconds, None if (n := self._lamp_need(it)) is None else n - margin)
             for it in plan.items
-            if res.get(it.id, {}).get("status") not in ("done", "skipped")
-            and (n := self._lamp_need(it)) is not None
+            if it.kind != "operator" and res.get(it.id, {}).get("status") not in ("done", "skipped")
         ]
-        if ahead:
-            eta += (sum(cooled) / len(cooled) if cooled else sum(ahead) / len(ahead)) * len(ahead)
+        counter = 0.0
+        if self._io is not None and self._io.lamp is not None:
+            budget = self._io.lamp.snapshot().get("budget_s")
+            counter = 0.0 if budget is None else max(0.0, _HEAT_LIMIT_S - budget) * self._time_scale
+        if todo:
+            eta += estimate_cooling(
+                todo,
+                counter_s=counter,
+                margin_s=margin + _COOL_HEADROOM_S * self._time_scale,
+                limit_s=_HEAT_LIMIT_S * self._time_scale,
+            )
+
         index = next((i for i, it in enumerate(plan.items) if cur and it.id == cur.id), 0)
         current = None
         if cur is not None:
@@ -228,7 +250,11 @@ class AutoSessionRunner:
         with self._lock:
             if self._state in ACTIVE_STATES and self._alive():
                 raise AutoError(409, "an automatic session is already running")
-        reason = io.busy()
+        end = time.monotonic() + _IDLE_TIMEOUT_S / 3  # the last lamp step ends by itself
+        while (reason := io.busy()) == "a lamp-assisted step is in progress":
+            if time.monotonic() > end:
+                break
+            time.sleep(self._poll_s)
         if reason:
             raise AutoError(409, reason)
         record = io.load_session(session_id)
@@ -364,12 +390,19 @@ class AutoSessionRunner:
         if item.kind == "operator":
             self._operator(item)
         else:
-            self._wait_idle()
-            self._cool(item)
-            if item.kind == "sweep":
-                self._sweep(item)
-            else:
-                self._run(item)
+            try:
+                self._wait_idle()
+                self._cool(item)
+                if item.kind == "sweep":
+                    self._sweep(item)
+                else:
+                    self._run(item)
+            finally:
+                # Whatever the item did, the lamp is off before the next one. When the
+                # OFF failed, the state is unknown: stop here, do not go on.
+                failed = self._lamp_off()
+                if failed and not self._abort.is_set():
+                    raise ItemFailed(failed)
 
     def _wait_idle(self) -> None:
         """The step of the item before ends in its own thread a few ticks after its
@@ -399,6 +432,7 @@ class AutoSessionRunner:
             return
         self._lamp_off()
         scale = self._time_scale
+        need += _COOL_HEADROOM_S * scale
         tick = max(self._poll_s, 1.0 * scale)
         t0, waited = time.monotonic(), False
         try:
@@ -410,7 +444,8 @@ class AutoSessionRunner:
                     raise ItemFailed(f"the dimmer is not available: {snap.get('error')}")
                 if snap.get("tripped"):
                     raise ItemFailed("the dimmer exposure limiter has tripped")
-                deficit = need - (snap.get("budget_s") or 0.0)
+                # The dimmer counts real seconds: bring its budget to the scaled clock of a demo.
+                deficit = need - (snap.get("budget_s") or 0.0) * scale
                 if deficit <= 0:
                     return
                 if deficit > _MAX_COOL_S * scale:
@@ -450,13 +485,18 @@ class AutoSessionRunner:
             results = {k: dict(v) for k, v in self._results.items()}
         self._io.save_results(self._session_id, results)
 
-    def _lamp_off(self) -> None:
+    def _lamp_off(self) -> str | None:
+        """Send OFF. Returns the message when the controller says the OFF failed."""
         io = self._io
         self._lamp_phase = None
         if io is None or io.lamp is None:
-            return
-        with contextlib.suppress(Exception):  # OFF must never stop the cleanup
-            io.lamp.off()
+            return None
+        try:  # OFF must never stop the cleanup
+            snap = io.lamp.off()
+        except Exception:
+            return None
+        err = str((snap or {}).get("error") or "")
+        return err if err.startswith("OFF failed") else None
 
     def _stop_run_if_any(self) -> None:
         io = self._io
@@ -565,12 +605,17 @@ class AutoSessionRunner:
     def _lamp_on(self, alpha: float, window_s: float) -> None:
         io = self._io
         assert io is not None and io.lamp is not None
+        # The window is never scaled below real time outside demo: `create_app` accepts a
+        # time scale other than 1.0 only in demo mode, and `start` checks the plan limits
+        # whenever the scale is 1.0.
         window_s = min(window_s, _LAMP_STEP_MAX_ON_S * self._time_scale)
         self.lamp_calls.append(("on", alpha, window_s))
 
         def go() -> None:
             checked_power(None, alpha, io.lamp.max_power)
-            _, self._gens = io.lamp.on_tracked(power=None, alpha_deg=alpha, max_on_s=window_s)
+            _, self._gens = io.lamp.on_tracked(
+                power=None, alpha_deg=alpha, max_on_s=window_s, expect=self._gens
+            )
 
         self._call(go)
 
@@ -620,4 +665,3 @@ class AutoSessionRunner:
             self._wait_run(item, hook)
         finally:
             self.lamp_calls.append(("off",))
-            self._lamp_off()

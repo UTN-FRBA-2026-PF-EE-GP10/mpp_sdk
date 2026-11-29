@@ -120,10 +120,18 @@ steps. S2 is longer because the global algorithms scan first.
 |--------|------|--------|-----------------|------|
 | `single-panel` | 55 | 2 | 0 | about 0.55 h |
 | `two-panel-static` | 105 | 4 | 2 | about 1.2 h |
-| `two-panel-dynamic` | 15 | 6 | 1 | about 0.4 h (with lamp warm-up) |
-| `two-panel-full` | 120 | 10 | 2 | about 1.7 h (with lamp warm-up) |
+| `two-panel-dynamic` | 15 | 6 | 1 | about 0.75 h (with lamp warm-up and cooling) |
+| `two-panel-full` | 120 | 10 | 2 | about 3.0 h (with lamp warm-up and cooling) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not
 measurements. A lamp warm-up (3 s by default) adds to each step.
+
+The table shows each preset without a lamp, unless the preset needs one. A started
+session uses its real plan: with the lamp and with cooling, so it takes longer.
+
+Lamp items also wait for the dimmer to cool (heat counter: 1 s per second
+on, minus 1 s per second off, limit 120 s). The estimate adds this wait with a
+simple model in `mpp_sdk/sessions/heat.py`. The same model gives the ETA of
+the runner. Presets without lamp have no cooling.
 
 Run `uv run python examples/protocol_plan.py [preset-id]` to print a plan.
