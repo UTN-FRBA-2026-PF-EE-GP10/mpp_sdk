@@ -70,7 +70,7 @@ function formatDetail(detail: unknown): string {
   return JSON.stringify(detail)
 }
 
-async function parseJsonOrThrow(r: Response, what: string): Promise<unknown> {
+export async function parseJsonOrThrow(r: Response, what: string): Promise<unknown> {
   const payload = await r.json().catch(() => null)
   if (!r.ok) {
     const detail =

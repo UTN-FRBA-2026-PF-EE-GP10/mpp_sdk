@@ -18,6 +18,30 @@ This replaced the earlier mock-data prototype and the vanilla-JS page
 under `scripts/curve_tracer_web/` (now the build output directory below,
 not source).
 
+## The Measurement page
+
+The app opens on the Measurement page. It has three steps:
+
+1. Setup. Pick a protocol, enter your name, set the lamp power if the protocol
+   needs the lamp, and tick the bench checklist.
+2. Measure. Press Start. The page shows the progress. It asks you to do a manual
+   step (for example, turn panel B) and waits for Continue. If a step fails,
+   you can try it again, skip it, or stop.
+3. Report. When all steps are done, download the PDF report.
+
+The page follows the automatic session of the server (`src/lib/autoApi.ts`).
+It keeps the session id in the browser, so a page reload goes back to the same
+session. The id is dropped only when the server says the session does not
+exist. A finished session opens on Report. A stopped session opens with Resume
+and Get the report. The page also asks `GET /api/auto/current`, so a session
+that runs for another browser shows "A session is running" with Open it and
+Stop. The older pages (Measure, Pico Config, Curves, Runs, Sessions) are in
+the sidebar group Advanced. While an automatic session runs, they show a
+banner, because the server refuses manual measuring in that time.
+
+To try the whole flow without hardware, run the demo server with a short time
+scale: `MPP_DEMO_TIME_SCALE=0.02 uv run mpp-sdk curve-tracer-web --demo`.
+
 ## Code style
 
 - Single quotes, no semicolons.

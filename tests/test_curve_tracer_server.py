@@ -3303,3 +3303,13 @@ def test_session_report_builds_never_overlap(client, monkeypatch):
         t.join()
     assert codes == [200, 200]
     assert state["max"] == 1
+
+
+def test_auto_time_scale_env_only_applies_in_demo(monkeypatch):
+    monkeypatch.setenv("MPP_DEMO_TIME_SCALE", "0.05")
+    assert server_module._auto_time_scale(True) == 0.05
+    assert server_module._auto_time_scale(False) == 1.0
+    monkeypatch.setenv("MPP_DEMO_TIME_SCALE", "50")
+    assert server_module._auto_time_scale(True) == 1.0
+    monkeypatch.setenv("MPP_DEMO_TIME_SCALE", "fast")
+    assert server_module._auto_time_scale(True) == 1.0

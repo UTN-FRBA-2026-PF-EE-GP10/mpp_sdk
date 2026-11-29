@@ -1,0 +1,108 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MeasurementPage } from './MeasurementPage'
+import * as autoApi from '@/lib/autoApi'
+import * as api from '@/lib/api'
+
+vi.mock('@/lib/autoApi')
+vi.mock('@/lib/api')
+
+const session = { id: 's1', title: 'T', setup_items: [] }
+const items = [
+  { id: 'a', title: 'Place panel', how: 'Put it flat', expected: null, pass_criteria: 'Flat' },
+  { id: 'b', title: 'Wire load', how: 'Connect R', expected: null, pass_criteria: 'Tight' },
+]
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+    { id: 'single-panel', title: 'Single panel', run_count: 5, estimated_s: 1500, needs_lamp: false },
+  ])
+  vi.mocked(api.fetchLamp).mockRejectedValue(new Error('off'))
+})
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+function resume(status: Partial<autoApi.AutoStatus>) {
+  localStorage.setItem('mpp-measurement-session', 's1')
+  vi.mocked(api.fetchSession).mockResolvedValue(session as never)
+  vi.mocked(autoApi.fetchAutoStatus).mockResolvedValue({
+    session_id: 's1',
+    item_count: 4,
+    counts: { done: 1, failed: 0, skipped: 0, pending: 3 },
+    ...status,
+  } as autoApi.AutoStatus)
+}
+
+describe('MeasurementPage setup', () => {
+  async function toChecklist(connected: boolean) {
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({
+      ...session,
+      setup_items: items,
+    } as never)
+    render(<MeasurementPage connected={connected} />)
+    fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    await screen.findByText('Place panel')
+  }
+
+  it('keeps Start disabled, with the reason, until every item is ticked', async () => {
+    await toChecklist(true)
+    const start = screen.getByRole('button', { name: 'Start measuring' })
+    expect((start as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Tick every item above.')).toBeTruthy()
+    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
+    expect((start as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('waits for the Pico even when the list is ticked', async () => {
+    await toChecklist(false)
+    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
+    const start = screen.getByRole('button', { name: 'Start measuring' })
+    expect((start as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('The board is not connected. Power it and plug in the probe.')).toBeTruthy()
+  })
+})
+
+describe('MeasurementPage states', () => {
+  it('asks the operator and sends Continue', async () => {
+    resume({ state: 'waiting_operator', message: 'Set panel B to 45 degrees' })
+    vi.mocked(autoApi.sendAutoAction).mockResolvedValue({ state: 'running', session_id: 's1' })
+    render(<MeasurementPage connected />)
+    await screen.findByText('Set panel B to 45 degrees')
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(autoApi.sendAutoAction).toHaveBeenCalledWith('s1', 'continue'))
+  })
+
+  it('offers retry, skip and a confirmed stop when paused', async () => {
+    resume({ state: 'paused', last_error: 'Link lost', message: 'Run 2 failed' })
+    vi.mocked(autoApi.sendAutoAction).mockResolvedValue({ state: 'aborted', session_id: 's1' })
+    render(<MeasurementPage connected />)
+    await screen.findByText(/Link lost/)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Skip it' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(autoApi.sendAutoAction).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, stop now' }))
+    await waitFor(() => expect(autoApi.sendAutoAction).toHaveBeenCalledWith('s1', 'abort'))
+  })
+
+  it('explains an aborted session and offers a new one', async () => {
+    resume({ state: 'aborted' })
+    render(<MeasurementPage connected />)
+    expect(await screen.findByText('Stopped')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+    expect(await screen.findByText('What do you want to measure?')).toBeTruthy()
+    expect(localStorage.getItem('mpp-measurement-session')).toBeNull()
+  })
+
+  it('shows the install hint when the PDF cannot be built', async () => {
+    resume({ state: 'done' })
+    vi.mocked(autoApi.fetchSessionReport).mockRejectedValue(new Error('Install TeX first'))
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByRole('button', { name: /Download the report/ }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Install TeX first')
+  })
+})

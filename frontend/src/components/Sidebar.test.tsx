@@ -50,6 +50,18 @@ describe('Sidebar - desktop', () => {
   })
 })
 
+describe('Sidebar - measurement entry', () => {
+  it('keeps the old pages under a collapsed Advanced group while Measurement is shown', () => {
+    const props = baseProps({ selection: { root: 'auto' } })
+    render(<Sidebar {...props} />)
+    expect(screen.queryByText('Baseline')).toBeNull()
+    fireEvent.click(screen.getByText('Measurement'))
+    expect(props.onSelect).toHaveBeenCalledWith({ root: 'auto' })
+    fireEvent.click(screen.getByText('Advanced'))
+    expect(screen.getByText('Baseline')).toBeTruthy()
+  })
+})
+
 describe('Sidebar - mobile drawer', () => {
   it('is entirely absent from the DOM - and so from the tab order - while closed', () => {
     render(<Sidebar {...baseProps({ mobileOpen: false })} />)

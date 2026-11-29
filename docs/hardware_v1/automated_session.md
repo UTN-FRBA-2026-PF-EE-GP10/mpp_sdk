@@ -85,8 +85,16 @@ real board or the lamp.
   skipped. Failed items run again.
 - The plan and the seed do not change, so the order stays the same.
 
+## The web page
+
+- The page Measurement in the workbench runs a whole session: Setup, Measure,
+  Report (the PDF).
+- The old pages are in the sidebar group Advanced.
+
 ## Demo mode
 
 - With `--demo`, runs are simulated and sweeps come from the demo source.
 - Tests use `create_app(..., auto_time_scale=0.02)` to shorten all times.
   The real server never uses a scale other than 1.
+- The variable `MPP_DEMO_TIME_SCALE` (a number above 0 up to 1) shortens the
+  waits of a demo session. Without `--demo` the server ignores it.
