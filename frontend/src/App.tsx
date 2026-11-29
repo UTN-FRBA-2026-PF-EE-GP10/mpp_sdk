@@ -6,6 +6,8 @@ import { CurveCategoryPane } from '@/components/CurveCategoryPane'
 import { ImportedSessionBar } from '@/components/ImportedSessionBar'
 import { MeasurePane } from '@/components/MeasurePane'
 import { NewSessionPane } from '@/components/NewSessionPane'
+import { AutoRunBanner } from '@/components/AutoRunBanner'
+import { MeasurementPage } from '@/components/MeasurementPage'
 import { OpenSessionButton } from '@/components/OpenSessionButton'
 import { PicoConfigPane } from '@/components/PicoConfigPane'
 import { RunDatePane } from '@/components/RunDatePane'
@@ -50,7 +52,7 @@ export default function App() {
   const { mode: captureMode, setMode: setCaptureMode } = useCaptureMode()
   const sandboxEnabled = captureMode === 'simulated'
   const importedSession = useImportedSession()
-  const [selection, setSelection] = useState<Selection>({ root: 'measure' })
+  const [selection, setSelection] = useState<Selection>({ root: 'auto' })
   // Jumps to the imported session's own content once it lands - Measure
   // (capture, run start) isn't a view-mode destination (see the
   // placeholder below), so landing there right after an import would show
@@ -301,7 +303,9 @@ export default function App() {
   const runGroups = useMemo(() => groupRunsByDate(runs), [runs])
 
   let content
-  if (selection.root === 'measure' && importedSession.active) {
+  if (selection.root === 'auto') {
+    content = <MeasurementPage connected={isLiveConnection(connectionStatus)} />
+  } else if (selection.root === 'measure' && importedSession.active) {
     content = (
       <Card>
         <CardHeader>
@@ -444,9 +448,13 @@ export default function App() {
             board" - wrapping beats clipping the one control here that
             also doubles as the capture-mode trigger. */}
         <div className="flex flex-wrap items-center gap-2">
-          <OpenSessionButton onFile={sessionImport.importFile} />
-          <SetupModeToggle />
-          <UnitToggle />
+          {selection.root !== 'auto' && (
+            <>
+              <OpenSessionButton onFile={sessionImport.importFile} />
+              <SetupModeToggle />
+              <UnitToggle />
+            </>
+          )}
           <ThemeToggle />
           {/* Connection health is a link problem, not a per-pane one - it
               stays visible regardless of which sidebar item is selected.
@@ -456,6 +464,8 @@ export default function App() {
       </header>
 
       <ImportedSessionBar />
+
+      {selection.root !== 'auto' && <AutoRunBanner onOpen={() => setSelection({ root: 'auto' })} />}
 
       <ActiveSessionBar onOpen={(sessionId) => setSelection({ root: 'session', id: sessionId })} />
 

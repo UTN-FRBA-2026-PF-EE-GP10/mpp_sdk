@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, ClipboardList, History, LineChart, Plus, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, ClipboardList, History, LineChart, Plus, Settings, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Dialog, DialogBackdrop, DialogPanel, DialogPortal, DialogTitle } from '@/components/ui/dialog'
 import { progressLabel, type SessionSummary } from '@/lib/sessions'
@@ -7,6 +7,7 @@ import type { RunDateGroup } from '@/lib/runs'
 import { getMeasurementKindInfo } from '@/types'
 
 export type Selection =
+  | { root: 'auto' }
   | { root: 'measure' }
   | { root: 'pico-config' }
   | { root: 'curves'; kind: string }
@@ -102,6 +103,8 @@ function SidebarNav({
   setRunsOpen,
   sessionsOpen,
   setSessionsOpen,
+  advancedOpen,
+  setAdvancedOpen,
 }: {
   selection: Selection
   choose: (selection: Selection) => void
@@ -118,9 +121,25 @@ function SidebarNav({
   setRunsOpen: (updater: (v: boolean) => boolean) => void
   sessionsOpen: boolean
   setSessionsOpen: (updater: (v: boolean) => boolean) => void
+  advancedOpen: boolean
+  setAdvancedOpen: (updater: (v: boolean) => boolean) => void
 }) {
   return (
     <>
+      <NavRow
+        label="Measurement"
+        selected={selection.root === 'auto'}
+        onClick={() => choose({ root: 'auto' })}
+      />
+
+      <SectionHeader
+        label="Advanced"
+        expanded={advancedOpen}
+        onToggle={() => setAdvancedOpen((v) => !v)}
+        icon={<Settings className="size-4 shrink-0 text-muted-foreground" />}
+      />
+      {advancedOpen && (
+        <div className="flex flex-col gap-1">
       <NavRow
         label="Measure"
         selected={selection.root === 'measure'}
@@ -217,6 +236,8 @@ function SidebarNav({
           )}
         </div>
       )}
+        </div>
+      )}
     </>
   )
 }
@@ -245,6 +266,9 @@ export function Sidebar({
   const [curvesOpen, setCurvesOpen] = useState(true)
   const [runsOpen, setRunsOpen] = useState(true)
   const [sessionsOpen, setSessionsOpen] = useState(true)
+  // Collapsed while the guided Measurement page is shown; open when the
+  // operator is already on one of the old pages.
+  const [advancedOpen, setAdvancedOpen] = useState(selection.root !== 'auto')
 
   // Closing the drawer on every pick (desktop's onCloseMobile is a no-op
   // since it's already closed there) keeps mobile behaving like a normal
@@ -268,6 +292,8 @@ export function Sidebar({
     setRunsOpen,
     sessionsOpen,
     setSessionsOpen,
+    advancedOpen,
+    setAdvancedOpen,
   }
 
   return (

@@ -55,7 +55,9 @@ function remember(id: string, title: string) {
 }
 
 function renderApp() {
-  return render(
+  // The app opens on the guided Measurement page; these tests drive the
+  // old pages under Advanced.
+  const view = render(
     <ThemeProvider>
       <UnitsProvider>
         <SetupModeProvider>
@@ -68,6 +70,9 @@ function renderApp() {
       </UnitsProvider>
     </ThemeProvider>,
   )
+  fireEvent.click(screen.getByText('Advanced'))
+  fireEvent.click(screen.getByRole('button', { name: 'Measure' }))
+  return view
 }
 
 describe('App and the active session', () => {
