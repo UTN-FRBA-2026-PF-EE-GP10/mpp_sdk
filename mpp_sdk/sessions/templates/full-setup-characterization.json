@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "template_id": "full-setup-characterization",
-  "version": 5,
+  "version": 6,
   "title": "Full setup characterization (two panels)",
   "setup": "full",
   "field_defs": [
@@ -170,7 +170,7 @@
       "id": "baseline-curve",
       "section": "Light and curve",
       "title": "Baseline curve",
-      "instructions": "Save 3 sweeps with both panels at 90 degrees, one after the other, as the baseline curves. The session shows the median and spread of Voc, Isc and P at the MPP. Pass: the 3 curves are saved and linked here.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "curve",
       "repeats": 3
     },
@@ -178,7 +178,7 @@
       "id": "tilt-curve-70",
       "section": "Light and curve",
       "title": "Curve at B = 70 degrees",
-      "instructions": "Tilt panel B to 70 degrees, panel A stays at 90. Save 3 sweeps, one after the other. Pass: the 3 curves are saved and linked here.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "curve",
       "repeats": 3
     },
@@ -186,7 +186,7 @@
       "id": "tilt-curve-60",
       "section": "Light and curve",
       "title": "Curve at B = 60 degrees",
-      "instructions": "Tilt panel B to 60 degrees, panel A stays at 90. Save 3 sweeps, one after the other. Pass: the 3 curves are saved and linked here.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "curve",
       "repeats": 3
     },
@@ -194,7 +194,7 @@
       "id": "tilt-curve-45",
       "section": "Light and curve",
       "title": "Curve at B = 45 degrees",
-      "instructions": "Tilt panel B to 45 degrees, panel A stays at 90. Save 3 sweeps, one after the other. Pass: the 3 curves are saved and linked here.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "curve",
       "repeats": 3
     },
@@ -202,7 +202,7 @@
       "id": "tilt-curve-30",
       "section": "Light and curve",
       "title": "Curve at B = 30 degrees",
-      "instructions": "Tilt panel B to 30 degrees, panel A stays at 90. Save 3 sweeps, one after the other. Pass: the 3 curves are saved and linked here, and they show two local maxima (partial shading).",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "curve",
       "repeats": 3
     },
@@ -210,7 +210,7 @@
       "id": "po-run-two-peak",
       "section": "Runs (on the B = 30 degree curve)",
       "title": "P&O run",
-      "instructions": "Start a Perturb & Observe run with the B = 30 degree curve as reference, 10 s duration, starting duty 0.5. Pass: recorded and linked here, noting which peak it settles on. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     },
@@ -218,7 +218,7 @@
       "id": "scan-and-track-run-two-peak",
       "section": "Runs (on the B = 30 degree curve)",
       "title": "Scan & Track run",
-      "instructions": "Start a Scan & Track run with the same settings (B = 30 degree curve, 10 s, starting duty 0.5). Pass: recorded and linked here, noting which peak it settles on. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     },
@@ -226,7 +226,7 @@
       "id": "pso-run-two-peak",
       "section": "Runs (on the B = 30 degree curve)",
       "title": "Particle Swarm run",
-      "instructions": "Start a Particle Swarm run with the same settings (B = 30 degree curve, 10 s, starting duty 0.5). Pass: recorded and linked here, noting which peak it settles on. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     },
@@ -234,7 +234,7 @@
       "id": "seed-test-lower-peak",
       "section": "Runs (on the B = 30 degree curve)",
       "title": "Seed test near the lower peak",
-      "instructions": "Start a P&O run seeded at a starting duty near the lower peak of the B = 30 degree curve. Pass: recorded and linked here, noting which peak it settles on. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     }

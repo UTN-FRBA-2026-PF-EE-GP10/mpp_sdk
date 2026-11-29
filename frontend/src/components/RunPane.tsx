@@ -276,7 +276,7 @@ function RunSetupForm({
           ? `${config?.defaultDurationS ?? '...'}s`
           : `${duration}s`
       // This drives a real power converter against a real panel - the same
-      // bar as CurveDashboardPane's delete/remeasure confirmations, for a
+      // bar as CurveDashboardPane's delete confirmation, for a
       // higher-stakes action. A simulated run skips this: nothing physical
       // happens, so there is nothing to confirm.
       if (

@@ -202,7 +202,9 @@ the current state of your saved library.
 
 1. In the sidebar, open **Sessions** and click **New session**.
 2. Pick a template. The workbench suggests the one that matches your
-   current setup mode (Single or Full).
+   current setup mode (Single or Full). The templates are
+   `single-panel-characterization`, `full-setup-characterization` and
+   `dimmer-bench`.
 3. Type a title, e.g. "Panel A alone under the lamp". Fill in the setup
    fields - panel model, light source, load, ADC range - where they
    differ from the defaults.

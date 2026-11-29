@@ -55,11 +55,10 @@ class _SaveCurveRequest(BaseModel):
     measurement: str = "other"
     panels: list[_PanelSetupIn] = []
     notes: str = ""
-    # The client's "active session" (see frontend/src/lib/activeSession.ts),
-    # sent per-request rather than held as server state - two browsers must
-    # not fight over one "current session". Validated like any other id and
-    # stamped onto the saved CurveRecord verbatim - see
-    # _validate_active_session_id.
+    # The session to stamp, sent per-request rather than held as server
+    # state - two browsers must not fight over one "current session".
+    # Validated like any other id and stamped onto the saved CurveRecord
+    # verbatim - see _validate_active_session_id.
     session_id: str | None = None
     # Sweep number (`sweep_id` of GET /api/data) the client saw. When given
     # and no longer the sweep held by the server, the save is refused.
