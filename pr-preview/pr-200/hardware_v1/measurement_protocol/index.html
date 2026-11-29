@@ -1802,19 +1802,23 @@ steps. S2 is longer because the global algorithms scan first.</p>
 <td>15</td>
 <td>6</td>
 <td>1</td>
-<td>about 0.4 h (with lamp warm-up)</td>
+<td>about 0.75 h (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
 <td><code>two-panel-full</code></td>
 <td>120</td>
 <td>10</td>
 <td>2</td>
-<td>about 1.7 h (with lamp warm-up)</td>
+<td>about 3.0 h (with lamp warm-up and cooling)</td>
 </tr>
 </tbody>
 </table>
 <p>The sweep time (20 s) and the pause time (60 s) are planning estimates, not
 measurements. A lamp warm-up (3 s by default) adds to each step.</p>
+<p>Lamp items also wait for the dimmer to cool (heat counter: 1 s per second
+on, minus 1 s per second off, limit 120 s). The estimate adds this wait with a
+simple model in <code>mpp_sdk/sessions/heat.py</code>. The same model gives the ETA of
+the runner. Presets without lamp have no cooling.</p>
 <p>Run <code>uv run python examples/protocol_plan.py [preset-id]</code> to print a plan.</p>
 
 

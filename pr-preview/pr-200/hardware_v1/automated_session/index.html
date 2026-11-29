@@ -1638,6 +1638,10 @@ real board or the lamp.</p>
 </thead>
 <tbody>
 <tr>
+<td><code>GET /api/auto/current</code></td>
+<td><code>{session_id, state}</code> of the running session, both null when none runs.</td>
+</tr>
+<tr>
 <td><code>GET /api/protocols</code></td>
 <td>Presets: id, title, run count, estimated time, needs lamp.</td>
 </tr>
@@ -1742,6 +1746,7 @@ real board or the lamp.</p>
 <li>Before each item that uses the lamp, the runner waits with the lamp off.</li>
 <li>It waits until the budget covers warm-up, duration and margin.</li>
 <li>The state is <code>cooling</code>. The wait is part of <code>eta_s</code>.</li>
+<li>The ETA uses the heat model of <code>mpp_sdk/sessions/heat.py</code>, with 10 s of headroom below the trip.</li>
 <li>The runner never uses the trip as a pause.</li>
 </ul>
 <h2 id="manual-lamp-off">Manual lamp OFF<a class="headerlink" href="#manual-lamp-off" title="Permanent link">&para;</a></h2>
