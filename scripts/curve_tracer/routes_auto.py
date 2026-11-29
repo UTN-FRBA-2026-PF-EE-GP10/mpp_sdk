@@ -36,7 +36,14 @@ from scripts.curve_tracer.models import (
     _StartSweepRequest,
 )
 
-_MANUAL_PATHS = ("/api/start-sweep", "/api/start-demo-sweep", "/api/runs/start", "/api/dimmer")
+_MANUAL_PATHS = (
+    "/api/start-sweep",
+    "/api/start-demo-sweep",
+    "/api/runs/start",
+    "/api/dimmer",
+    "/api/release-relay",
+    "/api/pico-config",
+)
 
 
 class _FromProtocolRequest(BaseModel):
@@ -170,6 +177,18 @@ def register_auto_routes(
         except AutoError as exc:
             raise HTTPException(exc.status_code, exc.detail) from exc
 
+    def setup_items(protocol) -> list[dict]:
+        return [
+            {
+                "id": x.id,
+                "title": x.title,
+                "how": x.how,
+                "expected": x.expected,
+                "pass_criteria": x.pass_criteria,
+            }
+            for x in protocol.setup
+        ]
+
     @app.get("/api/protocols")
     def get_protocols() -> list[dict]:
         out = []
@@ -227,19 +246,17 @@ def register_auto_routes(
         record = session_library.create(template, title, fields=fields)
         record = replace(record, protocol_id=protocol.id, plan=plan.to_dict())
         session_library.update(record)
-        return {
-            **record.to_dict(),
-            "setup_items": [
-                {
-                    "id": s.id,
-                    "title": s.title,
-                    "how": s.how,
-                    "expected": s.expected,
-                    "pass_criteria": s.pass_criteria,
-                }
-                for s in protocol.setup
-            ],
-        }
+        return {**record.to_dict(), "setup_items": setup_items(protocol)}
+
+    @app.get("/api/sessions/{session_id}/setup-items")
+    def get_setup_items(session_id: str) -> list[dict]:
+        record = load_session_http(session_id)
+        if not record.protocol_id:
+            raise HTTPException(404, "this session has no protocol")
+        try:
+            return setup_items(get_protocol(record.protocol_id))
+        except KeyError as exc:
+            raise HTTPException(404, str(exc.args[0])) from None
 
     @app.get("/api/sessions/{session_id}/auto")
     def get_auto(session_id: str) -> dict:
