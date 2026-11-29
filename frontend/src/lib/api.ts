@@ -151,9 +151,8 @@ export interface SaveCurveInput {
   measurement: string
   panels: PanelSetup[]
   notes: string
-  /** The workbench's "active session" (lib/activeSession.ts), if any -
-   * the server validates it and stamps it onto the saved CurveRecord.
-   * Omitted (or null) saves an unstamped curve, same as today. */
+  /** Bench session to stamp onto the saved CurveRecord; the server
+   * validates it. Omitted (or null) saves an unstamped curve. */
   session_id?: string | null
 }
 
@@ -308,8 +307,8 @@ export interface StartRunInput {
    * to the caller, so a forgotten flag can never silently drive the
    * converter when a simulated run was intended, or vice versa. */
   simulated?: boolean
-  /** The workbench's "active session" (lib/activeSession.ts), if any -
-   * validated by the server and stamped onto the saved RunRecord. */
+  /** Bench session to stamp onto the saved RunRecord; the server
+   * validates it. */
   session_id?: string | null
   /** Light the lamp for this run only. Left out when the option is off. */
   lamp?: LampRequest

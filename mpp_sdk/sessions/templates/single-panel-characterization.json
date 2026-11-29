@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "template_id": "single-panel-characterization",
-  "version": 5,
+  "version": 6,
   "title": "Single panel characterization",
   "setup": "single",
   "field_defs": [
@@ -122,7 +122,7 @@
       "id": "baseline-curve",
       "section": "Light and curve",
       "title": "Baseline curve",
-      "instructions": "Save 3 sweeps, one after the other, as the baseline curves. The session shows the median and spread of Voc, Isc and P at the MPP. Pass: the 3 curves are saved and linked here.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "curve",
       "repeats": 3
     },
@@ -137,7 +137,7 @@
       "id": "po-run",
       "section": "Runs (curve as reference, 10 s, starting duty 0.5)",
       "title": "P&O run",
-      "instructions": "Start a Perturb & Observe run with the baseline curve as reference, 10 s duration, starting duty 0.5. Pass: the run converges near the MPP. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     },
@@ -153,7 +153,7 @@
       "id": "incond-run",
       "section": "Runs (curve as reference, 10 s, starting duty 0.5)",
       "title": "IncCond run",
-      "instructions": "Start an Incremental Conductance run with the same settings (baseline curve, 10 s, starting duty 0.5). Pass: the run completes and is linked here. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     },
@@ -161,7 +161,7 @@
       "id": "fuzzy-run",
       "section": "Runs (curve as reference, 10 s, starting duty 0.5)",
       "title": "Fuzzy Logic run",
-      "instructions": "Start a Fuzzy Logic run with the same settings (baseline curve, 10 s, starting duty 0.5). Pass: the run completes and is linked here. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     },
@@ -169,7 +169,7 @@
       "id": "scan-and-track-run",
       "section": "Runs (curve as reference, 10 s, starting duty 0.5)",
       "title": "Scan & Track run",
-      "instructions": "Start a Scan & Track run with the same settings (baseline curve, 10 s, starting duty 0.5). Pass: the run completes and is linked here. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     },
@@ -177,7 +177,7 @@
       "id": "pso-run",
       "section": "Runs (curve as reference, 10 s, starting duty 0.5)",
       "title": "Particle Swarm run",
-      "instructions": "Start a Particle Swarm run with the same settings (baseline curve, 10 s, starting duty 0.5). Pass: the run completes and is linked here. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     },
@@ -185,7 +185,7 @@
       "id": "seed-test",
       "section": "Runs (curve as reference, 10 s, starting duty 0.5)",
       "title": "Seed test",
-      "instructions": "Start a P&O run from starting duty 0.85 instead of 0.5. Pass: it still converges on the one peak. Do it 3 times and link every run: the session shows the median and spread of the results.",
+      "instructions": "Taken by the automatic session on the Measurement page.",
       "kind": "run",
       "repeats": 3
     },
