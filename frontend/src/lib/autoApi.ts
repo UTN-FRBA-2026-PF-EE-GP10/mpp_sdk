@@ -10,6 +10,8 @@ export interface ProtocolSummary {
   title: string
   run_count: number
   estimated_s: number
+  /** Time when the lamp is used, with the cool-down waits. Null when the lamp cannot be planned. */
+  estimated_s_with_lamp?: number | null
   needs_lamp: boolean
 }
 

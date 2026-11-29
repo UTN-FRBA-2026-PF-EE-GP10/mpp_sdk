@@ -67,6 +67,7 @@ export function upperFirst(text: string): string {
 
 /** Short line about what is measured now. */
 export function currentLine(status: AutoStatus): string {
+  if (status.state === 'aborted') return 'This session stopped before it finished.'
   // The server adds the raw item id in brackets. The operator does not need it.
   if (status.message) {
     const text = status.message

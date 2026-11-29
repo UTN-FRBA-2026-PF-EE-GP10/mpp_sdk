@@ -22,7 +22,6 @@ import {
 import {
   AUTO_SESSION_KEY,
   currentLine,
-  formatClock,
   formatEstimate,
   formatEta,
   KNOWN_STATES,
@@ -132,7 +131,9 @@ function ProtocolCard({
     >
       <span className="font-medium">{protocol.title}</span>
       <span className="text-sm text-muted-foreground">
-        {protocol.run_count} measurements, {formatEstimate(protocol.estimated_s)}
+        {protocol.run_count} measurements,{' '}
+        {formatEstimate(protocol.needs_lamp ? (protocol.estimated_s_with_lamp ?? protocol.estimated_s) : protocol.estimated_s)}
+        {protocol.needs_lamp && ' with the lamp'}
       </span>
       {protocol.needs_lamp && (
         <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
@@ -490,10 +491,7 @@ function MeasureView({
 
         {state === 'cooling' && (
           <p className="rounded-lg border bg-muted/50 p-3 text-sm">
-            The lamp is off while it cools down.
-            {typeof status.current?.cooling_s_left === 'number' &&
-              ` About ${formatClock(status.current.cooling_s_left)} left.`}{' '}
-            The next step starts by itself.
+            The lamp is off while it cools down. The next step starts by itself.
           </p>
         )}
 
@@ -618,13 +616,11 @@ function ReportView({
 
 /** Another session holds the runner: offer to open it or to stop it. */
 function RunningElsewhere({
-  running,
   busy,
   error,
   onOpen,
   onStop,
 }: {
-  running: RunningSession
   busy: boolean
   error: string | null
   onOpen: () => void
@@ -636,7 +632,7 @@ function RunningElsewhere({
       <CardHeader>
         <CardTitle>A session is running</CardTitle>
         <CardDescription>
-          The bench is busy with session {running.session_id}. Open it to follow it, or stop it to
+          The bench is busy with another measurement session. Open it to follow it, or stop it to
           start a new one.
         </CardDescription>
       </CardHeader>
@@ -845,7 +841,6 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
   } else if (running?.session_id && running.session_id !== sessionId) {
     body = (
       <RunningElsewhere
-        running={running}
         busy={busy}
         error={actionError}
         onOpen={openRunning}

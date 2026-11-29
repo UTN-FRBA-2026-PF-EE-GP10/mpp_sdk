@@ -194,4 +194,14 @@ describe('MeasurementPage recovery', () => {
     hide('visible')
     await waitFor(() => expect(vi.mocked(autoApi.fetchAutoStatus).mock.calls.length).toBe(calls + 1))
   })
+
+  it('shows the time with the lamp for a lamp protocol', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1200, estimated_s_with_lamp: 3600, needs_lamp: true },
+      { id: 'one', title: 'One', run_count: 5, estimated_s: 1200, estimated_s_with_lamp: 3600, needs_lamp: false },
+    ])
+    render(<MeasurementPage connected />)
+    expect(await screen.findByText(/5 measurements, about 60 min with the lamp/)).toBeTruthy()
+    expect(screen.getByText(/5 measurements, about 20 min$/)).toBeTruthy()
+  })
 })

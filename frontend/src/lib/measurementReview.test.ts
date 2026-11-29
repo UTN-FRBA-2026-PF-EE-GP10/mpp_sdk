@@ -19,6 +19,13 @@ describe('currentLine', () => {
   })
 })
 
+describe('currentLine for a stopped session', () => {
+  it('ignores the raw server message', () => {
+    const status = { state: 'aborted', message: 'Measuring None (item 1 of 22)' }
+    expect(currentLine(status as AutoStatus)).toBe('This session stopped before it finished.')
+  })
+})
+
 describe('plainSetupItems', () => {
   const items = [
     { id: 'dimmer-safety', title: 'Dimmer safety', how: '', expected: null, pass_criteria: '' },
