@@ -863,6 +863,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#lamp-heat-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lamp heat budget
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#manual-lamp-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Manual lamp OFF
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#failure-handling" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1516,6 +1538,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#lamp-heat-budget" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lamp heat budget
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#manual-lamp-off" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Manual lamp OFF
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#failure-handling" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1602,6 +1646,10 @@ real board or the lamp.</p>
 <td>Plan a session and store it. Body: <code>protocol_id</code>, <code>seed</code>, <code>operator</code>, <code>fields</code>, <code>lamp</code>, <code>b_angles</code>, <code>title</code>. The answer has <code>setup_items</code> (the checklist to show; not stored).</td>
 </tr>
 <tr>
+<td><code>GET /api/sessions/{id}/setup-items</code></td>
+<td>The setup checklist of the session protocol. 404 without a protocol.</td>
+</tr>
+<tr>
 <td><code>GET /api/sessions/{id}/auto</code></td>
 <td>Progress: state, item index, current item, counts, <code>eta_s</code>, message.</td>
 </tr>
@@ -1644,6 +1692,11 @@ real board or the lamp.</p>
 <td>done, failure, abort</td>
 </tr>
 <tr>
+<td><code>cooling</code></td>
+<td>The dimmer budget is too low for the next lamp item. Lamp is off. The answer has <code>cooling_s_left</code>.</td>
+<td>running, abort</td>
+</tr>
+<tr>
 <td><code>waiting_operator</code></td>
 <td>An <code>operator</code> item is open. Lamp is off.</td>
 <td>continue, abort</td>
@@ -1683,10 +1736,28 @@ real board or the lamp.</p>
 <li>While a session runs, the manual sweep, run and dimmer-on routes answer 409.
   <code>/api/dimmer/off</code> always works.</li>
 </ul>
+<h2 id="lamp-heat-budget">Lamp heat budget<a class="headerlink" href="#lamp-heat-budget" title="Permanent link">&para;</a></h2>
+<ul>
+<li>The dimmer heat counter rises while the lamp is on and falls while it is off. It trips at 120 s.</li>
+<li>Before each item that uses the lamp, the runner waits with the lamp off.</li>
+<li>It waits until the budget covers warm-up, duration and margin.</li>
+<li>The state is <code>cooling</code>. The wait is part of <code>eta_s</code>.</li>
+<li>The runner never uses the trip as a pause.</li>
+</ul>
+<h2 id="manual-lamp-off">Manual lamp OFF<a class="headerlink" href="#manual-lamp-off" title="Permanent link">&para;</a></h2>
+<ul>
+<li>If somebody switches the lamp off by hand during an item, the runner sends no new ON.</li>
+<li>It stops the run and pauses the session (retry, skip or abort).</li>
+</ul>
 <h2 id="failure-handling">Failure handling<a class="headerlink" href="#failure-handling" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A failed sweep or run pauses the session. The operator chooses retry, skip
-  or abort.</li>
+<li>
+<p>If saving the session file fails, the state becomes <code>failed</code> and the lamp is off. Start resumes. Abort also works.</p>
+</li>
+<li>
+<p>A failed sweep or run pauses the session. The operator chooses retry, skip
+  or abort.</p>
+</li>
 <li>A skipped item stays skipped. A run whose reference curve is missing fails.</li>
 <li>Progress is saved in the session file (<code>results</code>) after each item.</li>
 </ul>
