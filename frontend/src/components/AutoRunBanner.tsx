@@ -1,32 +1,20 @@
 import { useCallback, useState } from 'react'
 import { usePolling } from '@/hooks/usePolling'
-import { fetchAutoStatus, type AutoState } from '@/lib/autoApi'
-import { AUTO_SESSION_KEY } from '@/lib/measurement'
-
-const BUSY: AutoState[] = ['running', 'cooling', 'waiting_operator', 'paused']
-
-function storedId(): string | null {
-  try {
-    return localStorage.getItem(AUTO_SESSION_KEY)
-  } catch {
-    return null
-  }
-}
+import { fetchAutoCurrent } from '@/lib/autoApi'
 
 /**
  * Shown on the old pages while an automatic session runs. The server
  * refuses manual sweeps, runs, lamp and board settings in that time (409),
- * so the operator gets the reason here instead of a bare error.
+ * so the operator gets the reason here instead of a bare error. It asks the
+ * runner itself, so it shows even when this browser never saw the session.
  */
 export function AutoRunBanner({ onOpen }: { onOpen: () => void }) {
   const [busy, setBusy] = useState(false)
-  const id = storedId()
   usePolling(
-    useCallback(() => fetchAutoStatus(id ?? ''), [id]),
-    (s) => setBusy(BUSY.includes(s.state)),
+    useCallback(() => fetchAutoCurrent(), []),
+    (c) => setBusy(Boolean(c?.session_id)),
     () => setBusy(false),
     3000,
-    id !== null,
   )
   if (!busy) return null
   return (

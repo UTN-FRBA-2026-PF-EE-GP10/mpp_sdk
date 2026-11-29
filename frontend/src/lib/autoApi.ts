@@ -114,3 +114,14 @@ export async function fetchSetupItems(sessionId: string): Promise<SetupItem[]> {
     | { setup_items: SetupItem[] }
   return Array.isArray(body) ? body : body.setup_items
 }
+
+/** The session the runner is busy with (running, cooling, waiting or paused), if any. */
+export interface RunningSession {
+  session_id: string | null
+  state: AutoState | null
+}
+
+export async function fetchAutoCurrent(): Promise<RunningSession> {
+  const r = await fetch('/api/auto/current', { cache: 'no-store' })
+  return (await parseJsonOrThrow(r, 'GET /api/auto/current')) as RunningSession
+}

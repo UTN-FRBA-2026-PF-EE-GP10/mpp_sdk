@@ -1,0 +1,149 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MeasurementPage } from './MeasurementPage'
+import * as autoApi from '@/lib/autoApi'
+import * as api from '@/lib/api'
+import { ApiError } from '@/lib/apiError'
+
+vi.mock('@/lib/autoApi')
+vi.mock('@/lib/api')
+
+const KEY = 'mpp-measurement-session'
+const session = { id: 's1', title: 'T', setup_items: [] }
+const items = [
+  { id: 'a', title: 'Place panel', how: 'Put it flat', expected: null, pass_criteria: 'Flat' },
+  { id: 'b', title: 'Wire load', how: 'Connect R', expected: null, pass_criteria: 'Tight' },
+]
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.mocked(autoApi.fetchAutoCurrent).mockReset()
+  vi.mocked(autoApi.sendAutoAction).mockReset()
+  vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+    { id: 'single-panel', title: 'Single panel', run_count: 5, estimated_s: 1500, needs_lamp: false },
+  ])
+  vi.mocked(api.fetchLamp).mockRejectedValue(new Error('off'))
+})
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+  vi.mocked(autoApi.fetchAutoStatus).mockReset()
+})
+
+function resume(status: Partial<autoApi.AutoStatus>) {
+  localStorage.setItem(KEY, 's1')
+  vi.mocked(api.fetchSession).mockResolvedValue(session as never)
+  vi.mocked(autoApi.fetchAutoStatus).mockResolvedValue({
+    session_id: 's1',
+    item_count: 4,
+    counts: { done: 1, failed: 0, skipped: 0, pending: 3 },
+    ...status,
+  } as autoApi.AutoStatus)
+}
+
+describe('MeasurementPage recovery', () => {
+  it('keeps the stored id after a server error and retries', async () => {
+    localStorage.setItem(KEY, 's1')
+    vi.mocked(api.fetchSession).mockResolvedValue(session as never)
+    vi.mocked(autoApi.fetchAutoStatus)
+      .mockRejectedValueOnce(new ApiError('GET: HTTP 503', 503, 'HTTP 503'))
+      .mockResolvedValue({ state: 'running', session_id: 's1', item_count: 4 } as autoApi.AutoStatus)
+    render(<MeasurementPage connected />)
+    expect((await screen.findAllByText(/Lost the link to the workbench/)).length).toBeGreaterThan(0)
+    expect(localStorage.getItem(KEY)).toBe('s1')
+    expect(await screen.findByText('Measuring', {}, { timeout: 6000 })).toBeTruthy()
+  })
+
+  it('forgets the stored id on 404 only', async () => {
+    localStorage.setItem(KEY, 'gone')
+    vi.mocked(api.fetchSession).mockRejectedValue(new ApiError('x', 404, 'session not found'))
+    vi.mocked(autoApi.fetchAutoStatus).mockRejectedValue(new ApiError('x', 404, 'session not found'))
+    render(<MeasurementPage connected />)
+    expect(await screen.findByText('What do you want to measure?')).toBeTruthy()
+    expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('offers Open it and Stop for a session found without a stored id', async () => {
+    vi.mocked(autoApi.fetchAutoCurrent).mockResolvedValue({ session_id: 'other', state: 'running' })
+    vi.mocked(autoApi.sendAutoAction).mockResolvedValue({ state: 'aborted', session_id: 'other' })
+    render(<MeasurementPage connected />)
+    expect(await screen.findByText('A session is running')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, stop now' }))
+    await waitFor(() => expect(autoApi.sendAutoAction).toHaveBeenCalledWith('other', 'abort'))
+  })
+
+  it('opens the running session when the stored id differs', async () => {
+    resume({ state: 'done' })
+    vi.mocked(autoApi.fetchAutoCurrent).mockResolvedValue({ session_id: 'other', state: 'paused' })
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open it' }))
+    await waitFor(() => expect(localStorage.getItem(KEY)).toBe('other'))
+  })
+
+  it('shows Resume and the report for an idle session with results', async () => {
+    resume({ state: 'idle', results: { a: 'done', b: 'pending' } })
+    render(<MeasurementPage connected />)
+    expect(await screen.findByRole('button', { name: 'Resume' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /Get the report/ })).toBeTruthy()
+  })
+
+  it('shows the report for an idle session where everything ran', async () => {
+    resume({ state: 'idle', results: { a: 'done', b: 'skipped' } })
+    render(<MeasurementPage connected />)
+    expect(await screen.findByRole('button', { name: /Download the report/ })).toBeTruthy()
+  })
+
+  it('shows Unknown state with a Stop button', async () => {
+    resume({ state: 'zzz' as autoApi.AutoState })
+    render(<MeasurementPage connected />)
+    expect(await screen.findByText('Unknown state')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy()
+  })
+
+  it('copes with null fields', async () => {
+    resume({ state: 'running', eta_s: null as never, current: null as never, counts: null as never })
+    render(<MeasurementPage connected />)
+    expect(await screen.findByText('Measuring')).toBeTruthy()
+    expect(screen.getByText(/0 of 4 measurements done/)).toBeTruthy()
+  })
+
+  it.each(['paused', 'cooling', 'waiting_operator'] as const)('keeps polling in %s', async (state) => {
+    resume({ state })
+    render(<MeasurementPage connected />)
+    await screen.findByRole('progressbar')
+    await waitFor(
+      () => expect(vi.mocked(autoApi.fetchAutoStatus).mock.calls.length).toBeGreaterThan(2),
+      { timeout: 6000 },
+    )
+  })
+
+  it('sends one Start for a double click', async () => {
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
+    vi.mocked(autoApi.sendAutoAction).mockReturnValue(new Promise(() => {}))
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    await screen.findByText('Place panel')
+    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
+    const start = screen.getByRole('button', { name: 'Start measuring' })
+    fireEvent.click(start)
+    fireEvent.click(start)
+    expect(autoApi.sendAutoAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('blocks Start for a lamp protocol until the dimmer is ready', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
+    ])
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Dynamic'))
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    await screen.findByText('Place panel')
+    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
+    const start = screen.getByRole('button', { name: 'Start measuring' }) as HTMLButtonElement
+    expect(start.disabled).toBe(true)
+    expect(screen.getByText('Waiting for the lamp dimmer.')).toBeTruthy()
+  })
+})

@@ -1,11 +1,13 @@
 import { Check, Download, Lightbulb, Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePolling } from '@/hooks/usePolling'
 import { fetchLamp, fetchSession, type LampStatus } from '@/lib/api'
+import { ApiError } from '@/lib/apiError'
 import {
   createProtocolSession,
+  fetchAutoCurrent,
   fetchAutoStatus,
   fetchProtocols,
   fetchSetupItems,
@@ -15,26 +17,30 @@ import {
   type AutoStatus,
   type ProtocolSession,
   type ProtocolSummary,
+  type RunningSession,
 } from '@/lib/autoApi'
 import {
   AUTO_SESSION_KEY,
   currentLine,
-  upperFirst,
   formatClock,
   formatEstimate,
-  LAMP_DEFAULT_PCT,
+  formatEta,
+  KNOWN_STATES,
+  plainSetupItems,
   progressFraction,
   stateTitle,
   stepFor,
+  upperFirst,
 } from '@/lib/measurement'
 import { cn } from '@/lib/utils'
 
 const POLL_MS = 1000
-const STORE_KEY = AUTO_SESSION_KEY
+const LAMP_DEFAULT_PCT = 80
+const RETRY_MS = 3000
 
 function readStored(): string | null {
   try {
-    return localStorage.getItem(STORE_KEY)
+    return localStorage.getItem(AUTO_SESSION_KEY)
   } catch {
     return null
   }
@@ -42,8 +48,8 @@ function readStored(): string | null {
 
 function writeStored(id: string | null) {
   try {
-    if (id) localStorage.setItem(STORE_KEY, id)
-    else localStorage.removeItem(STORE_KEY)
+    if (id) localStorage.setItem(AUTO_SESSION_KEY, id)
+    else localStorage.removeItem(AUTO_SESSION_KEY)
   } catch {
     // Private window: the page still works, it only cannot resume after a reload.
   }
@@ -126,7 +132,7 @@ function ProtocolCard({
     >
       <span className="font-medium">{protocol.title}</span>
       <span className="text-sm text-muted-foreground">
-        {protocol.run_count} runs, {formatEstimate(protocol.estimated_s)}
+        {protocol.run_count} measurements, {formatEstimate(protocol.estimated_s)}
       </span>
       {protocol.needs_lamp && (
         <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
@@ -280,7 +286,7 @@ function Checklist({
 }) {
   const [ticked, setTicked] = useState<Set<string>>(new Set())
   const [lamp, setLamp] = useState<LampStatus | null>(null)
-  const items = session.setup_items
+  const items = plainSetupItems(session.setup_items, needsLamp)
   const all = ticked.size === items.length
   const lampReady = lamp !== null && lamp.available && lamp.link_ok && !lamp.tripped
   const blocker = !connected
@@ -375,30 +381,82 @@ function Checklist({
   )
 }
 
+/** Fetches the PDF and hands it to the browser. */
+function useReportDownload(sessionId: string) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function download() {
+    setBusy(true)
+    setError(null)
+    try {
+      const blob = await fetchSessionReport(sessionId)
+      const url = URL.createObjectURL(blob)
+      try {
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `${sessionId}_report.pdf`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, error, download }
+}
+
+function Hint({ children }: { children: string }) {
+  return <p className="text-xs text-muted-foreground">{children}</p>
+}
+
 function MeasureView({
   status,
+  sessionId,
   busy,
+  offline,
   error,
   onAction,
   onNew,
 }: {
   status: AutoStatus
+  sessionId: string
   busy: boolean
+  offline: boolean
   error: string | null
   onAction: (action: AutoAction) => void
   onNew: () => void
 }) {
   const [confirmAbort, setConfirmAbort] = useState(false)
+  const headRef = useRef<HTMLDivElement>(null)
+  const report = useReportDownload(sessionId)
   const frac = progressFraction(status)
   const count = status.item_count ?? 0
   const finished = (status.counts?.done ?? 0) + (status.counts?.skipped ?? 0)
   const state = status.state
   const active = state === 'running'
+  const known = KNOWN_STATES.includes(state)
+  const canStop =
+    state === 'running' || state === 'cooling' || state === 'paused' || state === 'waiting_operator' || !known
+  const eta = formatEta(status.eta_s)
+  const off = busy || offline
+
+  // The operator must notice a card that waits for them.
+  useEffect(() => {
+    if (state === 'waiting_operator' || state === 'paused') headRef.current?.focus()
+  }, [state])
 
   return (
-    <Card>
+    <Card aria-live="polite">
       <CardHeader>
-        <CardTitle>{stateTitle(state)}</CardTitle>
+        <div ref={headRef} tabIndex={-1} className="outline-none">
+          <CardTitle>{stateTitle(state)}</CardTitle>
+        </div>
         <CardDescription>{currentLine(status)}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -414,9 +472,9 @@ function MeasureView({
           </div>
           <div className="flex flex-wrap justify-between gap-x-4 text-sm text-muted-foreground">
             <span>
-              {finished} of {count} steps done
+              {finished} of {count} measurements done
             </span>
-            {(active || state === 'cooling') && <span>About {formatClock(status.eta_s ?? 0)} left</span>}
+            {(active || state === 'cooling') && eta && <span>{eta}</span>}
           </div>
         </div>
 
@@ -433,7 +491,6 @@ function MeasureView({
           </p>
         )}
 
-
         {state === 'paused' && (
           <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm">
             {status.last_error
@@ -446,47 +503,52 @@ function MeasureView({
         {(state === 'failed' || state === 'aborted') && (
           <p className="text-sm text-muted-foreground">
             {state === 'failed' && status.last_error ? `${upperFirst(status.last_error)}. ` : ''}
-            What was measured is saved. Resume goes on after the last finished item.
+            What was measured is saved. Resume goes on after the last finished measurement.
+          </p>
+        )}
+
+        {!known && (
+          <p className="rounded-lg border bg-muted/50 p-3 text-sm">
+            The workbench reports a state this page does not know. You can stop the session.
           </p>
         )}
 
         <ErrorLine text={error} />
+        <ErrorLine text={report.error} />
 
         <div className="flex flex-wrap gap-2">
           {state === 'waiting_operator' && (
-            <Button size="lg" disabled={busy} onClick={() => onAction('continue')}>
+            <Button size="lg" disabled={off} onClick={() => onAction('continue')}>
               Continue
             </Button>
           )}
           {state === 'paused' && (
             <>
-              <Button size="lg" disabled={busy} onClick={() => onAction('retry')}>
+              <Button size="lg" disabled={off} onClick={() => onAction('retry')}>
                 Try again
               </Button>
-              <Button size="lg" variant="outline" disabled={busy} onClick={() => onAction('skip')}>
+              <Button size="lg" variant="outline" disabled={off} onClick={() => onAction('skip')}>
                 Skip it
               </Button>
             </>
           )}
           {(state === 'aborted' || state === 'failed') && (
             <>
-              <Button size="lg" disabled={busy} onClick={() => onAction('start')}>
+              <Button size="lg" disabled={off} onClick={() => onAction('start')}>
                 Resume
+              </Button>
+              <Button size="lg" variant="outline" disabled={report.busy} onClick={report.download}>
+                <Download /> Get the report
               </Button>
               <Button size="lg" variant="outline" onClick={onNew}>
                 New session
               </Button>
             </>
           )}
-          {(state === 'running' || state === 'cooling' || state === 'paused' || state === 'waiting_operator') &&
+          {canStop &&
             (confirmAbort ? (
               <>
-                <Button
-                  size="lg"
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={() => onAction('abort')}
-                >
+                <Button size="lg" variant="destructive" disabled={busy} onClick={() => onAction('abort')}>
                   Yes, stop now
                 </Button>
                 <Button size="lg" variant="ghost" onClick={() => setConfirmAbort(false)}>
@@ -499,62 +561,45 @@ function MeasureView({
               </Button>
             ))}
         </div>
+        {state === 'paused' && (
+          <div className="flex flex-col gap-1">
+            <Hint>Try again: repeats this measurement.</Hint>
+            <Hint>Skip it: this measurement is left out of the report.</Hint>
+            <Hint>Stop: ends the session. Saved results are kept.</Hint>
+          </div>
+        )}
       </CardContent>
     </Card>
   )
 }
 
 function ReportView({
-  session,
+  sessionId,
   status,
   onNew,
 }: {
-  session: ProtocolSession
+  sessionId: string
   status: AutoStatus
   onNew: () => void
 }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const report = useReportDownload(sessionId)
   const skipped = status.counts?.skipped ?? 0
 
-  async function download() {
-    setBusy(true)
-    setError(null)
-    try {
-      const blob = await fetchSessionReport(session.id)
-      const url = URL.createObjectURL(blob)
-      try {
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `${session.id}_report.pdf`
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
-      } finally {
-        URL.revokeObjectURL(url)
-      }
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
-    <Card>
+    <Card aria-live="polite">
       <CardHeader>
         <CardTitle>All measurements are done</CardTitle>
         <CardDescription>
-          All {status.item_count ?? 0} steps finished
+          All {status.item_count ?? 0} measurements finished
           {skipped > 0 ? `, ${skipped} skipped` : ''}. The report has the curves and the results.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <ErrorLine text={error} />
+        <ErrorLine text={report.error} />
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" disabled={busy} onClick={download}>
-            {busy ? <Loader2 className="animate-spin" /> : <Download />}
-            {busy ? 'Building the report...' : 'Download the report (PDF)'}
+          <Button size="lg" disabled={report.busy} onClick={report.download}>
+            {report.busy ? <Loader2 className="animate-spin" /> : <Download />}
+            {report.busy ? 'Building the report...' : 'Download the report (PDF)'}
           </Button>
           <Button size="lg" variant="outline" onClick={onNew}>
             New session
@@ -565,45 +610,176 @@ function ReportView({
   )
 }
 
+/** Another session holds the runner: offer to open it or to stop it. */
+function RunningElsewhere({
+  running,
+  busy,
+  error,
+  onOpen,
+  onStop,
+}: {
+  running: RunningSession
+  busy: boolean
+  error: string | null
+  onOpen: () => void
+  onStop: () => void
+}) {
+  const [confirm, setConfirm] = useState(false)
+  return (
+    <Card aria-live="polite">
+      <CardHeader>
+        <CardTitle>A session is running</CardTitle>
+        <CardDescription>
+          The bench is busy with session {running.session_id}. Open it to follow it, or stop it to
+          start a new one.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <ErrorLine text={error} />
+        <div className="flex flex-wrap gap-2">
+          <Button size="lg" disabled={busy} onClick={onOpen}>
+            Open it
+          </Button>
+          {confirm ? (
+            <>
+              <Button size="lg" variant="destructive" disabled={busy} onClick={onStop}>
+                Yes, stop now
+              </Button>
+              <Button size="lg" variant="ghost" onClick={() => setConfirm(false)}>
+                Keep going
+              </Button>
+            </>
+          ) : (
+            <Button size="lg" variant="outline" onClick={() => setConfirm(true)}>
+              Stop
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+const SETTLED = ['idle', 'done', 'aborted', 'failed']
+const LINK_LOST = 'Lost the link to the workbench. Retrying.'
+const TERMINAL_RESULTS = ['done', 'skipped', 'failed']
+
+/**
+ * An idle snapshot of a session that ran before. The runner forgets its
+ * state, so the results are the only memory: all measured means Report,
+ * some measured means Resume.
+ */
+function statusFromResults(auto: AutoStatus, planIds: string[] | null): AutoStatus {
+  if (auto.state !== 'idle') return auto
+  const values = Object.values(auto.results ?? {})
+  if (!values.some((v) => TERMINAL_RESULTS.includes(v))) return auto
+  const total = planIds?.length ?? values.length
+  const done = values.filter((v) => v === 'done').length
+  const skipped = values.filter((v) => v === 'skipped').length
+  const failed = values.filter((v) => v === 'failed').length
+  const pending = Math.max(0, total - done - skipped - failed)
+  return {
+    ...auto,
+    state: pending === 0 && failed === 0 ? 'done' : 'aborted',
+    item_count: total,
+    counts: { done, skipped, failed, pending },
+  }
+}
+
+function planIdsOf(record: unknown): string[] | null {
+  const items = (record as { plan?: { items?: { id: string }[] } }).plan?.items
+  return Array.isArray(items) ? items.map((i) => i.id) : null
+}
+
+function isNotFound(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 404
+}
+
 export function MeasurementPage({ connected }: { connected: boolean }) {
   const [needsLamp, setNeedsLamp] = useState(false)
   const [session, setSession] = useState<ProtocolSession | null>(null)
   const [status, setStatus] = useState<AutoStatus | null>(null)
+  const [running, setRunning] = useState<RunningSession | null>(null)
+  const [loading, setLoading] = useState(readStored() !== null)
+  const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [pollError, setPollError] = useState<string | null>(null)
+  const [visible, setVisible] = useState(document.visibilityState !== 'hidden')
+  const inFlight = useRef(false)
+  const planIds = useRef<string[] | null>(null)
 
   const sessionId = session?.id ?? null
 
-  // Pick up a session that is already running (page reload, second tab).
   useEffect(() => {
-    const stored = readStored()
-    if (!stored) return
-    let current = true
-    Promise.all([fetchAutoStatus(stored), fetchSession(stored)])
-      .then(async ([auto, record]) => {
-        if (!current) return
-        const setup_items = auto.state === 'idle' ? await fetchSetupItems(stored) : []
-        if (!current) return
-        setSession({ ...record, setup_items })
-        setStatus(auto)
-      })
-      .catch(() => writeStored(null))
-    return () => {
-      current = false
-    }
+    const onChange = () => setVisible(document.visibilityState !== 'hidden')
+    document.addEventListener('visibilitychange', onChange)
+    return () => document.removeEventListener('visibilitychange', onChange)
   }, [])
 
-  const polling = sessionId !== null && status !== null && status.state !== 'idle' && status.state !== 'done'
+  // Find the stored session and any session the runner is busy with. The
+  // stored id goes away only when the server says it does not exist.
+  useEffect(() => {
+    const stored = readStored()
+    let current = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    async function load() {
+      const other = await Promise.resolve().then(() => fetchAutoCurrent()).catch(() => null)
+      if (!current) return
+      const otherRunning = other?.session_id ? other : null
+      if (!stored) {
+        setRunning(otherRunning)
+        setLoading(false)
+        return
+      }
+      try {
+        const [auto, record] = await Promise.all([fetchAutoStatus(stored), fetchSession(stored)])
+        const shown = statusFromResults(auto, planIdsOf(record))
+        const idle = shown.state === 'idle'
+        const [setup_items, protocols] = await Promise.all([
+          idle ? fetchSetupItems(stored) : Promise.resolve([]),
+          fetchProtocols().catch(() => [] as ProtocolSummary[]),
+        ])
+        if (!current) return
+        const protocolId = (record as { protocol_id?: string }).protocol_id
+        setNeedsLamp(Boolean(protocols?.find((p) => p.id === protocolId)?.needs_lamp))
+        setSession({ ...record, setup_items: setup_items ?? [] })
+        planIds.current = planIdsOf(record)
+        setStatus(shown)
+        setRunning(otherRunning && otherRunning.session_id !== stored ? otherRunning : null)
+        setPollError(null)
+        setLoading(false)
+      } catch (e) {
+        if (!current) return
+        if (isNotFound(e)) {
+          writeStored(null)
+          setRunning(otherRunning)
+          setLoading(false)
+          return
+        }
+        setPollError(LINK_LOST)
+        timer = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS)
+      }
+    }
+    void load()
+    return () => {
+      current = false
+      clearTimeout(timer)
+    }
+  }, [attempt])
+
+  const polling =
+    visible && sessionId !== null && status !== null && !SETTLED.includes(status.state)
   usePolling(
     useCallback(() => fetchAutoStatus(sessionId ?? ''), [sessionId]),
     (s) => {
       // An old action error is stale once the runner moved on.
       if (s.state !== status?.state) setActionError(null)
-      setStatus(s)
+      setStatus(statusFromResults(s, planIds.current))
       setPollError(null)
     },
-    (e) => setPollError(`The server does not answer: ${errorText(e)}`),
+    () => setPollError(LINK_LOST),
     POLL_MS,
     polling,
   )
@@ -622,17 +798,33 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
     setStatus(null)
     setActionError(null)
     setPollError(null)
+    setRunning(null)
+    setAttempt((n) => n + 1)
   }
 
-  async function act(action: AutoAction) {
-    if (!sessionId) return
+  function openRunning() {
+    if (!running?.session_id) return
+    writeStored(running.session_id)
+    setSession(null)
+    setStatus(null)
+    setRunning(null)
+    setLoading(true)
+    setAttempt((n) => n + 1)
+  }
+
+  async function act(action: AutoAction, id = sessionId) {
+    if (!id || inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     setActionError(null)
     try {
-      setStatus(await sendAutoAction(sessionId, action))
+      const next = await sendAutoAction(id, action)
+      if (id === sessionId) setStatus(next)
+      else setRunning(null)
     } catch (e) {
       setActionError(errorText(e))
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }
@@ -640,27 +832,54 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
   const state = status?.state ?? null
   const step = stepFor(state)
 
+  let body
+  if (loading) {
+    body = <p className="text-sm text-muted-foreground">Loading...</p>
+  } else if (running?.session_id && running.session_id !== sessionId) {
+    body = (
+      <RunningElsewhere
+        running={running}
+        busy={busy}
+        error={actionError}
+        onOpen={openRunning}
+        onStop={() => void act('abort', running.session_id as string)}
+      />
+    )
+  } else if (session === null || status === null) {
+    body = <SetupForm onCreated={created} />
+  } else if (state === 'idle') {
+    body = (
+      <Checklist
+        session={session}
+        needsLamp={needsLamp}
+        connected={connected}
+        starting={busy}
+        error={actionError}
+        onStart={() => void act('start')}
+        onCancel={reset}
+      />
+    )
+  } else if (state === 'done') {
+    body = <ReportView sessionId={session.id} status={status} onNew={reset} />
+  } else {
+    body = (
+      <MeasureView
+        status={status}
+        sessionId={session.id}
+        busy={busy}
+        offline={pollError !== null}
+        error={actionError}
+        onAction={(a) => void act(a)}
+        onNew={reset}
+      />
+    )
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <Stepper step={step} />
       <ErrorLine text={pollError} />
-      {session === null || status === null ? (
-        <SetupForm onCreated={created} />
-      ) : state === 'idle' ? (
-        <Checklist
-          session={session}
-          needsLamp={needsLamp}
-          connected={connected}
-          starting={busy}
-          error={actionError}
-          onStart={() => act('start')}
-          onCancel={reset}
-        />
-      ) : state === 'done' ? (
-        <ReportView session={session} status={status} onNew={reset} />
-      ) : (
-        <MeasureView status={status} busy={busy} error={actionError} onAction={act} onNew={reset} />
-      )}
+      {body}
     </div>
   )
 }
