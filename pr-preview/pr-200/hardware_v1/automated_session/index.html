@@ -1643,7 +1643,7 @@ real board or the lamp.</p>
 </tr>
 <tr>
 <td><code>GET /api/protocols</code></td>
-<td>Presets: id, title, run count, estimated time, needs lamp.</td>
+<td>Presets: id, title, run count, estimated time, needs lamp. <code>estimated_s</code> is without a lamp unless the preset needs one; <code>estimated_s_with_lamp</code> is with it.</td>
 </tr>
 <tr>
 <td><code>POST /api/sessions/from-protocol</code></td>
