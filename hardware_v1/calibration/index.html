@@ -662,10 +662,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-set-the-constant" class="md-nav__link">
+  <a href="#2-set-the-ranges" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Set the constant
+        2. Set the ranges
       
     </span>
   </a>
@@ -673,21 +673,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-reflash" class="md-nav__link">
+  <a href="#3-check-the-result" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Reflash
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-check-the-result" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Check the result
+        3. Check the result
       
     </span>
   </a>
@@ -1578,10 +1567,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#2-set-the-constant" class="md-nav__link">
+  <a href="#2-set-the-ranges" class="md-nav__link">
     <span class="md-ellipsis">
       
-        2. Set the constant
+        2. Set the ranges
       
     </span>
   </a>
@@ -1589,21 +1578,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-reflash" class="md-nav__link">
+  <a href="#3-check-the-result" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Reflash
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#4-check-the-result" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        4. Check the result
+        3. Check the result
       
     </span>
   </a>
@@ -1771,8 +1749,8 @@ ceiling; <code>Full</code> gives the highest ceiling but the least resolution pe
 75.6 V) are in the range table in <code>firmware/pipico_board/README.md</code>. Use
 <code>Low</code> for one panel (the firmware default) and <code>Mid</code> for two panels in
 series (about 35 V open-circuit).</p>
-<p>This needs four steps: move the jumpers, set the constant, reflash, and
-check the result against a meter. It does <strong>not</strong> need a new gain/zero fit
+<p>This needs three steps: move the jumpers, set the ranges in the Pico Config
+page, and check the result against a meter. It does <strong>not</strong> need a new gain/zero fit
 (see "When to redo it" above).</p>
 <h3 id="1-move-the-jumpers">1. Move the jumpers<a class="headerlink" href="#1-move-the-jumpers" title="Permanent link">&para;</a></h3>
 <p>Both the input divider (feeds <code>ADC_PWR</code>) and the output divider (feeds
@@ -1819,14 +1797,22 @@ JP13}</code> (output) to pick the range:</p>
 </table>
 <p>The two resistors on each side are the same value (75k, 1%), so it does not
 matter which one you bridge for <code>Mid</code>.</p>
-<h3 id="2-set-the-constant">2. Set the constant<a class="headerlink" href="#2-set-the-constant" title="Permanent link">&para;</a></h3>
-<p>In <code>firmware/pipico_board/src/main.rs</code>, set <code>ADC_DIVIDER_RANGE</code> to match
-the jumpers you just set. This is not auto-sensed. The firmware logs the
-selected range once at boot as a cross-check.</p>
-<h3 id="3-reflash">3. Reflash<a class="headerlink" href="#3-reflash" title="Permanent link">&para;</a></h3>
-<p>Build and flash (<code>cargo run --release</code> in <code>firmware/pipico_board</code>, see its
-README).</p>
-<h3 id="4-check-the-result">4. Check the result<a class="headerlink" href="#4-check-the-result" title="Permanent link">&para;</a></h3>
+<h3 id="2-set-the-ranges">2. Set the ranges<a class="headerlink" href="#2-set-the-ranges" title="Permanent link">&para;</a></h3>
+<p>Set the Vin and Vout ranges in the Pico Config page to match the jumpers.
+No reflash is needed.</p>
+<ul>
+<li>The board does not sense the jumpers. The page shows what the Pi last sent.</li>
+<li>The board does not save the setting. The Pi sends the two ranges again when
+  the link comes back after a loss (for example a Pico power cycle).</li>
+<li>Other settings (cutoffs, <code>Ron</code>, MAX31865, PSU) return to defaults after a
+  board restart. The Pi does not send them again.</li>
+<li>A restart faster than the poll period is not detected. Open the Pico Config
+  page and send the ranges again after any known power loss.</li>
+<li>Not done: reading the range back from the board, and auto-detecting it
+  (for example from the <code>ADC_PWR</code> to INA229 ratio: about 8.5 <code>Low</code>, 16 <code>Mid</code>,
+  23.5 <code>Full</code>). Both need firmware changes and bench work.</li>
+</ul>
+<h3 id="3-check-the-result">3. Check the result<a class="headerlink" href="#3-check-the-result" title="Permanent link">&para;</a></h3>
 <p>Put a supply on the input, about 2 V, and read the <code>ADC cal:</code> log line
 against a meter. Then move the supply near the top of the new range (for
 example, about 25 V on <code>Low</code>) and check again. Expect agreement within
