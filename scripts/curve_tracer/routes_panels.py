@@ -6,10 +6,10 @@ import math
 import threading
 from dataclasses import replace
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException
 
 from mpp_sdk.panels import library as panel_library
-from scripts.curve_tracer.library_paths import _panel_path
+from scripts.curve_tracer.library_paths import _list_library, _panel_path
 from scripts.curve_tracer.limits import (
     _PANEL_MANUFACTURER_MAX_LEN,
     _PANEL_MODEL_MAX_LEN,
@@ -70,19 +70,11 @@ def register_panel_routes(app: FastAPI, patch_lock: threading.Lock) -> None:
         startup (see `panel_library.ensure_defaults_seeded` below) - by
         the time any request reaches here they are ordinary library
         entries, editable and deletable like any other."""
-        directory = panel_library.default_dir()
-        paths = sorted(directory.glob("*.json")) if directory.exists() else []
-        entries = []
-        for path in paths:
-            # Panel model files, like curve/run/session files, are
-            # hand-editable JSON - a single malformed one must not take
-            # the whole listing down (see get_curves for the same pattern).
-            try:
-                r = panel_library.load(path)
-                entries.append(r.to_dict())
-            except ValueError as exc:
-                entries.append({"id": path.stem, "path": str(path), "error": str(exc)})
-        return entries
+        # Panel model files are hand-editable JSON: one malformed file must
+        # not take the whole listing down.
+        return _list_library(
+            panel_library.default_dir(), lambda path: panel_library.load(path).to_dict()
+        )
 
     @app.post("/api/panels")
     def post_create_panel(body: _CreatePanelRequest) -> dict:
@@ -114,15 +106,6 @@ def register_panel_routes(app: FastAPI, patch_lock: threading.Lock) -> None:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return record.to_dict()
-
-    @app.get("/api/panels/{panel_id}")
-    def get_panel(panel_id: str) -> dict:
-        path = _panel_path(panel_id)
-        try:
-            r = panel_library.load(path)
-        except ValueError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
-        return r.to_dict()
 
     @app.patch("/api/panels/{panel_id}")
     def patch_panel(panel_id: str, body: _PatchPanelRequest) -> dict:
@@ -180,8 +163,3 @@ def register_panel_routes(app: FastAPI, patch_lock: threading.Lock) -> None:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return updated.to_dict()
-
-    @app.delete("/api/panels/{panel_id}", status_code=204, response_class=Response)
-    def delete_panel(panel_id: str) -> Response:
-        panel_library.delete(_panel_path(panel_id))
-        return Response(status_code=204)

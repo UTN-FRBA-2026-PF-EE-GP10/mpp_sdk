@@ -306,9 +306,18 @@ class _LampController:
         return self.on_tracked(power=power, alpha_deg=alpha_deg, max_on_s=max_on_s)[0]
 
     def on_tracked(
-        self, *, power: float | None, alpha_deg: float | None, max_on_s: float
+        self,
+        *,
+        power: float | None,
+        alpha_deg: float | None,
+        max_on_s: float,
+        expect: tuple[int, int] | None = None,
     ) -> tuple[dict, tuple[int, int]]:
-        """Like `on`, also returning the `generations()` pair right after this ON."""
+        """Like `on`, also returning the `generations()` pair right after this ON.
+
+        With `expect` (the pair of the runner's last ON), the ON is refused with a 409
+        when the pair changed. The check runs under the command lock, so an OFF cannot
+        land between the check and the send."""
         with self._gen_lock:
             self._on_gen += 1
             on_gen, off_gen = self._on_gen, self._off_gen
@@ -324,6 +333,8 @@ class _LampController:
                 with self._gen_lock:
                     if self._off_gen != off_gen:
                         raise cancelled
+                    if expect is not None and (self._off_gen, self._took_gen) != expect:
+                        raise LampError(409, "the lamp was switched off by hand")
                 if power is not None:
                     source.set_dimmer_power(power, max_on_s=max_on_s)
                 else:

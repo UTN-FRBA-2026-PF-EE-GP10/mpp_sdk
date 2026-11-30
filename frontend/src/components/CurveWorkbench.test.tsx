@@ -4,7 +4,7 @@ import { CurveWorkbench } from './CurveWorkbench'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { UnitsProvider } from '@/components/UnitsProvider'
 import { SetupModeContext, type SetupMode } from '@/lib/setupMode'
-import type { CurveRecord, PanelSetup } from '@/types'
+import type { CurveRecord } from '@/types'
 
 vi.mock('@/lib/api', () => ({
   fetchLiveSweep: vi.fn(() => new Promise(() => {})),
@@ -38,8 +38,7 @@ function renderWorkbench(
   opts: {
     emphasizeReplay?: boolean
     setup?: SetupMode
-    onSaved?: (kind: string) => void
-    initialPanels?: PanelSetup[]
+    onSaved?: () => void
     records?: CurveRecord[]
   } = {},
 ) {
@@ -54,7 +53,6 @@ function renderWorkbench(
             onSaved={opts.onSaved ?? vi.fn()}
             demo={demo}
             emphasizeReplay={opts.emphasizeReplay ?? false}
-            initialPanels={opts.initialPanels}
           />
         </SetupModeContext.Provider>
       </UnitsProvider>
@@ -206,6 +204,38 @@ describe('CurveWorkbench setup mode', () => {
     expect(screen.getByText(/Single setup: one panel/)).toBeTruthy()
   })
 
+  it('prefills a generated manual label and saves it when the field is emptied', async () => {
+    const field = () => screen.getByRole('textbox', { name: 'Curve label' }) as HTMLInputElement
+    renderWorkbench(false)
+    expect(field().value).toMatch(/^manual-\d{8}-\d{4}$/)
+    cleanup()
+    await renderWithCapture({ setup: 'single' })
+    fireEvent.change(field(), { target: { value: '' } })
+    fireEvent.click(button('Save curve'))
+
+    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
+    expect(vi.mocked(saveCurve).mock.calls[0][0].label).toMatch(/^manual-\d{8}-\d{4}$/)
+  })
+
+  it('refills the label after a save and rebuilds an untouched one at save time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 9, 7, 5))
+    await renderWithCapture({ setup: 'single' })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Curve label' }), {
+      target: { value: 'manual-20261109-0705' },
+    })
+    vi.setSystemTime(new Date(2026, 10, 9, 9, 30))
+    fireEvent.click(button('Save curve'))
+    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
+    expect(vi.mocked(saveCurve).mock.calls[0][0].label).toBe('manual-20261109-0930')
+    await waitFor(() =>
+      expect((screen.getByRole('textbox', { name: 'Curve label' }) as HTMLInputElement).value).toBe(
+        'manual-20261109-0930',
+      ),
+    )
+    vi.useRealTimers()
+  })
+
   it('sends exactly one panel on a Single-setup save', async () => {
     await renderWithCapture({ setup: 'single' })
     fireEvent.change(screen.getByPlaceholderText(/label, e.g/), {
@@ -228,43 +258,6 @@ describe('CurveWorkbench setup mode', () => {
     await waitFor(() => expect(saveCurve).toHaveBeenCalled())
     const call = vi.mocked(saveCurve).mock.calls[0][0]
     expect(call.panels).toHaveLength(2)
-  })
-
-  it('remeasuring a two-panel curve in Single setup keeps panel B, rather than silently dropping it', async () => {
-    await renderWithCapture({
-      setup: 'single',
-      initialPanels: [
-        { id: 'A', tilt_deg: 90 },
-        { id: 'B', tilt_deg: 60 },
-      ],
-    })
-    // The field itself is back, driven by the curve being replaced, even
-    // though the global setup is Single - and a note says why.
-    expect(screen.getByText('Panel B tilt')).toBeTruthy()
-    expect(screen.getByText(/keeps both, even though setup is Single/)).toBeTruthy()
-
-    fireEvent.click(button('Save curve'))
-
-    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
-    const call = vi.mocked(saveCurve).mock.calls[0][0]
-    expect(call.panels).toEqual([
-      { id: 'A', tilt_deg: 90 },
-      { id: 'B', tilt_deg: 60 },
-    ])
-  })
-
-  it('remeasuring a one-panel curve in Full setup does not gain a panel B it never had', async () => {
-    await renderWithCapture({
-      setup: 'full',
-      initialPanels: [{ id: 'A', tilt_deg: 90 }],
-    })
-    expect(screen.queryByText('Panel B tilt')).toBeNull()
-
-    fireEvent.click(button('Save curve'))
-
-    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
-    const call = vi.mocked(saveCurve).mock.calls[0][0]
-    expect(call.panels).toEqual([{ id: 'A', tilt_deg: 90 }])
   })
 })
 
@@ -307,6 +300,12 @@ describe('CurveWorkbench saved-curves table', () => {
     renderWorkbench(false, { records: [record] })
     expect(screen.getByText('250.0 mA')).toBeTruthy()
     expect(screen.getByText('3500.0 mW')).toBeTruthy()
+  })
+
+  it('lists the readable title, not the label', () => {
+    renderWorkbench(false, { records: [{ ...record, label: 's-sweep-before', title: 'Reference curve before the runs' }] })
+    expect(screen.getByText('Reference curve before the runs')).toBeTruthy()
+    expect(screen.queryByText('s-sweep-before')).toBeNull()
   })
 
   it('follows the unit toggle into amps/watts', () => {

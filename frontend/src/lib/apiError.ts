@@ -16,11 +16,3 @@ export class ApiError extends Error {
     this.detail = detail
   }
 }
-
-/** True for the server refusing a request because the `session_id` it
- * carried names no session - a session deleted in another tab, say. See
- * curve_tracer_server.py's `_session_path`. Not any 404: a run start also
- * answers 404 for a missing reference curve, and that is not this. */
-export function isSessionNotFound(e: unknown): boolean {
-  return e instanceof ApiError && e.status === 404 && e.detail === 'session not found'
-}

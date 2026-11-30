@@ -3,8 +3,7 @@
 // in scripts/curve_tracer_server.py. Same split as lib/runs.ts: wire types
 // and pure helpers live here, api.ts is the one place that crosses the wire.
 
-export const STEP_KINDS = ['check', 'number', 'text', 'curve', 'run'] as const
-export type StepKind = (typeof STEP_KINDS)[number]
+type StepKind = 'check' | 'number' | 'text' | 'curve' | 'run'
 
 export const STEP_STATUSES = ['todo', 'done', 'failed', 'skipped'] as const
 export type StepStatus = (typeof STEP_STATUSES)[number]
@@ -68,14 +67,14 @@ export interface SessionTemplateSummary {
   n_steps: number
 }
 
-export interface TemplateFieldDef {
+interface TemplateFieldDef {
   key: string
   label: string
   hint: string
   default: string
 }
 
-export interface TemplateStep {
+interface TemplateStep {
   id: string
   section: string
   title: string
@@ -85,7 +84,7 @@ export interface TemplateStep {
   repeats: number
 }
 
-export interface TemplateQuestion {
+interface TemplateQuestion {
   id: string
   text: string
 }
@@ -108,11 +107,9 @@ export interface SessionStepPatch {
   status?: string
   value?: number | string
   notes?: string
-  curve_ids?: string[]
-  run_ids?: string[]
 }
 
-export interface OpenQuestionPatch {
+interface OpenQuestionPatch {
   id: string
   answer: string
 }

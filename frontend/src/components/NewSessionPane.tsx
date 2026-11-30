@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { createSession, fetchSessionTemplate, fetchSessionTemplates } from '@/lib/api'
 import { panelModelFieldKeys, panelModelSnapshotFields, type PanelModelRecord } from '@/lib/panels'
-import { readOnlyReasonText, useReadOnly } from '@/lib/sessionFile'
+import { readOnlyReasonText, useReadOnly } from '@/lib/readOnly'
 import type { SessionRecord, SessionTemplate, SessionTemplateSummary } from '@/lib/sessions'
 import type { SetupMode } from '@/lib/setupMode'
 

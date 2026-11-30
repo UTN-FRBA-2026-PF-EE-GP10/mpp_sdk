@@ -253,7 +253,7 @@ export const DEMO_SESSION: SessionRecord = {
       section: 'Before energizing',
       title: 'Firmware configuration',
       instructions:
-        'Check the firmware is built as MppTracker, with ADC_DIVIDER_RANGE = Low and MAX31865_ENABLED = false.',
+        'Check the firmware is built as MppTracker and MAX31865_ENABLED = false. Set the Vin and Vout ranges in the Pico Config page (no reflash).',
       kind: 'check',
       status: 'done',
       value: null,
@@ -351,13 +351,6 @@ export const DEMO_SESSIONS: SessionSummary[] = [
     n_failed: DEMO_SESSION.steps.filter((s) => s.status === 'failed').length,
   },
 ]
-
-/** Every linked run this fixture session points at that actually resolves
- * (DEMO_RUN itself) - keyed by id, matching SessionView's `runDetails` prop
- * shape, so demo mode can show per-step run statistics with no fetch. */
-export const DEMO_RUN_DETAILS: Record<string, RunDetail> = {
-  [DEMO_RUN.id]: DEMO_RUN,
-}
 
 export const DEMO_PICO_CONFIG = {
   config: {

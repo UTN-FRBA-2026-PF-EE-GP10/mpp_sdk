@@ -2,29 +2,47 @@
 
 from __future__ import annotations
 
+import io
 import math
-import re
+import tempfile
 import threading
+import zipfile
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Response
 
+from mpp_sdk.reports import ReportError, TexNotFoundError, build_session_report, load_from_libraries
 from mpp_sdk.sessions import STEP_STATUSES
 from mpp_sdk.sessions import library as session_library
 from mpp_sdk.sessions import list_templates as list_session_templates
+from mpp_sdk.sessions.export import BundleError, export_session_bundle
 from mpp_sdk.sessions.record import now_utc as sessions_now_utc
-from scripts.curve_tracer.library_paths import _session_path
+from scripts.curve_tracer.library_paths import _list_library, _session_path
 from scripts.curve_tracer.limits import (
-    _CURVE_ID_RE,
-    _RUN_ID_RE,
     _SESSION_FIELD_VALUE_MAX_LEN,
-    _SESSION_LINKED_ID_MAX_LEN,
-    _SESSION_MAX_LINKED_IDS,
     _SESSION_NOTES_MAX_LEN,
     _SESSION_TITLE_MAX_LEN,
 )
 from scripts.curve_tracer.models import _CreateSessionRequest, _PatchSessionRequest
+
+_REPORT_LOCK = threading.Lock()  # one TeX build at a time
+
+
+def _session_summary(path: Path) -> dict:
+    r = session_library.load(path)
+    return {
+        "id": r.id,
+        "title": r.title,
+        "template_id": r.template_id,
+        "setup": r.setup,
+        "created_at": r.created_at.isoformat(),
+        "updated_at": r.updated_at.isoformat(),
+        "n_steps": r.n_steps,
+        "n_done": r.n_done,
+        "n_failed": r.n_failed,
+    }
 
 
 def register_session_routes(
@@ -56,31 +74,7 @@ def register_session_routes(
         """List saved sessions, summary only, newest first - a session's
         filename is timestamp-prefixed (see mpp_sdk.sessions.library.save),
         so a reverse filename sort is a reverse chronological sort."""
-        directory = session_library.default_dir()
-        paths = sorted(directory.glob("*.json"), reverse=True) if directory.exists() else []
-        entries = []
-        for path in paths:
-            # Session files, like curve and run files, are hand-editable
-            # JSON - a single malformed one must not take the whole
-            # listing down (see get_curves above for the same pattern).
-            try:
-                r = session_library.load(path)
-                entries.append(
-                    {
-                        "id": r.id,
-                        "title": r.title,
-                        "template_id": r.template_id,
-                        "setup": r.setup,
-                        "created_at": r.created_at.isoformat(),
-                        "updated_at": r.updated_at.isoformat(),
-                        "n_steps": r.n_steps,
-                        "n_done": r.n_done,
-                        "n_failed": r.n_failed,
-                    }
-                )
-            except ValueError as exc:
-                entries.append({"id": path.stem, "path": str(path), "error": str(exc)})
-        return entries
+        return _list_library(session_library.default_dir(), _session_summary, reverse=True)
 
     def _check_field_lengths(fields: dict[str, str]) -> None:
         for key, value in fields.items():
@@ -124,13 +118,6 @@ def register_session_routes(
         if locked:
             raise HTTPException(status_code=400, detail=f"field {locked[0]!r} is read-only")
 
-    def _check_linked_ids(ids: list[str], pattern: re.Pattern[str], kind: str) -> None:
-        # Linked ids are stored, never opened as paths, but they must look
-        # like real library ids so a session cannot grow without limit.
-        for linked in ids:
-            if len(linked) > _SESSION_LINKED_ID_MAX_LEN or not pattern.fullmatch(linked):
-                raise HTTPException(status_code=400, detail=f"invalid {kind} id {linked!r:.80}")
-
     @app.post("/api/sessions")
     def post_create_session(body: _CreateSessionRequest) -> dict:
         if not body.title.strip():
@@ -160,6 +147,50 @@ def register_session_routes(
         except ValueError as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
         return r.to_dict()
+
+    @app.get("/api/sessions/{session_id}/report.pdf")
+    def get_session_report(session_id: str) -> Response:
+        # Plain def: the TeX build blocks for seconds, so FastAPI runs it in the threadpool.
+        _session_path(session_id)
+        with _REPORT_LOCK, tempfile.TemporaryDirectory() as tmp:
+            try:
+                session, curves, runs = load_from_libraries(session_id)
+                out = build_session_report(session, curves, runs, Path(tmp) / "report.pdf")
+            except TexNotFoundError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+            except ReportError as exc:
+                raise HTTPException(status_code=500, detail=str(exc)) from exc
+            data = out.read_bytes()
+        return Response(
+            content=data,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{session_id}_report.pdf"'},
+        )
+
+    @app.get("/api/sessions/{session_id}/bundle.zip")
+    def get_session_bundle(session_id: str) -> Response:
+        # Plain def: it reads the whole library and scans every file.
+        _session_path(session_id)
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                session, curves, runs = load_from_libraries(session_id)
+                out = export_session_bundle(
+                    session, curves, runs, Path(tmp) / "session_bundle", name="session"
+                )
+            except BundleError as exc:
+                # The message names files and patterns, never the private text.
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            except ReportError as exc:
+                raise HTTPException(status_code=500, detail=str(exc)) from exc
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                for path in sorted(out.iterdir()):
+                    zf.write(path, f"session_bundle/{path.name}")
+        return Response(
+            content=buf.getvalue(),
+            media_type="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="session_bundle.zip"'},
+        )
 
     @app.patch("/api/sessions/{session_id}")
     def patch_session(session_id: str, body: _PatchSessionRequest) -> dict:
@@ -231,22 +262,6 @@ def register_session_routes(
                             detail=f"notes must be at most {_SESSION_NOTES_MAX_LEN} characters",
                         )
                     changes["notes"] = step_patch.notes
-                if step_patch.curve_ids is not None:
-                    if len(step_patch.curve_ids) > _SESSION_MAX_LINKED_IDS:
-                        raise HTTPException(
-                            status_code=400,
-                            detail=f"at most {_SESSION_MAX_LINKED_IDS} linked curve ids per step",
-                        )
-                    _check_linked_ids(step_patch.curve_ids, _CURVE_ID_RE, "curve")
-                    changes["curve_ids"] = tuple(step_patch.curve_ids)
-                if step_patch.run_ids is not None:
-                    if len(step_patch.run_ids) > _SESSION_MAX_LINKED_IDS:
-                        raise HTTPException(
-                            status_code=400,
-                            detail=f"at most {_SESSION_MAX_LINKED_IDS} linked run ids per step",
-                        )
-                    _check_linked_ids(step_patch.run_ids, _RUN_ID_RE, "run")
-                    changes["run_ids"] = tuple(step_patch.run_ids)
                 steps[idx] = replace(steps[idx], **changes)
 
         open_questions = list(r.open_questions)

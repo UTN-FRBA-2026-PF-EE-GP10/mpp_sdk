@@ -3,6 +3,7 @@ library route shares."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -20,53 +21,51 @@ from scripts.curve_tracer.limits import (
 )
 
 
-def _run_path(run_id: str) -> Path:
-    """Resolve a URL-supplied run id to a file inside the run library
-    directory, or raise the appropriate HTTPException. Always validates
-    against the current library directory rather than trusting the id's
-    shape alone - belt and braces alongside the regex above."""
-    if not _RUN_ID_RE.fullmatch(run_id):
-        raise HTTPException(status_code=400, detail="invalid run id")
-    directory = run_library.default_dir()
-    path = (directory / f"{run_id}.json").resolve()
+def _library_file(kind: str, item_id: str, id_re: re.Pattern[str], directory: Path) -> Path:
+    """Resolve a URL-supplied id to a file inside a library directory, or
+    raise the appropriate HTTPException. Checks the directory containment
+    as well as the id's shape - belt and braces, and never a filesystem
+    path taken directly from the URL."""
+    if not id_re.fullmatch(item_id):
+        raise HTTPException(status_code=400, detail=f"invalid {kind} id")
+    path = (directory / f"{item_id}.json").resolve()
     if directory.resolve() not in path.parents:
-        raise HTTPException(status_code=400, detail="invalid run id")
+        raise HTTPException(status_code=400, detail=f"invalid {kind} id")
     if not path.exists():
-        raise HTTPException(status_code=404, detail="run not found")
+        raise HTTPException(status_code=404, detail=f"{kind} not found")
     return path
+
+
+def _run_path(run_id: str) -> Path:
+    return _library_file("run", run_id, _RUN_ID_RE, run_library.default_dir())
 
 
 def _curve_path(curve_id: str) -> Path:
-    """Resolve a URL-supplied curve id to a file inside the curve library
-    directory, or raise the appropriate HTTPException - same validated-id,
-    directory-containment pattern as `_run_path` above (never a filesystem
-    path taken directly from the URL)."""
-    if not _CURVE_ID_RE.fullmatch(curve_id):
-        raise HTTPException(status_code=400, detail="invalid curve id")
-    directory = curve_library.default_dir()
-    path = (directory / f"{curve_id}.json").resolve()
-    if directory.resolve() not in path.parents:
-        raise HTTPException(status_code=400, detail="invalid curve id")
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="curve not found")
-    return path
+    return _library_file("curve", curve_id, _CURVE_ID_RE, curve_library.default_dir())
 
 
 def _session_path(session_id: str) -> Path:
-    """Resolve a URL-supplied session id to a file inside the session
-    library directory, or raise the appropriate HTTPException - same
-    validated-id, directory-containment pattern as `_curve_path`/
-    `_run_path` above (never a filesystem path taken directly from the
-    URL)."""
-    if not _SESSION_ID_RE.fullmatch(session_id):
-        raise HTTPException(status_code=400, detail="invalid session id")
-    directory = session_library.default_dir()
-    path = (directory / f"{session_id}.json").resolve()
-    if directory.resolve() not in path.parents:
-        raise HTTPException(status_code=400, detail="invalid session id")
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="session not found")
-    return path
+    return _library_file("session", session_id, _SESSION_ID_RE, session_library.default_dir())
+
+
+def _panel_path(panel_id: str) -> Path:
+    return _library_file("panel", panel_id, _PANEL_ID_RE, panel_library.default_dir())
+
+
+def _list_library(
+    directory: Path, to_entry: Callable[[Path], dict], *, reverse: bool = False
+) -> list[dict]:
+    """List every `*.json` in a library directory. A hand-edited file that
+    fails to load becomes an error entry instead of taking the whole
+    listing down."""
+    paths = sorted(directory.glob("*.json"), reverse=reverse) if directory.exists() else []
+    entries = []
+    for path in paths:
+        try:
+            entries.append(to_entry(path))
+        except ValueError as exc:
+            entries.append({"id": path.stem, "path": str(path), "error": str(exc)})
+    return entries
 
 
 def _validate_active_session_id(session_id: str | None) -> None:
@@ -78,23 +77,6 @@ def _validate_active_session_id(session_id: str | None) -> None:
     ever stamped verbatim onto the saved record, never used to build one."""
     if session_id is not None:
         _session_path(session_id)
-
-
-def _panel_path(panel_id: str) -> Path:
-    """Resolve a URL-supplied panel model id to a file inside the panel
-    library directory, or raise the appropriate HTTPException - same
-    validated-id, directory-containment pattern as `_session_path`/
-    `_curve_path`/`_run_path` above (never a filesystem path taken
-    directly from the URL)."""
-    if not _PANEL_ID_RE.fullmatch(panel_id):
-        raise HTTPException(status_code=400, detail="invalid panel id")
-    directory = panel_library.default_dir()
-    path = (directory / f"{panel_id}.json").resolve()
-    if directory.resolve() not in path.parents:
-        raise HTTPException(status_code=400, detail="invalid panel id")
-    if not path.exists():
-        raise HTTPException(status_code=404, detail="panel not found")
-    return path
 
 
 def _delete_batch(

@@ -46,7 +46,6 @@ from scripts.curve_tracer_server import (  # noqa: E402
     _PANEL_NOTES_MAX_LEN,
     _RUN_LABEL_MAX_LEN,
     _SESSION_FIELD_VALUE_MAX_LEN,
-    _SESSION_MAX_LINKED_IDS,
     _SESSION_NOTES_MAX_LEN,
     _SESSION_TITLE_MAX_LEN,
     _SWEEP_PENDING_TIMEOUT_S,
@@ -1969,18 +1968,19 @@ def test_luxen_default_carries_its_full_label(client):
     assert "STC" in luxen["notes"]
 
 
+def _panel_voc(client, panel_id):
+    return next(p for p in client.get("/api/panels").json() if p["id"] == panel_id)["voc"]
+
+
 def test_a_panel_model_with_unset_numbers_is_served_as_null_never_zero(client):
     # No shipped default has an unset number any more, so this is the
     # server-side coverage for "unknown stays unknown" - a synthetic one.
     created = _create_panel(client, name="Unknown Vmp", voc=21.0).json()
-    for r in (
-        client.get(f"/api/panels/{created['id']}").json(),
-        next(p for p in client.get("/api/panels").json() if p["id"] == created["id"]),
-    ):
-        assert r["voc"] == 21.0
-        assert r["vmp"] is None
-        assert r["imp"] is None
-        assert r["p_max_w"] is None
+    r = next(p for p in client.get("/api/panels").json() if p["id"] == created["id"])
+    assert r["voc"] == 21.0
+    assert r["vmp"] is None
+    assert r["imp"] is None
+    assert r["p_max_w"] is None
 
 
 def test_hissuma_default_carries_vmp_and_imp(client):
@@ -2078,23 +2078,6 @@ def test_post_create_panel_on_collision_appends_a_suffix_to_the_id(client):
     assert second["id"] == "acme-a-1-2"
 
 
-def test_get_panel_returns_the_full_record(client):
-    panel_id = _create_panel(client, name="Acme A-1").json()["id"]
-    r = client.get(f"/api/panels/{panel_id}")
-    assert r.status_code == 200
-    assert r.json()["id"] == panel_id
-
-
-def test_get_panel_unknown_id_is_404(client):
-    r = client.get("/api/panels/does-not-exist")
-    assert r.status_code == 404
-
-
-def test_get_panel_rejects_an_id_with_disallowed_characters(client):
-    r = client.get("/api/panels/weird id")
-    assert r.status_code == 400
-
-
 def test_panel_path_rejects_an_id_containing_a_slash(client):
     with pytest.raises(fastapi.HTTPException) as exc_info:
         _panel_path("../secret")
@@ -2136,7 +2119,7 @@ def test_patch_panel_persists_an_edit_to_a_shipped_default(client):
     r = client.patch("/api/panels/luxen-ln-10p", json={"voc": 23.9})
     assert r.status_code == 200
     assert r.json()["voc"] == 23.9
-    assert client.get("/api/panels/luxen-ln-10p").json()["voc"] == 23.9
+    assert _panel_voc(client, "luxen-ln-10p") == 23.9
 
 
 def test_patch_panel_rejects_an_empty_name(client):
@@ -2168,23 +2151,6 @@ def test_patch_panel_rejects_an_id_with_disallowed_characters(client):
     assert r.status_code == 400
 
 
-def test_delete_panel_removes_the_file(client):
-    panel_id = _create_panel(client, name="Acme A-1").json()["id"]
-    r = client.delete(f"/api/panels/{panel_id}")
-    assert r.status_code == 204
-    assert client.get(f"/api/panels/{panel_id}").status_code == 404
-
-
-def test_delete_panel_unknown_id_is_404(client):
-    r = client.delete("/api/panels/does-not-exist")
-    assert r.status_code == 404
-
-
-def test_delete_panel_rejects_an_id_with_disallowed_characters(client):
-    r = client.delete("/api/panels/weird id")
-    assert r.status_code == 400
-
-
 def test_get_panels_lists_a_malformed_file_without_failing_the_whole_list(client):
     client.get("/api/panels")  # seed defaults first
     client.panel_dir.mkdir(parents=True, exist_ok=True)
@@ -2206,19 +2172,19 @@ def test_the_seeded_ids_record_is_not_listed_as_a_broken_panel(client):
 def test_a_deleted_shipped_panel_stays_deleted_after_a_server_restart(
     client, monkeypatch, tmp_path
 ):
-    assert client.delete("/api/panels/luxen-ln-10p").status_code == 204
+    client.get("/api/panels")  # seed defaults first
+    (client.panel_dir / "luxen-ln-10p.json").unlink()
 
     # A restart is a fresh create_app() against the same directories.
     with _make_client(monkeypatch, tmp_path) as restarted:
         ids = {p["id"] for p in restarted.get("/api/panels").json()}
         assert ids == {"hissuma-psf10mono"}
-        assert restarted.get("/api/panels/luxen-ln-10p").status_code == 404
 
 
 def test_an_edited_shipped_panel_survives_a_server_restart(client, monkeypatch, tmp_path):
     assert client.patch("/api/panels/luxen-ln-10p", json={"voc": 23.9}).status_code == 200
     with _make_client(monkeypatch, tmp_path) as restarted:
-        assert restarted.get("/api/panels/luxen-ln-10p").json()["voc"] == 23.9
+        assert _panel_voc(restarted, "luxen-ln-10p") == 23.9
 
 
 def test_a_custom_panel_named_like_a_shipped_default_gets_a_suffixed_id(client):
@@ -2227,8 +2193,8 @@ def test_a_custom_panel_named_like_a_shipped_default_gets_a_suffixed_id(client):
     assert created.json()["id"] == "luxen-ln-10p-2"
 
     # Both exist, and the shipped one still has its own label values.
-    assert client.get("/api/panels/luxen-ln-10p-2").json()["voc"] == 99.0
-    assert client.get("/api/panels/luxen-ln-10p").json()["voc"] == 23.5
+    assert _panel_voc(client, "luxen-ln-10p-2") == 99.0
+    assert _panel_voc(client, "luxen-ln-10p") == 23.5
 
 
 def test_a_malformed_shipped_default_does_not_stop_the_server_starting(
@@ -2468,24 +2434,6 @@ def test_patch_session_updates_a_step_status_value_and_notes(client):
     assert other["status"] == "todo"
 
 
-def test_patch_session_links_curve_and_run_ids(client):
-    session_id = _create_session(client).json()["id"]
-    r = client.patch(
-        f"/api/sessions/{session_id}",
-        json={
-            "steps": [
-                {"id": "baseline-curve", "curve_ids": ["some-curve-id"]},
-                {"id": "po-run", "run_ids": ["some-run-id"]},
-            ]
-        },
-    )
-    assert r.status_code == 200
-    curve_step = next(s for s in r.json()["steps"] if s["id"] == "baseline-curve")
-    run_step = next(s for s in r.json()["steps"] if s["id"] == "po-run")
-    assert curve_step["curve_ids"] == ["some-curve-id"]
-    assert run_step["run_ids"] == ["some-run-id"]
-
-
 def test_patch_session_updates_an_open_question_answer(client):
     session_id = _create_session(client).json()["id"]
     r = client.patch(
@@ -2547,22 +2495,6 @@ def test_patch_session_rejects_an_oversized_notes_field(client):
     r = client.patch(
         f"/api/sessions/{session_id}",
         json={"steps": [{"id": "po-held-power", "notes": "x" * (_SESSION_NOTES_MAX_LEN + 1)}]},
-    )
-    assert r.status_code == 400
-
-
-def test_patch_session_rejects_too_many_linked_curve_ids(client):
-    session_id = _create_session(client).json()["id"]
-    r = client.patch(
-        f"/api/sessions/{session_id}",
-        json={
-            "steps": [
-                {
-                    "id": "baseline-curve",
-                    "curve_ids": [f"c{i}" for i in range(_SESSION_MAX_LINKED_IDS + 1)],
-                }
-            ]
-        },
     )
     assert r.status_code == 400
 
@@ -2693,29 +2625,6 @@ def test_patch_session_rejects_a_non_finite_value(client, value):
     # The file on disk stays strict JSON.
     text = (client.session_dir / f"{session_id}.json").read_text()
     assert "NaN" not in text and "Infinity" not in text
-
-
-@pytest.mark.parametrize("bad_id", ["", "a/b", "../etc", "x" * 201, "space id"])
-@pytest.mark.parametrize(
-    ("step_id", "key"), [("baseline-curve", "curve_ids"), ("po-run", "run_ids")]
-)
-def test_patch_session_rejects_a_malformed_linked_id(client, bad_id, step_id, key):
-    session_id = _create_session(client).json()["id"]
-    r = client.patch(
-        f"/api/sessions/{session_id}", json={"steps": [{"id": step_id, key: [bad_id]}]}
-    )
-    assert r.status_code == 400
-
-
-def test_patch_session_accepts_several_linked_ids_for_repeats(client):
-    session_id = _create_session(client).json()["id"]
-    ids = [f"20260919T16000{n}Z-baseline" for n in range(3)]
-    r = client.patch(
-        f"/api/sessions/{session_id}", json={"steps": [{"id": "baseline-curve", "curve_ids": ids}]}
-    )
-    assert r.status_code == 200
-    step = next(s for s in r.json()["steps"] if s["id"] == "baseline-curve")
-    assert step["curve_ids"] == ids
 
 
 def test_post_create_session_rejects_a_field_the_template_does_not_define(client):
@@ -3235,3 +3144,209 @@ def test_start_run_rejects_a_bad_control_period(client, value):
         json={"algorithm": "P&O", "simulated": True, "control_period_ms": value},
     )
     assert r.status_code in (400, 422)
+
+
+# ---------------------------------------------------------------------------
+# GET /api/sessions/{id}/report.pdf
+# ---------------------------------------------------------------------------
+
+
+def test_session_report_unknown_session_is_404(client):
+    assert client.get("/api/sessions/nope/report.pdf").status_code == 404
+
+
+def test_session_report_invalid_id_is_400(client):
+    assert client.get("/api/sessions/bad%20id/report.pdf").status_code == 400
+
+
+def test_session_report_without_tex_is_503(client, monkeypatch):
+    sid = _create_session(client).json()["id"]
+    monkeypatch.setattr("mpp_sdk.reports.tex.shutil.which", lambda _name: None)
+    r = client.get(f"/api/sessions/{sid}/report.pdf")
+    assert r.status_code == 503
+    assert "apt install" in r.json()["detail"]
+
+
+def test_session_report_returns_pdf(client):
+    import shutil
+
+    if shutil.which("pdflatex") is None:
+        pytest.skip("pdflatex not installed")
+    sid = _create_session(client).json()["id"]
+    r = client.get(f"/api/sessions/{sid}/report.pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert f"{sid}_report.pdf" in r.headers["content-disposition"]
+    assert r.content.startswith(b"%PDF")
+
+
+def test_session_report_with_bench_data(client):
+    import re
+    import shutil
+    import subprocess
+
+    from mpp_sdk.reports import build_session_report, load_from_directory
+
+    if shutil.which("pdflatex") is None or shutil.which("pdfinfo") is None:
+        pytest.skip("pdflatex or pdfinfo not installed")
+    bench = Path(__file__).resolve().parent.parent / "data" / "bench" / "two_panels_50R_20261017"
+    curve_dir = Path(curve_library.default_dir())
+    client.run_dir.mkdir(exist_ok=True)
+    for f in bench.glob("*.json"):
+        if f.name == "session.json":
+            dest = client.session_dir
+        elif f.name.startswith("curve_"):
+            dest = curve_dir
+        else:
+            dest = client.run_dir
+        dest.mkdir(exist_ok=True)
+        (dest / f.name).write_text(f.read_text())
+    r = client.get("/api/sessions/session/report.pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert r.content.startswith(b"%PDF")
+
+    def pages(path):
+        info = subprocess.run(["pdfinfo", str(path)], capture_output=True, text=True).stdout
+        return int(re.search(r"Pages:\s+(\d+)", info).group(1))
+
+    served = curve_dir.parent / "served.pdf"
+    served.write_bytes(r.content)
+    cli = build_session_report(*load_from_directory(bench), curve_dir.parent / "cli.pdf")
+    assert pages(served) == pages(cli) > 1
+
+
+def test_session_report_builds_never_overlap(client, monkeypatch):
+    sid = _create_session(client).json()["id"]
+    state = {"now": 0, "max": 0}
+    guard = threading.Lock()
+
+    def slow_build(session, curves, runs, out):
+        with guard:
+            state["now"] += 1
+            state["max"] = max(state["max"], state["now"])
+        time.sleep(0.15)
+        with guard:
+            state["now"] -= 1
+        Path(out).write_bytes(b"%PDF-1.4")
+        return Path(out)
+
+    monkeypatch.setattr("scripts.curve_tracer.routes_sessions.build_session_report", slow_build)
+    codes = []
+    threads = [
+        threading.Thread(
+            target=lambda: codes.append(client.get(f"/api/sessions/{sid}/report.pdf").status_code)
+        )
+        for _ in range(2)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert codes == [200, 200]
+    assert state["max"] == 1
+
+
+def test_auto_time_scale_env_only_applies_in_demo(monkeypatch):
+    monkeypatch.setenv("MPP_DEMO_TIME_SCALE", "0.05")
+    assert server_module._auto_time_scale(True) == 0.05
+    assert server_module._auto_time_scale(False) == 1.0
+    monkeypatch.setenv("MPP_DEMO_TIME_SCALE", "50")
+    assert server_module._auto_time_scale(True) == 1.0
+    monkeypatch.setenv("MPP_DEMO_TIME_SCALE", "fast")
+    assert server_module._auto_time_scale(True) == 1.0
+
+
+# ---------------------------------------------------------------------------
+# GET /api/sessions/{id}/bundle.zip
+# ---------------------------------------------------------------------------
+
+
+def test_session_bundle_unknown_session_is_404(client):
+    assert client.get("/api/sessions/nope/bundle.zip").status_code == 404
+
+
+def test_session_bundle_invalid_id_is_400(client):
+    assert client.get("/api/sessions/bad%20id/bundle.zip").status_code == 400
+
+
+def test_session_bundle_zip_is_scrubbed(client):
+    import io
+    import zipfile
+
+    sid = _create_session(client).json()["id"]
+    path = client.session_dir / f"{sid}.json"
+    data = json.loads(path.read_text())
+    data["fields"]["operator"] = "Jane Doe"
+    data["steps"][0]["notes"] = "lab pc 192.168.1.23 in /home/jane/x"
+    path.write_text(json.dumps(data))
+    r = client.get(f"/api/sessions/{sid}/bundle.zip")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/zip"
+    assert 'filename="session_bundle.zip"' in r.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+        names = zf.namelist()
+        text = "\n".join(zf.read(n).decode() for n in names)
+    assert sorted(n.split("/")[-1] for n in names) == ["README.md", "session.json"]
+    for secret in ("Jane", "192.168", "/home/jane", sid):
+        assert secret not in text
+
+
+def test_session_bundle_names_do_not_use_the_session_title(client):
+    import io
+    import zipfile
+
+    sid = _create_session(client, title="bench pi5 at 192.168.1.5 home fd").json()["id"]
+    r = client.get(f"/api/sessions/{sid}/bundle.zip")
+    assert r.status_code == 200
+    header = r.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+        names = zf.namelist()
+    assert all(n.startswith("session_bundle/") for n in names)
+    for secret in ("pi5", "192", "home", "fd", sid):
+        assert secret not in header
+        assert not any(secret in n for n in names)
+
+
+def test_session_bundle_scanner_failure_is_422_without_private_text(client, monkeypatch):
+    from mpp_sdk.sessions import export as ex
+
+    sid = _create_session(client).json()["id"]
+    monkeypatch.setattr(ex, "_readme", lambda *a, **k: "wrote /home/jane/data\n")
+    r = client.get(f"/api/sessions/{sid}/bundle.zip")
+    assert r.status_code == 422
+    assert "README.md: abs-path" in r.json()["detail"]
+    assert "jane" not in r.json()["detail"]
+
+
+def test_curve_and_run_lists_carry_the_title(client):
+    from datetime import UTC, datetime
+
+    from mpp_sdk.runs import RunRecord, RunSample
+    from mpp_sdk.runs import save as save_run
+
+    save(
+        CurveRecord(
+            captured_at=datetime(2026, 11, 29, 14, 23, tzinfo=UTC),
+            label="s-sweep-before",
+            measurement="baseline",
+            panels=(PanelSetup(id="A", tilt_deg=90),),
+            points=((0.0, 0.5), (10.0, 0.0)),
+            title="Reference curve before the runs",
+        ),
+    )
+    save_run(
+        RunRecord(
+            captured_at=datetime(2026, 11, 29, 14, 23, tzinfo=UTC),
+            label="s-po-r1",
+            algorithm="P&O",
+            samples=(RunSample(t=0.0, voltage=1.0, current=0.1, duty=0.5),),
+            curve_ref=None,
+            aborted=False,
+            notes="",
+            title="Perturb & Observe, run 1 of 5",
+        ),
+        client.run_dir,
+    )
+    assert client.get("/api/curves").json()[0]["title"] == "Reference curve before the runs"
+    assert client.get("/api/runs").json()[0]["title"] == "Perturb & Observe, run 1 of 5"

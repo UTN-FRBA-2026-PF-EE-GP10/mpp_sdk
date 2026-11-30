@@ -29,7 +29,7 @@ vi.mock('@/lib/api', () => ({
 // screen, not chart rendering, so the chart itself is stubbed out.
 vi.mock('react-chartjs-2', () => ({ Line: () => null }))
 
-import { deleteCurve, fetchCurves, fetchLiveSweep, fetchRuns, saveCurve } from '@/lib/api'
+import { fetchCurves, fetchLiveSweep, fetchRuns } from '@/lib/api'
 
 function liveCurve(n: number): CurveRecord {
   return {
@@ -75,7 +75,9 @@ function isDisabled(el: HTMLElement): boolean {
 }
 
 function renderApp() {
-  return render(
+  // The app opens on the guided Measurement page; these tests drive the
+  // old pages under Advanced.
+  const view = render(
     <ThemeProvider>
       <UnitsProvider>
         <SetupModeProvider>
@@ -86,6 +88,9 @@ function renderApp() {
       </UnitsProvider>
     </ThemeProvider>,
   )
+  fireEvent.click(screen.getByText('Advanced'))
+  fireEvent.click(screen.getByRole('button', { name: 'Measure' }))
+  return view
 }
 
 /** Opens the connection indicator's menu and picks the named mode -
@@ -186,14 +191,6 @@ describe('App capture mode', () => {
   )
 })
 
-const REMEASURE_TITLE = 'Capture a replacement, then remove this curve'
-
-async function startRemeasureFromBaselinePane() {
-  fireEvent.click(baselineNavRow())
-  fireEvent.click(await screen.findByTitle(REMEASURE_TITLE))
-  await screen.findByText(/Remeasure pending/)
-}
-
 describe('App load errors', () => {
   it('shows a banner naming what failed, with a way to retry, instead of a silently empty library', async () => {
     vi.mocked(fetchCurves).mockRejectedValue(new Error('network error'))
@@ -245,155 +242,6 @@ describe('App load errors', () => {
   })
 })
 
-describe('App remeasure workflow', () => {
-  it('confirms, then navigates to Measure prefilled and shows a banner naming the curve', async () => {
-    vi.mocked(fetchCurves).mockResolvedValue([liveCurve(1)])
-    vi.mocked(fetchRuns).mockResolvedValue([])
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderApp()
-    await waitFor(() => expect(within(baselineNavRow()).getByText('1')).toBeTruthy())
-
-    await startRemeasureFromBaselinePane()
-
-    expect(screen.getByDisplayValue('Live bench curve 1')).toBeTruthy() // prefilled label
-    expect(screen.getByText(/replacing/)).toBeTruthy()
-    expect(screen.getAllByText(/Live bench curve 1/).length).toBeGreaterThan(1) // form input + banner
-  })
-
-  it('does nothing when the remeasure confirmation is declined', async () => {
-    vi.mocked(fetchCurves).mockResolvedValue([liveCurve(1)])
-    vi.mocked(fetchRuns).mockResolvedValue([])
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
-    renderApp()
-    await waitFor(() => expect(within(baselineNavRow()).getByText('1')).toBeTruthy())
-
-    fireEvent.click(baselineNavRow())
-    fireEvent.click(await screen.findByTitle(REMEASURE_TITLE))
-
-    expect(screen.queryByText(/Remeasure pending/)).toBeNull()
-    // Still looking at the curves pane, not bounced to Measure.
-    expect(screen.getByText('Live bench curve 1')).toBeTruthy()
-  })
-
-  it('dropping the pending remeasure via Cancel never deletes the old curve', async () => {
-    vi.mocked(fetchCurves).mockResolvedValue([liveCurve(1)])
-    vi.mocked(fetchRuns).mockResolvedValue([])
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderApp()
-    await waitFor(() => expect(within(baselineNavRow()).getByText('1')).toBeTruthy())
-    await startRemeasureFromBaselinePane()
-
-    fireEvent.click(screen.getByText('Cancel remeasure'))
-
-    expect(screen.queryByText(/Remeasure pending/)).toBeNull()
-    expect(deleteCurve).not.toHaveBeenCalled()
-  })
-
-  it('survives navigating to a different section - old curve untouched, banner still visible', async () => {
-    vi.mocked(fetchCurves).mockResolvedValue([liveCurve(1)])
-    vi.mocked(fetchRuns).mockResolvedValue([])
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderApp()
-    await waitFor(() => expect(within(baselineNavRow()).getByText('1')).toBeTruthy())
-    await startRemeasureFromBaselinePane()
-
-    // Wander off to a different curves kind without saving or cancelling.
-    fireEvent.click(screen.getAllByText('Dimmed')[0].closest('button')!)
-
-    expect(screen.getByText(/Remeasure pending/)).toBeTruthy() // never a hidden mode
-    expect(deleteCurve).not.toHaveBeenCalled()
-  })
-
-  it('fires the pending deletion only once the replacement capture is actually saved', async () => {
-    vi.mocked(fetchCurves).mockResolvedValue([liveCurve(1)])
-    vi.mocked(fetchRuns).mockResolvedValue([])
-    vi.mocked(fetchLiveSweep).mockResolvedValue({
-      points: [
-        { v: 0, i: 0.2 },
-        { v: 20, i: 0 },
-      ],
-      partial: [],
-      active: false,
-      link: 'ok',
-      seq: 1,
-      commandError: null,
-      demoSource: false,
-    })
-    vi.mocked(saveCurve).mockResolvedValue({ path: '/data/curves/new.json', id: 'new' })
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderApp()
-    await waitFor(() => expect(within(baselineNavRow()).getByText('1')).toBeTruthy())
-
-    await startRemeasureFromBaselinePane()
-    // Confirming/navigating must never have deleted anything by itself.
-    expect(deleteCurve).not.toHaveBeenCalled()
-
-    await waitFor(() =>
-      expect(isDisabled(screen.getByText('Save curve').closest('button')!)).toBe(false),
-    )
-    fireEvent.click(screen.getByText('Save curve'))
-
-    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
-    await waitFor(() => expect(deleteCurve).toHaveBeenCalledWith('live-1'))
-    await waitFor(() => expect(screen.queryByText(/Remeasure pending/)).toBeNull())
-  })
-
-  it('only consumes a pending remeasure when the save lands under its own kind', async () => {
-    vi.mocked(fetchCurves).mockResolvedValue([liveCurve(1)])
-    vi.mocked(fetchRuns).mockResolvedValue([])
-    vi.mocked(fetchLiveSweep).mockResolvedValue({
-      points: [
-        { v: 0, i: 0.2 },
-        { v: 20, i: 0 },
-      ],
-      partial: [],
-      active: false,
-      link: 'ok',
-      seq: 1,
-      commandError: null,
-      demoSource: false,
-    })
-    vi.mocked(saveCurve).mockResolvedValue({ path: '/data/curves/new.json', id: 'new' })
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderApp()
-    await waitFor(() => expect(within(baselineNavRow()).getByText('1')).toBeTruthy())
-
-    await startRemeasureFromBaselinePane()
-    const capturingUnder = screen.getByText('Capturing under:').parentElement!
-
-    // Save under a different kind while the baseline remeasure is still
-    // pending - an unrelated save must not consume it or delete anything.
-    fireEvent.click(within(capturingUnder).getByText('Dimmed'))
-    fireEvent.change(screen.getByPlaceholderText(/label, e.g/), {
-      target: { value: 'unrelated dimmed capture' },
-    })
-    await waitFor(() =>
-      expect(isDisabled(screen.getByText('Save curve').closest('button')!)).toBe(false),
-    )
-    fireEvent.click(screen.getByText('Save curve'))
-
-    await waitFor(() => expect(saveCurve).toHaveBeenCalledTimes(1))
-    expect(deleteCurve).not.toHaveBeenCalled()
-    expect(screen.getByText(/Remeasure pending/)).toBeTruthy()
-
-    // Now save under the remeasure's own kind (baseline) - this is the
-    // save it was actually waiting for. A successful save clears the
-    // label box, so this one needs its own label typed again.
-    fireEvent.click(within(capturingUnder).getByText('Baseline'))
-    fireEvent.change(screen.getByPlaceholderText(/label, e.g/), {
-      target: { value: 'baseline replacement' },
-    })
-    await waitFor(() =>
-      expect(isDisabled(screen.getByText('Save curve').closest('button')!)).toBe(false),
-    )
-    fireEvent.click(screen.getByText('Save curve'))
-
-    await waitFor(() => expect(saveCurve).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(deleteCurve).toHaveBeenCalledWith('live-1'))
-    await waitFor(() => expect(screen.queryByText(/Remeasure pending/)).toBeNull())
-  })
-})
-
 describe('App setup mode', () => {
   it('toggles between Full and Single from the header and persists the choice', async () => {
     vi.mocked(fetchCurves).mockResolvedValue([])
@@ -425,29 +273,5 @@ describe('App setup mode', () => {
 
     fireEvent.click(screen.getByText('Dismiss'))
     expect(screen.queryByText(/Move the ADC jumpers to Mid/)).toBeNull()
-  })
-
-  it('keeps panel B when remeasuring a two-panel curve while Single setup is active', async () => {
-    const twoPanelCurve: CurveRecord = {
-      ...liveCurve(1),
-      panels: [
-        { id: 'A', tilt_deg: 90 },
-        { id: 'B', tilt_deg: 60 },
-      ],
-    }
-    vi.mocked(fetchCurves).mockResolvedValue([twoPanelCurve])
-    vi.mocked(fetchRuns).mockResolvedValue([])
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    renderApp()
-    await waitFor(() => expect(within(baselineNavRow()).getByText('1')).toBeTruthy())
-
-    // Switching to Single must not silently drop panel B from a curve
-    // that already has one - the point of this test.
-    fireEvent.click(screen.getByTitle(/Setup: Full/i))
-
-    await startRemeasureFromBaselinePane()
-
-    expect(screen.getByText('Panel B tilt')).toBeTruthy()
-    expect(screen.getByText(/keeps both, even though setup is Single/)).toBeTruthy()
   })
 })

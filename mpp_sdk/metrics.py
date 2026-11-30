@@ -25,6 +25,13 @@ __all__ = [
     "final_efficiency",
     "settling_time",
     "steady_state_ripple",
+    "steady_state_rmse",
+    "nrmse",
+    "settling_time_steps",
+    "transient_energy_loss",
+    "reacquisition_time",
+    "voltage_ripple",
+    "gmpp_hit_rate",
     "overshoot",
     "trap_depth",
     "summarize",
@@ -106,6 +113,39 @@ def energy_efficiency(power: Sequence[float], p_mpp: float | Sequence[float]) ->
     return float(p.sum() / ref.sum())
 
 
+def staircase_energy_efficiency(
+    power: Sequence[float],
+    times: Sequence[float],
+    starts: Sequence[float],
+    levels: Sequence[float],
+) -> float:
+    r"""Captured over ideal energy against a piecewise-constant reference.
+
+    Level ``levels[k]`` holds from ``starts[k]`` to ``starts[k+1]``. The first
+    level also holds before ``starts[0]`` and the last one after ``starts[-1]``.
+    Both integrals run from the first to the last sample time. Each power
+    sample is held until the next sample, so uneven sample spacing is
+    weighted by time (``energy_efficiency`` weights every sample the same).
+    """
+    p = _as_array(power)
+    t = _times_like(times, p)
+    if p.size < 2:
+        raise ValueError("need at least two samples")
+    s = np.asarray(starts, dtype=float)
+    lv = np.asarray(levels, dtype=float)
+    if s.ndim != 1 or s.shape != lv.shape or s.size == 0:
+        raise ValueError("starts and levels must be non-empty 1-D sequences of equal length")
+    if np.any(np.diff(s) <= 0):
+        raise ValueError("starts must be strictly increasing")
+    if not np.all(lv > 0):
+        raise ValueError("levels must be > 0")
+    lo = np.concatenate(([-np.inf], s[1:]))
+    hi = np.concatenate((s[1:], [np.inf]))
+    overlap = np.clip(np.minimum(hi, t[-1]) - np.maximum(lo, t[0]), 0.0, None)
+    ideal = float(np.dot(lv, overlap))
+    return float(np.dot(p[:-1], np.diff(t)) / ideal)
+
+
 def final_efficiency(power: Sequence[float], p_mpp: float, last_n: int = 100) -> float:
     """Steady-state efficiency: mean of the last ``last_n`` samples over ``p_mpp``.
 
@@ -120,33 +160,129 @@ def final_efficiency(power: Sequence[float], p_mpp: float, last_n: int = 100) ->
     return float(p[-n:].mean() / p_mpp)
 
 
+def settling_time_steps(power: Sequence[float], p_mpp: float, band: float = 0.05) -> int | None:
+    """Index of the first sample after which the whole trace stays at or above ``(1-band)·p_mpp``.
+
+    ``0`` if the trace never leaves the band, ``None`` if it never settles
+    (including when the last sample is still below it).
+    """
+    p = _as_array(power)
+    if p_mpp <= 0:
+        raise ValueError("p_mpp must be > 0")
+    outside_idx = np.where(p < (1.0 - band) * p_mpp)[0]
+    if outside_idx.size == 0:
+        return 0
+    last_outside = int(outside_idx[-1])
+    if last_outside == p.size - 1:
+        return None
+    return last_outside + 1
+
+
 def settling_time(
     power: Sequence[float],
     p_mpp: float,
     dt: float = 1.0,
     band: float = 0.05,
+    times: Sequence[float] | None = None,
 ) -> float | None:
-    """Time to enter — and stay within — ``±band`` of the MPP.
+    """Time to enter - and stay within - ``±band`` of the MPP.
 
     Returns the time (in units of ``dt``) of the first sample after which the
     whole trace remains inside ``[(1-band)·p_mpp, ∞)``. Returns ``None`` if the
     controller never settles within the band (e.g. trapped below it).
+    If ``times`` is given (one timestamp per sample, e.g. from a hardware run
+    with uneven steps), the result is that sample's timestamp (seconds since
+    the run start, as in a run record) and ``dt`` is ignored.
     """
+    p = _as_array(power)
+    idx = settling_time_steps(p, p_mpp, band)
+    if idx is None:
+        return None
+    if times is None:
+        return float(idx * dt)
+    t = _times_like(times, p)
+    return float(t[idx])
+
+
+def _times_like(times: Sequence[float], p: np.ndarray) -> np.ndarray:
+    t = np.asarray(times, dtype=float)
+    if t.shape != p.shape:
+        raise ValueError("times must have the same length as power")
+    if t.size > 1 and not np.all(np.diff(t) > 0):
+        raise ValueError("times must be strictly increasing")
+    return t
+
+
+def steady_state_rmse(power: Sequence[float], p_mpp: float, last_n: int = 100) -> float:
+    """RMS error of the last ``last_n`` samples against ``p_mpp`` [W]."""
     p = _as_array(power)
     if p_mpp <= 0:
         raise ValueError("p_mpp must be > 0")
-    threshold = (1.0 - band) * p_mpp
-    inside = p >= threshold
-    if not inside.any():
-        return None
-    # Find the last time it was outside; settling is the sample right after.
-    outside_idx = np.where(~inside)[0]
-    if outside_idx.size == 0:
+    tail = p[-min(last_n, p.size) :]
+    return float(np.sqrt(np.mean((tail - p_mpp) ** 2)))
+
+
+def nrmse(power: Sequence[float], p_mpp: float, last_n: int = 100) -> float:
+    """Steady-state RMSE divided by ``p_mpp``, as a fraction (multiply by 100 for %)."""
+    return steady_state_rmse(power, p_mpp, last_n) / p_mpp
+
+
+def transient_energy_loss(
+    power: Sequence[float],
+    p_mpp: float,
+    times: Sequence[float],
+    band: float = 0.05,
+) -> float:
+    """Energy [J] lost against ``p_mpp`` from the start to the settling sample.
+
+    Trapezoid integral of ``p_mpp - P`` over the sample times. If the trace
+    never settles, the whole run is integrated.
+    """
+    p = _as_array(power)
+    t = _times_like(times, p)
+    idx = settling_time_steps(p, p_mpp, band)
+    end = p.size - 1 if idx is None else idx
+    if end < 1:
         return 0.0
-    last_outside = int(outside_idx[-1])
-    if last_outside == p.size - 1:
-        return None  # still outside at the end → never settled
-    return float((last_outside + 1) * dt)
+    return float(np.trapezoid(p_mpp - p[: end + 1], t[: end + 1]))
+
+
+def reacquisition_time(
+    power: Sequence[float],
+    times: Sequence[float],
+    t_step: float,
+    p_new_mpp: float,
+    band: float = 0.05,
+) -> float | None:
+    """Seconds from ``t_step`` until the trace is back at or above ``(1-band)·p_new_mpp`` for good.
+
+    Only samples at ``t >= t_step`` count. ``None`` if the trace never gets
+    back (or ends below the threshold, or has no sample after ``t_step``).
+    """
+    p = _as_array(power)
+    t = _times_like(times, p)
+    if p_new_mpp <= 0:
+        raise ValueError("p_new_mpp must be > 0")
+    after = t >= t_step
+    if not after.any():
+        return None
+    idx = settling_time_steps(p[after], p_new_mpp, band)
+    if idx is None:
+        return None
+    return float(t[after][idx] - t_step)
+
+
+def voltage_ripple(voltage: Sequence[float], last_n: int = 100) -> float:
+    """Peak-to-peak panel voltage over the last ``last_n`` samples [V]."""
+    return steady_state_ripple(voltage, last_n)
+
+
+def gmpp_hit_rate(settled_powers: Sequence[float], p_global: float, tol: float = 0.05) -> float:
+    """Fraction of runs whose settled power is within ``±tol`` of ``p_global``."""
+    p = _as_array(settled_powers)
+    if p_global <= 0:
+        raise ValueError("p_global must be > 0")
+    return float(np.mean(np.abs(p - p_global) <= tol * p_global))
 
 
 def steady_state_ripple(power: Sequence[float], last_n: int = 100) -> float:

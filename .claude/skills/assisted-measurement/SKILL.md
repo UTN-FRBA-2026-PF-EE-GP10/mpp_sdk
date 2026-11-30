@@ -118,9 +118,10 @@ Tell the operator to open the workbench on port 8000 of the Pi.
 The probe is on the laptop. Firmware sources are in
 `firmware/pipico_board`.
 
-1. The constant `ADC_DIVIDER_RANGE` in `src/main.rs` must match the jumpers.
-   A mismatch makes the on-chip ADC and V out read wrong (about 32 % low
-   for Full jumpers with a Mid constant). V and I come from the INA229 and
+1. The Vin and Vout ranges in the Pico Config page must match the jumpers.
+   The Pi sends them again when the link comes back. A mismatch makes the
+   on-chip ADC and V out read wrong (about 32 % low for Full jumpers with a
+   Mid range). V and I come from the INA229 and
    stay right.
 2. To flash (only after the operator says yes, and after you stop any
    `probe-rs attach` monitor):

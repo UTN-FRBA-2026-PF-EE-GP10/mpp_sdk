@@ -1,3 +1,4 @@
+import { recordName } from '@/lib/recordName'
 import { Pause, Play, RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ProvenanceBadge } from '@/components/ProvenanceBadge'
@@ -11,7 +12,7 @@ import { deleteRun, fetchRun } from '@/lib/api'
 import { DEMO_RUNS } from '@/lib/demoFixtures'
 import { formatCapturedAt, formatSeconds } from '@/lib/format'
 import { findCurveForRun, referenceCurveMessage, trailUpTo } from '@/lib/runPlayback'
-import { readOnlyReasonText, useImportedSession, useReadOnly } from '@/lib/sessionFile'
+import { readOnlyReasonText, useReadOnly } from '@/lib/readOnly'
 import type { RunDetail, RunSummary } from '@/lib/runs'
 import { mppPoint } from '@/lib/curveMath'
 import type { CurvePoint, CurveRecord } from '@/types'
@@ -87,7 +88,6 @@ function RunPlayerContent({
   fallbackReferencePoints?: CurvePoint[]
 }) {
   const readOnly = useReadOnly()
-  const importedSession = useImportedSession()
 
   // Most runs opened in demo mode are one of DEMO_RUNS (RunDatePane's list
   // comes straight from the bundled fixtures, see App.tsx), so the detail
@@ -95,22 +95,16 @@ function RunPlayerContent({
   // against a real backend that was never there to begin with. This is
   // resolved synchronously, during the initial render, rather than in the
   // effect below - it's derived from props already in hand, not fetched.
-  // An imported session's runs (view mode) work the same way, for the same
-  // reason: importedSession.runs already carries every sample, and there
-  // is no server to fetch from at all - see lib/sessionFile.ts.
   //
-  // Gated on fixture/imported-session membership, not `readOnly.enabled`
+  // Gated on fixture membership, not `readOnly.enabled`
   // alone: a simulated run started from RunPane while in demo mode
   // genuinely lives on the real server (see frontend/README.md's demo-mode
   // note - starting a run is the one write demo mode still makes), so its
   // id is never one of the bundled fixtures and must still be fetched
   // normally, even here.
   const isBundledFixture = DEMO_RUNS.some((r) => r.id === run.id)
-  const importedRun = importedSession.active
-    ? (importedSession.runs.find((r) => r.id === run.id) ?? null)
-    : null
   const [detail, setDetail] = useState<RunDetail | null>(() =>
-    importedRun ?? (isBundledFixture ? (DEMO_RUNS.find((r) => r.id === run.id) ?? null) : null),
+    isBundledFixture ? (DEMO_RUNS.find((r) => r.id === run.id) ?? null) : null,
   )
   const [loadError, setLoadError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -119,19 +113,19 @@ function RunPlayerContent({
   // `run.id` only ever changes by remounting this component (the dialog
   // keys RunPlayerContent by it), so `detail`/`loadError` already start
   // fresh from their initial state - no reset needed here, just the
-  // fetch itself. A bundled fixture's or an imported session's initial
+  // fetch itself. A bundled fixture's initial
   // state is already the answer (see above), so there is nothing left for
   // this effect to do there.
   useEffect(() => {
-    if (isBundledFixture || importedRun) return
+    if (isBundledFixture) return
     fetchRun(run.id)
       .then(setDetail)
       .catch((e) => setLoadError(e instanceof Error ? e.message : String(e)))
-  }, [run.id, isBundledFixture, importedRun])
+  }, [run.id, isBundledFixture])
 
   async function handleDelete() {
     if (readOnly.enabled) return // defense in depth - the button is disabled anyway
-    if (!window.confirm(`Delete run "${run.label || run.id}"? This cannot be undone.`)) return
+    if (!window.confirm(`Delete run "${recordName(run, run.id)}"? This cannot be undone.`)) return
     setDeleting(true)
     setDeleteError(null)
     try {
@@ -148,7 +142,7 @@ function RunPlayerContent({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
         <div>
-          <DialogTitle>{run.label || 'Untitled run'}</DialogTitle>
+          <DialogTitle>{recordName(run, 'Untitled run')}</DialogTitle>
           <p className="text-sm text-muted-foreground">
             {run.algorithm} - {formatCapturedAt(run.captured_at)}
           </p>

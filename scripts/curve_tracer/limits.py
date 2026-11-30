@@ -79,7 +79,7 @@ _BUILTIN_REFERENCE_POINTS = 60
 # A run's URL id is its filename stem (library.save's naming scheme), never
 # a filesystem path - accepting a path directly in the URL would let a
 # client read or delete anything the server process can reach. The
-# character set matches what `library._slug` plus the `{captured_at}`
+# character set matches what `RecordStore.slug` plus the `{captured_at}`
 # timestamp can ever produce; in particular it excludes "/", so a path
 # segment can never smuggle in a directory component.
 _RUN_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
@@ -118,9 +118,6 @@ _RUN_LABEL_MAX_LEN = 200
 _SESSION_TITLE_MAX_LEN = 200
 _SESSION_NOTES_MAX_LEN = 5000
 _SESSION_FIELD_VALUE_MAX_LEN = 500
-_SESSION_MAX_LINKED_IDS = 100
-# Longer than any id the curve and run libraries create.
-_SESSION_LINKED_ID_MAX_LEN = 200
 
 # Ceiling on how many ids one POST /api/{curves,runs}/delete-batch request
 # may name. The workbench only ever offers "select all" over one already-

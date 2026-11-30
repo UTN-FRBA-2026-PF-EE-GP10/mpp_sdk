@@ -134,6 +134,13 @@ class SessionRecord:
     fields: dict[str, str]
     steps: tuple[SessionStep, ...]
     open_questions: tuple[OpenQuestion, ...] = field(default_factory=tuple)
+    # The measurement protocol and its plan (`Plan.to_dict()`), set only for a
+    # guided session. Old files have neither.
+    protocol_id: str | None = None
+    plan: dict | None = None
+    # Progress of an automatic session: item id -> {status, curve_id | run_id,
+    # started_at, finished_at, error}. Empty for old files.
+    results: dict = field(default_factory=dict)
 
     @property
     def n_steps(self) -> int:
@@ -148,7 +155,15 @@ class SessionRecord:
         return sum(1 for s in self.steps if s.status == "failed")
 
     def to_dict(self) -> dict:
+        extra: dict = {}
+        if self.protocol_id is not None:
+            extra["protocol_id"] = self.protocol_id
+        if self.plan is not None:
+            extra["plan"] = self.plan
+        if self.results:
+            extra["results"] = self.results
         return {
+            **extra,
             "schema": _SCHEMA,
             "id": self.id,
             "title": self.title,
@@ -181,6 +196,9 @@ class SessionRecord:
                 open_questions=tuple(
                     OpenQuestion.from_dict(q) for q in d.get("open_questions", ())
                 ),
+                protocol_id=d.get("protocol_id"),
+                plan=d.get("plan"),
+                results=dict(d.get("results") or {}),
             )
         except KeyError as exc:
             raise ValueError(f"session record missing field {exc.args[0]!r}") from exc

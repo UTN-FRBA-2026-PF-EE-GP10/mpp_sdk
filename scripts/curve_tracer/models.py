@@ -14,12 +14,14 @@ from mpp_sdk.io.board import (
 )
 from mpp_sdk.io.dimmer import MAX_LAMP_WINDOW_S
 from scripts.curve_tracer.limits import (
+    _CURVE_LABEL_MAX_LEN,
     _DEFAULT_I_MAX,
     _DEFAULT_INITIAL_DUTY,
     _DEFAULT_V_MAX,
     _DEFAULT_V_OUT_MAX,
     _LAMP_WARMUP_DEFAULT_S,
     _LAMP_WARMUP_MAX_S,
+    _RUN_LABEL_MAX_LEN,
 )
 
 _DividerRange = Literal["low", "mid", "full", 0, 1, 2]
@@ -55,15 +57,16 @@ class _SaveCurveRequest(BaseModel):
     measurement: str = "other"
     panels: list[_PanelSetupIn] = []
     notes: str = ""
-    # The client's "active session" (see frontend/src/lib/activeSession.ts),
-    # sent per-request rather than held as server state - two browsers must
-    # not fight over one "current session". Validated like any other id and
-    # stamped onto the saved CurveRecord verbatim - see
-    # _validate_active_session_id.
+    # The session to stamp, sent per-request rather than held as server
+    # state - two browsers must not fight over one "current session".
+    # Validated like any other id and stamped onto the saved CurveRecord
+    # verbatim - see _validate_active_session_id.
     session_id: str | None = None
     # Sweep number (`sweep_id` of GET /api/data) the client saw. When given
     # and no longer the sweep held by the server, the save is refused.
     sweep_id: int | None = None
+    # Plain-words name for people, set by the automatic session.
+    title: str | None = Field(default=None, max_length=_CURVE_LABEL_MAX_LEN)
 
 
 class _CreatePanelRequest(BaseModel):
@@ -121,8 +124,6 @@ class _PatchSessionStepRequest(BaseModel):
     status: str | None = None
     value: float | str | None = None
     notes: str | None = None
-    curve_ids: list[str] | None = None
-    run_ids: list[str] | None = None
 
 
 class _PatchOpenQuestionRequest(BaseModel):
@@ -182,6 +183,19 @@ class _StartRunRequest(BaseModel):
     control_period_ms: StrictFloat | StrictInt | None = None
     # Lamp on only around the run: see scripts/curve_tracer/lamp_step.py.
     lamp: _LampOption | None = None
+    # Seed of a stochastic algorithm (PSO). Ignored by the others.
+    seed: StrictInt | None = Field(default=None, ge=0, le=2**31 - 1)
+    # Restart settings of PSO and Scan&Track; unknown keys are refused (422).
+    algorithm_params: dict[str, StrictFloat | StrictInt] | None = None
+    # Plain-words name for people, set by the automatic session.
+    title: str | None = Field(default=None, max_length=_RUN_LABEL_MAX_LEN)
+
+    @field_validator("algorithm_params", mode="after")
+    @classmethod
+    def _finite_params(cls, value: dict | None) -> dict | None:
+        for v in (value or {}).values():
+            _plain_finite_number(v)
+        return value
 
 
 class _BatchDeleteRequest(BaseModel):

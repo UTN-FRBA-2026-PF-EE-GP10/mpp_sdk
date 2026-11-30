@@ -12,7 +12,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from ..curves.record import _optional_session_id, now_utc  # now_utc re-exported below
+from ..curves.record import (  # now_utc re-exported below
+    _optional_session_id,
+    _optional_title,
+    now_utc,
+)
 
 _SCHEMA = 1
 
@@ -75,9 +79,13 @@ class RunRecord:
     # mpp_sdk/curves/record.py. Left dangling, not cleaned up, if that
     # session is later deleted.
     session_id: str | None = field(default=None)
+    # Plain-words name for people, written by the automatic session. Optional
+    # and additive, so no schema bump: older files simply have none.
+    title: str | None = field(default=None)
     # How the run was taken, so runs can be compared later. Keys:
-    # algorithm_params, averaging, adc_divider_range, load,
-    # firmware_commit, control_period_ms. An unknown value is None. The
+    # algorithm_params (step sizes, seed, restart thresholds), initial_duty,
+    # averaging, adc_divider_range, load, firmware_commit, control_period_ms.
+    # An unknown value is None. The
     # whole block is None in a file written before it existed.
     settings: dict | None = field(default=None)
     # Measured time between control steps, in ms. None if unknown or
@@ -103,6 +111,7 @@ class RunRecord:
             "notes": self.notes,
             "source": self.source,
             "session_id": self.session_id,
+            "title": self.title,
             "settings": self.settings,
             "step_period_mean_ms": self.step_period_mean_ms,
             "step_period_max_ms": self.step_period_max_ms,
@@ -131,6 +140,7 @@ class RunRecord:
                 source=d.get("source", "unknown"),
                 # Absent in files written before this field existed.
                 session_id=_optional_session_id(d.get("session_id")),
+                title=_optional_title(d.get("title")),
                 settings=d.get("settings"),
                 step_period_mean_ms=d.get("step_period_mean_ms"),
                 step_period_max_ms=d.get("step_period_max_ms"),

@@ -191,23 +191,26 @@ class _SweepCache:
             )
 
 
+_CONFIG_DEFAULTS: dict[str, object] = {
+    "vin_range": "low",
+    "vout_range": "low",
+    "ron_mohm": 6,
+    "max31865": False,
+    "i_max_ma": 1000,
+    "v_max_mv": 40000,
+    "psu_enabled": False,
+    "psu_open_loop": False,
+    "psu_vout_target_mv": 5000,
+    "psu_fixed_duty": 0.5,
+}
+
+
 class _ConfigCache:
     """Thread-safe cache of the Pico dynamic configuration state and defaults."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._state: dict[str, object] = {
-            "vin_range": "low",
-            "vout_range": "low",
-            "ron_mohm": 6,
-            "max31865": False,
-            "i_max_ma": 1000,
-            "v_max_mv": 40000,
-            "psu_enabled": False,
-            "psu_open_loop": False,
-            "psu_vout_target_mv": 5000,
-            "psu_fixed_duty": 0.5,
-        }
+        self._state: dict[str, object] = dict(_CONFIG_DEFAULTS)
         self._last_applied_at: str | None = None
         self._last_error: str | None = None
 
@@ -219,22 +222,24 @@ class _ConfigCache:
             self._last_applied_at = now_utc()
             self._last_error = error
 
+    def reset_to_boot_defaults(self, keep: tuple[str, ...] = ()) -> None:
+        """Show the firmware boot values again, except the keys in `keep`.
+        The board loses these settings on a restart, so the page must not
+        keep showing the old ones."""
+        with self._lock:
+            for k, v in _CONFIG_DEFAULTS.items():
+                if k not in keep:
+                    self._state[k] = v
+
+    def get(self, key: str) -> object:
+        with self._lock:
+            return self._state[key]
+
     def snapshot(self) -> dict[str, object]:
         with self._lock:
             return {
                 "config": dict(self._state),
-                "defaults": {
-                    "vin_range": "low",
-                    "vout_range": "low",
-                    "ron_mohm": 6,
-                    "max31865": False,
-                    "i_max_ma": 1000,
-                    "v_max_mv": 40000,
-                    "psu_enabled": False,
-                    "psu_open_loop": False,
-                    "psu_vout_target_mv": 5000,
-                    "psu_fixed_duty": 0.5,
-                },
+                "defaults": dict(_CONFIG_DEFAULTS),
                 "last_applied_at": self._last_applied_at,
                 "last_error": self._last_error,
             }
