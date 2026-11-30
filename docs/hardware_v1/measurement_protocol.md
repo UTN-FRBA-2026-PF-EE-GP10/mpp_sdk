@@ -13,6 +13,8 @@ executes the plan step by step.
 | `two-panel-static` | two in series | B at 90 degrees (S1), B at 45 degrees (S2) |
 | `two-panel-dynamic` | two in series | B at 90 degrees (S3), needs a lamp |
 | `two-panel-full` | two in series | S1 at 90, S3 at 90, S2 at 45 degrees; needs a lamp |
+| `two-panel-static-passes` | two in series | B at 90 degrees (S1), B at 45 degrees (S2), planned by passes |
+| `two-panel-pilot-passes` | two in series | B at 90 degrees, P&O only, planned by passes |
 
 Get one with `get_protocol(id)`. List them with `list_protocols()`.
 
@@ -32,6 +34,61 @@ Get one with `get_protocol(id)`. List them with `list_protocols()`.
   to `plan_session(lamp=...)`. Without a lamp, S3 is refused with a ValueError.
   The plan keeps both the angle (`alpha_deg`, the value the server sends to the
   dimmer over I2C) and the power fraction of each plateau.
+
+## Planning by passes
+
+A scenario with `passes` above 0 is planned by passes (randomized complete
+blocks). The other scenarios keep one shuffle of all the runs.
+
+```text
+one shuffle:  sweep | all the runs in random order | sweep
+by passes:    sweep | one run of each treatment | sweep | one of each | sweep | ...
+```
+
+- A treatment is one algorithm with one start duty. A pass has one run of each
+  treatment, in random order. The order of each pass comes from the plan seed.
+- A condition has one sweep before the first pass and one after each pass:
+  passes + 1 sweeps. So each run is between two sweeps that are close in time.
+- An `AlgoPlan` with `cycle_d0` is one treatment. Its start duty in pass p
+  (from 1) is `d0[(p - 1) % len(d0)]`. It comes from the pass number only, not
+  from the seed, and it is the same for all the algorithms that cycle. Without
+  `cycle_d0`, each start duty of the list is one treatment in every pass.
+  `repeats` must be equal to `passes`.
+- A run has two references. `curve_ref` is the sweep before its pass and
+  `curve_ref_after` is the sweep after it. Both are plan item ids. The runner
+  uses only `curve_ref`. An analysis finds the saved curve of
+  `curve_ref_after` in the `results` of the session.
+- A run has `pass_no`, the pass number from 1. The sweep that closes pass k
+  has `pass_no` k. The first sweep has none. A plan without passes does not
+  have these two fields, and `block` is the same in both kinds of plan (`b90`,
+  `b45`).
+- In the names, the `r` number is the pass: `incond-b45-d035-r12` is the
+  InCond run of pass 12 and `sweep-b45-after-r12` is the sweep after pass 12.
+
+The presets (the numbers are a proposal, not a team decision yet; they are
+constants in `protocol.py`):
+
+- `two-panel-static-passes`: 12 passes at 90 degrees (S1 duration) and 12 at 45
+  degrees (S2 duration). Five treatments in a pass. P&O, InCond and Fuzzy share
+  one start duty in a pass, which goes through 0.20, 0.35 and 0.50, so each
+  start duty has 4 passes. Scan&Track and PSO start at 0.5.
+- `two-panel-pilot-passes`: 10 passes at 90 degrees with P&O only, start duty
+  0.5. The plan is sweep, run, sweep, run, and so on.
+
+A design with eight treatments in a pass (two fixed start duties for each
+local algorithm, plus Scan&Track and PSO) has no preset. It is written as
+`AlgoPlan(a, (0.20, 0.50), passes)` for each local algorithm.
+
+Limits of a session by passes today:
+
+- The PDF report does not grade it yet. It makes one section for each sweep
+  with the runs of one pass, has no table of mean and standard deviation by
+  algorithm (it needs two runs of an algorithm on one curve), and uses only
+  the sweep before a run.
+- The PDF of a session by passes builds. It has one section for each pass. The
+  sections are in the order of their curve ids, not in the order of time.
+- The readable title of every sweep after a pass is the same ("Reference
+  curve after the runs").
 
 ## S3 profile
 
@@ -98,12 +155,13 @@ The plan is a tuple of items of three kinds:
 - `operator`: a pause. The operator moves a panel and presses Continue.
 
 Each block is: operator pause (when there is an angle), sweep before, the runs,
-sweep after. The sweeps show the drift. The run order in a block is random but
-comes from the seed, so the same seed gives the same plan. Every run has a
-`curve_ref`, the id of the plan sweep item before it (not a saved curve id:
-the runner maps it to the curve it saved), and a unique label such as
-`po-b45-d035-r2`. The plan is JSON (`to_dict`, `from_dict`) and a
-`SessionRecord` can keep it in the optional fields `protocol_id` and `plan`.
+sweep after (a scenario by passes has more sweeps, see Planning by passes). The
+sweeps show the drift. The run order in a block is random but comes from the
+seed, so the same seed gives the same plan. Every run has a `curve_ref`, the id
+of the plan sweep item before it (not a saved curve id: the runner maps it to
+the curve it saved), and a unique label such as `po-b45-d035-r2`. The plan is
+JSON (`to_dict`, `from_dict`) and a `SessionRecord` can keep it in the optional
+fields `protocol_id` and `plan`.
 
 ## Names of the saved records
 
@@ -146,6 +204,8 @@ steps. S2 is longer because the global algorithms scan first.
 | `two-panel-static` | 105 | 4 | 2 | about 1.2 h |
 | `two-panel-dynamic` | 15 | 6 | 1 | about 0.75 h (with lamp warm-up and cooling) |
 | `two-panel-full` | 120 | 10 | 2 | about 3.0 h (with lamp warm-up and cooling) |
+| `two-panel-static-passes` | 120 | 26 (13 for each angle) | 2 | about 1.5 h (about 2.9 h with a lamp at 60 degrees) |
+| `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.31 h with a lamp at 60 degrees) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not
 measurements. A lamp warm-up (3 s by default) adds to each step.

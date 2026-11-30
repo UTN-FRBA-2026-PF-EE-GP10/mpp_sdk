@@ -918,3 +918,102 @@ def test_main_finally_switches_lamp_off_when_pause_crashes(rig, monkeypatch):
     rig.post(sid, "start")
     rig.wait(sid, ("failed",))
     assert rig.source.alpha is None
+
+
+def pilot_passes_plan(rig, passes=3):
+    """Create a pilot session by passes and keep its first `passes` passes.
+
+    Whole passes are kept, so every `curve_ref` and `curve_ref_after` still
+    names an item of the plan. Returns the session id and the plan items."""
+    from dataclasses import replace
+
+    from mpp_sdk.sessions import library
+    from scripts.curve_tracer.library_paths import _session_path
+
+    sid = rig.create("two-panel-pilot-passes").json()["id"]
+    rec = library.load(_session_path(sid))
+    plan = dict(rec.plan)
+    plan["items"] = [i for i in plan["items"] if (i.get("pass_no") or 0) <= passes]
+    ids = {i["id"] for i in plan["items"]}
+    for item in plan["items"]:
+        if item["kind"] == "run":
+            assert item["curve_ref"] in ids and item["curve_ref_after"] in ids
+    library.update(replace(rec, plan=plan))
+    return sid, plan["items"]
+
+
+def _drive_to_end(rig, sid, timeout=30.0):
+    """Press Continue on operator items until the session stops."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        s = rig.status(sid)
+        if s["state"] == "waiting_operator":
+            rig.post(sid, "continue")
+        elif s["state"] in ("done", "paused", "failed", "aborted"):
+            return s
+        time.sleep(0.02)
+    raise AssertionError(f"timeout, last status {rig.status(sid)}")
+
+
+def test_passes_session_maps_both_references(rig):
+    sid, items = pilot_passes_plan(rig, passes=3)
+    assert rig.post(sid, "start").status_code == 200
+    s = _drive_to_end(rig, sid)
+    assert s["state"] == "done", s
+    assert s["counts"]["failed"] == 0 and s["counts"]["pending"] == 0
+    res = rig.session(sid)["results"]
+    runs = {r.label: r for r in load_all_runs()}
+    assert len(runs) == 3
+    sweeps = [i for i in items if i["kind"] == "sweep"]
+    curve_ids = [res[i["id"]]["curve_id"] for i in sweeps]
+    assert len(sweeps) == 4 and len(set(curve_ids)) == 4
+    for n, item in enumerate(i for i in items if i["kind"] == "run"):
+        run = next(r for label, r in runs.items() if label.endswith("-" + item["name"]))
+        # The sweep before the pass is the reference of the run. The sweep
+        # after the pass is found through the results of the session.
+        assert item["curve_ref"] == sweeps[n]["id"]
+        assert run.curve_ref == res[item["curve_ref"]]["curve_id"] == curve_ids[n]
+        assert item["curve_ref_after"] == sweeps[n + 1]["id"]
+        assert res[item["curve_ref_after"]]["curve_id"] == curve_ids[n + 1]
+
+
+def test_passes_session_resumes_after_abort(rig):
+    from mpp_sdk.curves import load_all as load_all_curves
+
+    sid, items = pilot_passes_plan(rig, passes=3)
+    rig.post(sid, "start")
+    # Abort while the run of pass 2 is active: no sweep is in flight then.
+    end = time.monotonic() + 30
+    while time.monotonic() < end:
+        s = rig.status(sid)
+        if s["state"] == "waiting_operator":
+            rig.post(sid, "continue")
+        elif (
+            s.get("counts", {}).get("done", 0) >= 4
+            and rig.client.get("/api/runs/live").json()["status"] == "running"
+        ):
+            break
+        time.sleep(0.01)
+    assert rig.post(sid, "abort").status_code == 200
+    rig.wait(sid, ("aborted",))
+    before = {k: v for k, v in rig.session(sid)["results"].items() if v["status"] == "done"}
+    sweep_ids = [i["id"] for i in items if i["kind"] == "sweep"]
+    pending_sweeps = [i for i in sweep_ids if i not in before]
+    assert 0 < len(pending_sweeps) < len(sweep_ids)
+    sweeps_done = rig.sweeps
+
+    assert rig.post(sid, "start").status_code == 200
+    s = _drive_to_end(rig, sid)
+    assert s["state"] == "done", s
+    assert s["resumed"] is True
+    # Only the sweeps that were missing are measured again.
+    assert rig.sweeps - sweeps_done == len(pending_sweeps)
+    res = rig.session(sid)["results"]
+    for key, old in before.items():
+        assert res[key] == old
+    curves = load_all_curves()
+    assert len(curves) == 4 and len({c.label for c in curves}) == 4
+    # The aborted run keeps its record. Apart from it, each run item has one.
+    finished = [r for r in load_all_runs() if not r.aborted]
+    assert len(finished) == 3 and len({r.label for r in finished}) == 3
+    assert len([r for r in load_all_runs() if r.aborted]) == 1

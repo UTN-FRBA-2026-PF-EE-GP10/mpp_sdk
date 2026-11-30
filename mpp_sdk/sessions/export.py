@@ -60,6 +60,8 @@ _PLAN_ITEM = {
     "lamp_profile": [
         {"start_s": "s", "duration_s": "s", "alpha_deg": "s", "power": "s", "curve_ref": "s"}
     ],
+    "pass_no": "s",
+    "curve_ref_after": "s",
 }
 _PLAN_SPEC = {
     "protocol_id": "s",
