@@ -2,7 +2,9 @@
 
 import logging
 import queue
+import sys
 import threading
+import types
 
 import pytest
 
@@ -51,7 +53,9 @@ class _ScriptedBoard:
 
 def _run(monkeypatch, script):
     board = _ScriptedBoard(script)
-    monkeypatch.setattr("mpp_sdk.io.spi_mcu.SpiMcuSource", lambda **_kw: board)
+    monkeypatch.setitem(
+        sys.modules, "mpp_sdk.io.spi_mcu", types.SimpleNamespace(SpiMcuSource=lambda **_kw: board)
+    )
     cfg = _ConfigCache()
     cfg.update({"vin_range": "mid", "psu_enabled": True, "psu_open_loop": True, "i_max_ma": 300})
     shutdown = threading.Event()
