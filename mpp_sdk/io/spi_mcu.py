@@ -530,8 +530,8 @@ class SpiMcuSource(SignalSource):
             )
 
         # The ack and the bulk read are one critical section: the firmware
-        # expects a _BULK_FRAME_LEN-byte frame right after the ack, so a keepalive in
-        # between would be swallowed. The sleep stays outside the lock.
+        # expects a _BULK_FRAME_LEN-byte frame right after the ack, so a
+        # keepalive in between would be swallowed. The sleep stays outside the lock.
         for attempt in range(poll_attempts + 1):
             with self._lock:
                 ack = self._send_cmd(cmd=_CMD_REQUEST_BULK_DUMP)

@@ -49,8 +49,10 @@ const TRACER_FINE_POINTS: usize = 12;
 const TRACER_TAIL_POINTS: usize = 2;
 
 // Compile-time guards on the point budget above. They cost nothing at run
-// time; they turn a bad edit to these constants into a build error instead
-// of a bad sweep on the bench.
+// time. Changing `TRACER_SWEEP_POINTS` also needs the `DEMO_CURVES` rows
+// updated, or the build fails on a type error there. The asserts guard the
+// limits: at least one coarse point, a count that fits the 7-bit ack (at
+// most 127), and non-empty fine and tail legs.
 
 // `sweep_duty_for_step` sizes the coarse leg as `TRACER_SWEEP_POINTS -
 // TRACER_FINE_POINTS - TRACER_TAIL_POINTS` in `usize`. It needs at least one
