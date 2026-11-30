@@ -40,6 +40,7 @@ def _from_full_load(path):
         "notes": r.notes,
         "source": r.source,
         "session_id": r.session_id,
+        "title": r.title,
     }
 
 
