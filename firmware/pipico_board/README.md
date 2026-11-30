@@ -93,7 +93,7 @@ last duty, so it is covered too. `CMD` and
 `ACK` are both covered because each is a *command to the other side*
 rather than a reading: a bit flip on `CMD` would spoof a bulk-dump
 request, and one setting `ACK`'s top bit would send the Pi off to clock
-an 83-byte bulk-read transaction against firmware that is still sending
+a bulk-read transaction of `BULK_FRAME_LEN` bytes against firmware that is still sending
 12-byte telemetry, desyncing the wire (observed on-target, concentrated
 at sweep start when the tracer's linear current sink switches on and the
 link is at its noisiest). Both sides run the same CRC-8 over the same
@@ -467,7 +467,7 @@ and the sweep aborts; if the panel never collapses even at the duty cap,
 the sweep runs to the cap and the curve stops short of Isc. This replaces
 the reference device's manual "set current range" dial.
 
-**Sweep**: `Tracer_pwm` steps from 0 to that auto-ranged top in 20 points
+**Sweep**: `Tracer_pwm` steps from 0 to that auto-ranged top in the default 20 points (`TRACER_SWEEP_POINTS`)
 (`TRACER_SWEEP_POINTS`), unevenly spaced: a coarse leg covers the flat
 region below the knee, most of the budget is spent in a fine band across
 the knee, and a short tail reaches the top to pin Isc
