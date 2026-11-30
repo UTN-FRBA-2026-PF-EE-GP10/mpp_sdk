@@ -16,6 +16,7 @@ from ..curves.record import CurveRecord
 from ..runs import library as run_library
 from ..runs.record import RunRecord
 from ..sessions import library as session_library
+from ..sessions.export import select_session_records
 from ..sessions.record import SessionRecord
 from .tex import ReportError, scrub_paths
 
@@ -43,15 +44,9 @@ def load_from_libraries(session_id: str) -> Loaded:
             f"session {session_id!r} cannot be read: {scrub_paths(str(exc))}"
         ) from exc
 
-    wanted_curves = {c for s in session.steps for c in s.curve_ids}
-    wanted_runs = {r for s in session.steps for r in s.run_ids}
     curves = _load_dir(curve_library.default_dir(), curve_library.load)
     runs = _load_dir(run_library.default_dir(), run_library.load)
-    run_sel = {k: v for k, v in runs.items() if k in wanted_runs or v.session_id == session.id}
-    wanted_curves |= {c.removesuffix(".json") for r in run_sel.values() if (c := r.curve_ref)}
-    curve_sel = {
-        k: v for k, v in curves.items() if k in wanted_curves or v.session_id == session.id
-    }
+    curve_sel, run_sel = select_session_records(session, curves, runs)
     return session, curve_sel, run_sel
 
 
