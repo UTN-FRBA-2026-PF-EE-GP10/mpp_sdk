@@ -66,6 +66,7 @@ def summarize(record: RunRecord) -> dict:
         "notes": record.notes,
         "source": record.source,
         "session_id": record.session_id,
+        "title": record.title,
     }
 
 

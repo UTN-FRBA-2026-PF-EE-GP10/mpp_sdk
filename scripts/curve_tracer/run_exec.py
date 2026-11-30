@@ -157,6 +157,7 @@ def _execute_run(
             notes=reason or "",
             source=source,
             session_id=request.session_id,
+            title=request.title,
             settings=settings,
             step_period_mean_ms=run_info.get("step_period_mean_ms"),
             step_period_max_ms=run_info.get("step_period_max_ms"),
