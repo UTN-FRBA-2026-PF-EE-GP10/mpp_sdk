@@ -86,7 +86,7 @@ def test_failed_resend_is_retried_and_reports():
     src.fail = False
     sync.observe(src, True)
     assert src.sent == [{"vin_range": "mid", "vout_range": "low"}]
-    assert cfg.snapshot()["last_error"] is None
+    assert "board restarted" in cfg.snapshot()["last_error"]
     sync.observe(src, True)
     assert len(src.sent) == 1
 

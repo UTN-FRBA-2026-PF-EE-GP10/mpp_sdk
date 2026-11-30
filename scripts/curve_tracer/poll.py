@@ -37,6 +37,7 @@ _log = logging.getLogger(__name__)
 # jumpers, so they are sent again. The rest is never pushed back: raising
 # limits or enabling the PSU after a brownout needs the operator.
 _RANGE_KEYS = ("vin_range", "vout_range")
+_RESTART_NOTICE = "The board restarted. Cutoffs and power supply mode are back to their defaults."
 
 
 class _BoardSync:
@@ -84,7 +85,8 @@ class _BoardSync:
             configure = getattr(src, "configure", None)
             if configure is not None:
                 configure(**ranges)
-        cfg.update({}, error=None)
+        notice = None if self._first else _RESTART_NOTICE
+        cfg.update({}, error=notice)
         if not self._first or not at_boot_value:
             _log.info("Pico link up: ranges %s re-sent, other settings at defaults", ranges)
         self._first = False
@@ -264,7 +266,8 @@ def _poll_loop(
                 result = fetch_sweep(src)
             except RuntimeError as exc:
                 cache.set(None, f"error: {exc}")
-                if not demo:
+                # One corrupt frame raises here too and is not a link loss.
+                if not demo and src.consecutive_bad_frames >= _BAD_FRAMES_LINK_DOWN:
                     sync.observe(src, False)
             else:
                 link = link_for(result, src)
