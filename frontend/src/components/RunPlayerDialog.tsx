@@ -1,3 +1,4 @@
+import { recordName } from '@/lib/recordName'
 import { Pause, Play, RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { ProvenanceBadge } from '@/components/ProvenanceBadge'
@@ -124,7 +125,7 @@ function RunPlayerContent({
 
   async function handleDelete() {
     if (readOnly.enabled) return // defense in depth - the button is disabled anyway
-    if (!window.confirm(`Delete run "${run.label || run.id}"? This cannot be undone.`)) return
+    if (!window.confirm(`Delete run "${recordName(run, run.id)}"? This cannot be undone.`)) return
     setDeleting(true)
     setDeleteError(null)
     try {
@@ -141,7 +142,7 @@ function RunPlayerContent({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
         <div>
-          <DialogTitle>{run.label || 'Untitled run'}</DialogTitle>
+          <DialogTitle>{recordName(run, 'Untitled run')}</DialogTitle>
           <p className="text-sm text-muted-foreground">
             {run.algorithm} - {formatCapturedAt(run.captured_at)}
           </p>

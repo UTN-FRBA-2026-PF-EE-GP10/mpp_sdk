@@ -1,3 +1,4 @@
+import { recordName } from '@/lib/recordName'
 import { useEffect, useState } from 'react'
 import { CurveDetailDialog } from '@/components/CurveDetailDialog'
 import { LampOptionFields, LampPhaseLine } from '@/components/LampOptionFields'
@@ -362,7 +363,7 @@ export function CurveWorkbench({
                       }}
                       className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                     >
-                      <TableCell className="font-medium">{r.label}</TableCell>
+                      <TableCell className="font-medium">{recordName(r, r.id)}</TableCell>
                       <TableCell>{formatCapturedAt(r.captured_at)}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
