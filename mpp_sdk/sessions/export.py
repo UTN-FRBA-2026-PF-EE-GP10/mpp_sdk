@@ -17,113 +17,78 @@ import os
 import re
 import shutil
 import tempfile
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from ..curves.record import CURVE_SOURCES, CurveRecord
 from ..runs.record import RUN_SOURCES, RunRecord
 from .record import SessionRecord
+from .scan import PATTERN_NAMES, Finding, find_private
 
 NOTE_MARKER = "[note removed: private data pattern]"
 TEXT_MARKER = "[removed: private data pattern]"
+README_MARKER = "<!-- written by mpp-sdk session-export -->"
 NEUTRAL_OPERATOR = ""
 
+_RESERVED = frozenset(
+    {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(10)), *(f"lpt{i}" for i in range(10))}
+)
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+_OWNED_RE = re.compile(r"^(?:session|README|(?:curve|run)_[A-Za-z0-9_.-]+)\.(?:json|md)$")
 
-# Keys that name a person, a host or a place. Dropped wherever they appear in
-# free-form blocks (plan, results, settings).
-_PRIVATE_KEYS = frozenset(
-    {
-        "hostname",
-        "host",
-        "ip",
-        "ip_address",
-        "mac",
-        "serial",
-        "serial_number",
-        "latitude",
-        "longitude",
-        "lat",
-        "lon",
-        "lng",
-        "gps",
-        "user",
-        "username",
-        "operator",
-        "email",
-    }
-)
+# Free-form blocks keep only the keys listed here. A key that is not listed is
+# dropped, so a new field cannot leak until someone adds it on purpose.
+# A spec is "s" (scalar: number, bool, None or scrubbed string), "num" (a map of
+# numbers), a dict of nested specs, or a one-item list (list of that spec).
+_PLAN_ITEM = {
+    "id": "s",
+    "name": "s",
+    "kind": "s",
+    "block": "s",
+    "est_seconds": "s",
+    "text": "s",
+    "algorithm": "s",
+    "algorithm_params": "num",
+    "initial_duty": "s",
+    "duration_s": "s",
+    "control_period_ms": "s",
+    "seed": "s",
+    "lamp": "num",
+    "curve_ref": "s",
+    "lamp_profile": [
+        {"start_s": "s", "duration_s": "s", "alpha_deg": "s", "power": "s", "curve_ref": "s"}
+    ],
+}
+_PLAN_SPEC = {
+    "protocol_id": "s",
+    "protocol_version": "s",
+    "seed": "s",
+    "schema": "s",
+    "items": [_PLAN_ITEM],
+}
+_SETTINGS_SPEC = {
+    "algorithm_params": "num",
+    "initial_duty": "s",
+    "averaging": "s",
+    "adc_divider_range": "num_any",
+    "load": "s",
+    "firmware_commit": "s",
+    "control_period_ms": "s",
+}
+_RESULT_SPEC = {
+    "status": "s",
+    "started_at": "date",
+    "finished_at": "date",
+    "curve_id": "id",
+    "run_id": "id",
+    "error": "s",
+}
+_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,40}$")
 
 
 class BundleError(Exception):
     """The bundle cannot be written, or something private remains in it."""
-
-
-@dataclass(frozen=True)
-class Finding:
-    """One private-looking span. Holds the pattern name and place, never the text."""
-
-    pattern: str
-    line: int
-    start: int
-    end: int
-
-
-_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*")),
-    ("url", re.compile(r"(?:https?|ftp|ssh)://[^\s\"'<>)]+|\b(?:www\.|claude\.ai)[^\s\"'<>)]*")),
-    ("ipv4", re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)")),
-    ("ipv6", re.compile(r"(?<![\w:])(?:[0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{1,4}(?![\w:])")),
-    ("mac", re.compile(r"(?<![\w:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:-])")),
-    ("local-hostname", re.compile(r"\b[A-Za-z0-9][A-Za-z0-9-]*\.(?:local|lan|home|internal)\b")),
-    (
-        "abs-path",
-        re.compile(
-            r"(?<![\w.])/(?:home|Users|root|tmp|var|mnt|media|opt|etc|srv|run)/[^\s\"']*"
-            r"|\b[A-Za-z]:\\{1,2}(?:Users|Documents|home)\b[^\s\"']*"
-        ),
-    ),
-    (
-        "serial",
-        re.compile(
-            r"\b(?:serial(?:\s*(?:no|number|nr|#))?|s/n|sn)\b\s*[:=#]?\s*[A-Za-z0-9-]*\d[A-Za-z0-9-]*",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "gps",
-        re.compile(
-            r"-?\d{1,3}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}"
-            r"|\b(?:lat(?:itude)?|lon(?:gitude)?|lng|gps)\b[\"']?\s*[:=]\s*-?\d",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "hostname",
-        re.compile(
-            r"\b(?:host(?:name)?|machine|node)\b[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9][\w.-]*", re.I
-        ),
-    ),
-)
-
-PATTERN_NAMES = tuple(name for name, _ in _PATTERNS)
-
-
-def find_private(text: str) -> list[Finding]:
-    """Find spans in `text` that look like private data.
-
-    Patterns: email, url, ipv4, ipv6, mac, local-hostname, abs-path, serial,
-    gps, hostname. The result has no matched text, so it is safe to print.
-    """
-    out: list[Finding] = []
-    for name, rx in _PATTERNS:
-        for m in rx.finditer(text):
-            line = text.count("\n", 0, m.start()) + 1
-            out.append(Finding(name, line, m.start(), m.end()))
-    out.sort(key=lambda f: (f.start, f.pattern))
-    return out
 
 
 # ---- selection -------------------------------------------------------------
@@ -178,22 +143,39 @@ class _Scrubber:
             return TEXT_MARKER
         return text
 
-    def obj(self, value, where: str):
-        """Scrub a free-form JSON value: drop private keys, replace dirty strings."""
-        if isinstance(value, str):
-            return self.text(value, where)
-        if isinstance(value, list):
-            return [self.obj(v, f"{where}[{i}]") for i, v in enumerate(value)]
-        if isinstance(value, dict):
+    def allow(self, value, spec, where: str):
+        """Copy `value` keeping only what `spec` lists. Strings are scrubbed."""
+        if isinstance(spec, list):
+            if not isinstance(value, list):
+                return None
+            return [self.allow(v, spec[0], f"{where}[{i}]") for i, v in enumerate(value)]
+        if isinstance(spec, dict):
+            if not isinstance(value, dict):
+                return None
             out = {}
             for k, v in value.items():
-                if str(k).lower() in _PRIVATE_KEYS:
+                if k in spec:
+                    out[k] = self.allow(v, spec[k], f"{where}.{k}")
+                else:
                     self.dropped_keys += 1
-                    continue
-                key = self.text(str(k), f"{where} key")
-                out[key] = self.obj(v, f"{where}.{k}")
             return out
-        return value
+        if spec in ("num", "num_any"):
+            if not isinstance(value, dict):
+                return None
+            out = {}
+            for k, v in value.items():
+                num = isinstance(v, (int, float)) and not isinstance(v, bool)
+                if _KEY_RE.fullmatch(str(k)) and (num or v is None or spec == "num_any"):
+                    out[k] = v if not isinstance(v, str) else self.text(v, f"{where}.{k}")
+                else:
+                    self.dropped_keys += 1
+            return out
+        if isinstance(value, str):
+            return self.text(value, where)
+        if value is None or isinstance(value, (int, float, bool)):
+            return value
+        self.dropped_keys += 1
+        return None
 
 
 def _date_only(dt: datetime) -> str:
@@ -253,7 +235,9 @@ def _scrub_run(rec: RunRecord, sc: _Scrubber, where: str, curve_names: dict[str,
     d["session_id"] = None
     ref = rec.curve_ref.removesuffix(".json") if rec.curve_ref else None
     d["curve_ref"] = curve_names.get(ref) if ref else None
-    d["settings"] = sc.obj(rec.settings, f"{where} settings") if rec.settings else rec.settings
+    d["settings"] = (
+        sc.allow(rec.settings, _SETTINGS_SPEC, f"{where} settings") if rec.settings else None
+    )
     return d
 
 
@@ -266,6 +250,10 @@ def _scrub_session(
     d = s.to_dict()
     d["id"] = "session"
     d["title"] = sc.text(s.title, "session title")
+    d["template_id"] = sc.text(s.template_id, "template id")
+    d["setup"] = sc.text(s.setup, "setup")
+    if "protocol_id" in d:
+        d["protocol_id"] = sc.text(s.protocol_id, "protocol id")
     d["created_at"] = _date_only(s.created_at)
     d["updated_at"] = _date_only(s.updated_at)
     fields = {}
@@ -287,6 +275,9 @@ def _scrub_session(
         st["notes"] = sc.note(st["notes"], f"{where} notes")
         st["instructions"] = sc.text(st["instructions"], f"{where} instructions")
         st["title"] = sc.text(st["title"], f"{where} title")
+        for k in ("id", "section", "kind", "unit"):
+            if isinstance(st.get(k), str):
+                st[k] = sc.text(st[k], f"{where} {k}")
         if isinstance(st["value"], str):
             st["value"] = sc.text(st["value"], f"{where} value")
         steps.append(st)
@@ -300,19 +291,20 @@ def _scrub_session(
         for q in d["open_questions"]
     ]
     if "plan" in d:
-        d["plan"] = sc.obj(d["plan"], "plan")
+        d["plan"] = sc.allow(d["plan"], _PLAN_SPEC, "plan")
     if "results" in d:
         results = {}
         for key, item in d["results"].items():
-            item = dict(item) if isinstance(item, dict) else item
-            if isinstance(item, dict):
-                for idk, names in (("curve_id", curve_names), ("run_id", run_names)):
-                    if isinstance(item.get(idk), str):
-                        item[idk] = names.get(item[idk].removesuffix(".json"))
-                for tk in ("started_at", "finished_at"):
-                    if tk in item:
-                        item[tk] = _date_only_str(item[tk])
-            results[sc.text(str(key), "results key")] = sc.obj(item, f"results {key}")
+            if not isinstance(item, dict):
+                continue
+            item = sc.allow(item, _RESULT_SPEC, f"results {key}")
+            for tk in ("started_at", "finished_at"):
+                if tk in item:
+                    item[tk] = _date_only_str(item[tk])
+            for idk, names in (("curve_id", curve_names), ("run_id", run_names)):
+                if idk in item:
+                    item[idk] = names.get(str(item[idk]).removesuffix(".json"))
+            results[sc.text(str(key), "results key")] = item
         d["results"] = results
     d["protocol_id"] = d.get("protocol_id")
     if d["protocol_id"] is None:
@@ -352,6 +344,8 @@ def _readme(
         ("Firmware", f.get("firmware_commit")),
     ]
     lines = [
+        README_MARKER,
+        "",
         f"# {_cell(session['title']) or name}",
         "",
         f"{len(curves)} curve-tracer sweeps, {len(runs)} closed-loop runs and the session "
@@ -404,6 +398,7 @@ def _readme(
         lines.append("- The operator field is empty.")
     n_notes = len(sc.removed_notes) + len(sc.removed_text)
     lines.append(f"- Replaced text: {n_notes} item(s). Check them in the files.")
+    lines.append(f"- Dropped unknown keys: {sc.dropped_keys} (names and values are not kept).")
     lines += [
         "",
         "## Known limits of this data",
@@ -419,6 +414,42 @@ def _readme(
 
 def _dump(obj) -> str:
     return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
+
+
+def _check_owned(out_dir: Path) -> None:
+    """Allow overwrite only for a folder that an earlier export wrote."""
+    sess = out_dir / "session.json"
+    readme = out_dir / "README.md"
+    if sess.is_symlink() or readme.is_symlink() or not sess.is_file() or not readme.is_file():
+        raise BundleError("overwrite needs a folder written by session-export")
+    try:
+        head = readme.read_text(encoding="utf-8")[:200]
+    except OSError, UnicodeDecodeError:
+        head = ""
+    if README_MARKER not in head:
+        raise BundleError("overwrite needs a folder written by session-export")
+
+
+def _replace_owned(tmp: Path, out_dir: Path, files: dict[str, str]) -> None:
+    """Replace only the bundle files in `out_dir`, one file at a time.
+
+    Other files and folders stay. All new files exist before the first move,
+    so a failed write leaves the old bundle whole. Old `curve_*`, `run_*` files
+    that the new bundle no longer has are removed, so no orphan stays behind.
+    """
+    existing = {p.name: p for p in out_dir.iterdir() if _OWNED_RE.fullmatch(p.name)}
+    if any(p.is_symlink() or not p.is_file() for p in existing.values()):
+        raise BundleError("a bundle file in the output folder is not a plain file")
+    for fname in files:
+        dest = out_dir / fname
+        if dest.is_symlink() or (dest.exists() and fname not in existing):
+            raise BundleError("a bundle file in the output folder is not a plain file")
+    first = [f for f in files if f not in ("session.json", "README.md")]
+    for fname in [*first, "session.json", "README.md"]:
+        os.replace(tmp / fname, out_dir / fname)
+    for fname, path in existing.items():
+        if fname not in files:
+            path.unlink()
 
 
 def export_session_bundle(
@@ -445,10 +476,14 @@ def export_session_bundle(
     name = name if name is not None else out_dir.name
     if not _NAME_RE.fullmatch(name) or ".." in name:
         raise BundleError("the bundle name must use letters, digits, '_', '-' and '.' only")
-    if out_dir.exists() and not out_dir.is_dir():
+    if name.split(".")[0].lower() in _RESERVED:
+        raise BundleError("the bundle name is a reserved device name")
+    if out_dir.is_symlink() or (out_dir.exists() and not out_dir.is_dir()):
         raise BundleError("the output path is not a folder")
-    if out_dir.is_dir() and any(out_dir.iterdir()) and not overwrite:
-        raise BundleError("the output folder is not empty (use overwrite)")
+    if out_dir.is_dir() and any(out_dir.iterdir()):
+        if not overwrite:
+            raise BundleError("the output folder is not empty (use overwrite)")
+        _check_owned(out_dir)
 
     curve_sel, run_sel = select_session_records(session, curves, runs)
     ordered_curves = sorted(curve_sel.items(), key=lambda kv: (kv[1].captured_at, kv[0]))
@@ -494,20 +529,21 @@ def export_session_bundle(
     if report is not None:
         report += [f"note replaced: {w}" for w in sc.removed_notes]
         report += [f"text replaced: {w}" for w in sc.removed_text]
+        if sc.dropped_keys:
+            report.append(f"dropped unknown keys: {sc.dropped_keys}")
 
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".bundle-", dir=out_dir.parent))
     try:
+        tmp_real = tmp.resolve()
         for fname, text in files.items():
             target = (tmp / fname).resolve()
-            if target.parent != tmp.resolve():
+            if target.parent != tmp_real:
                 raise BundleError("a file name leaves the output folder")
             target.write_text(text, encoding="utf-8")
+        tmp.chmod(0o755)
         if out_dir.exists():
-            for child in out_dir.iterdir():
-                shutil.rmtree(child) if child.is_dir() else child.unlink()
-            for f in tmp.iterdir():
-                os.replace(f, out_dir / f.name)
+            _replace_owned(tmp, out_dir, files)
         else:
             os.replace(tmp, out_dir)
     finally:

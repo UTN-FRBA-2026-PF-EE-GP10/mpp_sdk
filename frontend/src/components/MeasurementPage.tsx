@@ -617,7 +617,7 @@ function ReportView({
             New session
           </Button>
         </div>
-        <Hint>Safe to commit to the repository. Check the README before you commit.</Hint>
+        <Hint>Private data is removed, but a program can miss some. Read every file before you commit.</Hint>
       </CardContent>
     </Card>
   )

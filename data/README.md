@@ -86,9 +86,15 @@ uv run mpp-sdk session-export --from-dir some/folder --out data/bench/NAME   # s
 ```
 
 - `--keep-operator` keeps the operator field. The default empties it.
-- `--overwrite` replaces a folder that is not empty. Without it the command refuses.
+- Without `--overwrite`, the command refuses a folder that is not empty.
+- `--overwrite` works only on a folder that an earlier export wrote (`session.json` and
+  a `README.md` with the export marker line). Other folders are refused.
+  - It replaces only `session.json`, `README.md`, `curve_*.json` and `run_*.json`.
+  - It removes old `curve_*.json` and `run_*.json` files that the new export does not have.
+  - Other files and sub-folders stay. A symbolic link in the folder is refused.
 - The web page has the same export: Report step, "Download the data (scrubbed)".
-- Files are written to a temporary folder first, then moved. Nothing is written outside `--out`.
+- Files are written to a temporary folder next to `--out` (same parent folder), then moved
+  one file at a time. The temporary folder is removed. Nothing else is written.
 - The curves and runs are those linked in the session steps or results, or stamped with its id.
 
 What the scrub does:
@@ -98,19 +104,28 @@ What the scrub does:
 - Links between files are rewritten to the new file names.
 - The operator field is empty.
 - `source` keeps only its kind (`hardware`, `firmware-replay`, `simulated`, `unknown`).
-- Keys that name a host, address, serial, user or position are removed from the plan, results and run settings.
+- Plan, results and run settings keep only the known keys. Unknown keys are dropped.
+  The README counts them. It does not list their names or values.
 - Notes that match a private pattern are replaced by a marker. Other text with a match is replaced too.
 - The command lists where it replaced text, never the text.
 - The samples, panel setup, load, firmware commit and algorithm settings stay unchanged.
 - A scanner then reads every output file.
-  - It looks for e-mail addresses, URLs (including session links), IP and MAC addresses, `.local` host names.
-  - It also looks for absolute paths, serial numbers, GPS-like positions and `host:` fields.
+  - It looks for e-mail addresses, URLs (also without a scheme, for known sites), IPv4 and IPv6
+    addresses, MAC addresses and `.local` host names.
+  - It also looks for absolute paths (Unix, Windows, network shares, `~`, `../`), tokens and
+    keys (`Bearer`, `sk-`, `ghp_`, `password=`, long base64 or hex runs), serial numbers,
+    GPS-like positions and `host:` fields.
+  - It reads the text as it is and again after Unicode folding (zero-width characters removed).
+  - A path-like or host-like word that mixes ASCII and other letters is reported as a lookalike.
   - If it finds one, the export stops with the file and the pattern name.
 
 What it does not catch:
 
 - The scanner is a net, not a guarantee. It finds patterns, not meaning.
 - It cannot see a name, a place or a lab written as plain words, or a serial without a label.
+- A 32-character run of base64url text with `-` or `_` can pass.
+- A GPS value with one decimal, or a place written in words, can pass.
+- It can report data that is not private. Then change the text, or leave it out.
 - It does not look inside images or other binary files. Strip those with `exiftool -all=`.
 
 Before you commit:
