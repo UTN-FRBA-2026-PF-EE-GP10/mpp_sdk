@@ -467,7 +467,7 @@ and the sweep aborts; if the panel never collapses even at the duty cap,
 the sweep runs to the cap and the curve stops short of Isc. This replaces
 the reference device's manual "set current range" dial.
 
-**Sweep**: `Tracer_pwm` steps from 0 to that auto-ranged top in the default 20 points (`TRACER_SWEEP_POINTS`)
+**Sweep**: `Tracer_pwm` steps from 0 to that auto-ranged top in the default 20 points
 (`TRACER_SWEEP_POINTS`), unevenly spaced: a coarse leg covers the flat
 region below the knee, most of the budget is spent in a fine band across
 the knee, and a short tail reaches the top to pin Isc
