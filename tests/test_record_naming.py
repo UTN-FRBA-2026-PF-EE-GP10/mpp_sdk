@@ -101,6 +101,24 @@ def _curve(**kw):
     )
 
 
+def test_same_plan_item_saved_twice_gets_a_suffix_and_keeps_its_label(tmp_path):
+    from mpp_sdk import curves
+
+    first = curves.save(
+        _curve(title="Reference curve").__class__(
+            **{
+                **_curve(title="Reference curve").__dict__,
+                "label": "20261129-1423-2p-sweep-b45-before",
+            }
+        ),
+        tmp_path,
+    )
+    again = curves.save(curves.load(first), tmp_path)
+    assert first.stem == "20261129-1423-2p-sweep-b45-before"
+    assert again.stem == first.stem + "-2"
+    assert curves.load(again).label == "20261129-1423-2p-sweep-b45-before"
+
+
 def test_title_round_trips_and_defaults_to_none():
     assert CurveRecord.from_dict(_curve(title="Reference curve").to_dict()).title == (
         "Reference curve"

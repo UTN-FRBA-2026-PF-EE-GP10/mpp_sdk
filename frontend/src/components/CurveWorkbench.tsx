@@ -1,3 +1,4 @@
+import { labelOrDefault, manualLabel } from '@/lib/manualLabel'
 import { recordName } from '@/lib/recordName'
 import { useEffect, useState } from 'react'
 import { CurveDetailDialog } from '@/components/CurveDetailDialog'
@@ -55,7 +56,7 @@ function SaveCurveForm({
   const single = setupMode === 'single'
   const showPanelB = !single
 
-  const [label, setLabel] = useState('')
+  const [label, setLabel] = useState(() => manualLabel())
   const [notes, setNotes] = useState('')
   const [panels, setPanels] = useState<PanelSetup[]>(single ? SINGLE_PANELS : DEFAULT_PANELS)
   const [status, setStatus] = useState<string>('')
@@ -79,13 +80,13 @@ function SaveCurveForm({
     setStatus('')
     try {
       const result = await saveCurve({
-        label,
+        label: labelOrDefault(label),
         measurement: kind,
         panels,
         notes,
       })
       setStatus(`saved: ${result.path}`)
-      setLabel('')
+      setLabel(manualLabel())
       setNotes('')
       onSaved()
     } catch (e) {
@@ -134,7 +135,7 @@ function SaveCurveForm({
         <Button
           size="sm"
           onClick={handleSave}
-          disabled={demo || !hasCapture || saving || !label.trim()}
+          disabled={demo || !hasCapture || saving}
           // See CurveDashboardPane's note - keeps the demo-mode `title`
           // reachable by hover/focus instead of native disabled's
           // pointer-events: none swallowing both.

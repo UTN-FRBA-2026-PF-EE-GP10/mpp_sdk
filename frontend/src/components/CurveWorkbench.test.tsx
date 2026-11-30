@@ -204,6 +204,19 @@ describe('CurveWorkbench setup mode', () => {
     expect(screen.getByText(/Single setup: one panel/)).toBeTruthy()
   })
 
+  it('prefills a generated manual label and saves it when the field is emptied', async () => {
+    const field = () => screen.getByRole('textbox', { name: 'Curve label' }) as HTMLInputElement
+    renderWorkbench(false)
+    expect(field().value).toMatch(/^manual-\d{8}-\d{4}$/)
+    cleanup()
+    await renderWithCapture({ setup: 'single' })
+    fireEvent.change(field(), { target: { value: '' } })
+    fireEvent.click(button('Save curve'))
+
+    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
+    expect(vi.mocked(saveCurve).mock.calls[0][0].label).toMatch(/^manual-\d{8}-\d{4}$/)
+  })
+
   it('sends exactly one panel on a Single-setup save', async () => {
     await renderWithCapture({ setup: 'single' })
     fireEvent.change(screen.getByPlaceholderText(/label, e.g/), {
