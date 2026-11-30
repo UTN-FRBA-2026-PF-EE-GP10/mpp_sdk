@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "template_id": "single-panel-characterization",
-  "version": 6,
+  "version": 7,
   "title": "Single panel characterization",
   "setup": "single",
   "field_defs": [
@@ -87,7 +87,7 @@
       "id": "firmware-config",
       "section": "Before energizing",
       "title": "Firmware configuration",
-      "instructions": "Check the firmware is built as MppTracker, with ADC_DIVIDER_RANGE = Low and MAX31865_ENABLED = false. Check the boot log shows the range and T=n/a. Pass: both match.",
+      "instructions": "Check the firmware is built as MppTracker and MAX31865_ENABLED = false. Set the Vin and Vout ranges to the jumper setting in the Pico Config page (no reflash; the Pi sends them again when the link comes back, other settings return to defaults after a board restart). Check the boot log shows the range and T=n/a. Pass: both match.",
       "kind": "check"
     },
     {
