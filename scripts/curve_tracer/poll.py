@@ -8,12 +8,13 @@ through `_LampHolder` and withdraws it before the source closes.
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 import time
 from typing import TYPE_CHECKING
 
-from scripts.curve_tracer.cache import _ConfigCache, _SweepCache
+from scripts.curve_tracer.cache import _CONFIG_DEFAULTS, _ConfigCache, _SweepCache
 from scripts.curve_tracer.lamp import _LampHolder
 from scripts.curve_tracer.live_run import _LiveRunCache, _RunRequest
 from scripts.curve_tracer.run_exec import _run_live
@@ -28,6 +29,69 @@ if TYPE_CHECKING:
 # a cable pulled mid-session, while still riding out the odd corrupt
 # frame that a busy link produces.
 _BAD_FRAMES_LINK_DOWN = 8
+
+_log = logging.getLogger(__name__)
+
+# The firmware boots with both dividers at Low and every other setting at
+# its default (checked against `_CONFIG_DEFAULTS`). The ranges describe the
+# jumpers, so they are sent again. The rest is never pushed back: raising
+# limits or enabling the PSU after a brownout needs the operator.
+_RANGE_KEYS = ("vin_range", "vout_range")
+_RESTART_NOTICE = "The board restarted. Cutoffs and power supply mode are back to their defaults."
+
+
+class _BoardSync:
+    """Keeps the Pico ranges and the config cache true after a link loss.
+
+    The status frames carry no boot counter, so a restart shows only as a
+    link that went down and came back. A restart faster than the poll
+    period is not detected."""
+
+    def __init__(self, config_cache: _ConfigCache | None) -> None:
+        self._cfg = config_cache
+        self._first = True
+        self._pending = True
+        self._failed_logged = False
+
+    def observe(self, src: object, link_ok: bool) -> None:
+        """Call once per poll with the link state. Never raises."""
+        if self._cfg is None:
+            return
+        if not link_ok:
+            if not self._pending:
+                _log.warning("Pico link lost")
+            self._pending = True
+            return
+        if not self._pending:
+            return
+        try:
+            self._resync(src)
+        except Exception as exc:  # noqa: BLE001 - the poll loop must not die
+            self._fail(str(exc))
+
+    def _fail(self, why: str) -> None:
+        self._cfg.update({}, error=f"ADC range not re-sent yet: {why}")
+        if not self._failed_logged:
+            _log.warning("Pico range re-send failed, will retry: %s", why)
+            self._failed_logged = True
+
+    def _resync(self, src: object) -> None:
+        cfg = self._cfg
+        if not self._first:
+            cfg.reset_to_boot_defaults(keep=_RANGE_KEYS)
+        ranges = {k: cfg.get(k) for k in _RANGE_KEYS}
+        at_boot_value = all(v == _CONFIG_DEFAULTS[k] for k, v in ranges.items())
+        if not (self._first and at_boot_value):
+            configure = getattr(src, "configure", None)
+            if configure is not None:
+                configure(**ranges)
+        notice = None if self._first else _RESTART_NOTICE
+        cfg.update({}, error=notice)
+        if not self._first or not at_boot_value:
+            _log.info("Pico link up: ranges %s re-sent, other settings at defaults", ranges)
+        self._first = False
+        self._pending = False
+        self._failed_logged = False
 
 
 def _apply_pico_config(
@@ -131,6 +195,8 @@ def _poll_loop(
         def fetch_sweep(src: SpiMcuSource) -> list[tuple[float, float]] | None:
             return src.request_sweep()
 
+    sync = _BoardSync(config_cache)
+
     def poll_once(src) -> None:
         # A live run displaces normal polling entirely for its whole
         # duration (see _run_live's docstring) - checked first and,
@@ -200,8 +266,14 @@ def _poll_loop(
                 result = fetch_sweep(src)
             except RuntimeError as exc:
                 cache.set(None, f"error: {exc}")
+                # One corrupt frame raises here too and is not a link loss.
+                if not demo and src.consecutive_bad_frames >= _BAD_FRAMES_LINK_DOWN:
+                    sync.observe(src, False)
             else:
-                cache.set(result, link_for(result, src))
+                link = link_for(result, src)
+                cache.set(result, link)
+                if not demo:
+                    sync.observe(src, not link.startswith("error"))
 
         time.sleep(period_s)
 

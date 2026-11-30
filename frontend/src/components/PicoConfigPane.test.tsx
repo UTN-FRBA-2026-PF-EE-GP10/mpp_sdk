@@ -79,6 +79,19 @@ describe('PicoConfigPane', () => {
     expect(screen.getByText('Bench Power Supply Mode')).toBeTruthy()
   })
 
+  it('shows the board notice from the server, and hides it when empty', async () => {
+    renderPane('hardware')
+    await waitFor(() => expect(api.fetchPicoConfig).toHaveBeenCalled())
+    expect(screen.queryByRole('status')).toBeNull()
+    cleanup()
+    vi.mocked(api.fetchPicoConfig).mockResolvedValue({
+      ...mockConfigData,
+      last_error: 'The board restarted. Cutoffs and power supply mode are back to their defaults.',
+    })
+    renderPane('hardware')
+    expect((await screen.findByRole('status')).textContent).toContain('The board restarted')
+  })
+
   it('allows selecting and deselecting all configs for batch sending', async () => {
     renderPane('hardware')
     await waitFor(() => expect(api.fetchPicoConfig).toHaveBeenCalled())

@@ -108,8 +108,8 @@ The full-scale values (`Low` about 27.3 V, `Mid` about 51.5 V, `Full` about
 `Low` for one panel (the firmware default) and `Mid` for two panels in
 series (about 35 V open-circuit).
 
-This needs four steps: move the jumpers, set the constant, reflash, and
-check the result against a meter. It does **not** need a new gain/zero fit
+This needs three steps: move the jumpers, set the ranges in the Pico Config
+page, and check the result against a meter. It does **not** need a new gain/zero fit
 (see "When to redo it" above).
 
 ### 1. Move the jumpers
@@ -141,18 +141,23 @@ JP13}` (output) to pick the range:
 The two resistors on each side are the same value (75k, 1%), so it does not
 matter which one you bridge for `Mid`.
 
-### 2. Set the constant
+### 2. Set the ranges
 
-In `firmware/pipico_board/src/main.rs`, set `ADC_DIVIDER_RANGE` to match
-the jumpers you just set. This is not auto-sensed. The firmware logs the
-selected range once at boot as a cross-check.
+Set the Vin and Vout ranges in the Pico Config page to match the jumpers.
+No reflash is needed.
 
-### 3. Reflash
+- The board does not sense the jumpers. The page shows what the Pi last sent.
+- The board does not save the setting. The Pi sends the two ranges again when
+  the link comes back after a loss (for example a Pico power cycle).
+- Other settings (cutoffs, `Ron`, MAX31865, PSU) return to defaults after a
+  board restart. The Pi does not send them again.
+- A restart faster than the poll period is not detected. Open the Pico Config
+  page and send the ranges again after any known power loss.
+- Not done: reading the range back from the board, and auto-detecting it
+  (for example from the `ADC_PWR` to INA229 ratio: about 8.5 `Low`, 16 `Mid`,
+  23.5 `Full`). Both need firmware changes and bench work.
 
-Build and flash (`cargo run --release` in `firmware/pipico_board`, see its
-README).
-
-### 4. Check the result
+### 3. Check the result
 
 Put a supply on the input, about 2 V, and read the `ADC cal:` log line
 against a meter. Then move the supply near the top of the new range (for

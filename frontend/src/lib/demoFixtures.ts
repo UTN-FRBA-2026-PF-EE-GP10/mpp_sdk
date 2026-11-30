@@ -253,7 +253,7 @@ export const DEMO_SESSION: SessionRecord = {
       section: 'Before energizing',
       title: 'Firmware configuration',
       instructions:
-        'Check the firmware is built as MppTracker, with ADC_DIVIDER_RANGE = Low and MAX31865_ENABLED = false.',
+        'Check the firmware is built as MppTracker and MAX31865_ENABLED = false. Set the Vin and Vout ranges in the Pico Config page (no reflash).',
       kind: 'check',
       status: 'done',
       value: null,
