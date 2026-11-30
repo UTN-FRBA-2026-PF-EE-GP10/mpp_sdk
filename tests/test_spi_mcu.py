@@ -155,17 +155,17 @@ def test_sweep_point_count_matches_the_firmware(spi_mcu_source):
     from mpp_sdk.io.spi_mcu import _TRACER_SWEEP_POINTS
 
     src = _FIRMWARE_TRACER_SRC.read_text(encoding="utf-8")
-    match = re.search(
-        r"^\s*(?:pub(?:\([^)]*\))?\s+)?const\s+TRACER_SWEEP_POINTS\s*:\s*usize\s*=\s*([\d_]+)\s*;",
+    matches = re.findall(
+        r"^(?:pub(?:\([^)]*\))?\s+)?const\s+TRACER_SWEEP_POINTS\s*:\s*usize\s*=\s*([\d_]+)\s*;",
         src,
         re.MULTILINE,
     )
-    if match is None:
+    if len(matches) != 1:
         pytest.fail(
-            f"TRACER_SWEEP_POINTS declaration not found in {_FIRMWARE_TRACER_SRC} - "
-            "update this test if its shape changed"
+            f"expected exactly one top-level TRACER_SWEEP_POINTS declaration in "
+            f"{_FIRMWARE_TRACER_SRC}, found {len(matches)} - update this test if its shape changed"
         )
-    firmware_points = int(match.group(1).replace("_", ""))
+    firmware_points = int(matches[0].replace("_", ""))
     assert firmware_points == _TRACER_SWEEP_POINTS
     assert firmware_points == _TEST_TRACER_SWEEP_POINTS
 
