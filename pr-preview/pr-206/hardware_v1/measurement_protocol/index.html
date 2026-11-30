@@ -846,6 +846,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#names-of-the-saved-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Names of the saved records
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#control-period-and-duration" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1527,6 +1538,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#names-of-the-saved-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Names of the saved records
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#control-period-and-duration" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1765,6 +1787,28 @@ comes from the seed, so the same seed gives the same plan. Every run has a
 the runner maps it to the curve it saved), and a unique label such as
 <code>po-b45-d035-r2</code>. The plan is JSON (<code>to_dict</code>, <code>from_dict</code>) and a
 <code>SessionRecord</code> can keep it in the optional fields <code>protocol_id</code> and <code>plan</code>.</p>
+<h2 id="names-of-the-saved-records">Names of the saved records<a class="headerlink" href="#names-of-the-saved-records" title="Permanent link">&para;</a></h2>
+<p>The automatic session names every curve and run it saves from the session
+and the plan. Nobody types a name.</p>
+<ul>
+<li>Label: the session prefix, then the item name. The prefix is the start date,
+  the start time (both UTC) and the panel setup (<code>1p</code> or <code>2p</code>), made by
+  <code>session_prefix</code> in <code>mpp_sdk/sessions/naming.py</code>. Example:
+  <code>20261129-1423-2p-po-b45-d035-r2</code>.</li>
+<li>The file name (the id) is the label. Records made by hand keep the old id,
+  which starts with the capture stamp.</li>
+<li>If the same item is saved twice (retry, or skip then run again), the second
+  file gets <code>-2</code> after the name. The label stays the same. Nothing is lost.</li>
+<li>A curve saved by hand on the Measure page is named <code>manual-YYYYMMDD-HHMM</code>
+  (local time) unless the operator types another name.</li>
+<li>All records of one session share the prefix, so they sort together in any
+  list and in the folders. The label is at most 40 characters and uses only
+  lower case letters, digits, <code>-</code> and <code>_</code>.</li>
+<li>Title: the optional <code>title</code> field of <code>CurveRecord</code> and <code>RunRecord</code>. It is
+  plain words for the lists. Example: <code>Perturb &amp; Observe, panel B at 45
+  degrees, start duty 0.35, run 2 of 10, lamp 50 %</code>. Old records have no
+  title and the lists then show the label.</li>
+</ul>
 <p><code>Plan.lamp_problems()</code> lists the items where the lamp would stay on longer
 than the limit of the server (110 s with 5 s margin). For a dynamic run it also
 checks the window that each plateau opens (the rest of the run plus the margin).</p>
