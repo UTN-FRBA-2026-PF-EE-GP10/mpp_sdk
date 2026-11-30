@@ -370,10 +370,12 @@ over the second, beside the INA229: one calibration point per line. See
   10k leg can be bridged out to trade full-scale range for ADC resolution
   at lower operating voltages (a fixed ADC offset error is a much bigger
   fraction of the reading when few of the 4095 codes are in use). Ganged
-  across both channels. Set `AdcDividerRange`/`ADC_DIVIDER_RANGE` in
-  `main.rs` to match whichever jumpers are actually shorted - it is not
-  auto-sensed, and the selected range is logged once at boot as a
-  cross-check.
+  across both channels. Set the Vin and Vout ranges in the Pico Config
+  page to match whichever jumpers are actually shorted. No reflash. The
+  range is not auto-sensed and not saved on the board: the firmware boots at
+  `Low`, and the Pi sends the two ranges again when the link comes back.
+  Other settings return to defaults after a board restart. The selected
+  range is logged at boot. Range readback and auto-detection are not done.
 
   | `AdcDividerRange` | Jumpers shorted | Divider | Full scale |
   |-------------------|------------------|---------|------------------------------|
@@ -381,11 +383,11 @@ over the second, beside the INA229: one calibration point per line. See
   | `Mid`              | 1 (2x 75k remain)        | 160k/10k | ~51.5 V |
   | `Low`              | 2 (1x 75k remains)       | 85k/10k  | ~27.3 V |
 
-  `main.rs` ships set to `Low`. A board with no jumper fitted is `Full`.
+  The firmware boots at `Low`. A board with no jumper fitted is `Full`.
 
 - **After changing the range**, the ADC gain/zero fit above still applies -
   it describes the RP2040's own ADC, not the divider. What changing the
-  range needs: move the jumpers, set `ADC_DIVIDER_RANGE` to match, reflash,
+  range needs: move the jumpers, set the ranges in the Pico Config page,
   then check `ADC_VOUT`/`ADC_PWR` against a meter at two points. See
   "Changing the ADC range" in `docs/hardware_v1/calibration.md`.
 

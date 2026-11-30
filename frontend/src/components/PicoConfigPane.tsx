@@ -179,6 +179,7 @@ export function PicoConfigPane({
   const [activeConfig, setActiveConfig] = useState<PicoConfig>(DEMO_PICO_CONFIG.config)
   const [defaults, setDefaults] = useState<PicoConfig>(DEMO_PICO_CONFIG.defaults)
   const [loading, setLoading] = useState(false)
+  const [boardNotice, setBoardNotice] = useState<string | null>(null)
   const [sendingBatch, setSendingBatch] = useState(false)
   const [sendingSingle, setSendingSingle] = useState<string | null>(null)
   const [resettingCutoff, setResettingCutoff] = useState(false)
@@ -216,6 +217,7 @@ export function PicoConfigPane({
       const res = await fetchPicoConfig()
       setActiveConfig(res.config)
       setDefaults(res.defaults)
+      setBoardNotice(res.last_error)
 
       const normalizeRange = (val: string | number): 'low' | 'mid' | 'full' => {
         if (val === 0 || val === 'full') return 'full'
@@ -500,6 +502,12 @@ export function PicoConfigPane({
             Dismiss
           </Button>
         </div>
+      )}
+
+      {boardNotice && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {boardNotice}
+        </p>
       )}
 
       {/* Top Global Action Control Bar */}
