@@ -796,6 +796,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#export-the-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export the data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-in-the-report" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1505,6 +1516,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#export-the-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export the data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-in-the-report" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1606,6 +1628,16 @@ a template change.</p>
 <li>Only one build runs at a time. The server runs it in a worker thread.</li>
 <li>Unknown session: 404. No TeX installed: 503, and <code>detail</code> holds the install hint.</li>
 <li>The Pi needs the same TeX packages as the host.</li>
+</ul>
+<h2 id="export-the-data">Export the data<a class="headerlink" href="#export-the-data" title="Permanent link">&para;</a></h2>
+<p>The data of a session can go to the repository as one scrubbed folder. See "Export a session" in
+<code>data/README.md</code> for the command, the scrub rules and what you must check by hand.</p>
+<ul>
+<li>CLI: <code>uv run mpp-sdk session-export SESSION_ID --out data/bench/NAME</code>.</li>
+<li>Server: <code>GET /api/sessions/{session_id}/bundle.zip</code>. Unknown session: 404. The scanner finds something
+  that the scrub missed: 422, and <code>detail</code> names the files and patterns, not the private text.</li>
+<li>Web page: the Report step has a button "Download the data (scrubbed)".</li>
+<li>The folder reads back with <code>mpp-sdk session-report --from-dir</code>.</li>
 </ul>
 <h2 id="what-is-in-the-report">What is in the report<a class="headerlink" href="#what-is-in-the-report" title="Permanent link">&para;</a></h2>
 <ul>
