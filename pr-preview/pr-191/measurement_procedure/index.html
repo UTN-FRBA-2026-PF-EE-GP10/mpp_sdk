@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -568,41 +568,8 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#repeats-and-statistics" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Repeats and statistics
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#printing-and-downloads" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Printing and downloads
-      
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#sharing-a-session-file" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sharing a session file
-      
-    </span>
-  </a>
   
 </li>
       
@@ -905,6 +872,90 @@
     
   
     Bench Session Metrics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/session_report/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session Report (PDF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/measurement_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measurement Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/automated_session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automated Session
   
 
     
@@ -1624,41 +1675,8 @@
   
 </li>
         
-          <li class="md-nav__item">
-  <a href="#repeats-and-statistics" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Repeats and statistics
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#printing-and-downloads" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Printing and downloads
-      
-    </span>
-  </a>
-  
-</li>
-        
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#sharing-a-session-file" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Sharing a session file
-      
-    </span>
-  </a>
   
 </li>
       
@@ -1794,7 +1812,7 @@ Quickstart to install the <code>web</code> extra first.</p>
    <strong>Baseline</strong> here (or <strong>Tilted</strong> - see "The tilted-panel procedure"
    below).</li>
 <li>Click <strong>Start Measurement</strong>. Wait for the curve to finish plotting - a
-   few seconds, since the sweep auto-ranges and takes 20 points.</li>
+   few seconds, since the sweep auto-ranges and takes the default 20 points.</li>
 <li>Fill in the save form: a <strong>label</strong> (a short description - suggest a
    convention like <code>"&lt;date&gt; &lt;condition&gt;"</code>, e.g.
    <code>"2026-09-08 baseline lamp 30cm"</code>) and optional <strong>notes</strong> (lamp
@@ -1891,7 +1909,9 @@ the current state of your saved library.</p>
 <ol>
 <li>In the sidebar, open <strong>Sessions</strong> and click <strong>New session</strong>.</li>
 <li>Pick a template. The workbench suggests the one that matches your
-   current setup mode (Single or Full).</li>
+   current setup mode (Single or Full). The templates are
+   <code>single-panel-characterization</code>, <code>full-setup-characterization</code> and
+   <code>dimmer-bench</code>.</li>
 <li>Type a title, e.g. "Panel A alone under the lamp". Fill in the setup
    fields - panel model, light source, load, ADC range - where they
    differ from the defaults.</li>
@@ -1904,64 +1924,11 @@ Set it from the dropdown next to the step. Steps come in four kinds:</p>
 <li><strong>Check</strong>: mark it done once you have verified something, e.g. firmware
   configuration.</li>
 <li><strong>Number</strong> or <strong>text</strong>: type a value, e.g. Voc read off the panel label.</li>
-<li><strong>Curve</strong>: link one or more saved curves. Pick one from the list, or
-  click <strong>Link most recent curve</strong> right after you save one.</li>
-<li><strong>Run</strong>: link one or more saved runs, the same way.</li>
+<li><strong>Curve</strong> and <strong>Run</strong>: the automatic session links what it saves. The
+  step shows how many records it holds.</li>
 </ul>
 <p>Notes are free text under each step, for anything the checklist itself
 does not capture.</p>
-<h3 id="repeats-and-statistics">Repeats and statistics<a class="headerlink" href="#repeats-and-statistics" title="Permanent link">&para;</a></h3>
-<ul>
-<li>A curve or run step can ask for more than one repeat, for example 3
-  curves one after the other. The step shows "2 / 3 repeats".</li>
-<li>With two or more linked, the workbench shows median, mean, standard
-  deviation, min and max. For curves: Voc, Isc, P at MPP. For runs: held
-  power, P over MPP_th, time to converge.</li>
-<li>With one linked, it shows that value alone.</li>
-</ul>
-<h3 id="printing-and-downloads">Printing and downloads<a class="headerlink" href="#printing-and-downloads" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Expand all</strong> opens every linked chart. Use it before you print
-  (Ctrl+P or Cmd+P). The workbench also expands them when the print
-  dialog opens. <strong>Collapse all</strong> closes them.</li>
-<li><strong>Download JSON</strong> saves the session record.</li>
-<li><strong>Download Markdown</strong> saves a readable summary: each step, its value and
-  notes, and the statistics.</li>
-<li>Both downloads hold the session alone, without the linked curves and
-  runs.</li>
-</ul>
-<h2 id="sharing-a-session-file">Sharing a session file<a class="headerlink" href="#sharing-a-session-file" title="Permanent link">&para;</a></h2>
-<p>A session file bundles curves and runs, and optionally the session, into
-one file. Someone else can open it with no board and no saved library.</p>
-<p>Export from a session:</p>
-<ol>
-<li>Open the session and click <strong>Export session file</strong>.</li>
-<li>The file holds the session record and every linked curve and run. A
-   linked item that was deleted is listed as missing.</li>
-</ol>
-<p>Export loose curves or runs:</p>
-<ol>
-<li>In <strong>Curves</strong> or <strong>Runs</strong>, click <strong>Select</strong> and tick the items.</li>
-<li>Click <strong>Export N selected</strong> and type a title. The title is the file
-   name. The file holds no session.</li>
-</ol>
-<p>The browser downloads <code>&lt;title&gt;.mppsession.json</code>.</p>
-<p>Open a file:</p>
-<ol>
-<li>Start <code>mpp-sdk curve-tracer-web --demo</code> on any machine.</li>
-<li>Click <strong>Open session</strong> in the header, or drag the file onto the page.</li>
-<li>A <strong>Viewing: <code>&lt;title&gt;</code></strong> banner shows. Click <strong>Close</strong> to leave.</li>
-</ol>
-<p>While you view a file:</p>
-<ul>
-<li>Capture, starting a run, deleting and remeasuring are off. Nothing is
-  sent to a server.</li>
-<li>Curve and run views work as usual. The player reads the run samples from
-  the file.</li>
-<li><strong>View session</strong> opens the session read-only, if the file has one.</li>
-</ul>
-<p>A bad file (wrong format, too large, corrupted) shows an error. The current
-view stays as it was.</p>
 
 
 
