@@ -81,14 +81,21 @@ local algorithm, plus Scan&Track and PSO) has no preset. It is written as
 
 Limits of a session by passes today:
 
-- The PDF report does not grade it yet. It makes one section for each sweep
-  with the runs of one pass, has no table of mean and standard deviation by
-  algorithm (it needs two runs of an algorithm on one curve), and uses only
-  the sweep before a run.
-- The PDF of a session by passes builds. It has one section for each pass. The
-  sections are in the order of their curve ids, not in the order of time.
-- The readable title of every sweep after a pass is the same ("Reference
-  curve after the runs").
+- The PDF report does not grade it yet. It groups the runs by their reference
+  sweep (the sweep before the run), in the order of the curve ids. So a
+  section holds the runs of the pass after that sweep. The title of a sweep
+  after a pass says "after pass N".
+- The report has no table of mean and standard deviation by algorithm (it needs
+  two runs of an algorithm on one curve).
+- Start duty is tied to the pass number (`(pass - 1) mod 3`, the same duty for
+  all cycling algorithms in a pass). So duty is aliased with the pass number
+  modulo 3: a slow drift or a periodic effect can look like a start duty
+  effect. If start duty is analysed as a factor later, use the pass as a block
+  term. The comparison of algorithms inside a pass is not affected, because all
+  algorithms see the same pass.
+- If the operator skips a sweep, every run of the next pass fails with
+  "reference sweep ... has no saved curve" and needs its own skip or retry.
+  Retry the sweep, do not skip it.
 
 ## S3 profile
 
