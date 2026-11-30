@@ -317,12 +317,17 @@ def analyse_run(
     )
 
 
+def _is_item_label(label: str, name: str) -> bool:
+    """A saved label is the plan item name, or the session prefix then the name."""
+    return label == name or label.endswith("-" + name)
+
+
 def _orphan_run_id(item: PlanItem, runs: Mapping[str, RunRecord], taken: set[str]) -> str | None:
     """Id of the newest saved run that carries the label of a planned run, if unclaimed."""
     found = [
         (r.captured_at, rid)
         for rid, r in runs.items()
-        if r.label == item.name and rid.removesuffix(".json") not in taken
+        if _is_item_label(r.label, item.name) and rid.removesuffix(".json") not in taken
     ]
     return max(found)[1] if found else None
 
@@ -403,7 +408,7 @@ def dynamic_ids(
         if it.kind == "sweep" and res.get("curve_id"):
             curve_ids.add(str(res["curve_id"]).removesuffix(".json"))
     for rid, run in (runs or {}).items():
-        if run.label in names:
+        if any(_is_item_label(run.label, n) for n in names):
             run_ids.add(rid.removesuffix(".json"))
     return run_ids, curve_ids
 
