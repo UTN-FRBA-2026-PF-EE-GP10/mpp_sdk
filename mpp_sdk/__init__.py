@@ -8,7 +8,7 @@ also expose them, so either of these is fine:
     from mpp_sdk.algorithms import PerturbAndObserve
 """
 
-from . import metrics
+from . import metrics, nonparametric
 from .algorithms.adaptive_perturb_observe import AdaptivePerturbAndObserve
 from .algorithms.base import MPPTAlgorithm
 from .algorithms.fuzzy import FuzzyLogic
@@ -57,5 +57,6 @@ __all__ = [
     "LivePanelView",
     "plot_iv_with_operating_point",
     "metrics",
+    "nonparametric",
     "__version__",
 ]

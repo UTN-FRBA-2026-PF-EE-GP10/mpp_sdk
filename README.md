@@ -138,6 +138,7 @@ mpp_sdk/
 ├── sessions/       # Bench session checklists and their templates
 ├── panels/         # Panel model library (label values)
 ├── metrics.py      # Comparison metrics
+├── nonparametric.py # Paired rank tests (Friedman, Wilcoxon, Holm)
 └── visualization.py
 
 harness/            # Comparison scripts (static, dynamic, live, cyclic ranking, sim-to-real bank)
@@ -272,3 +273,30 @@ Working set of cited sources.
   grid connected photovoltaic inverters.* (Defines the MPPT
   static- and dynamic-efficiency test profiles used as the comparison
   harness target.)
+
+### Statistical analysis
+
+- **[Friedman 1937]** Friedman, M. (1937). *The use of ranks to avoid the
+  assumption of normality implicit in the analysis of variance.* Journal
+  of the American Statistical Association, **32**(200), 675-701.
+- **[Wilcoxon 1945]** Wilcoxon, F. (1945). *Individual comparisons by
+  ranking methods.* Biometrics Bulletin, **1**(6), 80-83.
+- **[Holm 1979]** Holm, S. (1979). *A simple sequentially rejective
+  multiple test procedure.* Scandinavian Journal of Statistics, **6**(2),
+  65-70.
+- **[Hodges & Lehmann 1963]** Hodges, J. L., Jr., & Lehmann, E. L. (1963).
+  *Estimates of location based on rank tests.* Annals of Mathematical
+  Statistics, **34**(2), 598-611.
+  <https://doi.org/10.1214/aoms/1177704172>
+- **[Clopper & Pearson 1934]** Clopper, C. J., & Pearson, E. S. (1934).
+  *The use of confidence or fiducial limits illustrated in the case of
+  the binomial.* Biometrika, **26**(4), 404-413.
+  <https://doi.org/10.1093/biomet/26.4.404>
+- **[Schuirmann 1987]** Schuirmann, D. J. (1987). *A comparison of the two
+  one-sided tests procedure and the power approach for assessing the
+  equivalence of average bioavailability.* Journal of Pharmacokinetics
+  and Biopharmaceutics, **15**(6), 657-680.
+  <https://doi.org/10.1007/BF01068419>
+- **[Hollander et al. 2014]** Hollander, M., Wolfe, D. A., & Chicken, E.
+  (2014). *Nonparametric Statistical Methods* (3rd ed.). Wiley. (Tie
+  corrections and the exact interval of the Hodges-Lehmann estimator.)
