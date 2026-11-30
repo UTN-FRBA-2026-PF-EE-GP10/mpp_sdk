@@ -94,7 +94,7 @@ scripts/install_workbench_service.sh
    **Baseline** here (or **Tilted** - see "The tilted-panel procedure"
    below).
 4. Click **Start Measurement**. Wait for the curve to finish plotting - a
-   few seconds, since the sweep auto-ranges and takes 20 points.
+   few seconds, since the sweep auto-ranges and takes the default 20 points.
 5. Fill in the save form: a **label** (a short description - suggest a
    convention like `"<date> <condition>"`, e.g.
    `"2026-09-08 baseline lamp 30cm"`) and optional **notes** (lamp
