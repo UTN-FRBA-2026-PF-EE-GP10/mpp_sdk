@@ -11,6 +11,7 @@ import {
   fetchAutoStatus,
   fetchProtocols,
   fetchSetupItems,
+  fetchSessionBundle,
   fetchSessionReport,
   sendAutoAction,
   type AutoAction,
@@ -390,7 +391,7 @@ function Checklist({
 }
 
 /** Fetches the PDF and hands it to the browser. */
-function useReportDownload(sessionId: string) {
+function useReportDownload(sessionId: string, kind: 'pdf' | 'bundle' = 'pdf') {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -398,12 +399,12 @@ function useReportDownload(sessionId: string) {
     setBusy(true)
     setError(null)
     try {
-      const blob = await fetchSessionReport(sessionId)
+      const blob = await (kind === 'bundle' ? fetchSessionBundle : fetchSessionReport)(sessionId)
       const url = URL.createObjectURL(blob)
       try {
         const a = document.createElement('a')
         a.href = url
-        a.download = `${sessionId}_report.pdf`
+        a.download = kind === 'bundle' ? `${sessionId}_bundle.zip` : `${sessionId}_report.pdf`
         document.body.appendChild(a)
         a.click()
         a.remove()
@@ -588,6 +589,7 @@ function ReportView({
   onNew: () => void
 }) {
   const report = useReportDownload(sessionId)
+  const bundle = useReportDownload(sessionId, 'bundle')
   const skipped = status.counts?.skipped ?? 0
 
   return (
@@ -601,15 +603,21 @@ function ReportView({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <ErrorLine text={report.error} />
+        <ErrorLine text={bundle.error} />
         <div className="flex flex-wrap gap-2">
           <Button size="lg" className="min-h-11" disabled={report.busy} onClick={report.download}>
             {report.busy ? <Loader2 className="animate-spin" /> : <Download />}
             {report.busy ? 'Building the report...' : 'Download the report (PDF)'}
           </Button>
+          <Button size="lg" className="min-h-11" variant="outline" disabled={bundle.busy} onClick={bundle.download}>
+            {bundle.busy ? <Loader2 className="animate-spin" /> : <Download />}
+            {bundle.busy ? 'Preparing the data...' : 'Download the data (scrubbed)'}
+          </Button>
           <Button size="lg" className="min-h-11" variant="outline" onClick={onNew}>
             New session
           </Button>
         </div>
+        <Hint>Private data is removed, but a program can miss some. Read every file before you commit.</Hint>
       </CardContent>
     </Card>
   )

@@ -57,6 +57,17 @@ build_session_report(*load_from_libraries("SESSION_ID"), "report.pdf")
 - Unknown session: 404. No TeX installed: 503, and `detail` holds the install hint.
 - The Pi needs the same TeX packages as the host.
 
+## Export the data
+
+The data of a session can go to the repository as one scrubbed folder. See "Export a session" in
+`data/README.md` for the command, the scrub rules and what you must check by hand.
+
+- CLI: `uv run mpp-sdk session-export SESSION_ID --out data/bench/NAME`.
+- Server: `GET /api/sessions/{session_id}/bundle.zip`. Unknown session: 404. The scanner finds something
+  that the scrub missed: 422, and `detail` names the files and patterns, not the private text.
+- Web page: the Report step has a button "Download the data (scrubbed)".
+- The folder reads back with `mpp-sdk session-report --from-dir`.
+
 ## What is in the report
 
 - Title block, setup fields and the checklist steps that are not done.

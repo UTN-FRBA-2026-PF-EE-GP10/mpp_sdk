@@ -106,6 +106,13 @@ export async function fetchSessionReport(sessionId: string): Promise<Blob> {
   return await r.blob()
 }
 
+/** Fetches the scrubbed data bundle (zip). A 422 detail names the files and patterns. */
+export async function fetchSessionBundle(sessionId: string): Promise<Blob> {
+  const r = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/bundle.zip`)
+  if (!r.ok) await parseJsonOrThrow(r, 'GET /api/sessions/{id}/bundle.zip')
+  return await r.blob()
+}
+
 /** The setup checklist of a session, derived from its stored protocol. */
 export async function fetchSetupItems(sessionId: string): Promise<SetupItem[]> {
   const r = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/setup-items`, {

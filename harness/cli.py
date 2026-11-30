@@ -34,6 +34,7 @@ _COMMANDS: dict[str, tuple[str, bool]] = {
     "run-algorithm": ("scripts.run_algorithm", True),
     "plot-run": ("scripts.plot_run", True),
     "session-report": ("harness.session_report", True),
+    "session-export": ("harness.session_export", True),
     "quickstart": ("main", False),
 }
 
