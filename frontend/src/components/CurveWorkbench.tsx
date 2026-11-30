@@ -1,6 +1,6 @@
 import { labelOrDefault, manualLabel } from '@/lib/manualLabel'
 import { recordName } from '@/lib/recordName'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CurveDetailDialog } from '@/components/CurveDetailDialog'
 import { LampOptionFields, LampPhaseLine } from '@/components/LampOptionFields'
 import { LiveChart } from '@/components/LiveChart'
@@ -56,7 +56,10 @@ function SaveCurveForm({
   const single = setupMode === 'single'
   const showPanelB = !single
 
-  const [label, setLabel] = useState(() => manualLabel())
+  // A form left open must not save with an old time: an untouched prefill is
+  // rebuilt at save time.
+  const prefilled = useRef(manualLabel())
+  const [label, setLabel] = useState(prefilled.current)
   const [notes, setNotes] = useState('')
   const [panels, setPanels] = useState<PanelSetup[]>(single ? SINGLE_PANELS : DEFAULT_PANELS)
   const [status, setStatus] = useState<string>('')
@@ -80,13 +83,14 @@ function SaveCurveForm({
     setStatus('')
     try {
       const result = await saveCurve({
-        label: labelOrDefault(label),
+        label: labelOrDefault(label === prefilled.current ? '' : label),
         measurement: kind,
         panels,
         notes,
       })
       setStatus(`saved: ${result.path}`)
-      setLabel(manualLabel())
+      prefilled.current = manualLabel()
+      setLabel(prefilled.current)
       setNotes('')
       onSaved()
     } catch (e) {

@@ -217,6 +217,25 @@ describe('CurveWorkbench setup mode', () => {
     expect(vi.mocked(saveCurve).mock.calls[0][0].label).toMatch(/^manual-\d{8}-\d{4}$/)
   })
 
+  it('refills the label after a save and rebuilds an untouched one at save time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 9, 7, 5))
+    await renderWithCapture({ setup: 'single' })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Curve label' }), {
+      target: { value: 'manual-20261109-0705' },
+    })
+    vi.setSystemTime(new Date(2026, 10, 9, 9, 30))
+    fireEvent.click(button('Save curve'))
+    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
+    expect(vi.mocked(saveCurve).mock.calls[0][0].label).toBe('manual-20261109-0930')
+    await waitFor(() =>
+      expect((screen.getByRole('textbox', { name: 'Curve label' }) as HTMLInputElement).value).toBe(
+        'manual-20261109-0930',
+      ),
+    )
+    vi.useRealTimers()
+  })
+
   it('sends exactly one panel on a Single-setup save', async () => {
     await renderWithCapture({ setup: 'single' })
     fireEvent.change(screen.getByPlaceholderText(/label, e.g/), {
@@ -281,6 +300,12 @@ describe('CurveWorkbench saved-curves table', () => {
     renderWorkbench(false, { records: [record] })
     expect(screen.getByText('250.0 mA')).toBeTruthy()
     expect(screen.getByText('3500.0 mW')).toBeTruthy()
+  })
+
+  it('lists the readable title, not the label', () => {
+    renderWorkbench(false, { records: [{ ...record, label: 's-sweep-before', title: 'Reference curve before the runs' }] })
+    expect(screen.getByText('Reference curve before the runs')).toBeTruthy()
+    expect(screen.queryByText('s-sweep-before')).toBeNull()
   })
 
   it('follows the unit toggle into amps/watts', () => {
