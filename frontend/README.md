@@ -27,7 +27,7 @@ The app opens on the Measurement page. It has three steps:
 2. Measure. Press Start. The page shows the progress. It asks you to do a manual
    step (for example, turn panel B) and waits for Continue. If a step fails,
    you can try it again, skip it, or stop.
-3. Report. When all steps are done, download the PDF report.
+3. Report. When all steps are done, download the PDF report or the scrubbed data bundle (zip).
 
 The page follows the automatic session of the server (`src/lib/autoApi.ts`).
 It keeps the session id in the browser, so a page reload goes back to the same

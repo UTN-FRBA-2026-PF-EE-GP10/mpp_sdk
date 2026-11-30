@@ -73,3 +73,48 @@ first.
 
 Document what was scrubbed (and how) in a short note alongside the data,
 same as `data/plecs/README.md` documents its generation.
+
+## Export a session
+
+One command turns a finished session into a folder for `data/bench/NAME/`. The
+folder has the layout of `data/bench/two_panels_50R_20261017/`: `session.json`,
+`curve_*.json`, `run_*.json` and a `README.md` filled from the session.
+
+```bash
+uv run mpp-sdk session-export SESSION_ID --out data/bench/NAME
+uv run mpp-sdk session-export --from-dir some/folder --out data/bench/NAME   # scrub a folder again
+```
+
+- `--keep-operator` keeps the operator field. The default empties it.
+- `--overwrite` replaces a folder that is not empty. Without it the command refuses.
+- The web page has the same export: Report step, "Download the data (scrubbed)".
+- Files are written to a temporary folder first, then moved. Nothing is written outside `--out`.
+- The curves and runs are those linked in the session steps or results, or stamped with its id.
+
+What the scrub does:
+
+- Time stamps are cut to the date.
+- The session id becomes `session`. Stamped session ids become null.
+- Links between files are rewritten to the new file names.
+- The operator field is empty.
+- `source` keeps only its kind (`hardware`, `firmware-replay`, `simulated`, `unknown`).
+- Keys that name a host, address, serial, user or position are removed from the plan, results and run settings.
+- Notes that match a private pattern are replaced by a marker. Other text with a match is replaced too.
+- The command lists where it replaced text, never the text.
+- The samples, panel setup, load, firmware commit and algorithm settings stay unchanged.
+- A scanner then reads every output file.
+  - It looks for e-mail addresses, URLs (including session links), IP and MAC addresses, `.local` host names.
+  - It also looks for absolute paths, serial numbers, GPS-like positions and `host:` fields.
+  - If it finds one, the export stops with the file and the pattern name.
+
+What it does not catch:
+
+- The scanner is a net, not a guarantee. It finds patterns, not meaning.
+- It cannot see a name, a place or a lab written as plain words, or a serial without a label.
+- It does not look inside images or other binary files. Strip those with `exiftool -all=`.
+
+Before you commit:
+
+- Read the generated `README.md` and fill in "Known limits of this data".
+- Read a few records, the notes, and `session.json` fields.
+- Grep the folder for names of people, places and hosts that you know.
