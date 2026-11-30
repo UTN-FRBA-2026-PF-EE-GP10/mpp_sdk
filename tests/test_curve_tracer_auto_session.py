@@ -201,6 +201,11 @@ def test_records_share_session_prefix_and_have_titles(rig):
         assert r.title and r.title != r.label
     assert all(re.search(r"-r\d+$", r.label) for r in runs)
     assert all("sweep" in c.label for c in curves)
+    from mpp_sdk.curves import default_dir as curve_dir
+    from mpp_sdk.runs import default_dir as run_dir
+
+    stems = [p.stem for p in (*run_dir().glob("*.json"), *curve_dir().glob("*.json"))]
+    assert len(stems) == 4 and all(s.startswith(prefix) for s in stems)
 
 
 def test_pso_seed_reaches_record(rig):

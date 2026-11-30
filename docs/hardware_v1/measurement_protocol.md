@@ -114,6 +114,8 @@ and the plan. Nobody types a name.
   the start time and the panel setup (`1p` or `2p`), made by
   `session_prefix` in `mpp_sdk/sessions/naming.py`. Example:
   `20261129-1423-2p-po-b45-d035-r2`.
+- The file name (the id) is the label. Records made by hand keep the old id,
+  which starts with the capture stamp.
 - All records of one session share the prefix, so they sort together in any
   list and in the folders. The label is at most 40 characters and uses only
   lower case letters, digits, `-` and `_`.

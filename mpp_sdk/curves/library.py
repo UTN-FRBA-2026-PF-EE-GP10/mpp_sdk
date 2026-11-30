@@ -35,7 +35,11 @@ def save(record: CurveRecord, directory: Path | None = None) -> Path:
     the server handles each request on its own thread, so two saves in the
     same second must not race into one file, and a power cut must not leave
     a truncated record."""
-    stem = f"{record.captured_at.strftime('%Y%m%dT%H%M%SZ')}-{_store.slug(record.label)}"
+    stem = _store.slug(record.label)
+    if record.title is None:
+        stem = f"{record.captured_at.strftime('%Y%m%dT%H%M%SZ')}-{stem}"
+    # A record named by an automatic session already starts with its date and
+    # time (mpp_sdk/sessions/naming.py), so its id starts with the session prefix.
     return _store.save_stamped(record, stem, directory)
 
 
