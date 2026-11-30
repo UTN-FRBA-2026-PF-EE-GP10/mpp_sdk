@@ -105,4 +105,15 @@ describe('MeasurementPage states', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Download the report/ }))
     expect((await screen.findByRole('alert')).textContent).toContain('Install TeX first')
   })
+
+  it('offers the scrubbed data bundle next to the PDF and shows its error', async () => {
+    resume({ state: 'done' })
+    vi.mocked(autoApi.fetchSessionBundle).mockRejectedValue(new Error('README.md: abs-path'))
+    render(<MeasurementPage connected />)
+    expect(await screen.findByText(/Check the README before you commit/)).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: /Download the data \(scrubbed\)/ }))
+    expect((await screen.findByRole('alert')).textContent).toContain('README.md: abs-path')
+    expect(autoApi.fetchSessionBundle).toHaveBeenCalledWith('s1')
+    expect(autoApi.fetchSessionReport).not.toHaveBeenCalled()
+  })
 })
