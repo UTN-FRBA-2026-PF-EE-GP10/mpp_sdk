@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import random
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from mpp_sdk.io.dimmer import alpha_for_power, lamp_power_fraction
 
@@ -64,7 +64,12 @@ class AlgoPlan:
     Normally `repeats` runs are made for each start duty. With `cycle_d0`,
     `repeats` is the total and run k starts at `d0[(k + d0_offset) % len(d0)]`.
     Each algorithm gets a different offset, so the extra run of an uneven
-    split rotates and all start duties get the same total."""
+    split rotates and all start duties get the same total.
+
+    In a scenario planned by passes (`Scenario.passes`), `repeats` is the
+    number of passes. With `cycle_d0` the algorithm is one treatment and its
+    start duty in pass p (from 1) is `d0[(p - 1) % len(d0)]`. Without it, each
+    start duty is one treatment that runs in every pass."""
 
     algorithm: str
     d0: tuple[float, ...]
@@ -88,8 +93,31 @@ class Scenario:
     # lamp setting, `plateau_s` seconds each, during one run.
     profile_fractions: tuple[float, ...] | None = None
     plateau_s: float = 0.0
+    # Above 0, the scenario is planned by passes: each pass has one run of each
+    # treatment (algorithm and start duty) in random order, between two sweeps.
+    # 0 keeps one shuffle of all the runs between two sweeps.
+    passes: int = 0
 
     def __post_init__(self) -> None:
+        if self.passes < 0:
+            raise ValueError("passes must be 0 or more")
+        if self.passes:
+            if self.profile_fractions is not None:
+                raise ValueError("a dynamic scenario cannot be planned by passes")
+            if any(a.repeats != self.passes for a in self.algorithms):
+                raise ValueError("in a scenario by passes, repeats must equal passes")
+            # The start duty of a pass comes from the pass number only, and it
+            # is the same for every algorithm that cycles.
+            cycling = [a for a in self.algorithms if a.cycle_d0]
+            if any(a.d0_offset for a in cycling) or len({a.d0 for a in cycling}) > 1:
+                raise ValueError(
+                    "in a scenario by passes, the algorithms that cycle need the "
+                    "same start duties and no offset"
+                )
+            for p in range(1, self.passes + 1):
+                keys = [(a.algorithm, d0) for a, d0 in self.treatments(p)]
+                if len(set(keys)) != len(keys):
+                    raise ValueError(f"pass {p} has the same treatment twice")
         if self.profile_fractions is not None:
             if not self.profile_fractions:
                 raise ValueError("a dynamic scenario needs at least one plateau")
@@ -107,6 +135,16 @@ class Scenario:
     @property
     def n_runs(self) -> int:
         return sum(a.n_runs for a in self.algorithms)
+
+    def treatments(self, pass_no: int) -> list[tuple[AlgoPlan, float]]:
+        """The (algorithm, start duty) pairs of one pass, counted from 1."""
+        out = []
+        for a in self.algorithms:
+            if a.cycle_d0:
+                out.append((a, a.d0[(pass_no - 1) % len(a.d0)]))
+            else:
+                out.extend((a, d0) for d0 in a.d0)
+        return out
 
 
 @dataclass(frozen=True)
@@ -278,6 +316,45 @@ SCENARIO_S2 = Scenario(
     S2_DURATION_S,
 )
 
+# Planning by passes. These numbers are a proposal, not a team decision yet.
+PASSES_S1 = 12
+PASSES_S2 = 12
+PILOT_PASSES = 10
+PILOT_D0 = (0.5,)
+
+
+def _pass_algorithms(passes: int) -> tuple[AlgoPlan, ...]:
+    """Five treatments in a pass. The local algorithms share one start duty,
+    which rotates over `_D0` from pass to pass."""
+    return (
+        *(AlgoPlan(a, _D0, passes, cycle_d0=True) for a in _LOCAL),
+        AlgoPlan("Scan&Track", (0.5,), passes),
+        AlgoPlan("PSO", (0.5,), passes, uses_seed=True),
+    )
+
+
+SCENARIO_S1_PASSES = Scenario(
+    "S1",
+    "Single peak, by passes",
+    _pass_algorithms(PASSES_S1),
+    S1_DURATION_S,
+    passes=PASSES_S1,
+)
+SCENARIO_S2_PASSES = Scenario(
+    "S2",
+    "Multi peak, by passes",
+    _pass_algorithms(PASSES_S2),
+    S2_DURATION_S,
+    passes=PASSES_S2,
+)
+SCENARIO_PILOT_PASSES = Scenario(
+    "S1",
+    "Single peak, P&O only, by passes",
+    (AlgoPlan("P&O", PILOT_D0, PILOT_PASSES, cycle_d0=True),),
+    S1_DURATION_S,
+    passes=PILOT_PASSES,
+)
+
 SCENARIO_S3 = Scenario(
     "S3",
     "Dynamic lamp",
@@ -315,6 +392,20 @@ _PROTOCOLS = {
             TWO_PANEL_SETUP,
             (Block(90, SCENARIO_S1), Block(90, SCENARIO_S3), Block(45, SCENARIO_S2)),
         ),
+        Protocol(
+            "two-panel-static-passes",
+            "Two panels in series, static light, by passes",
+            1,
+            TWO_PANEL_SETUP,
+            (Block(90, SCENARIO_S1_PASSES), Block(45, SCENARIO_S2_PASSES)),
+        ),
+        Protocol(
+            "two-panel-pilot-passes",
+            "Two panels in series, pilot by passes (P&O only)",
+            1,
+            TWO_PANEL_SETUP,
+            (Block(90, SCENARIO_PILOT_PASSES),),
+        ),
     )
 }
 
@@ -335,7 +426,11 @@ def get_protocol(protocol_id: str) -> Protocol:
 @dataclass(frozen=True)
 class PlanItem:
     """One step of a plan. `name` is unique in the plan and safe as a record
-    label. A run has `curve_ref`, the id of the sweep item it is graded against."""
+    label. A run has `curve_ref`, the id of the sweep item it is graded against.
+
+    In a plan by passes, a run also has `pass_no` (from 1) and
+    `curve_ref_after`, the id of the sweep after its pass. The sweep that
+    closes pass k has `pass_no` k. Other plans do not have these two fields."""
 
     id: str
     name: str
@@ -354,9 +449,16 @@ class PlanItem:
     # Dynamic run: plateaus of {start_s, duration_s, alpha_deg, power, curve_ref}.
     # The runner sends each alpha_deg to the dimmer at start_s.
     lamp_profile: tuple[dict, ...] | None = None
+    pass_no: int | None = None
+    curve_ref_after: str | None = None
 
     def to_dict(self) -> dict:
         d = dict(self.__dict__)
+        # Left out when not set, so a plan without passes has the same JSON as
+        # before and an older version of this code can still read it.
+        for key in ("pass_no", "curve_ref_after"):
+            if d[key] is None:
+                del d[key]
         if self.lamp_profile is not None:
             d["lamp_profile"] = [dict(p) for p in self.lamp_profile]
         return d
@@ -566,6 +668,57 @@ def _dynamic_block(
     return items
 
 
+def _pass_block(
+    sc: Scenario,
+    bid: str,
+    lamp_opt: dict | None,
+    warm: float,
+    protocol: Protocol,
+    rng: random.Random,
+    seeds,
+    sweep,
+) -> list[PlanItem]:
+    """Randomized complete blocks: a sweep, then for each pass one run of each
+    treatment in random order and a sweep. One shuffle for each pass is the
+    only draw from `rng`."""
+    # The start duty goes in the name only when the algorithm has more than one.
+    duties: dict[str, set[float]] = {}
+    for a in sc.algorithms:
+        duties.setdefault(a.algorithm, set()).update(a.d0)
+    before = sweep(bid, "before")
+    items = [before]
+    k = 0
+    for p in range(1, sc.passes + 1):
+        after = replace(sweep(bid, f"after-r{p}"), pass_no=p)
+        runs = sc.treatments(p)
+        rng.shuffle(runs)
+        for a, d0 in runs:
+            k += 1
+            items.append(
+                PlanItem(
+                    id=f"{bid}-run-{k:03d}",
+                    name=run_label(
+                        a.algorithm, bid, d0 if len(duties[a.algorithm]) > 1 else None, p
+                    ),
+                    kind="run",
+                    block=bid,
+                    est_seconds=sc.duration_s + warm + RUN_OVERHEAD_S,
+                    algorithm=a.algorithm,
+                    initial_duty=d0,
+                    duration_s=sc.duration_s,
+                    control_period_ms=protocol.control_period_ms,
+                    seed=next(seeds) if a.uses_seed else None,
+                    lamp=lamp_opt,
+                    curve_ref=before.id,
+                    pass_no=p,
+                    curve_ref_after=after.id,
+                )
+            )
+        items.append(after)
+        before = after
+    return items
+
+
 def plan_session(
     protocol: Protocol,
     *,
@@ -574,7 +727,8 @@ def plan_session(
     lamp: dict | None = None,
 ) -> Plan:
     """Turn a protocol into an ordered plan. `b_angles` replaces the angle of
-    each block, in order. The run order inside a block comes from `seed`."""
+    each block, in order. The run order inside a block, or inside each pass
+    of a scenario by passes, comes from `seed`."""
     if b_angles is not None and len(b_angles) != len(protocol.blocks):
         raise ValueError(f"b_angles needs {len(protocol.blocks)} values")
     lamp_opt = _lamp_option(lamp if lamp is not None else protocol.lamp)
@@ -617,6 +771,11 @@ def plan_session(
         prev_angle = angle
         if dyn:
             items.extend(_dynamic_block(blk.scenario, bid, lamp_opt, protocol, rng, seeds))
+            continue
+        if blk.scenario.passes:
+            items.extend(
+                _pass_block(blk.scenario, bid, lamp_opt, warm, protocol, rng, seeds, sweep)
+            )
             continue
         before = sweep(bid, "before")
         items.append(before)

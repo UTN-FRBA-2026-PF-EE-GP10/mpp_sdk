@@ -90,6 +90,20 @@ def test_readable_text_sweep_and_dynamic():
     assert re.search(r"run \d of 3", readable_text(run, plan))
 
 
+def test_after_sweep_of_a_passes_session_names_its_pass():
+    plan = plan_session(get_protocol("two-panel-static-passes"), seed=3, lamp={"alpha_deg": 90.0})
+    item = next(i for i in plan.items if i.name.endswith("after-r3"))
+    assert "after pass 3" in readable_text(item, plan)
+
+
+def test_titles_of_old_presets_do_not_mention_passes():
+    for p, plan in _plans():
+        if p.id.endswith("-passes"):
+            continue
+        for item in plan.items:
+            assert "pass" not in readable_text(item, plan)
+
+
 def _curve(**kw):
     return CurveRecord(
         captured_at=_WHEN,

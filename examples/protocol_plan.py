@@ -15,10 +15,15 @@ def main() -> None:
     plan = plan_session(protocol, seed=1, lamp=lamp)
     print(f"counts: {plan.counts()}")
     print(f"estimated time: {plan.total_estimated_seconds / 3600:.1f} h")
-    print(f"{'id':<22}{'kind':<10}{'name':<22}{'algorithm':<12}{'D0':<6}{'est s'}")
+    print(f"{'id':<22}{'kind':<10}{'name':<22}{'algorithm':<12}{'D0':<6}{'pass':<6}{'est s'}")
     for i in plan.items[:12]:
         d0 = "" if i.initial_duty is None else f"{i.initial_duty:.2f}"
-        print(f"{i.id:<22}{i.kind:<10}{i.name:<22}{i.algorithm or '':<12}{d0:<6}{i.est_seconds:g}")
+        # Only a plan by passes has a pass number.
+        pass_no = "" if i.pass_no is None else str(i.pass_no)
+        print(
+            f"{i.id:<22}{i.kind:<10}{i.name:<22}{i.algorithm or '':<12}{d0:<6}{pass_no:<6}"
+            f"{i.est_seconds:g}"
+        )
     dynamic = next((i for i in plan.items if i.lamp_profile), None)
     if dynamic is not None:
         print(f"\nlamp profile of {dynamic.id}:")

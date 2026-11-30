@@ -71,7 +71,10 @@ def readable_text(item: PlanItem, plan: Plan) -> str:
     siblings = [i for i in same_block if i.algorithm == item.algorithm]
     if item.kind == "sweep":
         when = "before" if "-before" in item.name else "after"
-        parts.append(f"Reference curve {when} the runs")
+        if when == "after" and item.pass_no is not None:
+            parts.append(f"Reference curve after pass {item.pass_no}")
+        else:
+            parts.append(f"Reference curve {when} the runs")
     elif item.kind == "run":
         parts.append(_ALGORITHMS.get(item.algorithm or "", item.algorithm or "Run"))
     else:
