@@ -14,12 +14,14 @@ from mpp_sdk.io.board import (
 )
 from mpp_sdk.io.dimmer import MAX_LAMP_WINDOW_S
 from scripts.curve_tracer.limits import (
+    _CURVE_LABEL_MAX_LEN,
     _DEFAULT_I_MAX,
     _DEFAULT_INITIAL_DUTY,
     _DEFAULT_V_MAX,
     _DEFAULT_V_OUT_MAX,
     _LAMP_WARMUP_DEFAULT_S,
     _LAMP_WARMUP_MAX_S,
+    _RUN_LABEL_MAX_LEN,
 )
 
 _DividerRange = Literal["low", "mid", "full", 0, 1, 2]
@@ -63,6 +65,8 @@ class _SaveCurveRequest(BaseModel):
     # Sweep number (`sweep_id` of GET /api/data) the client saw. When given
     # and no longer the sweep held by the server, the save is refused.
     sweep_id: int | None = None
+    # Plain-words name for people, set by the automatic session.
+    title: str | None = Field(default=None, max_length=_CURVE_LABEL_MAX_LEN)
 
 
 class _CreatePanelRequest(BaseModel):
@@ -183,6 +187,8 @@ class _StartRunRequest(BaseModel):
     seed: StrictInt | None = Field(default=None, ge=0, le=2**31 - 1)
     # Restart settings of PSO and Scan&Track; unknown keys are refused (422).
     algorithm_params: dict[str, StrictFloat | StrictInt] | None = None
+    # Plain-words name for people, set by the automatic session.
+    title: str | None = Field(default=None, max_length=_RUN_LABEL_MAX_LEN)
 
     @field_validator("algorithm_params", mode="after")
     @classmethod

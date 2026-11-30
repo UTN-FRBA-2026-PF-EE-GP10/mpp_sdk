@@ -244,6 +244,8 @@ def _scrub_curve(rec: CurveRecord, sc: _Scrubber, where: str, new_session) -> di
     d = rec.to_dict()
     d["captured_at"] = _date_only(rec.captured_at)
     d["label"] = sc.text(rec.label, f"{where} label")
+    if d.get("title") is not None:
+        d["title"] = sc.text(d["title"], f"{where} title")
     d["notes"] = sc.note(rec.notes, f"{where} notes")
     d["source"] = _source_kind(rec.source, CURVE_SOURCES)
     d["session_id"] = new_session
@@ -256,6 +258,8 @@ def _scrub_run(rec: RunRecord, sc: _Scrubber, where: str, curve_names: dict[str,
     d = rec.to_dict()
     d["captured_at"] = _date_only(rec.captured_at)
     d["label"] = sc.text(rec.label, f"{where} label")
+    if d.get("title") is not None:
+        d["title"] = sc.text(d["title"], f"{where} title")
     d["algorithm"] = sc.text(rec.algorithm, f"{where} algorithm")
     d["notes"] = sc.note(rec.notes, f"{where} notes")
     d["source"] = _source_kind(rec.source, RUN_SOURCES)

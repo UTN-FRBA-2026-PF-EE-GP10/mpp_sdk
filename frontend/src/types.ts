@@ -54,6 +54,8 @@ export interface CurveRecord {
    * it. Optional because the bundled demo curves have none - read absent
    * as null. */
   session_id?: string | null
+  /** Readable name written by the automatic session. Absent in old records. */
+  title?: string | null
   voc: number
   isc: number
   p_mpp: number

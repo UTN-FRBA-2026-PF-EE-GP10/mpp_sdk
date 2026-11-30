@@ -17,12 +17,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictInt
 
 from mpp_sdk.sessions import (
+    Plan,
     PlanItem,
     get_protocol,
     list_protocols,
     plan_session,
 )
 from mpp_sdk.sessions import library as session_library
+from mpp_sdk.sessions.naming import readable_text, record_label, session_prefix
 from scripts.curve_tracer.auto_session import AutoError, AutoIO, AutoSessionRunner
 from scripts.curve_tracer.library_paths import _session_path
 from scripts.curve_tracer.limits import (
@@ -105,19 +107,28 @@ def register_auto_routes(
         body = _StartSweepRequest(lamp=_LampOption(**lamp_opt)) if lamp_opt else None
         endpoint("/api/start-sweep", "POST")(body)
 
+    def names(session_id: str, item: PlanItem) -> tuple[str, str]:
+        """(record label, readable title) for one plan item, from the session."""
+        record = load_session(session_id)
+        label = record_label(session_prefix(record.protocol_id or "", record.created_at), item)
+        return label, readable_text(item, Plan.from_dict(record.plan))
+
     def save_curve(item: PlanItem, seq: int, session_id: str) -> str:
+        label, title = names(session_id, item)
         body = _SaveCurveRequest(
-            label=item.name, measurement="baseline", session_id=session_id, sweep_id=seq
+            label=label, measurement="baseline", session_id=session_id, sweep_id=seq, title=title
         )
         return endpoint("/api/save-curve", "POST")(body)["id"]
 
     def start_run(item: PlanItem, curve_id: str | None, session_id: str, use_lamp: bool) -> None:
+        label, title = names(session_id, item)
         body = _StartRunRequest(
             algorithm=item.algorithm or "",
             duration_s=item.duration_s,
             initial_duty=item.initial_duty if item.initial_duty is not None else 0.5,
             curve_ref=curve_id,
-            label=item.name,
+            label=label,
+            title=title,
             simulated=demo,
             session_id=session_id,
             control_period_ms=item.control_period_ms,

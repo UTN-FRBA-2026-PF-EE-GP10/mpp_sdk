@@ -105,6 +105,29 @@ the runner maps it to the curve it saved), and a unique label such as
 `po-b45-d035-r2`. The plan is JSON (`to_dict`, `from_dict`) and a
 `SessionRecord` can keep it in the optional fields `protocol_id` and `plan`.
 
+## Names of the saved records
+
+The automatic session names every curve and run it saves from the session
+and the plan. Nobody types a name.
+
+- Label: the session prefix, then the item name. The prefix is the start date,
+  the start time (both UTC) and the panel setup (`1p` or `2p`), made by
+  `session_prefix` in `mpp_sdk/sessions/naming.py`. Example:
+  `20261129-1423-2p-po-b45-d035-r2`.
+- The file name (the id) is the label. Records made by hand keep the old id,
+  which starts with the capture stamp.
+- If the same item is saved twice (retry, or skip then run again), the second
+  file gets `-2` after the name. The label stays the same. Nothing is lost.
+- A curve saved by hand on the Measure page is named `manual-YYYYMMDD-HHMM`
+  (local time) unless the operator types another name.
+- All records of one session share the prefix, so they sort together in any
+  list and in the folders. The label is at most 40 characters and uses only
+  lower case letters, digits, `-` and `_`.
+- Title: the optional `title` field of `CurveRecord` and `RunRecord`. It is
+  plain words for the lists. Example: `Perturb & Observe, panel B at 45
+  degrees, start duty 0.35, run 2 of 10, lamp 50 %`. Old records have no
+  title and the lists then show the label.
+
 `Plan.lamp_problems()` lists the items where the lamp would stay on longer
 than the limit of the server (110 s with 5 s margin). For a dynamic run it also
 checks the window that each plateau opens (the rest of the run plus the margin).

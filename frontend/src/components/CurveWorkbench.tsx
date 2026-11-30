@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { labelOrDefault, manualLabel } from '@/lib/manualLabel'
+import { recordName } from '@/lib/recordName'
+import { useEffect, useRef, useState } from 'react'
 import { CurveDetailDialog } from '@/components/CurveDetailDialog'
 import { LampOptionFields, LampPhaseLine } from '@/components/LampOptionFields'
 import { LiveChart } from '@/components/LiveChart'
@@ -54,7 +56,10 @@ function SaveCurveForm({
   const single = setupMode === 'single'
   const showPanelB = !single
 
-  const [label, setLabel] = useState('')
+  // A form left open must not save with an old time: an untouched prefill is
+  // rebuilt at save time.
+  const prefilled = useRef(manualLabel())
+  const [label, setLabel] = useState(prefilled.current)
   const [notes, setNotes] = useState('')
   const [panels, setPanels] = useState<PanelSetup[]>(single ? SINGLE_PANELS : DEFAULT_PANELS)
   const [status, setStatus] = useState<string>('')
@@ -78,13 +83,14 @@ function SaveCurveForm({
     setStatus('')
     try {
       const result = await saveCurve({
-        label,
+        label: labelOrDefault(label === prefilled.current ? '' : label),
         measurement: kind,
         panels,
         notes,
       })
       setStatus(`saved: ${result.path}`)
-      setLabel('')
+      prefilled.current = manualLabel()
+      setLabel(prefilled.current)
       setNotes('')
       onSaved()
     } catch (e) {
@@ -133,7 +139,7 @@ function SaveCurveForm({
         <Button
           size="sm"
           onClick={handleSave}
-          disabled={demo || !hasCapture || saving || !label.trim()}
+          disabled={demo || !hasCapture || saving}
           // See CurveDashboardPane's note - keeps the demo-mode `title`
           // reachable by hover/focus instead of native disabled's
           // pointer-events: none swallowing both.
@@ -362,7 +368,7 @@ export function CurveWorkbench({
                       }}
                       className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                     >
-                      <TableCell className="font-medium">{r.label}</TableCell>
+                      <TableCell className="font-medium">{recordName(r, r.id)}</TableCell>
                       <TableCell>{formatCapturedAt(r.captured_at)}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">

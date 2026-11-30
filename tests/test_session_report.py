@@ -176,6 +176,58 @@ def test_every_run_of_a_long_session_is_in_the_pdf(tmp_path):
         assert rid in flat, rid
 
 
+_NASTY = "Perturb & Observe, 50 % lamp _ run #"
+
+
+def test_run_name_shows_the_escaped_title_else_the_id():
+    from dataclasses import replace
+
+    from mpp_sdk.reports.report import _run_name
+
+    _, _, runs = load_from_directory(BENCH)
+    run = runs["run_po_B90"]
+    named = _run_name("run_po_B90", replace(run, title=_NASTY))
+    assert r"\&" in named and r"\%" in named and r"\#" in named
+    assert "&" not in named.replace(r"\&", "")
+    assert "run" in _run_name("run_po_B90", replace(run, title=None))
+
+
+@needs_tex
+@pytest.mark.skipif(shutil.which("pdftotext") is None, reason="no pdftotext")
+def test_titles_with_special_characters_build_and_list_all_105_runs(tmp_path):
+    import re
+    import subprocess
+    from dataclasses import replace
+
+    session, curves, runs = load_from_directory(BENCH)
+    base = runs["run_po_B90"]
+    many = {
+        f"20261129-1423-2p-po-r{i:03d}": replace(base, label=f"r{i}", title=f"{_NASTY} {i:03d}")
+        for i in range(105)
+    }
+    curve = replace(curves["curve_B90"], title="Reference & 100 % curve #1")
+    pdf = build_session_report(session, {"curve_B90": curve}, many, tmp_path / "r.pdf")
+    text = subprocess.run(["pdftotext", str(pdf), "-"], capture_output=True, text=True).stdout
+    flat = re.sub(r"\s+", "", text)
+    for i in range(105):
+        assert f"run#{i:03d}" in flat
+    assert "Reference&100%curve#1" in flat
+
+
+def test_unreferenced_runs_and_bare_curves_show_their_titles(tmp_path):
+    from dataclasses import replace
+
+    from mpp_sdk.reports import write_report_sources
+
+    session, curves, runs = load_from_directory(BENCH)
+    run = replace(runs["run_po_B90"], curve_ref=None, title="Lonely run title")
+    bare = replace(curves["curve_B90"], title="Bare curve title")
+    write_report_sources(session, {"curve_B90": bare}, {"run_x": run}, tmp_path)
+    rows = (tmp_path / "rows.tex").read_text()
+    assert "Lonely run title" in rows
+    assert "Bare curve title" in rows
+
+
 def test_not_graded_reasons():
     from dataclasses import replace
 

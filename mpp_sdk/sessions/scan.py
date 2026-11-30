@@ -148,6 +148,15 @@ def _ok_ipv6(s: str) -> bool:
     return True
 
 
+_LABEL_PART = re.compile(r"[A-Za-z]{1,12}|\d{1,12}|[A-Za-z]{0,2}\d{1,4}[A-Za-z]{0,2}")
+
+
+def _is_label_like(frag: str) -> bool:
+    """A `word-123_x1` style label: three or more short plain parts."""
+    parts = re.split(r"[-_]", frag)
+    return len(parts) >= 3 and all(_LABEL_PART.fullmatch(p) for p in parts)
+
+
 def _ok_pair(frag: str) -> bool:
     """A pair of decimals is a position when it fits latitude and longitude.
 
@@ -174,6 +183,8 @@ def _scan(text: str) -> list[Finding]:
             if name == "long-run":
                 # A word or a plain number is fine; letters mixed with digits are not.
                 if not (any(c.isdigit() for c in frag) and any(c.isalpha() for c in frag)):
+                    continue
+                if _is_label_like(frag):
                     continue
                 name_ = "token"
             line = text.count("\n", 0, m.start()) + 1

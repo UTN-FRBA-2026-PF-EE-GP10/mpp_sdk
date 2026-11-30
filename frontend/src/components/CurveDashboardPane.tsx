@@ -1,3 +1,4 @@
+import { recordName } from '@/lib/recordName'
 import { Download, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { CurveChart } from '@/components/CurveChart'
@@ -49,7 +50,7 @@ export function CurveDashboardPane({
   const [deleting, setDeleting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const label = record.label || 'Untitled curve'
+  const label = recordName(record, 'Untitled curve')
   // Labels repeat (every unnamed curve is "Untitled curve"), so the
   // capture time keeps each tile's button names apart.
   const capturedAt = formatCapturedAt(record.captured_at)

@@ -1,3 +1,4 @@
+import { recordName } from '@/lib/recordName'
 import { CurveChart } from '@/components/CurveChart'
 import { CurveMetadata } from '@/components/CurveMetadata'
 import { ProvenanceBadge } from '@/components/ProvenanceBadge'
@@ -40,7 +41,7 @@ function CurveDetailContent({ record }: { record: CurveRecord }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
         <div>
-          <DialogTitle>{record.label || 'Untitled curve'}</DialogTitle>
+          <DialogTitle>{recordName(record, 'Untitled curve')}</DialogTitle>
           <p className="text-sm text-muted-foreground">
             {getMeasurementKindInfo(record.measurement).title}
           </p>

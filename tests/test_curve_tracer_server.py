@@ -3301,3 +3301,36 @@ def test_session_bundle_scanner_failure_is_422_without_private_text(client, monk
     assert r.status_code == 422
     assert "README.md: abs-path" in r.json()["detail"]
     assert "jane" not in r.json()["detail"]
+
+
+def test_curve_and_run_lists_carry_the_title(client):
+    from datetime import UTC, datetime
+
+    from mpp_sdk.runs import RunRecord, RunSample
+    from mpp_sdk.runs import save as save_run
+
+    save(
+        CurveRecord(
+            captured_at=datetime(2026, 11, 29, 14, 23, tzinfo=UTC),
+            label="s-sweep-before",
+            measurement="baseline",
+            panels=(PanelSetup(id="A", tilt_deg=90),),
+            points=((0.0, 0.5), (10.0, 0.0)),
+            title="Reference curve before the runs",
+        ),
+    )
+    save_run(
+        RunRecord(
+            captured_at=datetime(2026, 11, 29, 14, 23, tzinfo=UTC),
+            label="s-po-r1",
+            algorithm="P&O",
+            samples=(RunSample(t=0.0, voltage=1.0, current=0.1, duty=0.5),),
+            curve_ref=None,
+            aborted=False,
+            notes="",
+            title="Perturb & Observe, run 1 of 5",
+        ),
+        client.run_dir,
+    )
+    assert client.get("/api/curves").json()[0]["title"] == "Reference curve before the runs"
+    assert client.get("/api/runs").json()[0]["title"] == "Perturb & Observe, run 1 of 5"

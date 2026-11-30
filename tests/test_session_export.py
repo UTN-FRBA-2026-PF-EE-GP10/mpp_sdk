@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -774,7 +775,7 @@ def test_clean_labels_still_name_the_files(tmp_path):
     session, curves, runs = _library()
     out = export_session_bundle(session, curves, runs, tmp_path / "b")
     names = [p.name for p in out.iterdir()]
-    assert not any(n.split("_")[-1].removesuffix(".json").isdigit() for n in names)
+    assert not any(re.fullmatch(r"(curve|run)_\d+\.json", n) for n in names)
     assert any(n.startswith("curve_A") for n in names)
 
 
@@ -848,3 +849,39 @@ def test_seed_is_kept_only_as_an_integer(tmp_path):
     out = export_session_bundle(session, curves, runs, tmp_path / "c")
     text = "".join(f.read_text() for f in out.iterdir())
     assert "/home/fd" not in text
+
+
+# ---- record titles and automatic labels ------------------------------------
+
+AUTO_LABEL = "20261129-1423-1p-fuzzy-single-d020-r1"
+
+
+def test_automatic_labels_are_clean_and_keep_readable_names(tmp_path):
+    assert find_private(AUTO_LABEL) == []
+    session, curves, runs = _library()
+    curves = {k: replace(c, label=f"{AUTO_LABEL}-c{i}") for i, (k, c) in enumerate(curves.items())}
+    runs = {k: replace(r, label=f"{AUTO_LABEL}-x{i}") for i, (k, r) in enumerate(runs.items())}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    names = [p.name for p in out.iterdir()]
+    assert any(n.startswith("curve_20261129_1423_1p_fuzzy") for n in names)
+    assert any("20261129_1423_1p_fuzzy" in n for n in names if n.startswith("run_"))
+
+
+def test_private_titles_are_scrubbed_and_not_used_in_names(tmp_path):
+    session, curves, runs = _library()
+    title = "bench at /home/fd/secret_dir 192.168.1.5"
+    curves = {k: replace(c, title=title) for k, c in curves.items()}
+    runs = {k: replace(r, title=title) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    text = _names(out) + "".join(p.read_text(encoding="utf-8") for p in out.iterdir())
+    assert "secret_dir" not in text and "192.168" not in text
+    run = json.loads(next(out.glob("run_*.json")).read_text())
+    assert run["title"] == "[removed: private data pattern]"
+
+
+def test_a_clean_title_is_kept(tmp_path):
+    session, curves, runs = _library()
+    runs = {k: replace(r, title="Fuzzy logic, single panel") for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    run = json.loads(next(out.glob("run_*.json")).read_text())
+    assert run["title"] == "Fuzzy logic, single panel"

@@ -66,6 +66,21 @@ function twoRuns(): RunSummary[] {
 }
 
 describe('RunDatePane - batch delete', () => {
+  it('shows the readable title, not the label, and falls back to the label', () => {
+    const titled = run({
+      id: 'run-t',
+      label: '20261129-1423-2p-po-b45-d035-r2',
+      title: 'Perturb & Observe, panel B at 45 degrees, run 2 of 5',
+    })
+    const plain = run({ id: 'run-p', label: 'bench run', title: null })
+    renderPane(
+      <RunDatePane date="2026-09-13" runs={[titled, plain]} curves={[]} onRunsChanged={vi.fn()} />,
+    )
+    expect(screen.getByText('Perturb & Observe, panel B at 45 degrees, run 2 of 5')).toBeTruthy()
+    expect(screen.queryByText('20261129-1423-2p-po-b45-d035-r2')).toBeNull()
+    expect(screen.getByText('bench run')).toBeTruthy()
+  })
+
   it('has no Select toggle when no runs were captured this date', () => {
     renderPane(<RunDatePane date="2026-09-13" runs={[]} curves={[]} onRunsChanged={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Select' })).toBeNull()

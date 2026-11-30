@@ -1,3 +1,4 @@
+import { recordName } from '@/lib/recordName'
 import { useEffect, useRef, useState } from 'react'
 import { ProvenanceBadge } from '@/components/ProvenanceBadge'
 import { LampOptionFields, LampPhaseLine } from '@/components/LampOptionFields'
@@ -338,7 +339,7 @@ function RunSetupForm({
             </option>
             {curves.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.label || c.id} ({formatCapturedAt(c.captured_at)})
+                {recordName(c, c.id)} ({formatCapturedAt(c.captured_at)})
               </option>
             ))}
           </select>

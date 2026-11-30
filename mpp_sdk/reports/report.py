@@ -48,6 +48,11 @@ def _id(x: object) -> str:
     return text.replace("-", "-\\allowbreak{}").replace(".", ".\\allowbreak{}")
 
 
+def _run_name(run_id: str, run: RunRecord) -> str:
+    """Readable title of a run if it has one, else its id (both escaped)."""
+    return _esc(run.title) if run.title else _id(run_id)
+
+
 def _note_item(title: str, text: str) -> str:
     return f"\\item \\textbf{{{_esc(title)}:}} {latex_escape(text.strip(), multiline=True)}\n"
 
@@ -115,7 +120,7 @@ def _pm(
 
 def _run_row(m: an.RunMetrics, run: RunRecord) -> list[str]:
     flag = "$^{\\dagger}$" if m.above_reference else ""
-    name = _id(m.run_id) + (" (aborted)" if run.aborted else "")
+    name = _run_name(m.run_id, run) + (" (aborted)" if run.aborted else "")
     return [
         name,
         _esc(run.algorithm),
@@ -145,7 +150,11 @@ def _aggregate_row(a: an.Aggregate) -> list[str]:
 
 
 def _not_graded_row(run_id: str, run: RunRecord, reason: str) -> list[str]:
-    return [_id(run_id), _esc(run.algorithm), f"\\multicolumn{{8}}{{l}}{{not graded: {reason}}}"]
+    return [
+        _run_name(run_id, run),
+        _esc(run.algorithm),
+        f"\\multicolumn{{8}}{{l}}{{not graded: {reason}}}",
+    ]
 
 
 def _facts_row(label: str, curve: CurveRecord) -> list[str]:
@@ -482,13 +491,15 @@ def write_report_sources(
     bare_rows = []
     for cid in sorted(static_curves):
         if cid not in by_curve:
-            bare_rows.append(_facts_row(f"{curves[cid].label} ({cid})", curves[cid]))
+            bare_rows.append(
+                _facts_row(f"{curves[cid].title or curves[cid].label} ({cid})", curves[cid])
+            )
     for k, cid in enumerate(sorted(by_curve), start=1):
         key = f"curve{k}"
         curve = curves[cid]
         graded = sorted(by_curve[cid], key=lambda t: (t[1].algorithm, t[1].captured_at, t[0]))
         facts = an.curve_facts(curve)
-        title = f"{curve.label} ({cid})"
+        title = f"{curve.title or curve.label} ({cid})"
         calls.append(f"\\ReportCurve{{{key}}}{{{_esc(title)}}}\n")
         store[f"{key}_facts"] = _rows([_facts_row(title, curve)])
         if facts is not None:
@@ -525,7 +536,7 @@ def write_report_sources(
         store["noref"] = _rows(
             [
                 [
-                    _id(rid),
+                    _run_name(rid, run),
                     _esc(run.algorithm),
                     _id(run.curve_ref) if run.curve_ref else "\\emph{none}",
                     "reference curve not in this session"
