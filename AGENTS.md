@@ -34,6 +34,7 @@ mpp_sdk/
 ├── reports/        # PDF session report (LaTeX template, needs system TeX Live)
 ├── panels/         # Panel model library (label values)
 ├── metrics.py      # Comparison metrics
+├── nonparametric.py # Paired rank tests (Friedman, Wilcoxon, Holm)
 └── visualization.py
 ```
 
