@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import math
 import tempfile
 import threading
+import zipfile
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -15,6 +17,7 @@ from mpp_sdk.reports import ReportError, TexNotFoundError, build_session_report,
 from mpp_sdk.sessions import STEP_STATUSES
 from mpp_sdk.sessions import library as session_library
 from mpp_sdk.sessions import list_templates as list_session_templates
+from mpp_sdk.sessions.export import BundleError, export_session_bundle
 from mpp_sdk.sessions.record import now_utc as sessions_now_utc
 from scripts.curve_tracer.library_paths import _list_library, _session_path
 from scripts.curve_tracer.limits import (
@@ -162,6 +165,29 @@ def register_session_routes(
             content=data,
             media_type="application/pdf",
             headers={"Content-Disposition": f'attachment; filename="{session_id}_report.pdf"'},
+        )
+
+    @app.get("/api/sessions/{session_id}/bundle.zip")
+    def get_session_bundle(session_id: str) -> Response:
+        # Plain def: it reads the whole library and scans every file.
+        _session_path(session_id)
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                session, curves, runs = load_from_libraries(session_id)
+                out = export_session_bundle(session, curves, runs, Path(tmp) / "bundle")
+            except BundleError as exc:
+                # The message names files and patterns, never the private text.
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            except ReportError as exc:
+                raise HTTPException(status_code=500, detail=str(exc)) from exc
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                for path in sorted(out.iterdir()):
+                    zf.write(path, f"{session_id}_bundle/{path.name}")
+        return Response(
+            content=buf.getvalue(),
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{session_id}_bundle.zip"'},
         )
 
     @app.patch("/api/sessions/{session_id}")

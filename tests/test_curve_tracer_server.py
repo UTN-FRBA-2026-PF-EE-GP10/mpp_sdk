@@ -3255,3 +3255,49 @@ def test_auto_time_scale_env_only_applies_in_demo(monkeypatch):
     assert server_module._auto_time_scale(True) == 1.0
     monkeypatch.setenv("MPP_DEMO_TIME_SCALE", "fast")
     assert server_module._auto_time_scale(True) == 1.0
+
+
+# ---------------------------------------------------------------------------
+# GET /api/sessions/{id}/bundle.zip
+# ---------------------------------------------------------------------------
+
+
+def test_session_bundle_unknown_session_is_404(client):
+    assert client.get("/api/sessions/nope/bundle.zip").status_code == 404
+
+
+def test_session_bundle_invalid_id_is_400(client):
+    assert client.get("/api/sessions/bad%20id/bundle.zip").status_code == 400
+
+
+def test_session_bundle_zip_is_scrubbed(client):
+    import io
+    import zipfile
+
+    sid = _create_session(client).json()["id"]
+    path = client.session_dir / f"{sid}.json"
+    data = json.loads(path.read_text())
+    data["fields"]["operator"] = "Jane Doe"
+    data["steps"][0]["notes"] = "lab pc 192.168.1.23 in /home/jane/x"
+    path.write_text(json.dumps(data))
+    r = client.get(f"/api/sessions/{sid}/bundle.zip")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/zip"
+    assert f"{sid}_bundle.zip" in r.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+        names = zf.namelist()
+        text = "\n".join(zf.read(n).decode() for n in names)
+    assert sorted(n.split("/")[-1] for n in names) == ["README.md", "session.json"]
+    for secret in ("Jane", "192.168", "/home/jane", sid):
+        assert secret not in text
+
+
+def test_session_bundle_scanner_failure_is_422_without_private_text(client, monkeypatch):
+    from mpp_sdk.sessions import export as ex
+
+    sid = _create_session(client).json()["id"]
+    monkeypatch.setattr(ex, "_readme", lambda *a, **k: "wrote /home/jane/data\n")
+    r = client.get(f"/api/sessions/{sid}/bundle.zip")
+    assert r.status_code == 422
+    assert "README.md: abs-path" in r.json()["detail"]
+    assert "jane" not in r.json()["detail"]
