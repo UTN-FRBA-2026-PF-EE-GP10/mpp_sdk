@@ -221,6 +221,19 @@ class _ConfigCache:
             self._last_applied_at = now_utc()
             self._last_error = error
 
+    def reset_to_boot_defaults(self, keep: tuple[str, ...] = ()) -> None:
+        """Show the firmware boot values again, except the keys in `keep`.
+        The board loses these settings on a restart, so the page must not
+        keep showing the old ones."""
+        with self._lock:
+            for k, v in _CONFIG_DEFAULTS.items():
+                if k not in keep:
+                    self._state[k] = v
+
+    def get(self, key: str) -> object:
+        with self._lock:
+            return self._state[key]
+
     def snapshot(self) -> dict[str, object]:
         with self._lock:
             return {

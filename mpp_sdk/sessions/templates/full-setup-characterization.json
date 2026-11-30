@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "template_id": "full-setup-characterization",
-  "version": 6,
+  "version": 7,
   "title": "Full setup characterization (two panels)",
   "setup": "full",
   "field_defs": [
@@ -121,14 +121,14 @@
       "id": "adc-range-mid-and-recalibration",
       "section": "Before energizing",
       "title": "ADC range and check",
-      "instructions": "Switch the ADC range to Mid: two panels in series reach roughly 34-44 V, past the Low range. Check the ADC reading against a meter (see docs/hardware_v1/calibration.md, \"Changing the ADC range\"). Pass: the range is Mid and the check agrees with the meter within about 1%.",
+      "instructions": "Set the Vin and Vout ranges to Mid in the Pico Config page (no reflash): two panels in series reach roughly 34-44 V, past the Low range. Check the ADC reading against a meter (see docs/hardware_v1/calibration.md, \"Changing the ADC range\"). Pass: the range is Mid and the check agrees with the meter within about 1%.",
       "kind": "check"
     },
     {
       "id": "firmware-config",
       "section": "Before energizing",
       "title": "Firmware configuration",
-      "instructions": "Check the firmware is built as MppTracker, with ADC_DIVIDER_RANGE = Mid and MAX31865_ENABLED = false. Check the boot log shows the range and T=n/a. Pass: both match.",
+      "instructions": "Check the firmware is built as MppTracker and MAX31865_ENABLED = false. Set the Vin and Vout ranges to the jumper setting in the Pico Config page (no reflash; the Pi sends them again when the link comes back, other settings return to defaults after a board restart). Check the boot log shows the range and T=n/a. Pass: both match.",
       "kind": "check"
     },
     {
