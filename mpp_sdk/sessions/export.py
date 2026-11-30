@@ -23,7 +23,7 @@ from pathlib import Path
 from ..curves.record import CURVE_SOURCES, CurveRecord
 from ..runs.record import RUN_SOURCES, RunRecord
 from .record import SessionRecord
-from .scan import PATTERN_NAMES, Finding, find_private
+from .scan import PATTERN_NAMES, Finding, find_private, find_private_text, is_auto_label
 from .templates import list_templates
 
 NOTE_MARKER = "[note removed: private data pattern]"
@@ -145,8 +145,10 @@ class _Scrubber:
             return NOTE_MARKER
         return text
 
-    def text(self, text: str, where: str) -> str:
-        if text and find_private(text):
+    def text(self, text: str, where: str, *, name: bool = False) -> str:
+        """Scrub free text. `name=True` is for labels, titles and algorithm
+        names, which also become file names: scan them harder."""
+        if text and (find_private_text(text) if name else find_private(text)):
             self.removed_text.append(where)
             return TEXT_MARKER
         return text
@@ -220,12 +222,18 @@ def _slug(text: str, limit: int = 40) -> str:
 def _name_private(name: str) -> bool:
     """True when a file name stem looks private, also with `_` read as `.` or space."""
     body = name.split("_", 1)[1] if name.startswith(("curve_", "run_")) else name
+    if is_auto_label(body.replace("_", "-")):
+        return False
+    # An automatic label inside a longer name: check the label and the rest apart.
+    m = re.search(r"\d{8}_\d{4}_[12]p(?:_[a-z]+\d*)*", body)
+    if m and is_auto_label(m.group(0).replace("_", "-")):
+        body = body[: m.start()] + "x" + body[m.end() :]
     return any(find_private(body.replace("_", sep)) for sep in ("_", ".", " "))
 
 
 def _name_part(text: str, limit: int = 40) -> str:
     """The slug of a label, or "" when the label or its slug looks private."""
-    if not text or find_private(text):
+    if not text or find_private_text(text):
         return ""
     slug = _slug(text, limit)
     return "" if _name_private(slug) else slug
@@ -243,9 +251,9 @@ def _unique(base: str, used: set[str]) -> str:
 def _scrub_curve(rec: CurveRecord, sc: _Scrubber, where: str, new_session) -> dict:
     d = rec.to_dict()
     d["captured_at"] = _date_only(rec.captured_at)
-    d["label"] = sc.text(rec.label, f"{where} label")
+    d["label"] = sc.text(rec.label, f"{where} label", name=True)
     if d.get("title") is not None:
-        d["title"] = sc.text(d["title"], f"{where} title")
+        d["title"] = sc.text(d["title"], f"{where} title", name=True)
     d["notes"] = sc.note(rec.notes, f"{where} notes")
     d["source"] = _source_kind(rec.source, CURVE_SOURCES)
     d["session_id"] = new_session
@@ -257,10 +265,10 @@ def _scrub_curve(rec: CurveRecord, sc: _Scrubber, where: str, new_session) -> di
 def _scrub_run(rec: RunRecord, sc: _Scrubber, where: str, curve_names: dict[str, str]) -> dict:
     d = rec.to_dict()
     d["captured_at"] = _date_only(rec.captured_at)
-    d["label"] = sc.text(rec.label, f"{where} label")
+    d["label"] = sc.text(rec.label, f"{where} label", name=True)
     if d.get("title") is not None:
-        d["title"] = sc.text(d["title"], f"{where} title")
-    d["algorithm"] = sc.text(rec.algorithm, f"{where} algorithm")
+        d["title"] = sc.text(d["title"], f"{where} title", name=True)
+    d["algorithm"] = sc.text(rec.algorithm, f"{where} algorithm", name=True)
     d["notes"] = sc.note(rec.notes, f"{where} notes")
     d["source"] = _source_kind(rec.source, RUN_SOURCES)
     d["session_id"] = None

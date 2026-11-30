@@ -148,13 +148,64 @@ def _ok_ipv6(s: str) -> bool:
     return True
 
 
-_LABEL_PART = re.compile(r"[A-Za-z]{1,12}|\d{1,12}|[A-Za-z]{0,2}\d{1,4}[A-Za-z]{0,2}")
+# The label of a record of an automatic session. The tokens are the ones that
+# `mpp_sdk.sessions.naming` and `protocol.run_label` write, nothing else: a
+# free digit group would let `192-168-1-5` pass as a label.
+_AUTO_TOKEN = (
+    r"(?:sweep|operator|single|dyn|before|after|po|incond|fuzzy|pso|scan"
+    r"|b\d{1,3}|d\d{3}|r\d{1,3}|l\d{3})"
+)
+AUTO_LABEL = re.compile(rf"\d{{8}}-\d{{4}}-[12]p(?:-{_AUTO_TOKEN}){{1,8}}")
+
+
+_AUTO_PREFIX = re.compile(r"\d{8}-\d{4}-[12]p-")
+_NAME_EXTRA = (
+    (re.compile(r"(?<!\d)\d{1,3}(?:[-_. ]\d{1,3}){3}(?!\d)"), "ipv4"),
+    (re.compile(r"(?i)(?<![a-z])s[-_. /]?n[-_. :]?\d{3,}"), "serial"),
+)
+
+
+def is_auto_label(text: str) -> bool:
+    """True for a label that the automatic session naming can produce."""
+    return AUTO_LABEL.fullmatch(text) is not None
 
 
 def _is_label_like(frag: str) -> bool:
-    """A `word-123_x1` style label: three or more short plain parts."""
-    parts = re.split(r"[-_]", frag)
-    return len(parts) >= 3 and all(_LABEL_PART.fullmatch(p) for p in parts)
+    """An automatic label, also as a file stem: `run_PSO_<label>.json`."""
+    text = re.sub(r"\.json$", "", frag.replace("_", "-"))
+    m = re.search(r"\d{8}-\d{4}-[12]p-", text)
+    if not m:
+        return False
+    head = text[: m.start()]
+    if head and not re.fullmatch(r"(?:(?:curve|run|[A-Za-z]{1,12})-){1,4}", head):
+        return False
+    tail = re.sub(r"-\d{1,3}$", "", text[m.start() :].split(".")[0]) if head else text[m.start() :]
+    return is_auto_label(tail) or is_auto_label(text[m.start() :].split(".")[0])
+
+
+def find_private_text(text: str) -> list[Finding]:
+    """Scan a short name-like text (label, algorithm, title) harder.
+
+    Besides the text itself, scan it with `-` and `_` read as `.` and as a
+    space, so `192-168-1-5` and `S-N-12345` are seen. An automatic label
+    is scanned as it is.
+    """
+    found = find_private(text)
+    if found or is_auto_label(text):
+        return found
+    # Digits next to letters hide an address from the plain patterns.
+    for pat, name in _NAME_EXTRA:
+        m = pat.search(text)
+        if m:
+            return [Finding(name, 1, m.start(), m.end())]
+    if _AUTO_PREFIX.match(text):
+        # Looks like an automatic label but is not one: an unknown tail.
+        return [Finding("label", 1, 0, len(text))]
+    for sep in (".", " "):
+        found = find_private(re.sub(r"[-_]", sep, text))
+        if found:
+            return found
+    return []
 
 
 def _ok_pair(frag: str) -> bool:

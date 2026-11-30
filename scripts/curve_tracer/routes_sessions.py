@@ -174,7 +174,9 @@ def register_session_routes(
         with tempfile.TemporaryDirectory() as tmp:
             try:
                 session, curves, runs = load_from_libraries(session_id)
-                out = export_session_bundle(session, curves, runs, Path(tmp) / "bundle")
+                out = export_session_bundle(
+                    session, curves, runs, Path(tmp) / "session_bundle", name="session"
+                )
             except BundleError as exc:
                 # The message names files and patterns, never the private text.
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -183,11 +185,11 @@ def register_session_routes(
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
                 for path in sorted(out.iterdir()):
-                    zf.write(path, f"{session_id}_bundle/{path.name}")
+                    zf.write(path, f"session_bundle/{path.name}")
         return Response(
             content=buf.getvalue(),
             media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="{session_id}_bundle.zip"'},
+            headers={"Content-Disposition": 'attachment; filename="session_bundle.zip"'},
         )
 
     @app.patch("/api/sessions/{session_id}")

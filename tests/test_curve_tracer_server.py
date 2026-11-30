@@ -3283,13 +3283,29 @@ def test_session_bundle_zip_is_scrubbed(client):
     r = client.get(f"/api/sessions/{sid}/bundle.zip")
     assert r.status_code == 200
     assert r.headers["content-type"] == "application/zip"
-    assert f"{sid}_bundle.zip" in r.headers["content-disposition"]
+    assert 'filename="session_bundle.zip"' in r.headers["content-disposition"]
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         names = zf.namelist()
         text = "\n".join(zf.read(n).decode() for n in names)
     assert sorted(n.split("/")[-1] for n in names) == ["README.md", "session.json"]
     for secret in ("Jane", "192.168", "/home/jane", sid):
         assert secret not in text
+
+
+def test_session_bundle_names_do_not_use_the_session_title(client):
+    import io
+    import zipfile
+
+    sid = _create_session(client, title="bench pi5 at 192.168.1.5 home fd").json()["id"]
+    r = client.get(f"/api/sessions/{sid}/bundle.zip")
+    assert r.status_code == 200
+    header = r.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+        names = zf.namelist()
+    assert all(n.startswith("session_bundle/") for n in names)
+    for secret in ("pi5", "192", "home", "fd", sid):
+        assert secret not in header
+        assert not any(secret in n for n in names)
 
 
 def test_session_bundle_scanner_failure_is_422_without_private_text(client, monkeypatch):

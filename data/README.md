@@ -134,6 +134,14 @@ What it does not catch:
   or a place, and a lab or company name can pass.
 - A short random text of fewer than 32 characters, or one made of short plain parts, can pass.
 - A GPS value written in words, or a lone number, can pass.
+- Two decimal numbers split by a comma (`34.62, 0.289`) in a note count as GPS. The note is
+  replaced by a marker. Change the text if the numbers are not a position.
+- A relative path such as `./lab/notes` is not caught.
+- A label counts as an automatic label only when it has the form that the session naming writes
+  (date, time, `1p` or `2p`, then known tokens). Any other label that looks private gives a
+  neutral file name (`run_3`) and a marker in the text.
+- The server bundle is always named `session_bundle.zip` with the folder `session_bundle/`.
+  The session id and title are never part of a name.
 - It can report data that is not private. Then change the text, or leave it out.
 - It does not look inside images or other binary files. Strip those with `exiftool -all=`.
 

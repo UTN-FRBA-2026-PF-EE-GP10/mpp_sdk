@@ -206,7 +206,7 @@ def test_scanner_runs_on_the_readme(tmp_path, monkeypatch):
 def test_scanner_error_names_file_and_pattern_only(tmp_path, monkeypatch):
     import mpp_sdk.sessions.export as ex
 
-    monkeypatch.setattr(ex._Scrubber, "text", lambda self, t, w: t)
+    monkeypatch.setattr(ex._Scrubber, "text", lambda self, t, w, **k: t)
     session, curves, runs = _hostile()
     with pytest.raises(BundleError) as err:
         export_session_bundle(session, curves, runs, tmp_path / "b")
@@ -859,8 +859,10 @@ AUTO_LABEL = "20261129-1423-1p-fuzzy-single-d020-r1"
 def test_automatic_labels_are_clean_and_keep_readable_names(tmp_path):
     assert find_private(AUTO_LABEL) == []
     session, curves, runs = _library()
-    curves = {k: replace(c, label=f"{AUTO_LABEL}-c{i}") for i, (k, c) in enumerate(curves.items())}
-    runs = {k: replace(r, label=f"{AUTO_LABEL}-x{i}") for i, (k, r) in enumerate(runs.items())}
+    curves = {
+        k: replace(c, label=f"{AUTO_LABEL[:-3]}-b{i}") for i, (k, c) in enumerate(curves.items())
+    }
+    runs = {k: replace(r, label=f"{AUTO_LABEL[:-3]}-r{i}") for i, (k, r) in enumerate(runs.items())}
     out = export_session_bundle(session, curves, runs, tmp_path / "b")
     names = [p.name for p in out.iterdir()]
     assert any(n.startswith("curve_20261129_1423_1p_fuzzy") for n in names)
@@ -885,3 +887,102 @@ def test_a_clean_title_is_kept(tmp_path):
     out = export_session_bundle(session, curves, runs, tmp_path / "b")
     run = json.loads(next(out.glob("run_*.json")).read_text())
     assert run["title"] == "Fuzzy logic, single panel"
+
+
+# ---- round 3: strict automatic labels, names, captured_at ------------------
+
+ABUSE = [
+    "20261129-1423-1p-192-168-1-5",
+    "20261129-1423-1p-S-N-12345",
+    "20261129-1423-1p-P_O-on-B90-curve",
+    "20261129-1423-1p-fuzzy-192-168-1-5",
+]
+
+
+@pytest.mark.parametrize("label", ABUSE)
+def test_abused_automatic_labels_get_neutral_names(label, tmp_path):
+    session, curves, runs = _library()
+    curves = {k: replace(c, label=label) for k, c in curves.items()}
+    runs = {k: replace(r, label=label) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    text = _names(out) + "".join(p.read_text(encoding="utf-8") for p in out.iterdir())
+    for secret in ("192-168", "192_168", "S-N", "S_N", "on_B90", "on-B90"):
+        assert secret not in text
+    assert len(list(out.glob("run_*.json"))) == len(runs)
+
+
+@pytest.mark.parametrize("label", ABUSE)
+def test_abused_algorithm_names_get_neutral_names(label, tmp_path):
+    session, curves, runs = _library()
+    runs = {k: replace(r, algorithm=label) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    text = _names(out) + "".join(p.read_text(encoding="utf-8") for p in out.iterdir())
+    assert "192-168" not in text and "192_168" not in text
+    assert "N-12345" not in text and "N_12345" not in text
+
+
+@pytest.mark.parametrize("label", ["pi5-192-168-1-5", "S-N-12345", "x-192-168-1-5-y"])
+def test_abused_titles_are_replaced(label, tmp_path):
+    session, curves, runs = _library()
+    runs = {k: replace(r, title=label) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    text = "".join(p.read_text(encoding="utf-8") for p in out.iterdir())
+    assert "192-168" not in text and "N-12345" not in text
+
+
+def test_every_planned_label_stays_readable():
+    from datetime import datetime
+
+    from mpp_sdk.sessions.naming import record_label, session_prefix
+    from mpp_sdk.sessions.protocol import get_protocol, list_protocols, plan_session
+    from mpp_sdk.sessions.scan import is_auto_label
+
+    seen = 0
+    for proto in list_protocols():
+        prefix = session_prefix(proto.id, datetime(2026, 11, 29, 14, 23))
+        plan = plan_session(proto, seed=1, lamp=None if not proto.needs_lamp else {"alpha_deg": 90})
+        for item in plan.items:
+            label = record_label(prefix, item)
+            assert is_auto_label(label), label
+            assert _name_ok(label), label
+            seen += 1
+    assert seen > 20
+    assert get_protocol("single-panel")
+
+
+def _name_ok(label):
+    from mpp_sdk.sessions.export import _name_part
+
+    return _name_part(label) != ""
+
+
+def test_record_captured_at_is_cut_to_midnight(tmp_path):
+    from datetime import datetime
+
+    session, curves, runs = _library()
+    stamp = datetime(
+        2026, 10, 17, 13, 45, 12, tzinfo=next(iter(curves.values())).captured_at.tzinfo
+    )
+    curves = {k: replace(c, captured_at=stamp) for k, c in curves.items()}
+    runs = {k: replace(r, captured_at=stamp) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    for f in list(out.glob("curve_*.json")) + list(out.glob("run_*.json")):
+        got = json.loads(f.read_text())["captured_at"]
+        assert "T00:00:00" in got and got.startswith("2026-10-17"), got
+
+
+def test_duplicate_automatic_labels_still_export(tmp_path):
+    session, curves, runs = _library()
+    runs = {k: replace(r, label="20261129-1423-1p-po-b45-d035-r1") for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    assert any(p.name.endswith("_2.json") for p in out.glob("run_*"))
+
+
+@pytest.mark.parametrize(
+    "label",
+    ["lab-pc-local", "bench_pi5_local", "20261129-1423-1p-fuzzy-hello"],
+)
+def test_dashed_hosts_and_unknown_auto_tails_are_found(label):
+    from mpp_sdk.sessions.scan import find_private_text
+
+    assert find_private_text(label), label
