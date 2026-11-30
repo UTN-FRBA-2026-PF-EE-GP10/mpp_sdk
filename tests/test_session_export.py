@@ -508,7 +508,7 @@ def test_find_private_catches_each_leak(text, _secret):
         "123456789012345678901234567890123456789",
         "0.0123456789012345678901234567890123456789",
         "a fairly long sentence without anything private in it at all",
-        "ratio 3.14, 2.71 and 1.41",
+        "ratio 3.14 and 2.71 and 1.41",
         "Isc 0.57 A, Voc 23.5 V, Vmp 18.6 V",
         "sections 4.1 and 8.2 of the plan",
     ],
@@ -696,3 +696,155 @@ def test_old_style_session_selects_by_step_ids_only():
     stamped = {k for k, r in runs.items() if r.session_id == old.id}
     assert set(sel_c) == steps_c & set(curves)
     assert set(sel_r) == (steps_r | stamped) & set(runs)
+
+
+# ---- second review round ---------------------------------------------------
+
+MORE_LEAKS = [
+    ("scp fd@bench-pc:/srv/x", "fd@bench"),
+    ("login fd@pi5", "fd@pi5"),
+    ("site -34.60, -58.38 ok", "34.60"),
+    ("site -34.6, -58.4 ok", "34.6,"),
+    ("site -34.6 -58.4 ok", "-34.6 -58"),
+    ("board SN: 123", "SN: 123"),
+    ("board S/N 123", "S/N 123"),
+    ("board S/N 12345", "S/N 12345"),
+    ("board serial 123", "serial 123"),
+    ("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkw.SflKxwRJSMeKKF2QT4fw", "eyJhbGci"),
+    ("jwt abcdefghij.klmnopqrst.uvwxyzABCD", "abcdefghij"),
+    ("blob ab-cd_efghijklmnopqrstuvwxyzABCDEFGH12", "ab-cd_efgh"),
+]
+
+
+@pytest.mark.parametrize(("text", "_s"), MORE_LEAKS)
+def test_second_round_patterns_are_found(text, _s):
+    assert find_private(text), text
+
+
+@pytest.mark.parametrize(
+    "text", ["Vmp 18.6 0.54 table", "a.b.c", "firmware 3129c01", "x@", "5 V, 0.5 A"]
+)
+def test_second_round_plain_text_passes(text):
+    assert find_private(text) == []
+
+
+@pytest.mark.parametrize(("payload", "secret"), MORE_LEAKS)
+def test_second_round_leaks_are_removed_from_a_note(payload, secret, tmp_path):
+    out = export_session_bundle(*_inject("step notes", payload), tmp_path / "b")
+    text = "\n".join(p.read_text(encoding="utf-8") for p in out.iterdir())
+    assert secret not in text
+
+
+NAME_LEAKS = [
+    ("pi5 192.168.1.5", "192_168"),
+    ("/home/fd/secret_dir", "secret_dir"),
+    ("fd@pi5.local", "pi5"),
+    ("bench ghp_abcdefghijklmnop1234", "ghp_"),
+    ("SN123456", "123456"),
+]
+
+
+def _names(out):
+    return " ".join(p.name for p in out.iterdir())
+
+
+@pytest.mark.parametrize(("label", "secret"), NAME_LEAKS)
+def test_private_labels_do_not_reach_file_names(label, secret, tmp_path):
+    session, curves, runs = _library()
+    curves = {k: replace(c, label=label) for k, c in curves.items()}
+    runs = {k: replace(r, label=label) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    everything = _names(out) + "\n".join(p.read_text(encoding="utf-8") for p in out.iterdir())
+    assert secret not in everything
+    assert any(p.name.startswith("curve_") for p in out.iterdir())
+    assert len(list(out.glob("run_*.json"))) == len(runs)
+    load_from_directory(out)
+
+
+@pytest.mark.parametrize(("label", "secret"), NAME_LEAKS)
+def test_private_algorithm_names_do_not_reach_file_names(label, secret, tmp_path):
+    session, curves, runs = _library()
+    runs = {k: replace(r, algorithm=label) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    everything = _names(out) + "\n".join(p.read_text(encoding="utf-8") for p in out.iterdir())
+    assert secret not in everything
+
+
+def test_clean_labels_still_name_the_files(tmp_path):
+    session, curves, runs = _library()
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    names = [p.name for p in out.iterdir()]
+    assert not any(n.split("_")[-1].removesuffix(".json").isdigit() for n in names)
+    assert any(n.startswith("curve_A") for n in names)
+
+
+def test_a_private_file_name_aborts_the_export(tmp_path, monkeypatch):
+    from mpp_sdk.sessions import export as ex
+
+    session, curves, runs = _library()
+    monkeypatch.setattr(ex, "_name_part", lambda text, limit=40: "192_168_1_5")
+    with pytest.raises(BundleError, match="file name"):
+        export_session_bundle(session, curves, runs, tmp_path / "b")
+    assert not (tmp_path / "b").exists()
+
+
+# ---- session fields allowlist ----------------------------------------------
+
+
+def test_unknown_session_fields_are_dropped(tmp_path):
+    session, curves, runs = _library()
+    session = replace(session, fields={**session.fields, "UNKF": "u7", "/home/x": "v"})
+    notes: list[str] = []
+    out = export_session_bundle(session, curves, runs, tmp_path / "b", report=notes)
+    text = (out / "session.json").read_text()
+    assert "UNKF" not in text and "u7" not in text and "/home/x" not in text
+    assert "dropped unknown keys: 2" in notes
+    fields = json.loads(text)["fields"]
+    assert set(fields) <= set(session.fields)
+    assert "firmware_commit" in fields
+
+
+# ---- survivors of the first round ------------------------------------------
+
+
+def test_session_timestamps_are_cut_to_the_day(tmp_path):
+    from datetime import datetime
+
+    session, curves, runs = _library()
+    session = replace(
+        session,
+        created_at=datetime(2026, 10, 17, 13, 45, 12, tzinfo=session.created_at.tzinfo),
+        updated_at=datetime(2026, 10, 18, 9, 5, 1, tzinfo=session.created_at.tzinfo),
+    )
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    data = json.loads((out / "session.json").read_text())
+    assert data["created_at"] == "2026-10-17T00:00:00+00:00"
+    assert data["updated_at"] == "2026-10-18T00:00:00+00:00"
+
+
+def test_path_like_setting_keys_are_dropped(tmp_path):
+    session, curves, runs = _library()
+    bad = {"/home/fd/x": 1.0, "a b": 2.0, "ok_key": 3.0}
+    runs = {k: replace(r, settings={"algorithm_params": bad}) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    for f in out.glob("run_*.json"):
+        assert json.loads(f.read_text())["settings"]["algorithm_params"] == {"ok_key": 3.0}
+
+
+def test_run_session_id_is_null_in_the_files(tmp_path):
+    session, curves, runs = _library()
+    runs = {k: replace(r, session_id=session.id) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    for f in out.glob("run_*.json"):
+        assert json.loads(f.read_text())["session_id"] is None
+
+
+def test_seed_is_kept_only_as_an_integer(tmp_path):
+    session, curves, runs = _library()
+    runs = {k: replace(r, settings={"seed": 42}) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    assert json.loads(next(out.glob("run_*.json")).read_text())["settings"] == {"seed": 42}
+    runs = {k: replace(r, settings={"seed": "/home/fd"}) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "c")
+    text = "".join(f.read_text() for f in out.iterdir())
+    assert "/home/fd" not in text

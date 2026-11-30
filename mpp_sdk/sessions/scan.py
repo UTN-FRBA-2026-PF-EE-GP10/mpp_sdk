@@ -34,7 +34,9 @@ _UNIX_ROOTS = (
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "email",
-        re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}"),
+        re.compile(
+            r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9][A-Za-z0-9-]{0,62}(?:\.[A-Za-z0-9-]{1,63}){0,8}"
+        ),
     ),
     ("url", re.compile(r"\b(?:[A-Za-z][A-Za-z0-9+.-]{1,12})://[^\s\"'<>)]+")),
     (
@@ -82,12 +84,14 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
-    ("long-run", re.compile(r"[A-Za-z0-9+/]{32,}")),  # checked in code
+    ("long-run", re.compile(r"[A-Za-z0-9+/_-]{32,}")),  # checked in code
+    ("token", re.compile(r"(?<![\w.-])[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")),
     (
         "serial",
         re.compile(
             r"\bserial\b(?:\s*(?:no\.?|number|nr|#))?\s*[:=#-]?\s*[A-Za-z0-9-]*\d[A-Za-z0-9-]*"
             r"|\bs/n\b\s*[:=#-]?\s*[A-Za-z0-9-]*\d[A-Za-z0-9-]*"
+            r"|\bSN\s*[:=#]\s*[A-Za-z0-9-]*\d[A-Za-z0-9-]*"
             r"|\bSN[-\s]?\d{3,}",
             re.IGNORECASE,
         ),
@@ -103,6 +107,7 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             re.IGNORECASE,
         ),
     ),
+    ("gps", re.compile(r"(?<![\w.])-?\d{1,3}\.\d+\s*[,;\s]\s*-?\d{1,3}\.\d+(?![\w.])")),  # in code
     (
         "hostname",
         re.compile(
@@ -143,6 +148,18 @@ def _ok_ipv6(s: str) -> bool:
     return True
 
 
+def _ok_pair(frag: str) -> bool:
+    """A pair of decimals is a position when it fits latitude and longitude.
+
+    A pair with a minus sign or a comma or a semicolon counts. Two positive
+    numbers split by a space only (a table row) do not.
+    """
+    a, b = (float(x) for x in re.findall(r"-?\d+\.\d+", frag))
+    if abs(a) > 90 or abs(b) > 180:
+        return False
+    return "-" in frag or "," in frag or ";" in frag
+
+
 def _scan(text: str) -> list[Finding]:
     out: list[Finding] = []
     for name, rx in _PATTERNS:
@@ -151,6 +168,9 @@ def _scan(text: str) -> list[Finding]:
             if name == "ipv6" and not _ok_ipv6(frag):
                 continue
             name_ = name
+            pair = r"-?\d{1,3}\.\d+\s*[,;\s]\s*-?\d{1,3}\.\d+"
+            if name == "gps" and re.fullmatch(pair, frag) and not _ok_pair(frag):
+                continue
             if name == "long-run":
                 # A word or a plain number is fine; letters mixed with digits are not.
                 if not (any(c.isdigit() for c in frag) and any(c.isalpha() for c in frag)):

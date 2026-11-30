@@ -24,6 +24,7 @@ from ..curves.record import CURVE_SOURCES, CurveRecord
 from ..runs.record import RUN_SOURCES, RunRecord
 from .record import SessionRecord
 from .scan import PATTERN_NAMES, Finding, find_private
+from .templates import list_templates
 
 NOTE_MARKER = "[note removed: private data pattern]"
 TEXT_MARKER = "[removed: private data pattern]"
@@ -69,6 +70,7 @@ _PLAN_SPEC = {
 }
 _SETTINGS_SPEC = {
     "algorithm_params": "num",
+    "seed": "int",
     "initial_duty": "s",
     "averaging": "s",
     "adc_divider_range": "num_any",
@@ -84,6 +86,12 @@ _RESULT_SPEC = {
     "run_id": "id",
     "error": "s",
 }
+# Session fields that are kept. The template field keys plus the keys that
+# the planner and the report read. Other keys are dropped.
+_FIELD_KEYS = frozenset(
+    {"operator", "firmware_commit", "load_resistor"}
+    | {f.key for t in list_templates() for f in t.field_defs}
+)
 _KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,40}$")
 
 
@@ -159,6 +167,11 @@ class _Scrubber:
                 else:
                     self.dropped_keys += 1
             return out
+        if spec == "int":
+            if isinstance(value, int) and not isinstance(value, bool):
+                return value
+            self.dropped_keys += 1
+            return None
         if spec in ("num", "num_any"):
             if not isinstance(value, dict):
                 return None
@@ -202,6 +215,20 @@ def _source_kind(value: str, vocab: tuple[str, ...]) -> str:
 def _slug(text: str, limit: int = 40) -> str:
     s = re.sub(r"[^A-Za-z0-9]+", "_", text).strip("_")[:limit].strip("_")
     return s or "item"
+
+
+def _name_private(name: str) -> bool:
+    """True when a file name stem looks private, also with `_` read as `.` or space."""
+    body = name.split("_", 1)[1] if name.startswith(("curve_", "run_")) else name
+    return any(find_private(body.replace("_", sep)) for sep in ("_", ".", " "))
+
+
+def _name_part(text: str, limit: int = 40) -> str:
+    """The slug of a label, or "" when the label or its slug looks private."""
+    if not text or find_private(text):
+        return ""
+    slug = _slug(text, limit)
+    return "" if _name_private(slug) else slug
 
 
 def _unique(base: str, used: set[str]) -> str:
@@ -258,6 +285,9 @@ def _scrub_session(
     d["updated_at"] = _date_only(s.updated_at)
     fields = {}
     for k, v in s.fields.items():
+        if k not in _FIELD_KEYS:
+            sc.dropped_keys += 1
+            continue
         if k == "operator" and not sc.keep_operator:
             fields[k] = NEUTRAL_OPERATOR
         else:
@@ -491,13 +521,23 @@ def export_session_bundle(
 
     used = {"session"}
     curve_names: dict[str, str] = {}
-    for old, rec in ordered_curves:
-        curve_names[old] = _unique(f"curve_{_slug(rec.label)}", used)
+    for n, (old, rec) in enumerate(ordered_curves, 1):
+        part = _name_part(rec.label)
+        curve_names[old] = _unique(f"curve_{part}" if part else f"curve_{n}", used)
     run_names: dict[str, str] = {}
-    for old, rec in ordered_runs:
-        label = _slug(rec.label)
-        alg = _slug(rec.algorithm, 16)
-        base = label if alg.lower() in label.lower() else f"{alg}_{label}"
+    for n, (old, rec) in enumerate(ordered_runs, 1):
+        label = _name_part(rec.label)
+        alg = _name_part(rec.algorithm, 16)
+        if not label:
+            base = f"{alg}_{n}" if alg else str(n)
+        else:
+            base = (
+                label
+                if alg and alg.lower() in label.lower()
+                else f"{alg}_{label}"
+                if alg
+                else label
+            )
         run_names[old] = _unique(f"run_{base}", used)
 
     sc = _Scrubber(keep_operator)
@@ -520,6 +560,10 @@ def export_session_bundle(
     files["README.md"] = _readme(name, session_dict, out_curves, out_runs, sc)
 
     problems = []
+    for fname in files:
+        stem = fname.rsplit(".", 1)[0]
+        if _name_private(stem):
+            problems.append(f"file name {fname}: private pattern")
     for fname, text in files.items():
         for pat in sorted({f.pattern for f in find_private(text)}):
             problems.append(f"{fname}: {pat}")
