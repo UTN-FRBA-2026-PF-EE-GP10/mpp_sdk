@@ -29,7 +29,11 @@ def save(record: RunRecord, directory: Path | None = None) -> Path:
     """Write `record` as `{captured_at}-{slug(label)}.json`. Same rules as
     `mpp_sdk.curves.library.save`: atomic, `-2`/`-3`/... suffix on
     collision, never overwrites."""
-    stem = f"{record.captured_at.strftime('%Y%m%dT%H%M%SZ')}-{_store.slug(record.label)}"
+    stem = _store.slug(record.label)
+    if not (record.title or "").strip():
+        stem = f"{record.captured_at.strftime('%Y%m%dT%H%M%SZ')}-{stem}"
+    # A record named by an automatic session already starts with its date and
+    # time (mpp_sdk/sessions/naming.py), so its id starts with the session prefix.
     return _store.save_stamped(record, stem, directory)
 
 
@@ -66,6 +70,7 @@ def summarize(record: RunRecord) -> dict:
         "notes": record.notes,
         "source": record.source,
         "session_id": record.session_id,
+        "title": record.title,
     }
 
 

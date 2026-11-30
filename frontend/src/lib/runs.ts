@@ -29,6 +29,8 @@ export interface RunSummary {
    * stamping and "not ownership" reasoning as CurveRecord['session_id']
    * in types.ts. */
   session_id?: string | null
+  /** Readable name written by the automatic session. Absent in old records. */
+  title?: string | null
 }
 
 // One control-loop sample, volts/amps/duty - see api.ts's note on why this

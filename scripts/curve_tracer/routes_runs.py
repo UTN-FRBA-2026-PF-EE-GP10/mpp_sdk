@@ -313,6 +313,7 @@ def register_run_routes(
             lamp=lamp_plan.settings() if lamp_plan is not None else None,
             seed=body.seed,
             algorithm_params=dict(body.algorithm_params or {}),
+            title=body.title,
         )
 
         def start_measurement() -> None:
@@ -412,6 +413,7 @@ def register_run_routes(
             "notes": r.notes,
             "source": r.source,
             "session_id": r.session_id,
+            "title": r.title,
             "settings": r.settings,
             "step_period_mean_ms": r.step_period_mean_ms,
             "step_period_max_ms": r.step_period_max_ms,

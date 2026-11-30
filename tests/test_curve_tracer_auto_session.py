@@ -5,6 +5,7 @@ Demo mode, a fake dimmer and a fake sweep thread. Nothing here ran on a board.""
 import math
 import os
 import queue
+import re
 import threading
 import time
 
@@ -183,6 +184,28 @@ def test_runs_whole_plan_and_maps_curve_ref(rig):
     assert {r.curve_ref for r in runs} == {curve_id}
     assert all(res[k]["status"] == "done" for k in res)
     assert rig.source.alpha is None
+
+
+def test_records_share_session_prefix_and_have_titles(rig):
+    from mpp_sdk.curves import load_all as load_all_curves
+
+    sid = small_plan(rig, keep=4)
+    assert rig.post(sid, "start").status_code == 200
+    assert rig.wait(sid, ("done", "failed", "paused"))["state"] == "done"
+    rec = rig.session(sid)
+    prefix = f"{rec['created_at'][:10].replace('-', '')}-"
+    runs, curves = load_all_runs(), load_all_curves()
+    assert len(runs) == 3 and len(curves) == 1
+    for r in (*runs, *curves):
+        assert r.label.startswith(prefix) and "-1p-" in r.label
+        assert r.title and r.title != r.label
+    assert all(re.search(r"-r\d+$", r.label) for r in runs)
+    assert all("sweep" in c.label for c in curves)
+    from mpp_sdk.curves import default_dir as curve_dir
+    from mpp_sdk.runs import default_dir as run_dir
+
+    stems = [p.stem for p in (*run_dir().glob("*.json"), *curve_dir().glob("*.json"))]
+    assert len(stems) == 4 and all(s.startswith(prefix) for s in stems)
 
 
 def test_pso_seed_reaches_record(rig):

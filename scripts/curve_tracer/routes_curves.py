@@ -41,6 +41,7 @@ def _curve_entry(path: Path) -> dict:
         "n_points": len(r.points),
         "source": r.source,
         "session_id": r.session_id,
+        "title": r.title,
         "voc": r.open_circuit_voltage,
         "isc": r.short_circuit_current,
         "p_mpp": r.mpp()[2],
@@ -117,6 +118,7 @@ def register_curve_routes(app: FastAPI, cache: _SweepCache) -> None:
             # on screen was replayed rather than measured.
             source=snap.source,
             session_id=body.session_id,
+            title=body.title,
         )
         path = curve_library.save(record)
         return {"path": str(path), "id": path.stem, "sweep_id": snap.seq}

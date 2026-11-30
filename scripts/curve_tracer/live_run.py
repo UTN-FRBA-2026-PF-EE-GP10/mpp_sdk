@@ -44,6 +44,8 @@ class _RunRequest:
     # Seed for a stochastic algorithm; None keeps the algorithm default.
     seed: int | None = None
     algorithm_params: dict = field(default_factory=dict)
+    # Plain-words name for the saved record (see mpp_sdk/sessions/naming.py).
+    title: str | None = None
 
 
 class _LiveRunCache:

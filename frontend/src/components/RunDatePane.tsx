@@ -1,3 +1,4 @@
+import { recordName } from '@/lib/recordName'
 import { Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ProvenanceBadge } from '@/components/ProvenanceBadge'
@@ -127,7 +128,7 @@ export function RunDatePane({
           <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             Failed to delete {batchFailed.length} {batchFailed.length === 1 ? 'run' : 'runs'}:{' '}
             {batchFailed
-              .map((f) => `"${runs.find((r) => r.id === f.id)?.label || f.id}" (${f.error})`)
+              .map((f) => `"${recordName(runs.find((r) => r.id === f.id) ?? {}, f.id)}" (${f.error})`)
               .join(', ')}
             . Still selected - try again, or Cancel to give up.
           </p>
@@ -174,12 +175,12 @@ export function RunDatePane({
                           type="checkbox"
                           checked={selectedIds.has(r.id)}
                           onChange={() => toggleSelected(r.id)}
-                          aria-label={`Select "${r.label || 'Untitled run'}" for batch delete`}
+                          aria-label={`Select "${recordName(r, 'Untitled run')}" for batch delete`}
                           className="size-4 accent-primary"
                         />
                       </TableCell>
                     )}
-                    <TableCell className="font-medium">{r.label || 'Untitled run'}</TableCell>
+                    <TableCell className="font-medium">{recordName(r, 'Untitled run')}</TableCell>
                     <TableCell>{r.algorithm}</TableCell>
                     <TableCell>{formatCapturedAt(r.captured_at)}</TableCell>
                     <TableCell className="text-right">{formatSeconds(r.duration_s)}</TableCell>

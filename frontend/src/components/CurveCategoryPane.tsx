@@ -1,3 +1,4 @@
+import { recordName } from '@/lib/recordName'
 import { Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CurveDashboardPane } from '@/components/CurveDashboardPane'
@@ -112,7 +113,7 @@ export function CurveCategoryPane({
         <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           Failed to delete {batchFailed.length} {batchFailed.length === 1 ? 'curve' : 'curves'}:{' '}
           {batchFailed
-            .map((f) => `"${records.find((r) => r.id === f.id)?.label || f.id}" (${f.error})`)
+            .map((f) => `"${recordName(records.find((r) => r.id === f.id) ?? {}, f.id)}" (${f.error})`)
             .join(', ')}
           . Still selected - try again, or Cancel to give up.
         </p>

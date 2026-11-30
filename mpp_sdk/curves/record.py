@@ -87,6 +87,9 @@ class CurveRecord:
     # Deleting a session removes only its own file, so a stamp can name a
     # session that no longer exists - a dangling stamp, not a broken record.
     session_id: str | None = field(default=None)
+    # Plain-words name for people, written by the automatic session. Optional
+    # and additive, so no schema bump: older files simply have none.
+    title: str | None = field(default=None)
 
     @property
     def open_circuit_voltage(self) -> float:
@@ -116,6 +119,7 @@ class CurveRecord:
             "notes": self.notes,
             "source": self.source,
             "session_id": self.session_id,
+            "title": self.title,
             "points": [{"v": v, "i": i} for v, i in self.points],
         }
 
@@ -142,6 +146,7 @@ class CurveRecord:
                 # were captured before sessions could stamp anything, so
                 # they simply have no session, same as a hand-edited file.
                 session_id=_optional_session_id(d.get("session_id")),
+                title=_optional_title(d.get("title")),
             )
         except KeyError as exc:
             raise ValueError(f"curve record missing field {exc.args[0]!r}") from exc
@@ -154,6 +159,13 @@ def _optional_session_id(value: object) -> str | None:
     rather than a stamp that later code would treat as an id."""
     if value is not None and not isinstance(value, str):
         raise ValueError(f"session_id must be a string or null, got {type(value).__name__}")
+    return value
+
+
+def _optional_title(value: object) -> str | None:
+    """A string or None, like `_optional_session_id`."""
+    if value is not None and not isinstance(value, str):
+        raise ValueError(f"title must be a string or null, got {type(value).__name__}")
     return value
 
 
