@@ -214,6 +214,20 @@ def test_titles_with_special_characters_build_and_list_all_105_runs(tmp_path):
     assert "Reference&100%curve#1" in flat
 
 
+def test_unreferenced_runs_and_bare_curves_show_their_titles(tmp_path):
+    from dataclasses import replace
+
+    from mpp_sdk.reports import write_report_sources
+
+    session, curves, runs = load_from_directory(BENCH)
+    run = replace(runs["run_po_B90"], curve_ref=None, title="Lonely run title")
+    bare = replace(curves["curve_B90"], title="Bare curve title")
+    write_report_sources(session, {"curve_B90": bare}, {"run_x": run}, tmp_path)
+    rows = (tmp_path / "rows.tex").read_text()
+    assert "Lonely run title" in rows
+    assert "Bare curve title" in rows
+
+
 def test_not_graded_reasons():
     from dataclasses import replace
 

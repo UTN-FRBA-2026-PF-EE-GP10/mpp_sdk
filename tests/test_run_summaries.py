@@ -91,3 +91,11 @@ def test_listing_many_runs_does_not_parse_run_files(tmp_path, monkeypatch):
     monkeypatch.setattr(library, "load", lambda p: loads.append(p) or real(p))
     assert len(list_summaries(tmp_path)) == 200
     assert loads == []
+
+
+def test_summary_carries_the_title_and_a_blank_title_keeps_the_date_stamp(tmp_path):
+    path = save(_record(title="Perturb & Observe, run 1 of 5", label="s-po-r1"), tmp_path)
+    assert path.stem == "s-po-r1"
+    assert list_summaries(tmp_path)[0][1]["title"] == "Perturb & Observe, run 1 of 5"
+    blank = save(_record(title="  ", label="by-hand"), tmp_path)
+    assert blank.stem.startswith("20260908T211403Z-")

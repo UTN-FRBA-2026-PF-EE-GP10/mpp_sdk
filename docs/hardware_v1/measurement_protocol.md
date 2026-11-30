@@ -111,7 +111,7 @@ The automatic session names every curve and run it saves from the session
 and the plan. Nobody types a name.
 
 - Label: the session prefix, then the item name. The prefix is the start date,
-  the start time and the panel setup (`1p` or `2p`), made by
+  the start time (both UTC) and the panel setup (`1p` or `2p`), made by
   `session_prefix` in `mpp_sdk/sessions/naming.py`. Example:
   `20261129-1423-2p-po-b45-d035-r2`.
 - The file name (the id) is the label. Records made by hand keep the old id,

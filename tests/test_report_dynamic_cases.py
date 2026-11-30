@@ -51,6 +51,16 @@ def _orphan(samples=None):
     return replace(session, results=results), curves, runs, item, old
 
 
+def test_prefixed_orphan_label_is_matched():
+    session, curves, runs, item, old = _orphan()
+    runs = dict(runs)
+    runs[old] = replace(runs[old], label="20261129-1423-2p-" + item.name)
+    (g,) = dyn.analyse_session(session, curves, runs)
+    entry = next(e for e in g.entries if e.item_id == item.id)
+    assert entry.run_id == old and entry.result is not None
+    assert old in dyn.dynamic_ids(session, runs)[0]
+
+
 def test_aborted_run_without_run_id_is_graded_once_in_the_dynamic_part(tmp_path):
     session, curves, runs, item, old = _orphan()
     (g,) = dyn.analyse_session(session, curves, runs)

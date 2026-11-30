@@ -30,7 +30,7 @@ def save(record: RunRecord, directory: Path | None = None) -> Path:
     `mpp_sdk.curves.library.save`: atomic, `-2`/`-3`/... suffix on
     collision, never overwrites."""
     stem = _store.slug(record.label)
-    if record.title is None:
+    if not (record.title or "").strip():
         stem = f"{record.captured_at.strftime('%Y%m%dT%H%M%SZ')}-{stem}"
     # A record named by an automatic session already starts with its date and
     # time (mpp_sdk/sessions/naming.py), so its id starts with the session prefix.
