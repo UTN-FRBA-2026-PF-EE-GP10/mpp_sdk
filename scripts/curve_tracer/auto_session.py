@@ -566,7 +566,11 @@ class AutoSessionRunner:
             return None
         res = self._results.get(ref, {})
         if res.get("status") != "done" or not res.get("curve_id"):
-            raise ItemFailed(f"reference sweep {ref!r} has no saved curve")
+            state = res.get("status", "not run")
+            raise ItemFailed(
+                f"reference sweep {ref!r} has no saved curve (it is {state}). "
+                "Retry that sweep first, then retry this run."
+            )
         return res["curve_id"]
 
     def _run(self, item: PlanItem) -> None:
