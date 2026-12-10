@@ -52,6 +52,14 @@ def lamp_power_fraction(alpha_deg: float) -> float:
     return 1.0 - a / math.pi + math.sin(2.0 * a) / (2.0 * math.pi)
 
 
+# The dimmer firmware never fires earlier than this angle (dimmer-link
+# `ALPHA_MIN_APPLIED`), which caps the lamp at about 52 % of its power (about 780 W
+# of a 1500 W lamp). The server cap sits just under it, so it refuses first and
+# the firmware cap is only the backstop.
+LAMP_MIN_ALPHA_DEG = 88.0
+LAMP_MAX_POWER = 0.52
+
+
 def alpha_for_power(fraction: float) -> float:
     """Firing angle in degrees for a power *fraction* in [0, 1] (inverse of the power law)."""
     p = float(fraction)

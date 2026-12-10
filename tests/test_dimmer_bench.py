@@ -138,12 +138,15 @@ def test_judge_mains_checks():
     assert b.judge_mains_locked(locked).status == b.PASS
     assert b.judge_mains_locked([(i, st(mains=True)) for i in range(5)]).status == b.FAIL
     good = [
-        (a, st(mains=True, applied_alpha_deg=max(25.0, min(a, 153.0)))) for a in (10.0, 90.0, 170.0)
+        (a, st(mains=True, applied_alpha_deg=max(88.0, min(a, 153.0)))) for a in (10.0, 90.0, 170.0)
     ]
     assert b.judge_applied(good).status == b.PASS
     assert b.judge_applied([(90.0, st(mains=True, applied_alpha_deg=100.0))]).status == b.FAIL
     assert b.judge_applied([(90.0, st(mains=True))]).status == b.FAIL
     assert b.judge_applied([(10.0, st(mains=True, applied_alpha_deg=5.0))]).status == b.FAIL
+    # The cap: an early angle must be applied at 88 deg, not at its own value.
+    assert b.judge_applied([(60.0, st(mains=True, applied_alpha_deg=60.0))]).status == b.FAIL
+    assert b.judge_applied([(60.0, st(mains=True, applied_alpha_deg=88.0))]).status == b.PASS
     assert b.judge_dark([(0, st())]).status == b.PASS
     assert b.judge_dark([(0, st(applied_alpha_deg=90.0))]).status == b.FAIL
 
@@ -238,7 +241,7 @@ class FakeDimmer:
             mains=self.mains,
             locked=self.mains,
             set_alpha_deg=self.set_deg,
-            applied_alpha_deg=max(25.0, min(self.set_deg, 153.0)) if fired else None,
+            applied_alpha_deg=max(88.0, min(self.set_deg, 153.0)) if fired else None,
             tripped=self.tripped,
             budget_s=budget,
         )

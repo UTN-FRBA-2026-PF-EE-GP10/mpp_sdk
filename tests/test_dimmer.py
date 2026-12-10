@@ -118,6 +118,10 @@ def test_close_sends_off_and_stops_thread(spi_mcu_source):  # noqa: F811
 def test_keepalive_interval_limit(spi_mcu_source):  # noqa: F811
     with pytest.raises(ValueError):
         spi_mcu_source(dimmer_keepalive_s=2.5)
+    # 0.4 s is too slow: the Pico drops the lamp after about 0.5 s of silence.
+    with pytest.raises(ValueError):
+        spi_mcu_source(dimmer_keepalive_s=0.4)
+    spi_mcu_source(dimmer_keepalive_s=0.3)
 
 
 def test_keepalive_cannot_split_ack_and_bulk_read(spi_mcu_source):  # noqa: F811
@@ -283,7 +287,7 @@ def test_off_alpha_and_zero_power_act_like_dimmer_off(spi_mcu_source):  # noqa: 
 
 
 def test_default_window_is_default_constant(spi_mcu_source, clock):  # noqa: F811
-    src = spi_mcu_source(dimmer_keepalive_s=0.5)
+    src = spi_mcu_source(dimmer_keepalive_s=0.2)
     src.set_dimmer_alpha(90.0)
     assert src.dimmer_window_left_s() <= DEFAULT_LAMP_WINDOW_S
     assert src.dimmer_window_left_s() > DEFAULT_LAMP_WINDOW_S - 1.0
@@ -405,7 +409,8 @@ def test_timing_constants_match_firmware(spi_mcu_source):  # noqa: F811
     from mpp_sdk.io import spi_mcu
 
     assert _rust_const("HOST_TIMEOUT_MS") == spi_mcu._DIMMER_HOST_TIMEOUT_S * 1000
-    assert _rust_const("COMMAND_TIMEOUT_MS") == spi_mcu._MAX_DIMMER_KEEPALIVE_S * 1000
+    # The host keepalive stays well inside the dimmer deadman.
+    assert _rust_const("COMMAND_TIMEOUT_MS") > spi_mcu._MAX_DIMMER_KEEPALIVE_S * 1000
     # The Pico-to-dimmer keepalive must be faster than the dimmer deadman.
     assert _rust_const("KEEPALIVE_MS") < _rust_const("COMMAND_TIMEOUT_MS")
     default = inspect.signature(spi_mcu.SpiMcuSource.__init__).parameters["dimmer_keepalive_s"]
@@ -613,3 +618,23 @@ def test_lamp_commands_do_not_disturb_run_state(spi_mcu_source):  # noqa: F811
         assert state() == before
     assert src._last_good_raw == last_good
     src.close()
+
+
+def test_default_keepalive_is_inside_the_pico_link_timeout():
+    from mpp_sdk.io import spi_mcu
+
+    default = inspect.signature(spi_mcu.SpiMcuSource.__init__).parameters["dimmer_keepalive_s"]
+    # The Pico drops the lamp after about 0.5 s without an SPI frame.
+    assert default.default <= 0.25
+
+
+def test_lamp_max_power_matches_the_firmware_cap():
+    from mpp_sdk.io.dimmer import LAMP_MAX_POWER, LAMP_MIN_ALPHA_DEG, lamp_power_fraction
+
+    text = (Path(__file__).parent.parent / "firmware/dimmer-link/src/lib.rs").read_text()
+    match = re.search(r"pub const ALPHA_MIN_APPLIED: u16 = ([\d_]+);", text)
+    assert match
+    assert int(match.group(1).replace("_", "")) / 100 == LAMP_MIN_ALPHA_DEG
+    # The server cap refuses before the firmware cap acts, and is within 2 % of it.
+    assert lamp_power_fraction(LAMP_MIN_ALPHA_DEG) >= LAMP_MAX_POWER
+    assert lamp_power_fraction(LAMP_MIN_ALPHA_DEG) - LAMP_MAX_POWER < 0.02

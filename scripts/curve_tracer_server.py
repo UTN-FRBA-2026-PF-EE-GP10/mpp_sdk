@@ -59,9 +59,9 @@ Usage::
     # spidev needed - runs on any machine, only needs the `web` extra:
     mpp-sdk curve-tracer-web --demo
 
-    # Lamp: --lamp-max-power 0.5 caps the lamp power the API accepts (fraction
-    # 0 to 1, default 1.0). Idle is off, every on has a window of at most 120 s,
-    # and the lamp is switched off when the server stops.
+    # Lamp: --lamp-max-power 0.3 caps the lamp power the API accepts (fraction
+    # 0 to 1, default 0.52, the dimmer firmware cap). Idle is off, every on has a
+    # window of at most 120 s, and the lamp is switched off when the server stops.
 """
 
 from __future__ import annotations
@@ -79,6 +79,7 @@ from urllib.parse import urlsplit
 
 from harness.common import algorithm_specs
 from mpp_sdk.io.board import default_spi_bus
+from mpp_sdk.io.dimmer import LAMP_MAX_POWER
 from mpp_sdk.panels import library as panel_library
 from mpp_sdk.sessions.templates import get_template as get_session_template
 
@@ -419,8 +420,9 @@ def main() -> None:
     parser.add_argument(
         "--lamp-max-power",
         type=_lamp_max_power,
-        default=1.0,
-        help="highest lamp power the API accepts, as a fraction in (0, 1] (default 1.0)",
+        default=LAMP_MAX_POWER,
+        help="highest lamp power the API accepts, as a fraction in (0, 1] "
+        f"(default {LAMP_MAX_POWER}, the dimmer firmware cap)",
     )
     args = parser.parse_args()
 

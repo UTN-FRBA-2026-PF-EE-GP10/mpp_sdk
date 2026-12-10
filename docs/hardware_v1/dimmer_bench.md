@@ -16,8 +16,11 @@ The order is a safety order. Each test adds one hazard. Do not start a test befo
 | --- | --- | --- |
 | 0 | Pi, Pico, dimmer on a SELV supply. No mains. No lamp. | none |
 | 1 | Same as Test 0, plus a scope or logic analyser on the SELV side. | none |
-| 2 | Mains and a small lamp (25 to 40 W). | mains, fire |
-| 3 | Mains and the full halogen lamp, with the panels. | mains, fire, hot panels |
+| 2 | Mains and the 1500 W lamp, at low power, short windows, no panels. | mains, fire |
+| 3 | Mains and the 1500 W lamp, with the panels. | mains, fire, hot panels |
+
+The dimmer firmware never goes above 88 deg firing angle, about 52 % of the lamp power
+(about 780 W of a 1500 W lamp at 220 V). Full on and early angles fire at 88 deg.
 
 ## Safety rules
 
@@ -32,7 +35,9 @@ Read these before every session.
 - Have a way to cut the mains at once: a plug you can pull, or a switch on a multi-socket.
 - Mains tests: put the mains side behind an isolation transformer or a GFCI, with a fuse in line.
 - Never leave a lamp on and walk away. Never leave a lamp on while you read the screen.
-- Use a small lamp first. Do not use the full halogen lamp before Test 2 passed.
+- There is no small lamp: Test 2 uses the 1500 W lamp. Start at about 300 W (120 deg) and go up in steps.
+  The board is built for 1000 W and has a 6.3 A fuse, so never go above the firmware cap (88 deg).
+  Do not use the lamp with the panels (Test 3) before Test 2 passed.
 - If a check leaves the lamp on, or you do not know the lamp state: cut the mains first. Think after.
 - If the exposure limiter trips: the dimmer already switched the lamp off. Do not try to force it on.
   Send OFF, wait for the cool-down (about 60 s), then continue.
@@ -83,6 +88,11 @@ Preconditions:
 - The dimmer is powered from its own 3.3 V supply. J1 pins 2, 3 and 4 go to the Pico board.
   Leave pin 1 open on the Pico side (see [dimmer_link.md](dimmer_link.md)).
 - The Pico and the dimmer run firmware from the same commit. The Pi can reach the Pico over SPI.
+  The power cap is in the dimmer firmware only, so flash the dimmer (J2 unplugged, J1 disconnected,
+  JP1 removed, see `firmware/esp32c3-dimmer/README.md`): `cd firmware/esp32c3-dimmer && cargo run --release`.
+  The Pico needs no new flash for the cap.
+- The Pi side keeps the lamp alive every 0.2 s. The Pico turns the lamp off after about 0.5 s without any
+  SPI frame, so a keepalive of 1 s would make a lit lamp flicker. Use the current Pi code.
 - Optional: a multimeter on FIRE (GPIO4, SELV side). It must stay at 0 V.
 
 Steps and expected readings. Run `uv run python3 scripts/dimmer_bench.py --out test0.json`,
@@ -189,7 +199,7 @@ Expected readings and pass criteria:
 Write down: the scope or analyser screenshot (SELV side only, no serial numbers in the picture),
 the values above, the bad frame count before and after, the lag result.
 
-## Test 2: mains with a small lamp
+## Test 2: mains with the 1500 W lamp at low power
 
 Purpose: check the zero-cross lock, the real firing angle range, the lamp power against alpha and
 that the lamp is dark when it must be.
@@ -197,7 +207,9 @@ that the lamp is dark when it must be.
 Preconditions:
 
 - Tests 0 and 1 passed.
-- A small resistive lamp, 25 to 40 W. Never the full halogen lamp first.
+- The 1500 W lamp on J3, with no panels near it and a stand that does not move. Start at about 300 W (120 deg).
+  Check the lamp label: the power numbers below assume 1500 W at 220 V.
+- Test 0 passed with nothing connected, including the new firmware on the ESP32 and the Pico.
 - The mains side behind an isolation transformer or a GFCI. A fuse in line (see the board design notes for the value).
   A second person ready to cut the plug. The enclosure is closed, the heatsink and the fuse are fitted.
 - The dimmer has a certified isolated 3.3 V supply on J1 with JP1 fitted, not the laptop USB.
@@ -211,13 +223,15 @@ Steps:
 2. Apply the mains. The lamp stays dark.
 3. `uv run python3 scripts/dimmer_bench.py --mains --only mains-lock`. Type the confirmation line when asked.
    Expect `mains` true and `locked` true. Read the mains frequency from the dimmer log: about 50 Hz.
-4. `--mains --only mains-range`. It sets 10, 30, 60, 90, 120, 150 and 170 deg, one at a time, each in
-   a short window with OFF between them. Expect `applied_alpha_deg`
-   equal to the requested angle between about 25 and 153 deg.
-   Outside that range the firmware limits the delay, so the applied angle stops at about 25 or 153 deg.
-   Write down every pair.
-5. Alpha sweep and lamp power. Use short windows (10 s or less) at, for example, 30, 60, 90, 120 and 150 deg:
-   `uv run python3 scripts/dimmer_set.py --alpha 90 --hold --max-on-s 10`.
+4. `--mains --only mains-range`. It sets 170, 150, 120, 90 and 10 deg, one at a time (lowest power first),
+   each in a short window with OFF between them. Expect `applied_alpha_deg`
+   equal to the requested angle between 88 and about 153 deg.
+   Below 88 deg the firmware caps the power, so 10 deg must give about 88 deg (about 780 W).
+   Above 153 deg the delay is limited too. Write down every pair.
+   Watch the lamp and keep a hand near the plug. The 10 deg step is the cap check.
+5. Alpha sweep and lamp power. Use short windows (10 s or less), lowest power first, at 150, 120, 105 and 90 deg:
+   `uv run python3 scripts/dimmer_set.py --alpha 120 --hold --max-on-s 10`.
+   Expected power with a 1500 W lamp: about 300 W at 120 deg, 500 W at 105 deg, 750 W at 90 deg.
    - With a power meter: write down the power at each angle. Divide by the power at full on. Compare with
      `lamp_power_fraction(alpha)` from `mpp_sdk.io.dimmer`. Use the applied angle, not the requested one.
    - Without a power meter: use the panel short-circuit current as a light sensor. Capture a curve in the
@@ -229,7 +243,8 @@ Steps:
 Expected readings and pass criteria:
 
 - `mains` true, `locked` true, frequency about 50 Hz.
-- Applied angle equal to the requested angle inside about 25 to 153 deg, never outside 24 to 154 deg.
+- Applied angle equal to the requested angle inside 88 to about 153 deg, never below 87 deg.
+- A request below 88 deg (and full on) is applied at 88 deg.
 - Lamp power falls as alpha rises and is near `lamp_power_fraction` (write down the difference).
 - Lamp dark at 180 deg, and dark after the keepalive stops.
 - No fuse blown, no heat or smell, `bad_frames` quiet on the dimmer log.
@@ -239,7 +254,7 @@ and the protection used, and the lamp state in the dark checks.
 
 If a check fails, cut the mains first. Do not go on to Test 3.
 
-## Test 3: full halogen lamp with the panels
+## Test 3: 1500 W lamp with the panels
 
 Purpose: see the real use: the full lamp lights the panels in short windows. Learn how fast the
 panels heat and cool, so that the limiter constants can be tuned.
@@ -247,7 +262,7 @@ panels heat and cool, so that the limiter constants can be tuned.
 Preconditions:
 
 - Test 2 passed.
-- The full halogen lamp (about 1 kW) is on J3. The TRIAC heatsink is fitted. The lamp is a heat source:
+- The 1500 W lamp is on J3 (power capped at about 780 W). The TRIAC heatsink is fitted. The lamp is a heat source:
   keep it away from anything that burns, with a stand that does not move.
 - The panels sit at the planned distance. A second person watches the lamp and the panels.
 - If you have a temperature probe: on the back of the panel, at the same place every time.
@@ -256,7 +271,7 @@ Preconditions:
 Steps:
 
 1. Record the panel temperature before the first window.
-2. Open a short window (10 s or less): `uv run python3 scripts/dimmer_set.py --power 0.5 --hold --max-on-s 10`.
+2. Open a short window (10 s or less): `uv run python3 scripts/dimmer_set.py --power 0.35 --hold --max-on-s 10`.
    Capture a curve inside it if the workbench is ready. Never use a window longer than needed.
 3. Record the panel temperature at the end of the window and again 30 s, 60 s and 120 s after the lamp is off.
    This shows how fast the panels cool when the lamp is off.
@@ -318,5 +333,5 @@ Use the session template `dimmer-bench` for the same list in the workbench.
 - The SPI-unplug check cannot tell a lost SPI link from a host timeout.
 - The power of the lamp against alpha is a model (`lamp_power_fraction`, resistive lamp). A real lamp is not a
   pure resistor when cold, and the TRIAC adds leakage at low power.
-- Short windows on a small lamp do not show what a long run with the full lamp does to the panels.
+- Short windows without the panels do not show what a long run does to the panels.
 - One session is one sample. Repeat the checks on another day before you trust the numbers.

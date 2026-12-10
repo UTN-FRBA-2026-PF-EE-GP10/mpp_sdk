@@ -41,10 +41,12 @@ PICO_HOST_TIMEOUT_S = 3.0
 # The Pico sends a cached dimmer status, up to about 1 s old, plus poll jitter.
 STATUS_LAG_S = 1.5
 OFF_DEG = 180.0
-# The firmware limits the firing delay: about 25 to 153 degrees at 50 Hz.
-APPLIED_MIN_DEG = 24.0
+# The firmware limits the firing delay: 88 (the power cap, about 780 W of 1500 W) to
+# about 153 degrees at 50 Hz. Full on and any earlier angle fire at 88 degrees.
+CAP_DEG = 88.0
+APPLIED_MIN_DEG = CAP_DEG - 1.0
 APPLIED_MAX_DEG = 154.0
-CONFIRM_TEXT = "mains on, small lamp, supervised"
+CONFIRM_TEXT = "mains on, lamp connected, supervised"
 # Each on-command lasts at most this long and is renewed by the check that needs more.
 ON_WINDOW_S = 30.0
 RENEW_S = 10.0
@@ -287,10 +289,9 @@ def judge_applied(pairs: Sequence[tuple[float, DimmerStatus | None]]) -> Verdict
         applied = status.applied_alpha_deg
         if not APPLIED_MIN_DEG <= applied <= APPLIED_MAX_DEG:
             return Verdict(FAIL, f"applied {applied:.1f} deg at {requested:g} deg is out of range")
-        if (
-            APPLIED_MIN_DEG + 1.0 <= requested <= APPLIED_MAX_DEG - 1.0
-            and abs(applied - requested) > 1.0
-        ):
+        if requested < CAP_DEG - 1.0 and abs(applied - CAP_DEG) > 1.0:
+            return Verdict(FAIL, f"requested {requested:g} deg, applied {applied:.1f} deg: no cap")
+        if CAP_DEG - 1.0 <= requested <= APPLIED_MAX_DEG - 1.0 and abs(applied - requested) > 1.0:
             return Verdict(FAIL, f"requested {requested:g} deg, applied {applied:.1f} deg")
         notes.append(f"{requested:g}->{applied:.1f}")
     return Verdict(PASS, "requested->applied: " + ", ".join(notes))
@@ -555,7 +556,7 @@ class Bench:
         after = next((s for _, s in reversed(reads) if s is not None and s.link_ok), None)
         return judge_reset_cleared(before, after)
 
-    # -- Test 2 checks (mains, small lamp) --------------------------------
+    # -- Test 2 checks (mains, big lamp at low power first) --------------------------------
 
     def c_mains_lock(self) -> Verdict:
         self.source.dimmer_off()
@@ -563,7 +564,7 @@ class Bench:
 
     def c_mains_range(self) -> Verdict:
         pairs = []
-        for requested in (10.0, 30.0, 60.0, 90.0, 120.0, 150.0, 170.0):
+        for requested in (170.0, 150.0, 120.0, 90.0, 10.0):
             self.command_on(requested)
             self.sleep(2.5)
             reads = [r for r in self.poll(2.0, 0.5) if r[1] is not None]
@@ -734,7 +735,9 @@ def main(argv: Sequence[str] | None = None, *, source_factory=None, ask=input, o
     parser.add_argument("--auto-only", action="store_true", help="skip steps that need a human")
     parser.add_argument("--only", action="append", help="run one check by name (repeatable)")
     parser.add_argument("--list", action="store_true", help="list the check names and exit")
-    parser.add_argument("--mains", action="store_true", help="Test 2 checks (mains, small lamp)")
+    parser.add_argument(
+        "--mains", action="store_true", help="Test 2 checks (mains, big lamp at low power first)"
+    )
     parser.add_argument("--out", default=None, help="write the results as JSON to this file")
     parser.add_argument("--stable-s", type=float, default=60.0, help="length of the stable check")
     parser.add_argument("--bus", type=int, default=default_spi_bus())
