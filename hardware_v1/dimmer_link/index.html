@@ -1677,12 +1677,15 @@
 <li>The dimmer checks this timeout in its own loop, not in the I2C code, so a stalled I2C driver cannot keep the lamp on.
   The timeout also releases the full-on state.</li>
 <li>A new valid Set alpha clears the <code>TIMED_OUT</code> flag and the lamp follows the new angle.</li>
-<li>The Pi repeats <code>0xD1</code> at least every second while the lamp is on.
+<li>The Pi repeats <code>0xD1</code> every 0.2 s while the lamp is on (at most every 0.3 s).
   The Pico sets alpha to off after 3 s without a valid <code>0xD1</code>.
+  It also treats about 0.5 s without any SPI frame as a lost link and sets alpha to off at once,
+  so a slower keepalive makes a lit lamp flicker.
   A stopped or crashed Pi program switches the lamp off.</li>
 <li>The Pico sets alpha to off at boot and when the SPI link to the Pi is lost.</li>
-<li>The dimmer firmware limits the firing delay, so the real range is about 25 to 153 degrees at 50 Hz.
-  The angles <code>0</code> (full on) and <code>18000</code> (off) are the exceptions.
+<li>The dimmer firmware limits the firing delay, so the real range is 88 to about 153 degrees at 50 Hz.
+  Full on (<code>0</code>) and any angle below 88 degrees fire at 88 degrees: this caps the lamp at about 52 % of its
+  power (about 780 W of a 1500 W lamp at 220 V). <code>18000</code> (off) is the exception.
   Read <code>ALPHA</code> in the status to see the real value.</li>
 <li>A lamp that is on for no reason is a fire risk. Keep the lamp under watch while the link is new.</li>
 </ul>
@@ -1781,12 +1784,15 @@ A task watchdog for this is a later item.</p>
 </ul>
 <h2 id="lamp-power">Lamp power<a class="headerlink" href="#lamp-power" title="Permanent link">&para;</a></h2>
 <p>For a resistive lamp the power fraction at angle <code>alpha</code> is <code>P = 1 - alpha/pi + sin(2 alpha)/(2 pi)</code>.</p>
+<p>The firmware caps the lamp at 88 degrees (<code>ALPHA_MIN_APPLIED</code>), about 52 %. The server refuses power above
+0.52 by default (<code>--lamp-max-power</code>, <code>LAMP_MAX_POWER</code>). Power for a 1500 W lamp at 220 V:
+300 W is about 120 degrees, 500 W about 105 degrees and 780 W (the cap) 88 degrees.</p>
 <h2 id="python-use">Python use<a class="headerlink" href="#python-use" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>SpiMcuSource</code> sends the commands.</li>
 <li>Every "lamp on" has a deadline: <code>max_on_s</code> (default 60 s, at most 120 s, else <code>ValueError</code>).
   The lamp is open loop, so a lamp that stays on by mistake is a fire risk.</li>
-<li>A thread repeats the last alpha every second (the <code>dimmer_keepalive_s</code> argument, at most 2 s).
+<li>A thread repeats the last alpha every 0.2 s (the <code>dimmer_keepalive_s</code> argument, at most 0.3 s).
   At the deadline the same thread sends OFF and stops, also if the caller hangs.</li>
 <li>A new <code>set_dimmer_*</code> call starts a new deadline. <code>dimmer_window_left_s()</code> gives the time left
   (<code>None</code> when the lamp is off).</li>
