@@ -254,7 +254,7 @@ and the protection used, and the lamp state in the dark checks.
 
 If a check fails, cut the mains first. Do not go on to Test 3.
 
-## Test 3: full halogen lamp with the panels
+## Test 3: 1500 W lamp with the panels
 
 Purpose: see the real use: the full lamp lights the panels in short windows. Learn how fast the
 panels heat and cool, so that the limiter constants can be tuned.
