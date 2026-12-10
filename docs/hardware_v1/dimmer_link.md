@@ -72,12 +72,15 @@ The bench tests are in [dimmer_bench.md](dimmer_bench.md).
 - The dimmer checks this timeout in its own loop, not in the I2C code, so a stalled I2C driver cannot keep the lamp on.
   The timeout also releases the full-on state.
 - A new valid Set alpha clears the `TIMED_OUT` flag and the lamp follows the new angle.
-- The Pi repeats `0xD1` at least every second while the lamp is on.
+- The Pi repeats `0xD1` every 0.2 s while the lamp is on (at most every 0.3 s).
   The Pico sets alpha to off after 3 s without a valid `0xD1`.
+  It also treats about 0.5 s without any SPI frame as a lost link and sets alpha to off at once,
+  so a slower keepalive makes a lit lamp flicker.
   A stopped or crashed Pi program switches the lamp off.
 - The Pico sets alpha to off at boot and when the SPI link to the Pi is lost.
-- The dimmer firmware limits the firing delay, so the real range is about 25 to 153 degrees at 50 Hz.
-  The angles `0` (full on) and `18000` (off) are the exceptions.
+- The dimmer firmware limits the firing delay, so the real range is 88 to about 153 degrees at 50 Hz.
+  Full on (`0`) and any angle below 88 degrees fire at 88 degrees: this caps the lamp at about 52 % of its
+  power (about 780 W of a 1500 W lamp at 220 V). `18000` (off) is the exception.
   Read `ALPHA` in the status to see the real value.
 - A lamp that is on for no reason is a fire risk. Keep the lamp under watch while the link is new.
 
@@ -167,12 +170,16 @@ The reply to `0xD2` is in the MISO of the next exchange, like the sweep progress
 
 For a resistive lamp the power fraction at angle `alpha` is `P = 1 - alpha/pi + sin(2 alpha)/(2 pi)`.
 
+The firmware caps the lamp at 88 degrees (`ALPHA_MIN_APPLIED`), about 52 %. The server refuses power above
+0.52 by default (`--lamp-max-power`, `LAMP_MAX_POWER`). Power for a 1500 W lamp at 220 V:
+300 W is about 120 degrees, 500 W about 105 degrees and 780 W (the cap) 88 degrees.
+
 ## Python use
 
 - `SpiMcuSource` sends the commands.
 - Every "lamp on" has a deadline: `max_on_s` (default 60 s, at most 120 s, else `ValueError`).
   The lamp is open loop, so a lamp that stays on by mistake is a fire risk.
-- A thread repeats the last alpha every second (the `dimmer_keepalive_s` argument, at most 2 s).
+- A thread repeats the last alpha every 0.2 s (the `dimmer_keepalive_s` argument, at most 0.3 s).
   At the deadline the same thread sends OFF and stops, also if the caller hangs.
 - A new `set_dimmer_*` call starts a new deadline. `dimmer_window_left_s()` gives the time left
   (`None` when the lamp is off).

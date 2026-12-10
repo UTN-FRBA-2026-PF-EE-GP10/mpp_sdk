@@ -30,8 +30,9 @@ use std::time::Duration;
 use anyhow::{bail, Result};
 use dimmer_link::slave::{applied_alpha, command_timed_out};
 use dimmer_link::{
-    alpha_to_fraction, decode_command, encode_status, exposure::Exposure, flags, Command, Status, ALPHA_OFF,
-    COMMAND_LEN, COMMAND_TIMEOUT_MS, FRACTION_FULL, FRACTION_OFF, I2C_ADDRESS,
+    alpha_to_fraction, decode_command, encode_status, exposure::Exposure, flags, limit_fraction,
+    Command, Status, ALPHA_OFF, COMMAND_LEN, COMMAND_TIMEOUT_MS, FRACTION_FULL, FRACTION_OFF,
+    I2C_ADDRESS,
 };
 use esp_idf_svc::hal::delay::TickType;
 use esp_idf_svc::hal::i2c::{I2cSlaveConfig, I2cSlaveDriver};
@@ -73,6 +74,8 @@ const ZC_TIMEOUT_US: u32 = 30_000;
 const MIN_DELAY_US: u32 = 1_400;
 /// Latest firing, measured back from the next zero crossing (µs).
 const MIN_TAIL_US: u32 = 1_500;
+/// Lamp power in percent at the earliest accepted angle (`ALPHA_MIN_APPLIED`, 88 degrees).
+const CAP_PERCENT: u32 = 52;
 /// A pulse that would start later than this before the next crossing is dropped (µs).
 const LATE_LIMIT_US: u32 = 1_000;
 /// MOC3052 LED pulse length (µs).
@@ -296,6 +299,15 @@ fn exposure() -> std::sync::MutexGuard<'static, Exposure> {
 /// Wi-Fi level 0). The deadman and the limiter's own forced off pass false: they must not
 /// count as the acknowledgment that clears a trip.
 fn set_fraction(percent: u32, fraction: u32, explicit_off: bool) -> bool {
+    // The power cap comes first, so full on and early angles can never reach the stores,
+    // the firing code or the status. The percent follows the cap for the Wi-Fi page.
+    let limited = limit_fraction(fraction);
+    let percent = if limited == fraction {
+        percent
+    } else {
+        percent.min(CAP_PERCENT)
+    };
+    let fraction = limited;
     // A level change ends the LED test, so the page never shows a test that is not running.
     stop_opto_test();
     // The decision and the stores share one lock, so a trip in the main loop cannot slip
