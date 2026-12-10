@@ -74,6 +74,8 @@ The data of a session can go to the repository as one scrubbed folder. See "Expo
 - For each reference curve: I-V and P-V figure, power over time, trajectories on the P-V curve and a table of
   metrics per run.
 - A table of mean and standard deviation for each algorithm that has two or more runs on a curve.
+- For a session by passes: groups in time order, a table by treatment over all passes, and a table of
+  the drift between the sweeps before and after each pass.
 - A separate section for the dynamic lamp scenario (S3), when the session plan has runs with a lamp profile.
 - Method notes (definitions of the metrics), open questions, session notes and the settings of each run.
 - A red banner if any record is not from the real converter.

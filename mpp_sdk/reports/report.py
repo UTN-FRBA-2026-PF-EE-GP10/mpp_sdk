@@ -23,6 +23,7 @@ from ..sessions.record import SessionRecord
 from . import analysis as an
 from . import dynamic as dyn
 from . import figures
+from . import passes as ps
 from .latex import latex_escape, macro, num
 from .tex import ReportError, compile_pdf
 
@@ -416,6 +417,60 @@ def _write_dynamic(
     _write(frag / "dynamic_notes.tex", _dyn_template("dynamic_notes.tex"))
 
 
+def _drift_row(d: ps.Drift) -> list[str]:
+    def chg(a: float, b: float) -> str:
+        return f"{100 * (b - a) / a:+.1f}"
+
+    return [
+        str(d.pass_no),
+        num(d.p_before),
+        num(d.p_after),
+        f"{100 * d.p_change:+.1f}",
+        chg(d.voc_before, d.voc_after),
+        chg(d.isc_before, d.isc_after),
+    ]
+
+
+def _write_passes(
+    info: Mapping[str, ps.PassRun],
+    curves: Mapping[str, CurveRecord],
+    runs: Mapping[str, RunRecord],
+    store: dict[str, str],
+    frag: Path,
+) -> None:
+    """Summary of a session by passes: mean and spread of each treatment over
+    all passes of an angle, and the drift of the reference in each pass."""
+    several = ps.algorithms_with_several_duties(info, runs)
+    blocks = sorted(
+        {p.block for p in info.values()},
+        key=lambda b: min(p.order for p in info.values() if p.block == b),
+    )
+    drift_all = ps.drifts(info, curves)
+    calls = []
+    for n, block in enumerate(blocks, start=1):
+        key = f"passes{n}"
+        by_treatment: dict[str, list[an.RunMetrics]] = {}
+        for rid, p in sorted(info.items(), key=lambda t: t[1].order):
+            if p.block != block:
+                continue
+            run = runs[rid]
+            ref = an.resolve_reference(run, curves)
+            if ref is None or an.not_graded_reason(run, curves[ref]) is not None:
+                continue
+            by_treatment.setdefault(ps.treatment(run, p, several), []).append(
+                an.run_metrics(rid, run, curves[ref])
+            )
+        agg = [an.aggregate(t, g) for t, g in sorted(by_treatment.items())]
+        if agg:
+            store[f"{key}_aggregate"] = _rows([_aggregate_row(a) for a in agg])
+        rows = [_drift_row(d) for d in drift_all if d.block == block]
+        if rows:
+            store[f"{key}_drift"] = _rows(rows)
+        n_pass = len({p.pass_no for p in info.values() if p.block == block})
+        calls.append(f"\\PassesAngle{{{key}}}{{{_esc(ps.block_title(block))}}}{{{n_pass}}}\n")
+    _write(frag / "passes.tex", "".join(calls))
+
+
 def write_report_sources(
     session: SessionRecord,
     curves: Mapping[str, CurveRecord],
@@ -484,6 +539,21 @@ def write_report_sources(
     for rid, run in sorted(static_runs.items()):
         key = an.resolve_reference(run, curves)
         (by_curve.setdefault(key, []) if key else noref).append((rid, run))
+    # A session by passes is shown in time order. Any other session keeps the
+    # order of the curve ids.
+    info = ps.pass_runs(session, curves, static_runs)
+    late = (math.inf, "")
+
+    def _time_key(rid: str, run: RunRecord) -> tuple:
+        p = info.get(rid)
+        return (p.order if p else math.inf, run.algorithm, run.captured_at, rid)
+
+    def _curve_key(cid: str) -> tuple:
+        return min(((info[r].order, "") for r, _ in by_curve[cid] if r in info), default=late) + (
+            cid,
+        )
+
+    cids = sorted(by_curve, key=_curve_key) if info else sorted(by_curve)
     algo_list = [r.algorithm for r in runs.values()]
     colors = figures.algorithm_colors(algo_list)
 
@@ -494,12 +564,18 @@ def write_report_sources(
             bare_rows.append(
                 _facts_row(f"{curves[cid].title or curves[cid].label} ({cid})", curves[cid])
             )
-    for k, cid in enumerate(sorted(by_curve), start=1):
+    for k, cid in enumerate(cids, start=1):
         key = f"curve{k}"
         curve = curves[cid]
-        graded = sorted(by_curve[cid], key=lambda t: (t[1].algorithm, t[1].captured_at, t[0]))
+        if info:
+            graded = sorted(by_curve[cid], key=lambda t: _time_key(*t))
+        else:
+            graded = sorted(by_curve[cid], key=lambda t: (t[1].algorithm, t[1].captured_at, t[0]))
         facts = an.curve_facts(curve)
         title = f"{curve.title or curve.label} ({cid})"
+        first = next((info[r] for r, _ in graded if r in info), None)
+        if first is not None:
+            title = f"Pass {first.pass_no}, {ps.block_title(first.block)}: {title}"
         calls.append(f"\\ReportCurve{{{key}}}{{{_esc(title)}}}\n")
         store[f"{key}_facts"] = _rows([_facts_row(title, curve)])
         if facts is not None:
@@ -528,6 +604,8 @@ def write_report_sources(
         if agg:
             store[f"{key}_aggregate"] = _rows([_aggregate_row(a) for a in agg])
     _write(frag / "curves.tex", "".join(calls))
+    if info:
+        _write_passes(info, curves, runs, store, frag)
     if dyn_groups:
         _write_dynamic(dyn_groups, session, colors, store, frag, fig)
     if bare_rows:
@@ -569,7 +647,7 @@ def write_report_sources(
         _write(frag / "notes.tex", "".join(notes))
 
     app = []
-    ordered = [(rid, run) for cid in sorted(by_curve) for rid, run in by_curve[cid]] + noref
+    ordered = [(rid, run) for cid in cids for rid, run in by_curve[cid]] + noref
     ordered += [(rid, runs[rid]) for rid in sorted(dyn_runs) if rid in runs]
     blocks: dict[tuple, list[tuple[str, RunRecord]]] = {}
     for rid, run in ordered:
