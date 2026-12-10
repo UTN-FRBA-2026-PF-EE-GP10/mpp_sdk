@@ -14,6 +14,11 @@ Ctrl-C and SIGTERM end with OFF, and every lamp-on command has a deadline
 (`max_on_s`). Without --mains the script refuses to command an angle when the
 status says mains is present.
 
+Soak (Test 2b): `--mains --only mains-soak` runs the lamp as a duty cycle (ON window, then
+OFF) for a total time. It is not 20 minutes continuous because the dimmer limiter (120 s on,
+60 s to resume) and the host window (120 s) forbid that. Options: `--soak-angle` (88 to 153 deg),
+`--soak-on-s` (at most 90), `--soak-off-s`, `--soak-minutes`.
+
 Exit code: 0 all checks passed (or skipped), 1 a check failed, 2 a check was
 inconclusive and none failed, 3 refused to start, 130 interrupted.
 """
@@ -51,7 +56,20 @@ CONFIRM_TEXT = "mains on, lamp connected, supervised"
 ON_WINDOW_S = 30.0
 RENEW_S = 10.0
 
+# Soak (Test 2b). The limiter allows 120 s on, so a window over 90 s leaves too little margin.
+SOAK_ANGLE_DEG = 105.0
+SOAK_ON_S = 60.0
+SOAK_OFF_S = 60.0
+SOAK_MINUTES = 20.0
+SOAK_MAX_ON_S = 90.0
+SOAK_MAX_GAP_S = 4.0
+# Time after a phase change before the readings must match: the Pico status is cached up to 1 s.
+SOAK_SETTLE_S = 3.0
+SOAK_FREQ_HZ = (49.0, 51.0)
+
 Read = tuple[float, DimmerStatus | None]
+# time, status, phase ("on" or "off"), cycle index
+SoakRead = tuple[float, DimmerStatus | None, str, int]
 
 
 @dataclass
@@ -304,6 +322,69 @@ def judge_dark(reads: Sequence[Read]) -> Verdict:
     return Verdict(PASS, "applied alpha is None: the dimmer does not fire")
 
 
+def judge_soak(
+    reads: Sequence[SoakRead],
+    *,
+    angle_deg: float,
+    cycles: int,
+    max_gap_s: float = SOAK_MAX_GAP_S,
+    settle_s: float = SOAK_SETTLE_S,
+    bad_frames: Sequence[int] | None = None,
+    freq_hz: Sequence[float] | None = None,
+) -> Verdict:
+    """Duty-cycle soak. The operator gives `bad_frames` and `freq_hz` (not in the SPI reply)."""
+    if not reads:
+        return Verdict(FAIL, "no reads")
+    if any(s is None for _, s, _, _ in reads):
+        return Verdict(FAIL, "a read had no valid reply")
+    good = [(t, s, ph, c) for t, s, ph, c in reads if s is not None]
+    gap = max((b[0] - a[0] for a, b in zip(good, good[1:], strict=False)), default=0.0)
+    if gap > max_gap_s:
+        return Verdict(FAIL, f"gap of {gap:.1f} s between reads (limit {max_gap_s:.1f} s)")
+    if not all(s.link_ok for _, s, _, _ in good):
+        return Verdict(FAIL, "link_ok dropped")
+    if not all(s.mains and s.locked for _, s, _, _ in good):
+        return Verdict(FAIL, "mains or locked was false during the run")
+    if any(s.tripped for _, s, _, _ in good):
+        return Verdict(FAIL, "the exposure limiter tripped")
+    expected = max(angle_deg, CAP_DEG)
+    ends: list[int] = []
+    for cycle in range(cycles):
+        mine = [(t, s, ph) for t, s, ph, c in good if c == cycle]
+        on = [(t, s) for t, s, ph in mine if ph == "on"]
+        off = [(t, s) for t, s, ph in mine if ph == "off"]
+        if not on or not off:
+            return Verdict(FAIL, f"cycle {cycle + 1} has no reads in its on or off phase")
+        for t, s in on:
+            if t - on[0][0] >= settle_s and (
+                s.applied_alpha_deg is None or abs(s.applied_alpha_deg - expected) > 1.0
+            ):
+                return Verdict(
+                    FAIL,
+                    f"cycle {cycle + 1}: applied {s.applied_alpha_deg} deg, want {expected:g} deg",
+                )
+        if on[-1][1].budget_s <= 0:
+            return Verdict(FAIL, f"cycle {cycle + 1}: budget_s is 0 at the end of the on window")
+        ends.append(on[-1][1].budget_s)
+        if any(t - off[0][0] >= settle_s and s.applied_alpha_deg is not None for t, s in off):
+            return Verdict(FAIL, f"cycle {cycle + 1}: the lamp still fires in the off phase")
+    notes = [f"{cycles} cycles", f"budget at window end {min(ends)} to {max(ends)} s"]
+    if freq_hz:
+        lo, hi = SOAK_FREQ_HZ
+        if not all(lo <= f <= hi for f in freq_hz):
+            return Verdict(FAIL, f"frequency {freq_hz} Hz is outside {lo:g} to {hi:g} Hz")
+        notes.append(f"frequency {min(freq_hz):g} to {max(freq_hz):g} Hz")
+    else:
+        notes.append("frequency not checked")
+    if bad_frames:
+        if any(b > a for a, b in zip(bad_frames, bad_frames[1:], strict=False)):
+            return Verdict(FAIL, f"bad_frames rose: {list(bad_frames)}")
+        notes.append(f"bad_frames {bad_frames[0]} to {bad_frames[-1]}")
+    else:
+        notes.append("bad_frames not checked")
+    return Verdict(PASS, ", ".join(notes))
+
+
 # ---------------------------------------------------------------------------
 # Runner
 # ---------------------------------------------------------------------------
@@ -354,6 +435,10 @@ class Bench:
         spawn_holder: Callable[[float], Holder] | None = None,
         stable_s: float = 60.0,
         human: bool = True,
+        soak_angle_deg: float = SOAK_ANGLE_DEG,
+        soak_on_s: float = SOAK_ON_S,
+        soak_off_s: float = SOAK_OFF_S,
+        soak_minutes: float = SOAK_MINUTES,
     ) -> None:
         self.source = source
         self.mains = mains
@@ -364,6 +449,11 @@ class Bench:
         self.spawn_holder = spawn_holder
         self.stable_s = stable_s
         self.human = human
+        self.soak_angle_deg = soak_angle_deg
+        self.soak_on_s = soak_on_s
+        self.soak_off_s = soak_off_s
+        self.soak_minutes = soak_minutes
+        self.soak_summary: list[dict] = []
         self.results: list[CheckResult] = []
         self._reads: list[Read] = []
 
@@ -599,6 +689,104 @@ class Bench:
             )
         return _combine(*parts)
 
+    def _ask_number(self, prompt: str, cast: Callable[[str], float]) -> float | None:
+        answer = self.ask(prompt).strip()
+        try:
+            return cast(answer) if answer else None
+        except ValueError:
+            return None
+
+    def c_mains_soak(self) -> Verdict:
+        error = soak_options_error(
+            self.soak_angle_deg, self.soak_on_s, self.soak_off_s, self.soak_minutes
+        )
+        if error:
+            return Verdict(FAIL, error)
+        angle, on_s, off_s = self.soak_angle_deg, self.soak_on_s, self.soak_off_s
+        cycles = max(1, int(self.soak_minutes * 60.0 // (on_s + off_s)))
+        s0 = self.guard()
+        if not s0.link_ok or s0.tripped:
+            return Verdict(
+                INCONCLUSIVE, "the dimmer is tripped or the link is down: wait and retry"
+            )
+        bad_start = freq = None
+        if self.human:
+            self.out(
+                "SOAK: the lamp goes on and off by itself for about "
+                f"{cycles * (on_s + off_s) / 60.0:.0f} minutes."
+            )
+            self.out("NEVER touch the board, the lamp terminals or a probe while the mains is on.")
+            self.out("Keep a hand near the plug. Do not leave. Measure from a distance.")
+            bad_start = self._ask_number(
+                "bad_frames from the dimmer USB log now (Enter to skip): ", int
+            )
+            freq = self._ask_number(
+                "Mains frequency from the dimmer USB log in Hz (Enter to skip): ", float
+            )
+            self.ask("Press Enter to start the soak. Ctrl-C ends it with the lamp off. ")
+        reads: list[SoakRead] = []
+        for cycle in range(cycles):
+            t_on = self.clock()
+            last_cmd = None
+            while self.clock() - t_on < on_s:
+                if last_cmd is None or self.clock() - last_cmd >= RENEW_S:
+                    self.command_on(angle)
+                    last_cmd = self.clock()
+                t, s = self.read()
+                reads.append((t, s, "on", cycle))
+                if s is not None and s.tripped:
+                    return judge_soak(reads, angle_deg=angle, cycles=cycles)
+                self.sleep(1.0)
+            self.source.dimmer_off()
+            t_off = self.clock()
+            while self.clock() - t_off < off_s:
+                t, s = self.read()
+                reads.append((t, s, "off", cycle))
+                self.sleep(1.0)
+            cycle_on = [s for _, s, ph, c in reads if c == cycle and ph == "on" and s is not None]
+            self.soak_summary.append(
+                {
+                    "cycle": cycle + 1,
+                    "budget_end_on_s": cycle_on[-1].budget_s if cycle_on else None,
+                    "applied_deg": cycle_on[-1].applied_alpha_deg if cycle_on else None,
+                    "bad_frames": None,
+                    "freq_hz": None,
+                }
+            )
+            self.out(f"  cycle {cycle + 1} of {cycles} done")
+        bad_end = freq_end = None
+        notes = []
+        if self.human:
+            bad_end = self._ask_number(
+                "bad_frames from the dimmer USB log now (Enter to skip): ", int
+            )
+            freq_end = self._ask_number("Mains frequency in Hz now (Enter to skip): ", float)
+            ir = self.ask(
+                "Heatsink or TRIAC temperature, IR thermometer, from a distance (Enter to skip): "
+            )
+            watts = self.ask("Lamp power from the meter in W (Enter to skip): ")
+            ok = self.ask("Fuse intact, no smell, no unusual heat? [y/N] ")
+            notes = [f"heatsink: {ir.strip() or 'n/a'}", f"lamp power: {watts.strip() or 'n/a'}"]
+            freqs = [f for f in (freq, freq_end) if f is not None]
+        else:
+            freqs = []
+        bads = [int(x) for x in (bad_start, bad_end) if x is not None]
+        if self.soak_summary:
+            self.soak_summary[0]["bad_frames"] = bad_start
+            self.soak_summary[0]["freq_hz"] = freq
+            self.soak_summary[-1]["bad_frames"] = bad_end
+            self.soak_summary[-1]["freq_hz"] = freq_end
+        parts = [
+            (
+                "soak",
+                judge_soak(reads, angle_deg=angle, cycles=cycles, bad_frames=bads, freq_hz=freqs),
+            )
+        ]
+        if self.human:
+            good = ok.strip().lower() == "y"
+            parts.append(("operator", Verdict(PASS if good else FAIL, ", ".join(notes + [ok]))))
+        return _combine(*parts)
+
     # -- running ----------------------------------------------------------
 
     def run_check(self, name: str, func: Callable[[], Verdict]) -> CheckResult:
@@ -619,6 +807,18 @@ class Bench:
         self.results.append(result)
         self.out(f"{result.status}  {name}: {result.detail}")
         return result
+
+
+def soak_options_error(angle: float, on_s: float, off_s: float, minutes: float) -> str | None:
+    if not all(math.isfinite(v) for v in (angle, on_s, off_s, minutes)):
+        return "soak options must be finite numbers"
+    if not CAP_DEG <= angle <= APPLIED_MAX_DEG - 1.0:
+        return f"soak angle {angle:g} deg is outside {CAP_DEG:g} to {APPLIED_MAX_DEG - 1.0:g} deg"
+    if not 0.0 < on_s <= SOAK_MAX_ON_S:
+        return f"soak on window {on_s:g} s is outside 0 to {SOAK_MAX_ON_S:g} s"
+    if off_s <= 0.0 or minutes <= 0.0:
+        return "soak off time and total minutes must be above 0"
+    return None
 
 
 def _combine(*parts: tuple[str, Verdict]) -> Verdict:
@@ -655,6 +855,7 @@ MAINS_CHECKS: list[tuple[str, bool, str]] = [
     ("mains-lock", False, "c_mains_lock"),
     ("mains-range", False, "c_mains_range"),
     ("mains-dark", False, "c_mains_dark"),
+    ("mains-soak", True, "c_mains_soak"),
 ]
 
 
@@ -685,7 +886,13 @@ def exit_code(results: Sequence[CheckResult]) -> int:
 
 
 def write_results(
-    path: str, results: Sequence[CheckResult], *, mains: bool, code: int, note: str = ""
+    path: str,
+    results: Sequence[CheckResult],
+    *,
+    mains: bool,
+    code: int,
+    note: str = "",
+    soak: Sequence[dict] = (),
 ) -> None:
     data = {
         "mains_mode": mains,
@@ -693,6 +900,8 @@ def write_results(
         "exit_code": code,
         "checks": [asdict(r) for r in results],
     }
+    if soak:
+        data["soak_cycles"] = list(soak)
     Path(path).write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
@@ -738,6 +947,16 @@ def main(argv: Sequence[str] | None = None, *, source_factory=None, ask=input, o
     parser.add_argument(
         "--mains", action="store_true", help="Test 2 checks (mains, big lamp at low power first)"
     )
+    parser.add_argument(
+        "--soak-angle", type=float, default=SOAK_ANGLE_DEG, help="mains-soak angle, 88 to 153 deg"
+    )
+    parser.add_argument(
+        "--soak-on-s", type=float, default=SOAK_ON_S, help="mains-soak ON window, at most 90 s"
+    )
+    parser.add_argument("--soak-off-s", type=float, default=SOAK_OFF_S, help="mains-soak OFF time")
+    parser.add_argument(
+        "--soak-minutes", type=float, default=SOAK_MINUTES, help="mains-soak total time"
+    )
     parser.add_argument("--out", default=None, help="write the results as JSON to this file")
     parser.add_argument("--stable-s", type=float, default=60.0, help="length of the stable check")
     parser.add_argument("--bus", type=int, default=default_spi_bus())
@@ -752,6 +971,9 @@ def main(argv: Sequence[str] | None = None, *, source_factory=None, ask=input, o
         return 0
     if args.child_hold is not None:
         return _child_hold(args, source_factory)
+    error = soak_options_error(args.soak_angle, args.soak_on_s, args.soak_off_s, args.soak_minutes)
+    if error:
+        parser.error(error)
     try:
         checks = select_checks(args.only, mains=args.mains, auto_only=args.auto_only)
     except ValueError as exc:
@@ -790,6 +1012,10 @@ def main(argv: Sequence[str] | None = None, *, source_factory=None, ask=input, o
         spawn_holder=lambda alpha: _spawn_holder(alpha, args.bus, args.device, args.mains),
         stable_s=args.stable_s,
         human=not args.auto_only,
+        soak_angle_deg=args.soak_angle,
+        soak_on_s=args.soak_on_s,
+        soak_off_s=args.soak_off_s,
+        soak_minutes=args.soak_minutes,
     )
     code = 0
     note = ""
@@ -813,7 +1039,14 @@ def main(argv: Sequence[str] | None = None, *, source_factory=None, ask=input, o
         source.close()
         signal.signal(signal.SIGTERM, previous)
         if args.out:
-            write_results(args.out, bench.results, mains=args.mains, code=code, note=note)
+            write_results(
+                args.out,
+                bench.results,
+                mains=args.mains,
+                code=code,
+                note=note,
+                soak=bench.soak_summary,
+            )
     out("")
     for r in bench.results:
         out(f"{r.status:12} {r.name}")

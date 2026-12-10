@@ -17,6 +17,7 @@ The order is a safety order. Each test adds one hazard. Do not start a test befo
 | 0 | Pi, Pico, dimmer on a SELV supply. No mains. No lamp. | none |
 | 1 | Same as Test 0, plus a scope or logic analyser on the SELV side. | none |
 | 2 | Mains and the 1500 W lamp, at low power, short windows, no panels. | mains, fire |
+| 2b | Same as Test 2, a 20 minute duty-cycle soak. No panels. | mains, fire, heat over time |
 | 3 | Mains and the 1500 W lamp, with the panels. | mains, fire, hot panels |
 
 The dimmer firmware never goes above 88 deg firing angle, about 52 % of the lamp power
@@ -81,6 +82,13 @@ How the script reads results:
 
 Purpose: test the link, the timeouts and the exposure limiter with no mains. The limiter counts the
 commanded state, not real firing, so every part works with no mains.
+
+Order of work. Do these steps in this order and do not connect mains before the last one:
+
+1. Flash the ESP32-C3 dimmer (J2 unplugged, no lamp).
+2. Wire I2C from the dimmer to the Pico (J1 pins 2, 3 and 4).
+3. Run Test 0 and read the result.
+4. Only after Test 0 passed: go on to mains (Test 2, then Test 2b).
 
 Preconditions:
 
@@ -254,6 +262,58 @@ and the protection used, and the lamp state in the dark checks.
 
 If a check fails, cut the mains first. Do not go on to Test 3.
 
+## Test 2b: 20 minute soak with the lamp
+
+Purpose: see that everything still works after the thermal transient. Watch the heatsink, the TRIAC, the fuse,
+the drift of the lamp power and the stability of the link over about 20 minutes.
+
+Why a duty cycle and not 20 minutes continuous:
+
+- The dimmer limiter allows at most 120 s of lamp on time. Then it trips and needs about 60 s to resume.
+- The host window (`MAX_LAMP_WINDOW_S`) is also 120 s for each on-command.
+- So a continuous 20 minute lamp-on is not possible, and this test must not try to bypass it.
+- The soak is a cycle: lamp ON for a window (default 60 s), then OFF (default 60 s), repeated until 20 minutes
+  have passed (default 10 cycles, about 10 minutes of lamp on). The OFF phase also refills the budget.
+
+Preconditions:
+
+- Tests 0, 1 and 2 passed. The lamp must be dark when it must be.
+- The TRIAC heatsink and the 6.3 A fuse are fitted. The enclosure is closed.
+- The mains side is behind an isolation transformer or a GFCI. A second person is at the plug for the whole run.
+- Optional: a power meter on the lamp, an IR thermometer for the heatsink, the dimmer USB log open
+  (it shows `BAD_FRAMES` and the mains frequency).
+
+Steps:
+
+1. Start the soak. The defaults are 105 deg (about 500 W), 60 s on, 60 s off, 20 minutes:
+   `uv run python3 scripts/dimmer_bench.py --mains --only mains-soak --out soak.json`.
+   Options: `--soak-angle` (88 to 153), `--soak-on-s` (at most 90), `--soak-off-s`, `--soak-minutes`.
+2. Type the confirmation line. Read the safety text. Answer the questions about `bad_frames` and the frequency
+   from the dimmer USB log (or press Enter to skip them), then press Enter to start.
+3. Stay at the plug. Never touch the board, the lamp terminals or a probe while the mains is on.
+   Measure the heatsink only with an IR thermometer from a distance.
+4. The script polls the status every second. It sends OFF at the end, on an error and on Ctrl-C.
+   To stop early, press Ctrl-C. If anything looks wrong, pull the plug first.
+5. At the end the script asks for the heatsink temperature, the lamp power and a yes or no for
+   fuse, smell and heat. Read the power meter and the log at the end of the last ON window if you can.
+
+Pass when all of these are true:
+
+- No gap of more than 4 s between status reads. `link_ok` always true.
+- `mains` and `locked` true during the whole run. `tripped` never set.
+- Applied angle equal to the requested angle in every ON window (after the first 3 s).
+- `budget_s` above 0 at the end of every ON window.
+- The lamp is reported off (`applied_alpha_deg` None) in every OFF phase.
+- Mains frequency 49 to 51 Hz and `bad_frames` not rising (you read both from the dimmer USB log).
+- Fuse intact, no smell, no unusual heat. The lamp power does not drift by more than you accept
+  (write down your limit before you start).
+
+Write down: the `soak.json` file, the angle and window times, the heatsink temperature (start and end),
+the lamp power at the first and last cycle, the frequency, `bad_frames` before and after,
+the room temperature and anything strange.
+
+If a check fails, cut the mains first. Do not go on to Test 3.
+
 ## Test 3: 1500 W lamp with the panels
 
 Purpose: see the real use: the full lamp lights the panels in short windows. Learn how fast the
@@ -261,7 +321,7 @@ panels heat and cool, so that the limiter constants can be tuned.
 
 Preconditions:
 
-- Test 2 passed.
+- Tests 2 and 2b passed.
 - The 1500 W lamp is on J3 (power capped at about 780 W). The TRIAC heatsink is fitted. The lamp is a heat source:
   keep it away from anything that burns, with a stand that does not move.
 - The panels sit at the planned distance. A second person watches the lamp and the panels.
@@ -316,6 +376,8 @@ Copy this table for each session.
 | 2 | applied angle range | | | | | |
 | 2 | lamp power against alpha | | | | | |
 | 2 | dark at 180 and after keepalive stop | | | | | |
+| 2b | soak duty cycle, 20 min | | angle, window, budget at window end: | | | |
+| 2b | heatsink temperature, lamp power drift | | start, end: | | | |
 | 3 | short windows | | | | | |
 | 3 | panel temperature and cooling | | | | | |
 
