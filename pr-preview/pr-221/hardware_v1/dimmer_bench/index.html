@@ -1914,6 +1914,8 @@ that the lamp is dark when it must be.</p>
 <li>The mains side behind an isolation transformer or a GFCI. A fuse in line (see the board design notes for the value).
   A second person ready to cut the plug. The enclosure is closed, the heatsink and the fuse are fitted.</li>
 <li>The dimmer has a certified isolated 3.3 V supply on J1 with JP1 fitted, not the laptop USB.</li>
+<li>The lamp is cool: the dimmer budget (<code>budget_s</code>) is at least the ON window plus 20 s. After Test 2 or Test 3,
+  wait about 2 minutes. If the budget is too low, the script stops before it lights the lamp.</li>
 <li>Optional: a power meter on the lamp, or a true-RMS meter rated CAT III 300 V across the lamp.</li>
 <li>If you have no power meter: the panel and the converter on the bench, to capture a curve at each angle.</li>
 </ul>
@@ -1963,6 +1965,9 @@ the drift of the lamp power and the stability of the link over about 20 minutes.
 <li>So a continuous 20 minute lamp-on is not possible, and this test must not try to bypass it.</li>
 <li>The soak is a cycle: lamp ON for a window (default 60 s), then OFF (default 60 s), repeated until 20 minutes
   have passed (default 10 cycles, about 10 minutes of lamp on). The OFF phase also refills the budget.</li>
+<li>The limiter cools at the same rate as it heats. So the OFF time must be at least the ON window (on &lt;= off),
+  or the heat adds up each cycle. The script refuses an OFF time shorter than the ON window.</li>
+<li>The ON window is at most 60 s, so a full window and a 20 s margin always fit in the budget.</li>
 </ul>
 <p>Preconditions:</p>
 <ul>
@@ -1976,7 +1981,8 @@ the drift of the lamp power and the stability of the link over about 20 minutes.
 <ol>
 <li>Start the soak. The defaults are 105 deg (about 500 W), 60 s on, 60 s off, 20 minutes:
    <code>uv run python3 scripts/dimmer_bench.py --mains --only mains-soak --out soak.json</code>.
-   Options: <code>--soak-angle</code> (88 to 153), <code>--soak-on-s</code> (at most 90), <code>--soak-off-s</code>, <code>--soak-minutes</code>.</li>
+   Options: <code>--soak-angle</code> (88 to 153), <code>--soak-on-s</code> (at most 60), <code>--soak-off-s</code> (at least the ON window),
+   <code>--soak-minutes</code>.</li>
 <li>Type the confirmation line. Read the safety text. Answer the questions about <code>bad_frames</code> and the frequency
    from the dimmer USB log (or press Enter to skip them), then press Enter to start.</li>
 <li>Stay at the plug. Never touch the board, the lamp terminals or a probe while the mains is on.
@@ -1991,9 +1997,10 @@ the drift of the lamp power and the stability of the link over about 20 minutes.
 <li>No gap of more than 4 s between status reads. <code>link_ok</code> always true.</li>
 <li><code>mains</code> and <code>locked</code> true during the whole run. <code>tripped</code> never set.</li>
 <li>Applied angle equal to the requested angle in every ON window (after the first 3 s).</li>
-<li><code>budget_s</code> above 0 at the end of every ON window.</li>
+<li><code>budget_s</code> at least 20 s at the end of every ON window.</li>
 <li>The lamp is reported off (<code>applied_alpha_deg</code> None) in every OFF phase.</li>
-<li>Mains frequency 49 to 51 Hz and <code>bad_frames</code> not rising (you read both from the dimmer USB log).</li>
+<li>Mains frequency 49 to 51 Hz and <code>bad_frames</code> not rising. You read both from the dimmer USB log, at the
+  start and at the end. If you skip a value, the result is INCONCLUSIVE, not a pass.</li>
 <li>Fuse intact, no smell, no unusual heat. The lamp power does not drift by more than you accept
   (write down your limit before you start).</li>
 </ul>
