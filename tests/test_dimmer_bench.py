@@ -165,6 +165,78 @@ def test_exit_code_and_select_checks():
         b.select_checks(["mains-lock"], mains=False, auto_only=False)
 
 
+def soak_reads(cycles=2, on_s=10, off_s=8, angle=105.0, **over):
+    """A good soak: reads every second, applied angle after the first second of each window."""
+    reads, t = [], 0.0
+    for c in range(cycles):
+        for i in range(on_s):
+            kw = dict(mains=True, locked=True, set_alpha_deg=angle, budget_s=120 - i)
+            kw["applied_alpha_deg"] = angle if i >= 1 else None
+            reads.append((t, st(**kw), "on", c))
+            t += 1
+        for _ in range(off_s):
+            reads.append((t, st(mains=True, locked=True), "off", c))
+            t += 1
+    return reads, over
+
+
+def judge_soak_with(reads, **kw):
+    return b.judge_soak(reads, angle_deg=105.0, cycles=2, **kw)
+
+
+def test_judge_soak_passes_and_each_criterion_fails():
+    reads, _ = soak_reads()
+    ok = judge_soak_with(reads, bad_frames=[3, 3], freq_hz=[50.0, 50.1])
+    assert ok.status == b.PASS, ok.detail
+    # Missing operator values never pass: the verdict is INCONCLUSIVE.
+    missing = judge_soak_with(reads)
+    assert missing.status == b.INCONCLUSIVE and "not checked" in missing.detail
+    assert (
+        judge_soak_with(reads, bad_frames=[3, None], freq_hz=[50.0, 50.0]).status == b.INCONCLUSIVE
+    )
+    assert judge_soak_with(reads, bad_frames=[3, 3], freq_hz=[50.0]).status == b.INCONCLUSIVE
+    assert judge_soak_with(reads, bad_frames=[3, 3], freq_hz=[None, 50.0]).status == b.INCONCLUSIVE
+    assert judge_soak_with(reads, bad_frames=[3, 4], freq_hz=[50.0, 50.0]).status == b.FAIL
+
+    def with_read(i, **kw):
+        t, s, ph, c = reads[i]
+        return [*reads[:i], (t, st(**{**s.__dict__, **kw}), ph, c), *reads[i + 1 :]]
+
+    on_mid, off_mid = 5, 14
+    last_on_cycle2 = 18 + 9
+    cases = {
+        "gap": [*reads[:7], *reads[12:]],
+        "none": [*reads[:4], (4.0, None, "on", 0), *reads[5:]],
+        "link": with_read(on_mid, link_ok=False),
+        "mains": with_read(on_mid, mains=False),
+        "locked": with_read(off_mid, locked=False),
+        "tripped": with_read(on_mid, tripped=True),
+        "applied": with_read(on_mid, applied_alpha_deg=120.0),
+        "applied none": with_read(on_mid, applied_alpha_deg=None),
+        "budget": with_read(last_on_cycle2, budget_s=0),
+        "budget margin": with_read(last_on_cycle2, budget_s=b.SOAK_BUDGET_MARGIN_S - 1),
+        "lamp on in off": with_read(off_mid, applied_alpha_deg=105.0),
+    }
+    for name, bad in cases.items():
+        assert judge_soak_with(bad).status == b.FAIL, name
+    assert judge_soak_with(reads, freq_hz=[48.5, 50.0]).status == b.FAIL
+    assert judge_soak_with(reads, freq_hz=[50.0, 51.5]).status == b.FAIL
+    assert judge_soak_with(reads[:18]).status == b.FAIL  # second cycle missing
+    assert b.judge_soak([], angle_deg=105.0, cycles=1).status == b.FAIL
+
+
+def test_soak_options_are_checked():
+    assert b.soak_options_error(105.0, 60.0, 60.0, 20.0) is None
+    assert b.soak_options_error(87.0, 60.0, 60.0, 20.0)
+    assert b.soak_options_error(154.0, 60.0, 60.0, 20.0)
+    assert b.soak_options_error(105.0, 61.0, 61.0, 20.0)  # on window above the 60 s cap
+    assert b.soak_options_error(105.0, 60.0, 59.0, 20.0)  # off shorter than on
+    assert b.soak_options_error(105.0, 60.0, 0.0, 20.0)
+    assert b.soak_options_error(105.0, 60.0, 60.0, 0.0)
+    assert b.soak_options_error(105.0, 30.0, 30.0, 20.0) is None
+    assert b.soak_options_error(float("nan"), 60.0, 60.0, 20.0)
+
+
 # ---------------------------------------------------------------------------
 # Runner with a fake dimmer and a fake clock
 # ---------------------------------------------------------------------------
@@ -529,3 +601,89 @@ def test_spawn_passes_the_mains_state(monkeypatch):
     monkeypatch.setattr(b.subprocess, "Popen", lambda cmd: seen.append(cmd) or object())
     b._spawn_holder(90.0, 0, 0, True)
     assert seen[0][seen[0].index("--child-mains") + 1] == "1"
+
+
+# -- mains-soak runner ----------------------------------------------------
+
+
+SOAK_ANSWERS = ["5", "50", "", "5", "50", "45", "480", "y"]
+
+
+def test_mains_soak_passes_on_a_good_fake_and_leaves_the_lamp_off():
+    bench, dimmer, log = make_bench(mains=True, answers=SOAK_ANSWERS, soak_minutes=4.0)
+    result = bench.run_check("s", bench.c_mains_soak)
+    assert result.status == b.PASS, result.detail
+    assert dimmer.wire_on is False
+    assert len(bench.soak_summary) == 2
+    assert all(row["budget_end_on_s"] > 0 for row in bench.soak_summary)
+    assert any("NEVER touch" in line for line in log)
+    assert all(0 < m <= 30 for m in dimmer.max_on)
+
+
+def test_mains_soak_fails_on_operator_no_and_on_rising_bad_frames():
+    bench, _, _ = make_bench(mains=True, answers=[*SOAK_ANSWERS[:-1], "n"], soak_minutes=2.0)
+    assert bench.run_check("s", bench.c_mains_soak).status == b.FAIL
+    answers = ["5", "50", "", "9", "50", "", "", "y"]
+    bench, _, _ = make_bench(mains=True, answers=answers, soak_minutes=2.0)
+    assert bench.run_check("s", bench.c_mains_soak).status == b.FAIL
+
+
+def test_mains_soak_refuses_bad_options_and_needs_mains_mode():
+    bench, dimmer, _ = make_bench(mains=True, soak_angle_deg=60.0)
+    assert bench.run_check("s", bench.c_mains_soak).status == b.FAIL
+    assert dimmer.max_on == []
+    bench, dimmer, _ = make_bench(mains=False)
+    assert bench.run_check("s", bench.c_mains_soak).status == b.FAIL
+
+
+def test_mains_soak_ctrl_c_ends_with_off():
+    bench, dimmer, _ = make_bench(mains=True, answers=["", "", ""], soak_minutes=2.0)
+    original = bench.sleep
+    calls = []
+
+    def sleeper(s):
+        calls.append(s)
+        if len(calls) == 15:
+            raise KeyboardInterrupt
+        original(s)
+
+    bench.sleep = sleeper
+    with pytest.raises(KeyboardInterrupt):
+        bench.run_check("s", bench.c_mains_soak)
+    assert dimmer.wire_on is False
+
+
+def test_mains_soak_is_listed_as_a_mains_check_that_needs_a_human():
+    assert ("mains-soak", True, "c_mains_soak") in b.MAINS_CHECKS
+    names = [c[0] for c in b.select_checks(None, mains=True, auto_only=True)]
+    assert "mains-soak" not in names
+
+
+def test_main_rejects_a_bad_soak_angle():
+    with pytest.raises(SystemExit):
+        b.main(["--mains", "--soak-angle", "60"], source_factory=lambda: None, out=lambda s: None)
+
+
+def test_mains_soak_needs_a_cool_lamp_to_start():
+    bench, dimmer, _ = make_bench(mains=True, soak_minutes=2.0)
+    dimmer.heat = 60.0  # budget 60 s, below on window 60 + margin 20
+    result = bench.run_check("s", bench.c_mains_soak)
+    assert result.status == b.INCONCLUSIVE and "cool" in result.detail
+    assert dimmer.max_on == []
+    bench, dimmer, _ = make_bench(mains=True, answers=SOAK_ANSWERS, soak_minutes=2.0)
+    dimmer.heat = 40.0  # budget 80 s: just enough
+    assert bench.run_check("s", bench.c_mains_soak).status == b.PASS
+
+
+def test_mains_soak_skipped_operator_values_are_inconclusive():
+    bench, _, _ = make_bench(
+        mains=True, answers=["", "", "", "", "", "", "", "y"], soak_minutes=2.0
+    )
+    assert bench.run_check("s", bench.c_mains_soak).status == b.INCONCLUSIVE
+
+
+def test_mains_soak_asks_again_on_garbage_and_accepts_yes():
+    answers = ["abc", "5", "50", "", "5", "50", "", "", "YES"]
+    bench, _, log = make_bench(mains=True, answers=answers, soak_minutes=2.0)
+    assert bench.run_check("s", bench.c_mains_soak).status == b.PASS
+    assert any("2 cycles" in line or "1 cycles" in line for line in log)
