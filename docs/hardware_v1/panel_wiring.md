@@ -43,8 +43,10 @@ The values are label values at STC. A series string adds the voltages, and the c
 
 ## Check the panels first
 
+- The Hissuma panels have bypass diodes inside. Do not add external diodes to them.
+- The Solartec and Luxen panels have no diodes, so add the external diodes to them as above.
 - Test each panel in the dark with a multimeter in diode mode: red probe on -, black probe on +.
-- A reading of 0.2 to 0.5 V means there is already a diode in the junction box. Do not add a second one.
+- A reading of 0.2 to 0.5 V means there is already a diode. Do not add a second one.
 - OL means there is no diode. Add the external diode as above.
 - Check the polarity of the string with a meter before you connect it to the board.
 
