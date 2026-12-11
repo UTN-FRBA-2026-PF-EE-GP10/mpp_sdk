@@ -15,6 +15,8 @@ from mpp_sdk._store import _REPO_ROOT
 from mpp_sdk.panels import PanelModelRecord, list_default_panels
 from mpp_sdk.panels import library as panel_library
 
+SHIPPED_IDS = {"luxen-ln-10p", "hissuma-psf10mono", "solartec-sol10-36m"}
+
 
 def _record(**overrides) -> PanelModelRecord:
     fields = {
@@ -281,9 +283,16 @@ def test_load_all_on_missing_directory_returns_empty_list(tmp_path):
 # ------------------------------------------------------------------
 
 
-def test_list_default_panels_returns_luxen_and_hissuma():
+def test_list_default_panels_returns_the_shipped_panels():
     ids = {p.id for p in list_default_panels()}
-    assert ids == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert ids == SHIPPED_IDS
+
+
+def test_solartec_default_matches_its_label():
+    panel = next(p for p in list_default_panels() if p.id == "solartec-sol10-36m")
+    assert (panel.p_max_w, panel.voc, panel.isc) == (10.0, 21.6, 0.62)
+    assert (panel.vmp, panel.imp) == (18.0, 0.56)
+    assert panel.vmp * panel.imp == pytest.approx(panel.p_max_w, rel=0.01)
 
 
 def test_luxen_default_matches_its_label():
@@ -319,10 +328,10 @@ def test_default_panels_all_validate():
         record.validate()  # must not raise
 
 
-def test_ensure_defaults_seeded_writes_both_defaults_once(tmp_path):
+def test_ensure_defaults_seeded_writes_the_defaults_once(tmp_path):
     panel_library.ensure_defaults_seeded(tmp_path)
     ids = {r.id for r in panel_library.load_all(tmp_path)}
-    assert ids == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert ids == SHIPPED_IDS
 
 
 def test_ensure_defaults_seeded_does_not_overwrite_an_edited_shipped_panel(tmp_path):
@@ -381,13 +390,13 @@ def _extra_default() -> PanelModelRecord:
 
 def test_seeding_records_which_shipped_ids_it_has_seeded(tmp_path):
     panel_library.ensure_defaults_seeded(tmp_path)
-    assert _seeded_ids(tmp_path) == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert _seeded_ids(tmp_path) == SHIPPED_IDS
 
 
 def test_the_marker_is_never_listed_as_a_panel_model(tmp_path):
     panel_library.ensure_defaults_seeded(tmp_path)
     assert (tmp_path / _MARKER).exists()
-    assert {r.id for r in panel_library.load_all(tmp_path)} == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert {r.id for r in panel_library.load_all(tmp_path)} == SHIPPED_IDS
 
 
 def test_a_deleted_shipped_panel_stays_deleted_across_restarts(tmp_path):
@@ -399,13 +408,13 @@ def test_a_deleted_shipped_panel_stays_deleted_across_restarts(tmp_path):
     panel_library.ensure_defaults_seeded(tmp_path)
 
     assert not (tmp_path / "luxen-ln-10p.json").exists()
-    assert {r.id for r in panel_library.load_all(tmp_path)} == {"hissuma-psf10mono"}
+    assert {r.id for r in panel_library.load_all(tmp_path)} == SHIPPED_IDS - {"luxen-ln-10p"}
 
 
 def test_delete_leaves_the_seeded_record_alone(tmp_path):
     panel_library.ensure_defaults_seeded(tmp_path)
     panel_library.delete(tmp_path / "luxen-ln-10p.json", tmp_path)
-    assert _seeded_ids(tmp_path) == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert _seeded_ids(tmp_path) == SHIPPED_IDS
 
 
 def test_a_newly_shipped_panel_still_arrives_after_an_upgrade(tmp_path, monkeypatch):
@@ -419,7 +428,7 @@ def test_a_newly_shipped_panel_still_arrives_after_an_upgrade(tmp_path, monkeypa
     panel_library.ensure_defaults_seeded(tmp_path)
 
     assert (tmp_path / "acme-a-1.json").exists()
-    assert _seeded_ids(tmp_path) == {"luxen-ln-10p", "hissuma-psf10mono", "acme-a-1"}
+    assert _seeded_ids(tmp_path) == SHIPPED_IDS | {"acme-a-1"}
     # The upgrade does not resurrect the one that was deleted.
     assert not (tmp_path / "luxen-ln-10p.json").exists()
 
@@ -434,7 +443,7 @@ def test_a_directory_from_before_the_marker_is_recorded_not_rewritten(tmp_path):
     panel_library.ensure_defaults_seeded(tmp_path)
 
     assert panel_library.load(tmp_path / "luxen-ln-10p.json").voc == 23.9
-    assert _seeded_ids(tmp_path) == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert _seeded_ids(tmp_path) == SHIPPED_IDS
 
 
 @pytest.mark.parametrize(
@@ -459,7 +468,7 @@ def test_a_malformed_marker_does_not_fail_or_overwrite_an_edit(tmp_path, garbage
 
     assert panel_library.load(tmp_path / "luxen-ln-10p.json").voc == 23.9
     # The marker is repaired for the next start.
-    assert _seeded_ids(tmp_path) == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert _seeded_ids(tmp_path) == SHIPPED_IDS
 
 
 def test_a_marker_that_cannot_be_written_does_not_stop_startup(tmp_path, caplog):
@@ -473,8 +482,7 @@ def test_a_marker_that_cannot_be_written_does_not_stop_startup(tmp_path, caplog)
 def test_seeding_leaves_no_temp_file_behind(tmp_path):
     panel_library.ensure_defaults_seeded(tmp_path)
     assert {p.name for p in tmp_path.iterdir()} == {
-        "luxen-ln-10p.json",
-        "hissuma-psf10mono.json",
+        *(f"{panel_id}.json" for panel_id in SHIPPED_IDS),
         _MARKER,
     }
 
