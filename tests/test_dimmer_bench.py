@@ -188,7 +188,15 @@ def test_judge_soak_passes_and_each_criterion_fails():
     reads, _ = soak_reads()
     ok = judge_soak_with(reads, bad_frames=[3, 3], freq_hz=[50.0, 50.1])
     assert ok.status == b.PASS, ok.detail
-    assert judge_soak_with(reads).status == b.PASS  # operator values are optional
+    # Missing operator values never pass: the verdict is INCONCLUSIVE.
+    missing = judge_soak_with(reads)
+    assert missing.status == b.INCONCLUSIVE and "not checked" in missing.detail
+    assert (
+        judge_soak_with(reads, bad_frames=[3, None], freq_hz=[50.0, 50.0]).status == b.INCONCLUSIVE
+    )
+    assert judge_soak_with(reads, bad_frames=[3, 3], freq_hz=[50.0]).status == b.INCONCLUSIVE
+    assert judge_soak_with(reads, bad_frames=[3, 3], freq_hz=[None, 50.0]).status == b.INCONCLUSIVE
+    assert judge_soak_with(reads, bad_frames=[3, 4], freq_hz=[50.0, 50.0]).status == b.FAIL
 
     def with_read(i, **kw):
         t, s, ph, c = reads[i]
@@ -206,13 +214,13 @@ def test_judge_soak_passes_and_each_criterion_fails():
         "applied": with_read(on_mid, applied_alpha_deg=120.0),
         "applied none": with_read(on_mid, applied_alpha_deg=None),
         "budget": with_read(last_on_cycle2, budget_s=0),
+        "budget margin": with_read(last_on_cycle2, budget_s=b.SOAK_BUDGET_MARGIN_S - 1),
         "lamp on in off": with_read(off_mid, applied_alpha_deg=105.0),
     }
     for name, bad in cases.items():
         assert judge_soak_with(bad).status == b.FAIL, name
-    assert judge_soak_with(reads, freq_hz=[48.5]).status == b.FAIL
-    assert judge_soak_with(reads, freq_hz=[51.5]).status == b.FAIL
-    assert judge_soak_with(reads, bad_frames=[3, 4]).status == b.FAIL
+    assert judge_soak_with(reads, freq_hz=[48.5, 50.0]).status == b.FAIL
+    assert judge_soak_with(reads, freq_hz=[50.0, 51.5]).status == b.FAIL
     assert judge_soak_with(reads[:18]).status == b.FAIL  # second cycle missing
     assert b.judge_soak([], angle_deg=105.0, cycles=1).status == b.FAIL
 
@@ -221,8 +229,11 @@ def test_soak_options_are_checked():
     assert b.soak_options_error(105.0, 60.0, 60.0, 20.0) is None
     assert b.soak_options_error(87.0, 60.0, 60.0, 20.0)
     assert b.soak_options_error(154.0, 60.0, 60.0, 20.0)
-    assert b.soak_options_error(105.0, 91.0, 60.0, 20.0)
+    assert b.soak_options_error(105.0, 61.0, 61.0, 20.0)  # on window above the 60 s cap
+    assert b.soak_options_error(105.0, 60.0, 59.0, 20.0)  # off shorter than on
     assert b.soak_options_error(105.0, 60.0, 0.0, 20.0)
+    assert b.soak_options_error(105.0, 60.0, 60.0, 0.0)
+    assert b.soak_options_error(105.0, 30.0, 30.0, 20.0) is None
     assert b.soak_options_error(float("nan"), 60.0, 60.0, 20.0)
 
 
@@ -651,3 +662,28 @@ def test_mains_soak_is_listed_as_a_mains_check_that_needs_a_human():
 def test_main_rejects_a_bad_soak_angle():
     with pytest.raises(SystemExit):
         b.main(["--mains", "--soak-angle", "60"], source_factory=lambda: None, out=lambda s: None)
+
+
+def test_mains_soak_needs_a_cool_lamp_to_start():
+    bench, dimmer, _ = make_bench(mains=True, soak_minutes=2.0)
+    dimmer.heat = 60.0  # budget 60 s, below on window 60 + margin 20
+    result = bench.run_check("s", bench.c_mains_soak)
+    assert result.status == b.INCONCLUSIVE and "cool" in result.detail
+    assert dimmer.max_on == []
+    bench, dimmer, _ = make_bench(mains=True, answers=SOAK_ANSWERS, soak_minutes=2.0)
+    dimmer.heat = 40.0  # budget 80 s: just enough
+    assert bench.run_check("s", bench.c_mains_soak).status == b.PASS
+
+
+def test_mains_soak_skipped_operator_values_are_inconclusive():
+    bench, _, _ = make_bench(
+        mains=True, answers=["", "", "", "", "", "", "", "y"], soak_minutes=2.0
+    )
+    assert bench.run_check("s", bench.c_mains_soak).status == b.INCONCLUSIVE
+
+
+def test_mains_soak_asks_again_on_garbage_and_accepts_yes():
+    answers = ["abc", "5", "50", "", "5", "50", "", "", "YES"]
+    bench, _, log = make_bench(mains=True, answers=answers, soak_minutes=2.0)
+    assert bench.run_check("s", bench.c_mains_soak).status == b.PASS
+    assert any("2 cycles" in line or "1 cycles" in line for line in log)

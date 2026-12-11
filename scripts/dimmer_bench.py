@@ -56,12 +56,15 @@ CONFIRM_TEXT = "mains on, lamp connected, supervised"
 ON_WINDOW_S = 30.0
 RENEW_S = 10.0
 
-# Soak (Test 2b). The limiter allows 120 s on, so a window over 90 s leaves too little margin.
+# Soak (Test 2b). The limiter budget is 120 s. At 1:1 cooling each cycle adds (on - off) s of heat,
+# so the OFF time must be at least the ON window, and the window is capped at 60 s: one window
+# plus the margin below must always fit in a full budget.
 SOAK_ANGLE_DEG = 105.0
 SOAK_ON_S = 60.0
 SOAK_OFF_S = 60.0
 SOAK_MINUTES = 20.0
-SOAK_MAX_ON_S = 90.0
+SOAK_MAX_ON_S = 60.0
+SOAK_BUDGET_MARGIN_S = 20
 SOAK_MAX_GAP_S = 4.0
 # Time after a phase change before the readings must match: the Pico status is cached up to 1 s.
 SOAK_SETTLE_S = 3.0
@@ -329,8 +332,8 @@ def judge_soak(
     cycles: int,
     max_gap_s: float = SOAK_MAX_GAP_S,
     settle_s: float = SOAK_SETTLE_S,
-    bad_frames: Sequence[int] | None = None,
-    freq_hz: Sequence[float] | None = None,
+    bad_frames: Sequence[int | None] | None = None,
+    freq_hz: Sequence[float | None] | None = None,
 ) -> Verdict:
     """Duty-cycle soak. The operator gives `bad_frames` and `freq_hz` (not in the SPI reply)."""
     if not reads:
@@ -363,25 +366,34 @@ def judge_soak(
                     FAIL,
                     f"cycle {cycle + 1}: applied {s.applied_alpha_deg} deg, want {expected:g} deg",
                 )
-        if on[-1][1].budget_s <= 0:
-            return Verdict(FAIL, f"cycle {cycle + 1}: budget_s is 0 at the end of the on window")
+        if on[-1][1].budget_s < SOAK_BUDGET_MARGIN_S:
+            return Verdict(
+                FAIL,
+                f"cycle {cycle + 1}: budget_s {on[-1][1].budget_s} at the end of the on window "
+                f"(margin {SOAK_BUDGET_MARGIN_S} s)",
+            )
         ends.append(on[-1][1].budget_s)
         if any(t - off[0][0] >= settle_s and s.applied_alpha_deg is not None for t, s in off):
             return Verdict(FAIL, f"cycle {cycle + 1}: the lamp still fires in the off phase")
     notes = [f"{cycles} cycles", f"budget at window end {min(ends)} to {max(ends)} s"]
-    if freq_hz:
-        lo, hi = SOAK_FREQ_HZ
-        if not all(lo <= f <= hi for f in freq_hz):
-            return Verdict(FAIL, f"frequency {freq_hz} Hz is outside {lo:g} to {hi:g} Hz")
-        notes.append(f"frequency {min(freq_hz):g} to {max(freq_hz):g} Hz")
+    missing = []
+    freqs = [f for f in freq_hz or () if f is not None]
+    lo, hi = SOAK_FREQ_HZ
+    if not all(lo <= f <= hi for f in freqs):
+        return Verdict(FAIL, f"frequency {freqs} Hz is outside {lo:g} to {hi:g} Hz")
+    if len(freqs) < 2 or len(freqs) != len(freq_hz or ()):
+        missing.append("frequency (start and end)")
     else:
-        notes.append("frequency not checked")
-    if bad_frames:
-        if any(b > a for a, b in zip(bad_frames, bad_frames[1:], strict=False)):
-            return Verdict(FAIL, f"bad_frames rose: {list(bad_frames)}")
-        notes.append(f"bad_frames {bad_frames[0]} to {bad_frames[-1]}")
+        notes.append(f"frequency {min(freqs):g} to {max(freqs):g} Hz")
+    bads = [x for x in bad_frames or () if x is not None]
+    if any(b > a for a, b in zip(bads, bads[1:], strict=False)):
+        return Verdict(FAIL, f"bad_frames rose: {bads}")
+    if len(bads) < 2 or len(bads) != len(bad_frames or ()):
+        missing.append("bad_frames (start and end)")
     else:
-        notes.append("bad_frames not checked")
+        notes.append(f"bad_frames {bads[0]} to {bads[-1]}")
+    if missing:
+        return Verdict(INCONCLUSIVE, f"not checked: {', '.join(missing)}. " + ", ".join(notes))
     return Verdict(PASS, ", ".join(notes))
 
 
@@ -691,10 +703,15 @@ class Bench:
 
     def _ask_number(self, prompt: str, cast: Callable[[str], float]) -> float | None:
         answer = self.ask(prompt).strip()
-        try:
-            return cast(answer) if answer else None
-        except ValueError:
-            return None
+        while True:
+            if not answer:
+                return None
+            try:
+                return cast(answer)
+            except ValueError:
+                answer = self.ask(
+                    f"'{answer}' is not a number. Try again (Enter to skip): "
+                ).strip()
 
     def c_mains_soak(self) -> Verdict:
         error = soak_options_error(
@@ -709,11 +726,18 @@ class Bench:
             return Verdict(
                 INCONCLUSIVE, "the dimmer is tripped or the link is down: wait and retry"
             )
+        need = on_s + SOAK_BUDGET_MARGIN_S
+        if s0.budget_s < need:
+            return Verdict(
+                INCONCLUSIVE,
+                f"budget_s is {s0.budget_s}, the soak needs {need:g}: wait for the lamp to cool "
+                "(about 2 minutes) and retry",
+            )
         bad_start = freq = None
         if self.human:
             self.out(
-                "SOAK: the lamp goes on and off by itself for about "
-                f"{cycles * (on_s + off_s) / 60.0:.0f} minutes."
+                f"SOAK: {cycles} cycles of {on_s:g} s on and {off_s:g} s off. The lamp goes on and "
+                f"off by itself for {cycles * (on_s + off_s) / 60.0:.1f} minutes."
             )
             self.out("NEVER touch the board, the lamp terminals or a probe while the mains is on.")
             self.out("Keep a hand near the plug. Do not leave. Measure from a distance.")
@@ -767,10 +791,8 @@ class Bench:
             watts = self.ask("Lamp power from the meter in W (Enter to skip): ")
             ok = self.ask("Fuse intact, no smell, no unusual heat? [y/N] ")
             notes = [f"heatsink: {ir.strip() or 'n/a'}", f"lamp power: {watts.strip() or 'n/a'}"]
-            freqs = [f for f in (freq, freq_end) if f is not None]
-        else:
-            freqs = []
-        bads = [int(x) for x in (bad_start, bad_end) if x is not None]
+        bads = [bad_start, bad_end]
+        freqs = [freq, freq_end]
         if self.soak_summary:
             self.soak_summary[0]["bad_frames"] = bad_start
             self.soak_summary[0]["freq_hz"] = freq
@@ -783,7 +805,7 @@ class Bench:
             )
         ]
         if self.human:
-            good = ok.strip().lower() == "y"
+            good = ok.strip().lower() in ("y", "yes")
             parts.append(("operator", Verdict(PASS if good else FAIL, ", ".join(notes + [ok]))))
         return _combine(*parts)
 
@@ -816,8 +838,12 @@ def soak_options_error(angle: float, on_s: float, off_s: float, minutes: float) 
         return f"soak angle {angle:g} deg is outside {CAP_DEG:g} to {APPLIED_MAX_DEG - 1.0:g} deg"
     if not 0.0 < on_s <= SOAK_MAX_ON_S:
         return f"soak on window {on_s:g} s is outside 0 to {SOAK_MAX_ON_S:g} s"
-    if off_s <= 0.0 or minutes <= 0.0:
-        return "soak off time and total minutes must be above 0"
+    if off_s < on_s:
+        return (
+            f"soak off time {off_s:g} s is below the on window {on_s:g} s: the lamp would heat up"
+        )
+    if minutes <= 0.0:
+        return "soak total minutes must be above 0"
     return None
 
 
@@ -989,8 +1015,9 @@ def main(argv: Sequence[str] | None = None, *, source_factory=None, ask=input, o
             return SpiMcuSource(bus=args.bus, device=args.device)
 
     if args.mains:
-        out("MAINS MODE: a lamp will light. Small lamp (25 to 40 W), isolation transformer or")
-        out("GFCI, fuse in line, someone ready to cut the plug. Read hardware/dimmer/README.md.")
+        out("MAINS MODE: the 1500 W lamp will light (firmware cap 88 deg, about 780 W). Isolation")
+        out("transformer or GFCI, fuse in line, someone ready to cut the plug.")
+        out("Read hardware/dimmer/README.md.")
         try:
             answer = ask(f"Type exactly '{CONFIRM_TEXT}' to continue: ")
         except EOFError:

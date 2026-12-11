@@ -221,6 +221,8 @@ Preconditions:
 - The mains side behind an isolation transformer or a GFCI. A fuse in line (see the board design notes for the value).
   A second person ready to cut the plug. The enclosure is closed, the heatsink and the fuse are fitted.
 - The dimmer has a certified isolated 3.3 V supply on J1 with JP1 fitted, not the laptop USB.
+- The lamp is cool: the dimmer budget (`budget_s`) is at least the ON window plus 20 s. After Test 2 or Test 3,
+  wait about 2 minutes. If the budget is too low, the script stops before it lights the lamp.
 - Optional: a power meter on the lamp, or a true-RMS meter rated CAT III 300 V across the lamp.
 - If you have no power meter: the panel and the converter on the bench, to capture a curve at each angle.
 
@@ -274,6 +276,9 @@ Why a duty cycle and not 20 minutes continuous:
 - So a continuous 20 minute lamp-on is not possible, and this test must not try to bypass it.
 - The soak is a cycle: lamp ON for a window (default 60 s), then OFF (default 60 s), repeated until 20 minutes
   have passed (default 10 cycles, about 10 minutes of lamp on). The OFF phase also refills the budget.
+- The limiter cools at the same rate as it heats. So the OFF time must be at least the ON window (on <= off),
+  or the heat adds up each cycle. The script refuses an OFF time shorter than the ON window.
+- The ON window is at most 60 s, so a full window and a 20 s margin always fit in the budget.
 
 Preconditions:
 
@@ -287,7 +292,8 @@ Steps:
 
 1. Start the soak. The defaults are 105 deg (about 500 W), 60 s on, 60 s off, 20 minutes:
    `uv run python3 scripts/dimmer_bench.py --mains --only mains-soak --out soak.json`.
-   Options: `--soak-angle` (88 to 153), `--soak-on-s` (at most 90), `--soak-off-s`, `--soak-minutes`.
+   Options: `--soak-angle` (88 to 153), `--soak-on-s` (at most 60), `--soak-off-s` (at least the ON window),
+   `--soak-minutes`.
 2. Type the confirmation line. Read the safety text. Answer the questions about `bad_frames` and the frequency
    from the dimmer USB log (or press Enter to skip them), then press Enter to start.
 3. Stay at the plug. Never touch the board, the lamp terminals or a probe while the mains is on.
@@ -302,9 +308,10 @@ Pass when all of these are true:
 - No gap of more than 4 s between status reads. `link_ok` always true.
 - `mains` and `locked` true during the whole run. `tripped` never set.
 - Applied angle equal to the requested angle in every ON window (after the first 3 s).
-- `budget_s` above 0 at the end of every ON window.
+- `budget_s` at least 20 s at the end of every ON window.
 - The lamp is reported off (`applied_alpha_deg` None) in every OFF phase.
-- Mains frequency 49 to 51 Hz and `bad_frames` not rising (you read both from the dimmer USB log).
+- Mains frequency 49 to 51 Hz and `bad_frames` not rising. You read both from the dimmer USB log, at the
+  start and at the end. If you skip a value, the result is INCONCLUSIVE, not a pass.
 - Fuse intact, no smell, no unusual heat. The lamp power does not drift by more than you accept
   (write down your limit before you start).
 
