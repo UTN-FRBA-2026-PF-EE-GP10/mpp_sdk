@@ -148,7 +148,8 @@ The PDF report has a section for the dynamic runs. It uses `reacquisition_time`,
 
 Full scale values: Low 27.3 V, Mid 51.5 V, Full 75.6 V. One panel gives about
 23.5 V open circuit, so Low is enough. Two panels in series give about 35 V
-(up to 44 V when cold), so they need Mid. See `calibration.md`. Values for the load and range
+(up to 44 V when cold), so they need Mid. See `calibration.md` and
+`panel_wiring.md` (wiring and diodes). Values for the load and range
 come from the session templates `single-panel-characterization.json` and
 `full-setup-characterization.json`. The automatic session creates its record
 from one of these two templates. Their curve and run steps only say that the
