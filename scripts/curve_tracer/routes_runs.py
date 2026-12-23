@@ -333,6 +333,8 @@ def register_run_routes(
             start_measurement()
         else:
             run_no = run_cache.run_no()
+            # Asked before the record is saved, so a dark run is saved as aborted.
+            run_cache.set_lamp_check(lamp_steps.dark_reason)
             try:
                 lamp_steps.begin(
                     "run",

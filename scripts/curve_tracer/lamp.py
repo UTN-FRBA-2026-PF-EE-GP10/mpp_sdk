@@ -108,6 +108,7 @@ class _LampController:
         # older than the stored one is dropped (a refresh that started before an
         # OFF must not overwrite the OFF's status).
         self._seq = 0
+        self._dark_reads = 0
         self._stored_seq = 0
         # Ordering of commands. `_gen_lock` guards the counters and is never held
         # across I/O. `_cmd_lock` serialises sends to the source, separate from the
@@ -148,6 +149,9 @@ class _LampController:
     def _build(self, source: Any, status: DimmerStatus | None) -> dict:
         if status is None:
             return self._unavailable("dimmer status unreadable", available=True)
+        if not status.link_ok:
+            with self._lock:
+                self._dark_reads += 1
         if status.version_mismatch:
             return self._unavailable(VERSION_MISMATCH_ERROR, available=True)
         if not status.link_ok:
@@ -260,6 +264,12 @@ class _LampController:
                 _log.exception("dimmer OFF failed")
         return error
 
+    def dark_reads(self) -> int:
+        """How many decoded status reads had no link: the lamp may be off then.
+        A failed read is not counted."""
+        with self._lock:
+            return self._dark_reads
+
     def generations(self) -> tuple[int, int]:
         """`(off_gen, took_gen)`. A lamp-assisted step compares it with the value it
         saw after its own ON: any change means an operator OFF, or an operator ON the
@@ -361,6 +371,9 @@ class _LampController:
         if status is None:
             self._off_if_current(source, off_gen, on_gen)
             raise LampError(503, "dimmer link not confirmed, lamp switched off")
+        if not status.link_ok:
+            with self._lock:
+                self._dark_reads += 1
         if status.version_mismatch:
             self._off_if_current(source, off_gen, on_gen)
             raise LampError(503, f"{VERSION_MISMATCH_ERROR}, lamp switched off")

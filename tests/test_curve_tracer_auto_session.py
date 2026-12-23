@@ -48,6 +48,7 @@ class Rig:
         self.alpha_at_sweep: list = []
         self.alpha_at_sweep: list = []
         self.fail_sweep = False
+        self.dark_sweep = False
         app = create_app(
             self.cache,
             self.commands,
@@ -71,6 +72,8 @@ class Rig:
             self.sweeps += 1
             self.alpha_at_sweep.append(self.source.alpha)
             self.alpha_at_sweep.append(self.source.alpha)
+            if self.dark_sweep:
+                self.source.link_ok = False  # the Pico blocks the request
             if self.fail_sweep:
                 self.cache.set_command_error("no light")
             else:
@@ -279,6 +282,16 @@ def test_sweep_failure_pauses_then_skip_and_retry(rig):
     rig.cache.set_command_error(None)
     assert rig.post(sid, "retry").status_code == 200
     assert rig.wait(sid, ("done", "paused"))["state"] == "done"
+
+
+def test_dark_lamp_sweep_fails_the_item_and_retry_works(rig):
+    sid = small_plan(rig, keep=1, lamp={"alpha_deg": 90, "warmup_s": 3})
+    rig.dark_sweep = True
+    rig.post(sid, "start")
+    assert "link was not ok" in str(rig.wait(sid, {"paused", "failed"}))
+    rig.dark_sweep, rig.source.link_ok = False, True
+    assert rig.post(sid, "retry").status_code < 300
+    rig.wait(sid, {"done"})
 
 
 def test_skip_marks_item(rig):

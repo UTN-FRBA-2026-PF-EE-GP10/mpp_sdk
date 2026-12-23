@@ -27,20 +27,26 @@ pub fn alpha_to_send(requested: u16, host_age_ms: Option<u32>, link_lost: bool) 
 pub struct Gate {
     was_open: bool,
     blocked: bool,
+    off_left: u8,
 }
+
+/// How often one host OFF is sent: a single frame can get lost.
+pub const OFF_SENDS: u8 = 3;
 
 impl Gate {
     pub const fn new() -> Self {
         Self {
             was_open: false,
             blocked: false,
+            off_left: 0,
         }
     }
 
     /// Returns the alpha to send now, `None` to send nothing.
     ///
     /// `requested` comes from [`alpha_to_send`], `peer` is the version of a recent status,
-    /// `host_off` is true once for each OFF the host asked for.
+    /// `host_off` is true once for each OFF the host asked for. That OFF is returned
+    /// [`OFF_SENDS`] times, one per call, until a new on-request arrives.
     pub fn step(&mut self, requested: u16, peer: Option<u8>, host_off: bool) -> Option<u16> {
         let open = peer == Some(PROTOCOL_VERSION);
         if host_off {
@@ -51,6 +57,12 @@ impl Gate {
         }
         self.was_open |= open;
         if host_off {
+            self.off_left = OFF_SENDS;
+        } else if requested != ALPHA_OFF {
+            self.off_left = 0;
+        }
+        if self.off_left > 0 {
+            self.off_left -= 1;
             Some(ALPHA_OFF)
         } else if open && !self.blocked && requested != ALPHA_OFF {
             Some(requested)
@@ -96,6 +108,19 @@ mod tests {
     use super::*;
     use crate::EXPOSURE_MAX_ON_MS;
     use crate::exposure::Exposure;
+
+    #[test]
+    fn a_host_off_is_sent_three_times_and_a_new_request_stops_it() {
+        let v = Some(PROTOCOL_VERSION);
+        let mut g = Gate::new();
+        assert_eq!(g.step(ALPHA_OFF, v, true), Some(ALPHA_OFF));
+        assert_eq!(g.step(ALPHA_OFF, v, false), Some(ALPHA_OFF));
+        assert_eq!(g.step(ALPHA_OFF, v, false), Some(ALPHA_OFF));
+        assert_eq!(g.step(ALPHA_OFF, v, false), None);
+        assert_eq!(g.step(ALPHA_OFF, v, true), Some(ALPHA_OFF));
+        assert_eq!(g.step(12_000, v, false), Some(12_000));
+        assert_eq!(g.step(ALPHA_OFF, v, false), None);
+    }
 
     #[test]
     fn spi_fields_shift_the_dimmer_flags_and_carry_the_budget() {

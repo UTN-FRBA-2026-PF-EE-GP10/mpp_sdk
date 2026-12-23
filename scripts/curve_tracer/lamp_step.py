@@ -47,6 +47,12 @@ class _LampPlan:
         return {**level, "warmup_s": self.warmup_s}
 
 
+_DARK = (
+    "the dimmer link was not ok during the measurement, the lamp may have been off: "
+    "switch the lamp off, then retry"
+)
+
+
 class _LampStepRunner:
     def __init__(self, lamp: _LampController, *, tick_s: float = _TICK_S) -> None:
         self.lamp = lamp
@@ -56,6 +62,7 @@ class _LampStepRunner:
         self._kind: str | None = None
         self._phase: str | None = None
         self._warmup_end = 0.0
+        self._dark_since: int | None = None
         self._shutdown = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -86,6 +93,14 @@ class _LampStepRunner:
     def _set_phase(self, phase: str) -> None:
         with self._lock:
             self._phase = phase
+
+    def dark_reason(self) -> str | None:
+        """Read the status now. Why the current measurement must not count, or None."""
+        since = self._dark_since
+        if since is None:
+            return None
+        self.lamp.refresh_once()
+        return _DARK if self.lamp.dark_reads() != since else None
 
     # -- checks, before anything is switched on or started -------------------------
 
@@ -145,12 +160,14 @@ class _LampStepRunner:
         is_done: Callable[[], bool],
         on_abort: Callable[[str], None],
         measure_deadline_s: float,
+        on_dark: Callable[[str], None] = lambda _reason: None,
     ) -> None:
         """Switch the lamp on (raises LampError, nothing started), then warm up, start the
         measurement and watch it in a thread of its own.
 
         `cancel` is set by Stop and by the runner on a late failure; `start` queues the
-        measurement; `is_done` says it ended; `on_abort` closes a step that never started it.
+        measurement; `is_done` says it ended; `on_abort` closes a step that never started it;
+        `on_dark` fails a measurement that ended after the dimmer link was not ok.
         """
         with self._lock:
             if self._active:
@@ -172,7 +189,16 @@ class _LampStepRunner:
         try:
             thread = threading.Thread(
                 target=self._drive,
-                args=(plan, generations, cancel, start, is_done, on_abort, measure_deadline_s),
+                args=(
+                    plan,
+                    generations,
+                    cancel,
+                    start,
+                    is_done,
+                    on_abort,
+                    measure_deadline_s,
+                    on_dark,
+                ),
                 name="lamp-step",
                 daemon=True,
             )
@@ -204,6 +230,7 @@ class _LampStepRunner:
         is_done: Callable[[], bool],
         on_abort: Callable[[str], None],
         measure_deadline_s: float,
+        on_dark: Callable[[str], None],
     ) -> None:
         started = False
         try:
@@ -224,6 +251,10 @@ class _LampStepRunner:
             if reason is not None:
                 on_abort(reason)
                 return
+            self._dark_since = self.lamp.dark_reads()
+            if dark := self.dark_reason():
+                on_abort(dark)
+                return
             self._set_phase("measuring")
             start()
             started = True
@@ -236,8 +267,12 @@ class _LampStepRunner:
                 if not lamp_phase_ended and self._lamp_lost(generations) is not None:
                     lamp_phase_ended = True
                     self._set_phase("off")
+                if self.lamp.dark_reads() != self._dark_since:
+                    cancel.set()  # ends a run early; a sweep runs to its end
                 # Not cancel.wait: after a Stop it returns at once and this would spin.
                 self._shutdown.wait(self._tick_s)
+            if dark := self.dark_reason():
+                on_dark(dark)
         except Exception as exc:
             _log.exception("lamp-assisted step failed")
             if started:
@@ -253,6 +288,7 @@ class _LampStepRunner:
             except Exception:
                 _log.exception("lamp OFF at the end of a step failed")
             self._set_phase("off")
+            self._dark_since = None
             with self._lock:
                 self._active = False
 

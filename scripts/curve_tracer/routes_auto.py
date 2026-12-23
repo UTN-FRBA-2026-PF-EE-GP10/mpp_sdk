@@ -94,10 +94,12 @@ def register_auto_routes(
         return None
 
     def sweep_state() -> dict:
+        # Read first: a lamp step records a dark sweep before it ends.
+        stepping = lamp_steps.active()
         s = cache.snapshot()
         return {
             "seq": s.seq,
-            "pending": cache.sweep_pending(),
+            "pending": cache.sweep_pending() or stepping,
             "active": s.active,
             "error": s.command_error,
             "n_points": len(s.points),

@@ -73,6 +73,7 @@ def register_hardware_routes(
                     not cache.sweep_pending() or cache.snapshot().command_error is not None
                 ),
                 on_abort=lambda reason: cache.set_command_error(f"lamp step: {reason}"),
+                on_dark=lambda reason: cache.set_command_error(f"lamp step: {reason}"),
                 measure_deadline_s=_SWEEP_PENDING_TIMEOUT_S + _LAMP_STEP_MARGIN_S,
             )
         except LampError as exc:

@@ -126,13 +126,16 @@ or one check at a time with `--only`.
 
 Notes for the timeouts:
 
-- Pico timeout: the Pico sets alpha to 180 after 3 s without a valid `0xD1`. The status comes
-  from a cache up to 1 s old, so the limit in the script is 4.5 s.
+- Pico timeout: the Pico drops the request after 3 s without a valid `0xD1`, and `set_alpha_deg`
+  shows 180. The status comes from a cache up to 1 s old, so the limit in the script is 4.5 s.
+  The Pico sends no OFF to the dimmer: the lamp goes off through the 2 s dimmer timeout,
+  so about 5 s after the last `0xD1`. The applied angle can lag 1 s more.
 - I2C unplug: the Pico marks the link bad after about 2 s. Your Enter press is the start time,
   so the measured time has about 1 s of human delay.
 - SPI unplug: the Pi cannot read the Pico while the cable is out. The script kills the holder
   process, so the Pico sees a stopped host. This cannot tell a lost SPI link from a host timeout.
   To see the link-loss latch itself, watch the Pico log on its debug port.
+  The lamp goes off through the 2 s dimmer timeout.
 - Dimmer deadman (2 s): the Pico repeats the angle at once after the I2C cable is back,
   and that clears `timed_out`. The Pi may never see the flag. Then the result is `INCONCLUSIVE`.
   Check the flag on the dimmer USB log (it logs the timeout). Do not count `INCONCLUSIVE` as a pass.
@@ -253,7 +256,7 @@ Steps:
      workbench at each angle (one window per curve). Compare Isc against alpha with `lamp_power_fraction`.
      Isc rises with light, but not strictly in proportion, so use it only to check the shape and the order.
 6. `--mains --only mains-dark`. At 180 deg the lamp must be dark. When the holder process is killed,
-   the lamp must be dark within about 4 s. Answer the question about the lamp. You must really look at it.
+   the lamp must be dark within about 6 s. Answer the question about the lamp. You must really look at it.
 
 Expected readings and pass criteria:
 

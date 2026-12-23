@@ -99,8 +99,12 @@ The bench tests are in [dimmer_bench.md](dimmer_bench.md).
   It also treats about 0.5 s without any SPI frame as a lost link and drops the request at once,
   so a slower keepalive makes a lit lamp flicker.
   A stopped or crashed Pi program switches the lamp off.
-- At boot, after a dropped request and after an OFF from the Pi, the Pico sends no Set alpha.
-  The dimmer timeout turns the lamp off within 2 s, and `TIMED_OUT` is set while the lamp is idle.
+- An OFF from the Pi is sent to the dimmer 3 times, one per Pico loop pass. A new on-request stops the repeats.
+- At boot and after a dropped request, the Pico sends no Set alpha.
+  The lamp goes off through the 2 s dimmer timeout.
+- After every idle OFF the Pico stops sending, so `TIMED_OUT` shows 2 s later. This is normal.
+- A sweep or run with `lamp` fails when a decoded status during the measurement has bit 0 clear.
+  The lamp may have been dark. A failed status read alone does not fail it.
 - The dimmer firmware limits the firing delay, so the real range is 100 to about 153 degrees at 50 Hz.
   Full on (`0`) and any angle below 100 degrees fire at 100 degrees: this keeps the 1500 W halogen lamp
   under 800 W. `18000` (off) is the exception.

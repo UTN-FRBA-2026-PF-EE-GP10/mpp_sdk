@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from harness.common import AlgorithmSpec
@@ -71,6 +72,7 @@ class _LiveRunCache:
         self._aborted = False
         self._abort_reason: str | None = None
         self._saved_run_id: str | None = None
+        self._lamp_check: Callable[[], str | None] | None = None
         self._simulated = False
         self._reference_points: tuple[tuple[float, float], ...] = ()
         # Which run holds the slot: a lamp step must not mistake a newer run for its own.
@@ -136,6 +138,7 @@ class _LiveRunCache:
             self._aborted = False
             self._abort_reason = None
             self._saved_run_id = None
+            self._lamp_check = None
             self._simulated = simulated
             self._reference_points = reference_points
             return True
@@ -144,6 +147,16 @@ class _LiveRunCache:
         with self._lock:
             self._samples.append(sample)
             self._vout = vout
+
+    def set_lamp_check(self, check: Callable[[], str | None]) -> None:
+        with self._lock:
+            self._lamp_check = check
+
+    def lamp_check(self) -> str | None:
+        """Why the lamp makes this run invalid, or None."""
+        with self._lock:
+            check = self._lamp_check
+        return check() if check is not None else None
 
     def finish(self, *, aborted: bool, reason: str | None, saved_run_id: str | None) -> None:
         with self._lock:

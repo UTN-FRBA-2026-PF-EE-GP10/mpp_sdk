@@ -123,6 +123,7 @@ class AutoSessionRunner:
         self._cooling_left = 0.0
         self._cooled: list[float] = []
         self._gens: tuple[int, int] | None = None
+        self._dark0: int | None = None
         self.lamp_calls: list[tuple] = []  # kept for tests and the status page
 
     def bind(self, io: AutoIO) -> None:
@@ -633,6 +634,10 @@ class AutoSessionRunner:
             and io.lamp.generations() != self._gens
         ):
             raise ItemFailed("the lamp was switched off by hand")
+        dark0 = self._dark0
+        lamp = None if io is None else io.lamp
+        if lamp is not None and dark0 is not None and lamp.dark_reads() != dark0:
+            raise ItemFailed("the dimmer link was not ok, the lamp may have been off")
 
     def _dynamic_run(self, item: PlanItem, curve_id: str | None, sid: str) -> None:
         """The lamp follows the profile. Each plateau opens a window for the rest
@@ -649,7 +654,9 @@ class AutoSessionRunner:
         try:
             self._lamp_phase = "warming"
             self._gens = None
+            self._dark0 = None
             self._lamp_on(plateaus[0]["alpha_deg"], window(plateaus[0]) + warm)
+            self._dark0 = io.lamp.dark_reads()
             end = time.monotonic() + warm
             while time.monotonic() < end:
                 self._check_lamp_kept()

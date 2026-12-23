@@ -126,6 +126,8 @@ Lamp only around a measurement:
 - `lamp_phase` in `GET /api/runs/live` and `GET /api/data` is `null` (no
   lamp option), `warming`, `measuring` or `off`. `lamp_warmup_left_s`
   counts down while warming.
+- If a status read during the measurement has `link_ok` false, the lamp may have been dark.
+  A run stops and is saved as aborted. A sweep reports an error. A failed status read alone does nothing.
 - Stop during the warm-up cancels the run and switches the lamp off. The
   measurement never starts.
 - A manual `POST /api/dimmer/off` ends the lamp phase (`off`). During the

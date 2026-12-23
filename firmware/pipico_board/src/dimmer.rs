@@ -352,11 +352,12 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
             let due = last_send_at.elapsed() >= Duration::from_millis(KEEPALIVE_MS as u64);
             // A failed send is retried at the keepalive rhythm, so a missing
             // dimmer is not polled in a tight loop.
-            if host_off || last_sent != Some(alpha) || due {
+            // An OFF comes from the gate only for a host OFF: send each repeat at once.
+            if alpha == ALPHA_OFF || last_sent != Some(alpha) || due {
                 let ok = send(&mut bus, Command::SetAlpha(alpha)).await;
                 last_sent = Some(alpha);
                 last_send_at = Instant::now();
-                if host_off && !ok {
+                if alpha == ALPHA_OFF && !ok {
                     HOST_OFF.store(true, Ordering::Relaxed);
                     // Keeps the retry from running on every loop pass.
                     Timer::after(STATUS_PERIOD).await;
