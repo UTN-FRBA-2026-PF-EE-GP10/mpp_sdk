@@ -240,14 +240,24 @@ export function CurveWorkbench({
   // leave a stray `/api/data` poll running for the capture pane.
   const live = useLiveSweep(!demo)
   const demoCapture = useDemoCapture()
-  const { partial, points, active, commandError, demoSource, start, startDemo, releaseRelay } =
-    demo ? demoCapture : live
+  const {
+    partial,
+    points,
+    active,
+    commandError,
+    demoSource,
+    incomplete,
+    psuAlert,
+    start,
+    startDemo,
+    releaseRelay,
+  } = demo ? demoCapture : live
   // Deliberately excludes `active`: POST /api/save-curve persists the
   // cache's last *completed* sweep (see curve_tracer_server.py's
   // post_save_curve), not whatever `partial` is currently drawing.
   // Allowing Save mid-sweep would silently save the previous sweep's
   // points under the label meant for the one still in progress.
-  const hasCapture = !active && points.length > 0
+  const hasCapture = !active && points.length > 0 && !incomplete
   const lampOption = useLampOption({ kind: 'sweep' })
   const lampPhase = demo ? null : live.lampPhase
   const otherPhase = useOtherStepPhase('sweep', !demo)
@@ -341,6 +351,23 @@ export function CurveWorkbench({
         {!demo &&<LampOptionFields option={lampOption} />}
         {busyReason && <p className="text-xs text-muted-foreground">{busyReason}</p>}
         <LampPhaseLine phase={lampPhase} warmupLeftS={live.lampWarmupLeftS} running={active} />
+        {psuAlert && (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive bg-destructive/20 px-3 py-2 text-sm font-semibold text-destructive"
+          >
+            {psuAlert}
+          </p>
+        )}
+        {incomplete && !active && (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            Partial sweep: a safety abort (current, power or INA fault) cut it short. It cannot be
+            saved. Check the cause and sweep again.
+          </p>
+        )}
         {commandError && (
           <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {commandError}

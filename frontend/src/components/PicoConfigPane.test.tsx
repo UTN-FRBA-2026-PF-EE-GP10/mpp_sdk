@@ -59,9 +59,8 @@ describe('PicoConfigPane', () => {
     vi.mocked(api.fetchPicoConfig).mockResolvedValue(mockConfigData)
     vi.mocked(api.sendPicoConfig).mockResolvedValue({
       status: 'ok',
-      applied: mockConfigData.config,
     })
-    vi.mocked(api.resetPicoCutoff).mockResolvedValue(undefined)
+    vi.mocked(api.resetPicoCutoff).mockResolvedValue({ status: 'ok' })
   })
 
   afterEach(cleanup)
@@ -159,7 +158,7 @@ describe('PicoConfigPane', () => {
       expect(api.resetPicoCutoff).toHaveBeenCalled()
     })
     expect(
-      screen.getByText(/Hardware cutoff reset signal dispatched/i),
+      screen.getByText(/Safety cutoff reset/i),
     ).toBeTruthy()
   })
 
@@ -174,5 +173,45 @@ describe('PicoConfigPane', () => {
     await waitFor(() => {
       expect(screen.getByText('SPI link busy')).toBeTruthy()
     })
+  })
+
+  const queued = (request: api.PicoConfigResponse['request'], extra = {}) => {
+    vi.mocked(api.sendPicoConfig).mockResolvedValue({ status: 'queued', request_id: 7 })
+    vi.mocked(api.fetchPicoConfig).mockImplementation(async (id) =>
+      id === undefined ? mockConfigData : { ...mockConfigData, ...extra, request },
+    )
+  }
+
+  const sendRon = async () => {
+    renderPane('hardware')
+    await waitFor(() => expect(api.fetchPicoConfig).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: /Send Ron/i }))
+  }
+
+  it('shows success only once the board applied the request', async () => {
+    queued(null)
+    await sendRon()
+    await waitFor(() => expect(api.fetchPicoConfig).toHaveBeenCalledWith(7))
+    expect(screen.queryByText(/^Applied/)).toBeNull()
+
+    queued({ ok: true, confirmed: true, error: null })
+    await waitFor(() => expect(screen.getByText(/^Applied/)).toBeTruthy())
+  })
+
+  it('shows the error of a command the board did not acknowledge', async () => {
+    queued(
+      { ok: false, confirmed: true, error: 'no ack' },
+      { psu_alert: 'PSU OFF NOT CONFIRMED' },
+    )
+    await sendRon()
+    await waitFor(() => expect(screen.getByText('Not applied: no ack')).toBeTruthy())
+    expect(screen.getByRole('alert').textContent).toContain('PSU OFF NOT CONFIRMED')
+  })
+
+  it('does not show success for a firmware that cannot acknowledge', async () => {
+    queued({ ok: true, confirmed: false, error: null }, { last_warning: 'Sent but NOT confirmed' })
+    await sendRon()
+    await waitFor(() => expect(screen.getAllByText(/NOT confirmed/).length).toBeGreaterThan(0))
+    expect(screen.queryByText(/^Applied/)).toBeNull()
   })
 })
