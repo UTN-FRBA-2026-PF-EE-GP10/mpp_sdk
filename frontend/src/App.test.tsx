@@ -9,6 +9,7 @@ import type { CurveRecord } from '@/types'
 
 vi.mock('@/lib/api', () => ({
   fetchLiveSweep: vi.fn(() => new Promise(() => {})),
+  fetchLamp: vi.fn(() => new Promise(() => {})),
   fetchCurves: vi.fn(),
   fetchMeasurementKinds: vi.fn(() => Promise.resolve([])),
   fetchRuns: vi.fn(),

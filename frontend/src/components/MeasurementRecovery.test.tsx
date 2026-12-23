@@ -137,6 +137,8 @@ describe('MeasurementPage recovery', () => {
       { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
     ])
     vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
+    // Only the setup form's read of the cap answers; the checklist polls keep failing.
+    vi.mocked(api.fetchLamp).mockResolvedValueOnce({ max_power: 0.39 } as never)
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Dynamic'))
     fireEvent.click(screen.getByText('Next: check the bench'))
@@ -156,6 +158,7 @@ describe('MeasurementPage recovery', () => {
       link_ok: false,
       tripped: false,
       error: 'Dimmer link is down',
+      max_power: 0.39,
     } as never)
     vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
     render(<MeasurementPage connected />)
@@ -175,6 +178,33 @@ describe('MeasurementPage recovery', () => {
     const input = screen.getByLabelText(/Lamp power/) as HTMLInputElement
     fireEvent.change(input, { target: { value: text } })
     expect(screen.getByText('Lamp power: enter 1 to 100 percent')).toBeTruthy()
+    expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('takes the lamp default and maximum from the server cap', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
+    ])
+    vi.mocked(api.fetchLamp).mockResolvedValue({ max_power: 0.39 } as never)
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Dynamic'))
+    const input = screen.getByLabelText(/Lamp power/) as HTMLInputElement
+    await waitFor(() => expect(input.value).toBe('39'))
+    expect(input.max).toBe('39')
+    fireEvent.change(input, { target: { value: '40' } })
+    expect(screen.getByText('Lamp power: enter 1 to 39 percent')).toBeTruthy()
+    expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('leaves the lamp field empty when the server cap cannot be read', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
+    ])
+    vi.mocked(api.fetchLamp).mockRejectedValue(new Error('offline'))
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Dynamic'))
+    await waitFor(() => expect(api.fetchLamp).toHaveBeenCalled())
+    expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('')
     expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
   })
 

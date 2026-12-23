@@ -36,7 +36,6 @@ import {
 import { cn } from '@/lib/utils'
 
 const POLL_MS = 1000
-const LAMP_DEFAULT_PCT = 80
 const RETRY_MS = 3000
 
 function readStored(): string | null {
@@ -155,7 +154,9 @@ function SetupForm({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [operator, setOperator] = useState('')
-  const [lampText, setLampText] = useState(String(LAMP_DEFAULT_PCT))
+  // null follows the server cap until the operator types a value.
+  const [ownLampText, setLampText] = useState<string | null>(null)
+  const [capPct, setCapPct] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -174,11 +175,26 @@ function SetupForm({
     }
   }, [])
 
+  useEffect(() => {
+    let current = true
+    fetchLamp()
+      .then((s) => {
+        if (current && Number.isFinite(s.max_power)) setCapPct(Math.floor(s.max_power * 100 + 1e-6))
+      })
+      // Without the cap the operator types a value and the server checks it.
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [])
+
   const selected = protocols?.find((p) => p.id === selectedId) ?? null
+  const maxPct = capPct ?? 100
+  const lampText = ownLampText ?? (capPct === null ? '' : String(capPct))
   const lampPct = Number(lampText)
   const lampBad =
     selected?.needs_lamp === true &&
-    (lampText.trim() === '' || !Number.isFinite(lampPct) || lampPct < 1 || lampPct > 100)
+    (lampText.trim() === '' || !Number.isFinite(lampPct) || lampPct < 1 || lampPct > maxPct)
 
   async function create() {
     if (!selected) return
@@ -238,14 +254,14 @@ function SetupForm({
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={100}
-                step={5}
+                max={maxPct}
+                step={1}
                 value={lampText}
                 onChange={(e) => setLampText(e.target.value)}
                 aria-invalid={lampBad}
                 className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:w-32"
               />
-              {lampBad && <span className="text-destructive">Lamp power: enter 1 to 100 percent</span>}
+              {lampBad && <span className="text-destructive">Lamp power: enter 1 to {maxPct} percent</span>}
             </label>
           )}
         </div>

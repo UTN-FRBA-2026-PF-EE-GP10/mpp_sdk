@@ -27,7 +27,7 @@ export function useLampOption(target: LampOptionTarget) {
   const unavailableReason = lampUnavailableReason(lamp)
   const maxPct =
     lamp.status && Number.isFinite(lamp.status.max_power)
-      ? Math.min(100, Math.max(0, Math.floor(lamp.status.max_power * 100)))
+      ? Math.min(100, Math.max(0, Math.floor(lamp.status.max_power * 100 + 1e-6)))
       : 100
   const powerPct = Math.min(ownPct ?? lamp.powerPct, maxPct)
   const warmupS = clampWarmupS(Number(warmupText))
