@@ -82,6 +82,9 @@ def scale_plan(plan: Plan, k: float) -> Plan:
     return replace(plan, items=tuple(items))
 
 
+_DARK_PROFILE = "the lamp was dark or the dimmer link was not ok during the run"
+
+
 @dataclass
 class AutoIO:
     """What the runner needs from the server. The routes build it from the
@@ -97,6 +100,7 @@ class AutoIO:
     lamp: Any  # _LampController or None
     load_session: Callable[[str], Any]
     save_results: Callable[[str, dict], None]
+    set_lamp_check: Callable[[Callable[[], str | None]], None] = lambda _check: None
 
 
 class AutoSessionRunner:
@@ -123,6 +127,7 @@ class AutoSessionRunner:
         self._cooling_left = 0.0
         self._cooled: list[float] = []
         self._gens: tuple[int, int] | None = None
+        self._dark0: int | None = None
         self.lamp_calls: list[tuple] = []  # kept for tests and the status page
 
     def bind(self, io: AutoIO) -> None:
@@ -633,6 +638,10 @@ class AutoSessionRunner:
             and io.lamp.generations() != self._gens
         ):
             raise ItemFailed("the lamp was switched off by hand")
+        dark0 = self._dark0
+        lamp = None if io is None else io.lamp
+        if lamp is not None and dark0 is not None and lamp.dark_reads() != dark0:
+            raise ItemFailed(_DARK_PROFILE)
 
     def _dynamic_run(self, item: PlanItem, curve_id: str | None, sid: str) -> None:
         """The lamp follows the profile. Each plateau opens a window for the rest
@@ -649,14 +658,25 @@ class AutoSessionRunner:
         try:
             self._lamp_phase = "warming"
             self._gens = None
+            self._dark0 = None
             self._lamp_on(plateaus[0]["alpha_deg"], window(plateaus[0]) + warm)
+            self._dark0 = io.lamp.dark_reads()
             end = time.monotonic() + warm
             while time.monotonic() < end:
                 self._check_lamp_kept()
                 self._sleep(min(self._poll_s, max(0.0, end - time.monotonic())))
             self._check_lamp_kept()
             self._lamp_phase = "measuring"
+            io.lamp.watch()
             self._call(lambda: io.start_run(item, curve_id, sid, False))
+            dark0 = self._dark0
+
+            def dark() -> str | None:
+                # Asked before the run is saved, with the lamp still on.
+                io.lamp.refresh_once()
+                return _DARK_PROFILE if io.lamp.dark_reads() != dark0 else None
+
+            io.set_lamp_check(dark)
             nxt = [1]
 
             def hook(elapsed: float) -> None:
@@ -668,4 +688,5 @@ class AutoSessionRunner:
 
             self._wait_run(item, hook)
         finally:
+            io.lamp.unwatch()
             self.lamp_calls.append(("off",))

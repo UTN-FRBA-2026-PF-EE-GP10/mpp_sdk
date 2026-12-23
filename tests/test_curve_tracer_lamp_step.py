@@ -548,3 +548,113 @@ def test_a_failed_sweep_start_command_ends_the_step_at_once(make):
     assert wait_for(lambda: r.phase("sweep") == "off", 2.0)
     assert lamp_off(r)
     assert r.cache.sweep_pending()  # the 15 s timeout has not been needed
+
+
+# -- the dimmer link during the measurement ----------------------------------------
+
+
+def refresh_until(r, cond):
+    def step():
+        r.lamp.refresh_once()
+        return cond()
+
+    return wait_for(step)
+
+
+def test_run_aborted_when_the_link_drops_mid_window_and_the_next_one_works(make):
+    r = make()
+    r.client.post("/api/start-sweep", json={"lamp": {"power": 0.3, "warmup_s": 0}})
+    assert wait_for(lambda: r.phase("sweep") == "measuring")
+    r.source.link_ok = False  # the Pico blocks the request
+    r.lamp.refresh_once()
+    r.cache.set([(1.0, 0.1)], "ok")
+    assert wait_for(lambda: r.phase("sweep") == "off")
+    assert "link was not ok" in r.cache.snapshot().command_error
+    assert offs(r)  # the closing OFF, which unblocks the Pico
+    r.source.link_ok = True
+    r.commands.get_nowait()
+    assert (
+        r.client.post("/api/start-sweep", json={"lamp": {"power": 0.3, "warmup_s": 0}}).status_code
+        == 204
+    )
+    assert wait_for(lambda: r.phase("sweep") == "measuring")
+    r.cache.set([(1.0, 0.1)], "ok")
+    assert wait_for(lambda: r.phase("sweep") == "off")
+    assert r.cache.snapshot().command_error is None
+
+
+def test_one_failed_status_read_does_not_abort(make):
+    r = make()
+    r.client.post("/api/start-sweep", json={"lamp": {"power": 0.3, "warmup_s": 0}})
+    assert wait_for(lambda: r.phase("sweep") == "measuring")
+    r.source.status_none = True
+    r.lamp.refresh_once()
+    r.source.status_none = False
+    r.cache.set([(1.0, 0.1)], "ok")
+    assert wait_for(lambda: r.phase("sweep") == "off")
+    assert r.cache.snapshot().command_error is None
+
+
+def test_run_is_stopped_and_saved_as_aborted_when_the_link_drops(make):
+    r = make()
+    body = r.run_body(duration_s=30, lamp={"power": 0.3, "warmup_s": 0})
+    assert r.client.post("/api/runs/start", json=body).status_code == 200
+    assert wait_for(lambda: r.phase("run") == "measuring")
+    r.source.link_ok = False
+    assert refresh_until(r, lambda: r.run_status() == "done")
+    live = r.client.get("/api/runs/live").json()
+    assert live["aborted"] and "link was not ok" in live["abort_reason"]
+    assert wait_for(lambda: offs(r))
+    assert saved_run(r)["aborted"]
+
+
+def measuring_sweep(r):
+    resp = r.client.post("/api/start-sweep", json={"lamp": {"power": 0.3, "warmup_s": 0}})
+    assert resp.status_code == 204
+    assert wait_for(lambda: r.phase("sweep") == "measuring")
+
+
+def end_sweep(r):
+    r.cache.set([(1.0, 0.1)], "ok")
+    assert wait_for(lambda: r.phase("sweep") == "off")
+
+
+@pytest.mark.parametrize(
+    "change", [{"tripped": True}, {"timed_out": True}, {"alpha": None}, {"mains": False}]
+)
+def test_lamp_dark_with_a_good_link_fails_the_sweep_and_blocks_save(make, monkeypatch, change):
+    monkeypatch.setattr("scripts.curve_tracer.lamp._ON_SETTLE_S", 0.0)
+    r = make()
+    measuring_sweep(r)
+    for name, value in change.items():
+        setattr(r.source, name, value)
+    r.lamp.refresh_once()
+    end_sweep(r)
+    assert "lamp was dark" in r.cache.snapshot().command_error
+    resp = r.client.post("/api/save-curve", json={"label": "x", "measurement": "panel"})
+    assert resp.status_code == 409 and "dark" in resp.json()["detail"]
+
+
+def test_no_false_dark_right_after_on_or_without_mains(make, monkeypatch):
+    r = make()
+    r.source.timed_out = True  # old status, the sweep is faster than the settle time
+    measuring_sweep(r)
+    end_sweep(r)
+    assert r.cache.snapshot().command_error is None
+
+    monkeypatch.setattr("scripts.curve_tracer.lamp._ON_SETTLE_S", 0.0)
+    r.source.timed_out, r.source.mains = False, False  # bench without mains
+    r.commands.get_nowait()
+    measuring_sweep(r)
+    end_sweep(r)
+    assert r.cache.snapshot().command_error is None
+
+
+def test_intentionally_dark_step_is_not_counted(make, monkeypatch):
+    monkeypatch.setattr("scripts.curve_tracer.lamp._ON_SETTLE_S", 0.0)
+    r = make()
+    r.lamp.on(power=None, alpha_deg=180.0, max_on_s=10.0)
+    r.lamp.watch()
+    before = r.lamp.dark_reads()
+    r.lamp.refresh_once()
+    assert r.lamp.dark_reads() == before

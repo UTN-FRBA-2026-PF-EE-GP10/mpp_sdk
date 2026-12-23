@@ -135,6 +135,8 @@ def _execute_run(
             session_fields = session_library.load(_session_path(request.session_id)).fields
 
     def save_and_finish(samples: tuple[RunSample, ...], aborted: bool, reason: str | None) -> None:
+        if dark := run_cache.lamp_check():
+            aborted, reason = True, dark
         settings = build_run_settings(
             src,
             algorithm,

@@ -48,6 +48,7 @@ class Rig:
         self.alpha_at_sweep: list = []
         self.alpha_at_sweep: list = []
         self.fail_sweep = False
+        self.dark_sweep = False
         app = create_app(
             self.cache,
             self.commands,
@@ -71,6 +72,8 @@ class Rig:
             self.sweeps += 1
             self.alpha_at_sweep.append(self.source.alpha)
             self.alpha_at_sweep.append(self.source.alpha)
+            if self.dark_sweep:
+                self.source.link_ok = False  # the Pico blocks the request
             if self.fail_sweep:
                 self.cache.set_command_error("no light")
             else:
@@ -279,6 +282,16 @@ def test_sweep_failure_pauses_then_skip_and_retry(rig):
     rig.cache.set_command_error(None)
     assert rig.post(sid, "retry").status_code == 200
     assert rig.wait(sid, ("done", "paused"))["state"] == "done"
+
+
+def test_dark_lamp_sweep_fails_the_item_and_retry_works(rig):
+    sid = small_plan(rig, keep=1, lamp={"alpha_deg": 90, "warmup_s": 3})
+    rig.dark_sweep = True
+    rig.post(sid, "start")
+    assert "link was not ok" in str(rig.wait(sid, {"paused", "failed"}))
+    rig.dark_sweep, rig.source.link_ok = False, True
+    assert rig.post(sid, "retry").status_code < 300
+    rig.wait(sid, {"done"})
 
 
 def test_skip_marks_item(rig):
@@ -1039,3 +1052,36 @@ def test_skipped_reference_sweep_message_says_what_to_do():
     runner._results = {run.curve_ref: {"status": "skipped"}}
     with pytest.raises(ItemFailed, match=r"skipped.*Retry that sweep first"):
         runner._curve_for(replace(run))
+
+
+def test_dynamic_run_link_drop_before_the_save_fails_the_item(rig, monkeypatch):
+    from scripts.curve_tracer.live_run import _LiveRunCache
+
+    original = _LiveRunCache.lamp_check
+
+    def drop_then_check(cache):
+        rig.source.link_ok = False  # after the last poll of the runner
+        return original(cache)
+
+    monkeypatch.setattr(_LiveRunCache, "lamp_check", drop_then_check)
+    sid = rig.create("two-panel-dynamic", lamp={"alpha_deg": 90, "warmup_s": 3}).json()["id"]
+    from dataclasses import replace
+
+    from mpp_sdk.sessions import library
+    from scripts.curve_tracer.library_paths import _session_path
+
+    rec = library.load(_session_path(sid))
+    plan = dict(rec.plan)
+    items = plan["items"]
+    sweep = next(i for i in items if i["kind"] == "sweep")
+    dyn = next(i for i in items if i["lamp_profile"])
+    plan["items"] = [sweep, dyn]
+    library.update(replace(rec, plan=plan))
+    ref = dyn["lamp_profile"][0].get("curve_ref") or dyn["curve_ref"]
+    sweep["id"] = ref
+    plan["items"] = [sweep, dyn]
+    library.update(replace(rec, plan=plan))
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("done", "paused", "failed"))
+    assert s["state"] == "paused" and "lamp was dark" in s["last_error"], s
+    assert rig.client.get("/api/runs/live").json()["aborted"]

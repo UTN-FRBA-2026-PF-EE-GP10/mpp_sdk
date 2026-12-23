@@ -60,6 +60,10 @@ def register_hardware_routes(
             cache.mark_sweep_pending()
             commands.put_nowait("start_sweep")
 
+        def dark(reason: str) -> None:
+            cache.mark_dark()
+            cache.set_command_error(f"lamp step: {reason}")
+
         try:
             plan = lamp_steps.plan(body.lamp.power, body.lamp.alpha_deg, body.lamp.warmup_s)
             needed = lamp_steps.preflight(plan, _SWEEP_PENDING_TIMEOUT_S, "sweep upper bound")
@@ -73,6 +77,7 @@ def register_hardware_routes(
                     not cache.sweep_pending() or cache.snapshot().command_error is not None
                 ),
                 on_abort=lambda reason: cache.set_command_error(f"lamp step: {reason}"),
+                on_dark=dark,
                 measure_deadline_s=_SWEEP_PENDING_TIMEOUT_S + _LAMP_STEP_MARGIN_S,
             )
         except LampError as exc:

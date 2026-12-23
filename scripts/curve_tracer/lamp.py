@@ -38,6 +38,8 @@ STALE_S = 3.0
 _OFF_ATTEMPTS = 3
 _CONFIRM_S = 1.5
 _CONFIRM_POLL_S = 0.25
+# The Pico's cached status can be this old.
+_ON_SETTLE_S = 1.5
 
 
 class LampError(Exception):
@@ -108,6 +110,7 @@ class _LampController:
         # older than the stored one is dropped (a refresh that started before an
         # OFF must not overwrite the OFF's status).
         self._seq = 0
+        self._dark_reads = 0
         self._stored_seq = 0
         # Ordering of commands. `_gen_lock` guards the counters and is never held
         # across I/O. `_cmd_lock` serialises sends to the source, separate from the
@@ -123,6 +126,11 @@ class _LampController:
         self._took_gen = 0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        # Dark-lamp detection, see `watch`.
+        self._watching = False
+        self._want_off = False
+        self._on_at = 0.0
+        self._mains_seen = False
 
     # -- status ----------------------------------------------------------------
 
@@ -145,9 +153,39 @@ class _LampController:
             "error": error,
         }
 
+    def _note(self, status: DimmerStatus) -> None:
+        """Count a decoded read that shows the lamp dark when it should be on."""
+        with self._lock:
+            dark = not status.link_ok
+            if not dark:
+                powered = status.mains and status.locked
+                # Right after an ON the Pico still reports the status from before it.
+                settled = self._clock() - self._on_at >= _ON_SETTLE_S
+                if self._watching and settled and not self._want_off:
+                    dark = (
+                        status.tripped
+                        or status.set_alpha_deg >= 180.0
+                        or status.timed_out
+                        or (self._mains_seen and not powered)
+                    )
+                self._mains_seen = self._mains_seen or powered
+            if dark:
+                self._dark_reads += 1
+
+    def watch(self) -> None:
+        """A measurement starts: from now on a dimmer that does not fire counts as dark.
+        Until then only a lost link counts. `off` ends the watch."""
+        with self._lock:
+            self._watching = True
+
+    def unwatch(self) -> None:
+        with self._lock:
+            self._watching = False
+
     def _build(self, source: Any, status: DimmerStatus | None) -> dict:
         if status is None:
             return self._unavailable("dimmer status unreadable", available=True)
+        self._note(status)
         if status.version_mismatch:
             return self._unavailable(VERSION_MISMATCH_ERROR, available=True)
         if not status.link_ok:
@@ -260,6 +298,12 @@ class _LampController:
                 _log.exception("dimmer OFF failed")
         return error
 
+    def dark_reads(self) -> int:
+        """How many decoded status reads showed the lamp dark, or no link to it.
+        A failed read is not counted."""
+        with self._lock:
+            return self._dark_reads
+
     def generations(self) -> tuple[int, int]:
         """`(off_gen, took_gen)`. A lamp-assisted step compares it with the value it
         saw after its own ON: any change means an operator OFF, or an operator ON the
@@ -283,6 +327,7 @@ class _LampController:
             if only_if_on_gen is not None and self._took_gen != only_if_on_gen:
                 return None
             self._off_gen += 1
+        self.unwatch()
         with self._cmd_lock:
             error = self._off_with_retry(source)
             seq = self._next_seq()
@@ -339,6 +384,11 @@ class _LampController:
                         raise cancelled
                     if expect is not None and (self._off_gen, self._took_gen) != expect:
                         raise LampError(409, "the lamp was switched off by hand")
+                with self._lock:
+                    self._want_off = power == 0 if power is not None else alpha_deg >= 180.0
+                    self._on_at = self._clock()
+                    if not self._watching:
+                        self._mains_seen = False
                 if power is not None:
                     source.set_dimmer_power(power, max_on_s=max_on_s)
                 else:

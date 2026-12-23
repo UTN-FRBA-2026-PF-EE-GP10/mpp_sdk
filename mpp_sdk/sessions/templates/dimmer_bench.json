@@ -167,7 +167,7 @@
       "id": "t2-dark",
       "section": "Test 2: mains with a small lamp",
       "title": "Lamp dark at 180 and when the keepalive stops",
-      "instructions": "Run the mains-dark check and answer the question about the lamp. Pass: the lamp is dark at 180 deg and dark within about 4 s after the process is killed.",
+      "instructions": "Run the mains-dark check and answer the question about the lamp. Pass: the lamp is dark at 180 deg and dark within about 6 s after the process is killed.",
       "kind": "check"
     },
     {

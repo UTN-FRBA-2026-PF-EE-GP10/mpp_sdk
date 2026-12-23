@@ -43,6 +43,8 @@ PASS, FAIL, INCONCLUSIVE, SKIP = "PASS", "FAIL", "INCONCLUSIVE", "SKIP"
 # Values that mirror firmware/dimmer-link and the Pico (see docs/hardware_v1/dimmer_link.md).
 EXPOSURE_RESUME_S = 60.0
 PICO_HOST_TIMEOUT_S = 3.0
+# The Pico does not send OFF after a host timeout: the lamp goes off through the dimmer timeout.
+DIMMER_DEADMAN_S = 2.0
 # The Pico sends a cached dimmer status, up to about 1 s old, plus poll jitter.
 STATUS_LAG_S = 1.5
 OFF_DEG = 180.0
@@ -688,8 +690,9 @@ class Bench:
                 return Verdict(FAIL, "the holder process did not set 90 deg")
             t_kill = self.clock()
             holder.kill()
-            reads = self.poll(PICO_HOST_TIMEOUT_S + 3.0, 0.5)
-            after = judge_dark([r for r in reads if r[0] >= t_kill + PICO_HOST_TIMEOUT_S + 1.5])
+            dark_after = PICO_HOST_TIMEOUT_S + DIMMER_DEADMAN_S + STATUS_LAG_S
+            reads = self.poll(dark_after + 1.5, 0.5)
+            after = judge_dark([r for r in reads if r[0] >= t_kill + dark_after])
         finally:
             holder.kill()
         parts = [("alpha 180", off), ("keepalive stopped", after)]
