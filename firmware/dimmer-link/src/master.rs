@@ -252,6 +252,20 @@ mod tests {
     }
 
     #[test]
+    fn reads_before_the_first_acked_off_are_not_kept() {
+        let mut g = Gate::new();
+        assert_eq!(g.step(ALPHA_OFF, V, true, 0), Some(ALPHA_OFF));
+        g.off_sent(false);
+        g.status_read(CLEAN);
+        g.status_read(CLEAN);
+        for _ in 0..OFF_SENDS {
+            g.off_sent(true);
+        }
+        g.status_read(CLEAN);
+        assert!(g.off_pending());
+    }
+
+    #[test]
     fn a_new_request_cancels_a_pending_off() {
         let mut g = off_gate();
         assert_eq!(g.step(12_000, V, false, 100), Some(12_000));

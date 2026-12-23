@@ -631,6 +631,67 @@ def _dark(**kw):
     return read
 
 
+def test_one_dark_read_does_not_confirm_the_off(spi_mcu_source, fast_off):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_off()
+    reads = [_dark()]
+    lit = parse_status_frame(_status_frame(age=0))
+    src.dimmer_status = lambda: reads.pop()() if reads else lit
+    assert src.confirm_dimmer_off() is False
+    src.close()
+
+
+def test_off_is_not_resent_over_a_new_on(spi_mcu_source, fast_off, monkeypatch):  # noqa: F811
+    from mpp_sdk.io import spi_mcu
+
+    monkeypatch.setattr(spi_mcu, "_OFF_RESEND_S", 0.0)
+    src = spi_mcu_source()
+    src.dimmer_off()
+    before = len(src._spi.sent)
+
+    def a_new_on_arrives():
+        src._dimmer_wire = 9000
+
+    src.dimmer_status = a_new_on_arrives
+    assert src.confirm_dimmer_off() is True
+    assert len(src._spi.sent) == before
+    src._dimmer_wire = 18000
+    src.close()
+
+
+def test_lamp_window_raises_when_the_off_is_not_confirmed(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source(dimmer_keepalive_s=0.01)
+    _link_ok(src)
+    src.confirm_dimmer_off = lambda: False
+    with pytest.raises(RuntimeError, match="unplug the lamp"), src.lamp_window(power=0.5):
+        pass
+    src.close()
+
+
+def test_the_doubled_frame_is_sent_under_the_lock(spi_mcu_source, monkeypatch):  # noqa: F811
+    from mpp_sdk.io import spi_mcu
+
+    src = spi_mcu_source()
+    free = []
+
+    def try_lock():
+        got = src._lock.acquire(blocking=False)
+        free.append(got)
+        if got:
+            src._lock.release()
+
+    def gap(_s):
+        other = threading.Thread(target=try_lock)
+        other.start()
+        other.join()
+
+    monkeypatch.setattr(spi_mcu.time, "sleep", gap)
+    src._send_dimmer_cmd(0xD1, 18000)
+    assert free == [False]
+    monkeypatch.undo()
+    src.close()
+
+
 def test_off_is_confirmed_by_two_new_dark_reads(spi_mcu_source, fast_off):  # noqa: F811
     src = spi_mcu_source()
     src.dimmer_off()

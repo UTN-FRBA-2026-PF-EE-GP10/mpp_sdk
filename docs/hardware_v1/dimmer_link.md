@@ -91,7 +91,9 @@ The bench tests are in [dimmer_bench.md](dimmer_bench.md).
 **What the safety rests on.**
 
 - The dimmer turns the lamp off by itself 2 s after the last valid Set alpha, whatever frame is lost.
-  A lost OFF, a broken cable or a dead Pico or Pi all end this way.
+  A broken cable or a dead Pico end this way.
+- A lost OFF from the Pi, or a dead Pi, can take up to about 5 s: the Pico repeats the last alpha until its
+  3 s host timeout, then the 2 s dimmer timeout runs.
 - The OFF confirmation below does not switch anything off faster than that. It only tells the operator.
 - No firmware can stop a shorted TRIAC. A physical switch or the mains plug must be in reach.
 

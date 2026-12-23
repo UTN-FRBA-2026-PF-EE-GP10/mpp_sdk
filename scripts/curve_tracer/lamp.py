@@ -116,14 +116,12 @@ class _LampController:
         # Ordering of commands. `_gen_lock` guards the counters and is never held
         # across I/O. `_cmd_lock` serialises sends to the source, separate from the
         # source's own SPI lock. OFF bumps `_off_gen`, so an ON that arrived before
-        # it cannot light the lamp after it. Every ON bumps `_on_gen`, so a failing
-        # ON cannot switch off a newer ON.
+        # it cannot light the lamp after it.
         self._gen_lock = threading.Lock()
         self._cmd_lock = threading.Lock()
         self._off_gen = 0
-        self._on_gen = 0
         # Bumped only when the dimmer accepted an ON. A refused or failed ON never takes
-        # over the lamp, so a lamp-assisted step compares this one, not `_on_gen`.
+        # over the lamp, so a failing ON cannot switch off a newer one that took over.
         self._took_gen = 0
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -352,11 +350,12 @@ class _LampController:
             if only_if_on_gen is not None and self._took_gen != only_if_on_gen:
                 return None
             self._off_gen += 1
-            on_gen = self._on_gen
         self.unwatch()
         with self._cmd_lock:
             error = self._off_with_retry(source)
             seq = self._next_seq()
+            with self._gen_lock:
+                took_gen = self._took_gen
         if error is not None:
             self._set_off_unknown(True)
             snap = self._unavailable(
@@ -366,15 +365,11 @@ class _LampController:
             return snap
         # Outside the command lock: a new ON or OFF must not wait for this.
         confirmed = self._confirm_off(source)
-        with self._gen_lock:
-            superseded = self._on_gen != on_gen
+        superseded = self._lit_since(took_gen)
         if not confirmed and not superseded:
-            _log.error(OFF_UNCONFIRMED_ERROR)
-            self._set_off_unknown(True)
-            snap = self._unavailable(OFF_UNCONFIRMED_ERROR, available=True)
-            self._store(snap, seq)
-            return snap
-        self._set_off_unknown(False)
+            return self._report_off_unknown(seq)
+        if not superseded:
+            self._set_off_unknown(False)
         # A newer sequence number than the refreshes that ran during the wait.
         seq = self._next_seq()
         try:
@@ -384,13 +379,40 @@ class _LampController:
         self._store(snap, seq)
         return snap
 
-    def _off_if_current(self, source: Any, off_gen: int, on_gen: int) -> None:
-        """Failure path of an ON: switch off, unless an OFF or a newer ON came since."""
+    def _lit_since(self, took_gen: int) -> bool:
+        """True if an ON for a lit lamp took over after `took_gen`.
+
+        A refused or failed ON does not count: it must not hide an unconfirmed OFF.
+        """
+        with self._gen_lock:
+            took = self._took_gen != took_gen
+        with self._lock:
+            return took and not self._want_off
+
+    def _report_off_unknown(self, seq: int) -> dict:
+        _log.error(OFF_UNCONFIRMED_ERROR)
+        self._set_off_unknown(True)
+        snap = self._unavailable(OFF_UNCONFIRMED_ERROR, available=True)
+        self._store(snap, seq)
+        return snap
+
+    def _off_if_current(self, source: Any, off_gen: int, took_gen: int) -> str:
+        """Failure path of an ON: switch off, unless an OFF or a newer ON took over.
+
+        Returns what to tell the operator about the lamp.
+        """
+        switched_off = "lamp switched off"
         with self._cmd_lock:
             with self._gen_lock:
-                current = self._off_gen == off_gen and self._on_gen == on_gen
-            if current:
-                self._off_with_retry(source)
+                current = self._off_gen == off_gen and self._took_gen == took_gen
+            if not current:
+                return switched_off
+            error = self._off_with_retry(source)
+            seq = self._next_seq()
+        if (error is None and self._confirm_off(source)) or self._lit_since(took_gen):
+            return switched_off
+        self._report_off_unknown(seq)
+        return OFF_UNCONFIRMED_ERROR
 
     def on(self, *, power: float | None, alpha_deg: float | None, max_on_s: float) -> dict:
         """Open a lamp window and return the confirmed status, or raise LampError."""
@@ -410,8 +432,7 @@ class _LampController:
         when the pair changed. The check runs under the command lock, so an OFF cannot
         land between the check and the send."""
         with self._gen_lock:
-            self._on_gen += 1
-            on_gen, off_gen = self._on_gen, self._off_gen
+            off_gen, prior_took = self._off_gen, self._took_gen
         source = self.holder.get()
         if source is None:
             raise LampError(503, "no board configured: the lamp is not available")
@@ -426,12 +447,13 @@ class _LampController:
                         raise cancelled
                     if expect is not None and (self._off_gen, self._took_gen) != expect:
                         raise LampError(409, "the lamp was switched off by hand")
+                    prior_took = self._took_gen
+                want_off = power == 0 if power is not None else alpha_deg >= 180.0
                 with self._lock:
-                    self._want_off = power == 0 if power is not None else alpha_deg >= 180.0
+                    self._want_off = want_off
                     self._on_at = self._clock()
                     if not self._watching:
                         self._mains_seen = False
-                self._set_off_unknown(False)
                 if power is not None:
                     source.set_dimmer_power(power, max_on_s=max_on_s)
                 else:
@@ -439,24 +461,27 @@ class _LampController:
                 with self._gen_lock:
                     self._took_gen += 1
                     took_gen = self._took_gen
+                # Only now: a failed or refused ON leaves the "unplug" alarm up.
+                if not want_off:
+                    self._set_off_unknown(False)
         except LampError:
             raise
         except DimmerRefused as exc:
             raise LampError(409, str(exc)) from exc
         except Exception as exc:
             _log.exception("lamp command failed")
-            self._off_if_current(source, off_gen, on_gen)
-            raise LampError(503, f"lamp command failed: {exc}") from exc
+            outcome = self._off_if_current(source, off_gen, prior_took)
+            raise LampError(503, f"lamp command failed: {exc}, {outcome}") from exc
         # Fail closed: the lamp stays on only if the dimmer link is confirmed.
         # The poll runs outside the command lock, so an OFF is never held up by it.
         seq = self._next_seq()
         status = self._confirm(source)
         if status is None:
-            self._off_if_current(source, off_gen, on_gen)
-            raise LampError(503, "dimmer link not confirmed, lamp switched off")
+            outcome = self._off_if_current(source, off_gen, took_gen)
+            raise LampError(503, f"dimmer link not confirmed, {outcome}")
         if status.version_mismatch:
-            self._off_if_current(source, off_gen, on_gen)
-            raise LampError(503, f"{VERSION_MISMATCH_ERROR}, lamp switched off")
+            outcome = self._off_if_current(source, off_gen, took_gen)
+            raise LampError(503, f"{VERSION_MISMATCH_ERROR}, {outcome}")
         with self._gen_lock:
             if self._off_gen != off_gen:
                 raise cancelled
