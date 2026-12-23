@@ -2,7 +2,7 @@
 
 <!-- markdownlint-disable MD013 -->
 
-Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. A phone can control it over Wi-Fi in the optional `wifi` build.
+Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. It has no Wi-Fi.
 
 > **Mains voltage.** The dimmer is an uncertified prototype. Read the [design calculations](../../hardware/dimmer/docs/DESIGN_CALCULATIONS.md) and follow the bring-up order below. Never touch the board, the lamp terminals or any probe while it is connected to mains.
 
@@ -15,16 +15,13 @@ Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The 
 - **Never late:** a pulse that would land less than 1 ms before the next crossing is skipped and counted, so a delayed pulse can never turn on the following half-cycle.
 - **Power cap:** the firing angle is never earlier than 100 degrees, also for full on (39 % of a resistive load). For the 1500 W halogen lamp that is about 720 W at 220 V and 775 W at 230 V (P ~ Vrms^1.55 estimate, confirm with a meter).
 - **Soft start:** after off, after boot and after a new lock the firing angle starts at 150 degrees and moves to the target in about 0.8 s, so a cold filament gets no full inrush. A command for more power ramps the same way. Less power and off apply at once.
-- **Exposure limit:** the time the lamp is commanded on fills a counter (`firmware/dimmer-link/src/exposure.rs`). After 120 s the lamp is forced off and every on-command is refused, over I2C and over Wi-Fi. The trip clears after the counter falls to 60 s and the host sends an explicit OFF. Details and how to change the numbers are in the [dimmer link](../../docs/hardware_v1/dimmer_link.md) document. A reset clears it. The Pico also sends its own OFF at boot and after its 3 s host timeout, and the dimmer counts it as the acknowledgment, so a crashed or idle host clears the trip by itself after the cool-down; a host that keeps sending its old angle never restarts the lamp. When the I2C link is down the Pico reports tripped clear and budget 0 to the Pi (unknown). Flash the Pico and this firmware together: an old and a new version fail the CRC. The limiter does not cover a stalled main loop (it stops the deadman too); a task watchdog is a later item. The Wi-Fi `/level` answers 409 while tripped, and `/status` has `tripped` and `budget_s`.
-- **Off at boot:** the level is not stored. Wi-Fi runs without NVS, so nothing is written to flash while the lamp runs.
+- **Exposure limit:** the time the lamp is commanded on fills a counter (`firmware/dimmer-link/src/exposure.rs`). After 120 s the lamp is forced off and every on-command is refused. The trip clears after the counter falls to 60 s and the host sends an explicit OFF. Details and how to change the numbers are in the [dimmer link](../../docs/hardware_v1/dimmer_link.md) document. A reset clears it. The Pico sends OFF only when the host asked for it, so a host that keeps sending its old angle never restarts the lamp. When the I2C link is down the Pico reports tripped clear and budget 0 to the Pi (unknown). Flash the Pico and this firmware together: an old and a new version fail the CRC. The limiter does not cover a stalled main loop (it stops the deadman too); a task watchdog is a later item.
+- **Off at boot:** the level is not stored. Nothing is written to flash at run time.
 - **Logging:** status goes to the USB serial port through `log::info!`. Never use `println!` in this firmware: it panics when no USB host is attached (see [debugging notes](DEBUGGING_NOTES.md)).
-- **Wi-Fi power** is capped at 8.5 dBm, which works around the SuperMini's poorly matched antenna and is enough for a phone in the same room.
 
 ## Build and flash
 
 Prerequisites are the same as the [photodiode lab firmware](../esp32c3-bpw34/README.md).
-
-The default build has I2C control only. It has no Wi-Fi and needs no password:
 
 **Flash with mains disconnected.** Unplug J2, disconnect J1 and remove the JP1 shunt (as printed on the board), then connect USB:
 
@@ -33,24 +30,17 @@ cd firmware/esp32c3-dimmer
 cargo run --release
 ```
 
-For the Wi-Fi access point and web page, build with the `wifi` feature. The password is not in the source. Set `DIMMER_AP_PASS` when you build. The build fails if it is not set. WPA2 needs 8 to 63 characters.
-
-```sh
-DIMMER_AP_PASS=<your password> cargo run --release --features wifi
-```
-
 ## Control over I2C
 
 - The board is an I2C slave at address `0x2A` on IO6 (SDA) and IO7 (SCL), J1 pins 3 and 4. The internal pull-ups are off: the pull-ups are on the Pico board.
 - The frames, the safety rules and the wiring are in the [dimmer link](../../docs/hardware_v1/dimmer_link.md) document. The frame code is in the `firmware/dimmer-link` crate.
 - The lamp is off at boot.
 - After the first valid *Set alpha*, the lamp goes off if no valid *Set alpha* arrives for 2 s. The main loop checks this, not the I2C task.
-- With the `wifi` feature, `POST /level` answers 409 `I2C control active` after the first I2C command.
 
 ## Check the exposure limit without mains
 
 - Leave J2 unplugged. The counter runs on the commanded state, so it works with no mains.
-- Send *Set alpha* `9000` every 500 ms (or set a level on the Wi-Fi page) and read the status.
+- Send *Set alpha* `9000` every 500 ms and read the status.
   `BUDGET_S` must fall by about 1 per second, from 120.
 - At 0 the lamp is forced off, flag bit 3 (tripped) is set, and the log shows `exposure limit reached`.
 - Send *Set alpha* `9000` again: the status must still show `ALPHA` as `0xFFFF` and tripped.
@@ -58,24 +48,14 @@ DIMMER_AP_PASS=<your password> cargo run --release --features wifi
 
 ## Known limits
 
-- Wi-Fi control has no deadman until the first I2C command arrives. A level set over Wi-Fi stays on if the phone goes away.
 - If the master skips a status read, the unread status frame stays in the I2C TX buffer. Later status reads then lag by one frame (about 0.5 s with the Pico's 500 ms status period). Lamp safety is not affected, because the deadman runs on the dimmer.
 - A possible fix, untested: call `i2c_reset_tx_fifo` before loading a new status frame.
 
-## Control over Wi-Fi (`wifi` feature)
+## Status LED and log
 
-The SuperMini's blue LED shows the state without a cable: three quick flashes at boot, then one short flash per second once the Wi-Fi network is up. Repeated triple flashes mean the board keeps resetting, usually from a weak supply.
+The SuperMini's blue LED shows the state without a cable: three quick flashes at boot, then one short flash per second. Repeated triple flashes mean the board keeps resetting, usually from a weak supply.
 
-The board creates the Wi-Fi network `esp32-dimmer` (the password you set at build time). Open <http://192.168.71.1> on the phone. The page shows:
-
-- mains status (none, locking, locked), frequency, ZC pulse width, firing delay and angle;
-- a power slider with Off / 25 / 50 / 75 / Full buttons;
-- the expected lamp voltage for a true-RMS meter: V<sub>lamp</sub> = V<sub>in</sub> × √(power);
-- an optocoupler LED test (mains disconnected only, for no-mains checks).
-  It drives FIRE directly, so the power cap does not apply.
-  It is refused while the limiter is tripped, and after the first I2C command.
-
-`GET /status` returns the same data as JSON; `POST /level?p=0..100` sets the power. Commands need the header `X-Dimmer: 1`, so another web page open on the phone cannot switch the lamp.
+The USB serial port prints a JSON status line every 2 s: mains and lock, frequency, ZC pulse width, firing delay, fired and skipped pulses, and the zero-cross counters of the last second (`zc`).
 
 ## Bring-up and testing
 
@@ -84,16 +64,15 @@ The bench procedure with a check script is in [dimmer bench tests](../../docs/ha
 Do the steps in order. Each step only adds one hazard.
 
 - Order: SELV only first (steps 1 and 2), then the Pico link without mains, then mains (steps 3 and 4).
-- Pico link without mains: connect J1 to the Pico board, leave J2 unplugged. Send *Request status* and check that `FLAGS` is 0 and `ALPHA` is `0xFFFF`. Send *Set alpha* and stop: after 2 s `FLAGS` bit 2 (timed out) must be set. FIRE (GPIO4) must stay at 0 V all the time.
-- Steps 1 and 2 below use the Wi-Fi page, so build with the `wifi` feature for them.
-- Mains steps: control the lamp from the Pico. Keep the lamp under watch.
+- All commands come from the Pico, through `scripts/dimmer_bench.py` or `scripts/dimmer_set.py`. To read the USB serial log, keep mains disconnected from J2, or use an isolated setup as in the bench tests document.
+- Pico link without mains: connect J1 to the Pico board, leave J2 unplugged. Run `uv run python3 scripts/dimmer_set.py --status` and check `link_ok=True`, `mains=False` and `applied=does not fire`. The check script tests the 2 s deadman. FIRE (GPIO4) must stay at 0 V all the time.
+- Mains steps: keep the lamp under watch and the plug in reach.
 
 ### 1. SELV only, no mains
 
-USB power only (J2 unplugged, J1 disconnected, JP1 open).
+J2 unplugged and JP1 open. Power and control the board through J1 from the Pico, as above.
 
-- The page should say **No mains detected: firing disabled**. With a multimeter on the SELV side, FIRE (GPIO4) stays at 0 V at any slider position.
-- Press **Start LED test** and measure across R3 (82 Ω): about 1.6–2.0 V, which is 20–25 mA in the MOC3052 LED. It drops back to 0 V after 30 s or when you press **Stop**. Short glitches from touching the probes do not end the test; a real zero-cross pulse does.
+- `dimmer_set.py --status` shows `mains=False`. With `dimmer_set.py --alpha 90 --hold`, FIRE (GPIO4) stays at 0 V on a multimeter.
 - An oscilloscope may be used on the SELV side (GPIO3, GPIO4, R3) in this step.
 
 ### 2. Zero-cross with an isolated low-voltage AC source (recommended)
@@ -104,14 +83,14 @@ Feed J2 from an isolated low-voltage AC transformer instead of mains. R7 + R8 (9
 
 - Close the board in its enclosure, with the heatsink fitted and the fuse in F1. If you have a **40–100 W incandescent lamp**, use it on J3 first. If not, use the 1500 W lamp and a power meter.
 - Power the ESP32 from a certified isolated 3.3 V supply on J1 with JP1 fitted, **not** from the laptop's USB.
-- Mains testing needs the Pico link or a `wifi` build. Control it only from the Pico (or, in the `wifi` build, from the phone). The page of the `wifi` build should show **Locked to mains** and about 50 Hz. Under *Zero-cross, last second* expect about 100 pulses, 0 invalid and a half-period near 10 000 µs.
-- **A load is required.** The TRIAC only stays on when the load draws its latching current (roughly 50–80 mA for the BTA16). With only a voltmeter, or an open lamp filament, Full still shows about 220 V (FIRE is held on) but partial levels show only leakage, around 13–60 V. A 47 kΩ resistor (4.7 mA) is far too little.
-- Step through 25 / 50 / 75 / Full (all above 39 % are capped to it). The lamp should brighten smoothly and *skipped* should stay near 0.
+- `dimmer_set.py --status` must show `mains=True locked=True`. The log, if you can read it, shows about 50 Hz and, in `zc`, about 100 pulses, 0 invalid and a half-period near 10 000 µs.
+- **A load is required.** The TRIAC only stays on when the load draws its latching current (roughly 50–80 mA for the BTA16). With only a voltmeter, or an open lamp filament, partial levels show only leakage, around 13–60 V. A 47 kΩ resistor (4.7 mA) is far too little.
+- Step through `--power 0.1`, `0.2`, `0.3` and `0.39` (the cap), each with `--hold`. The lamp should brighten smoothly and *skipped* in the log should stay near 0.
 - Above about 100 W the TRIAC needs its heatsink: a 1 kW load is about 4.4 A and 4 W in Q2, which a bare TO-220 cannot shed.
 
 ### 4. Measure the output voltage
 
-With the mains disconnected, connect a **true-RMS** multimeter rated **CAT III 300 V** (or better) across J3, in parallel with the lamp. Then power up and read it at each level against *Expected lamp voltage* on the page. A non-true-RMS meter reads a chopped sine wave wrongly.
+With the mains disconnected, connect a **true-RMS** multimeter rated **CAT III 300 V** (or better) across J3, in parallel with the lamp. Then power up and read it at each level. The expected value is V<sub>lamp</sub> = V<sub>in</sub> × √(power). A non-true-RMS meter reads a chopped sine wave wrongly.
 
 ### 5. Waveform (optional, only with the right equipment)
 

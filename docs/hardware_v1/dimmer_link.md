@@ -24,7 +24,7 @@ Connect one of the Pico board I2C headers (J5 or J8) to the dimmer connector J1.
 | 3 | I2C_SDA (GPIO5) | 3 | SDA (ESP32-C3 IO6) |
 | 4 | I2C_SCL (GPIO6) | 4 | SCL (ESP32-C3 IO7) |
 
-- The Pico board has 4.7 kohm pull-ups on both lines. The dimmer has none. Keep the cable short.
+- The Pico board has 4.7 kohm pull-ups on both lines. The dimmer has none. Keep the cable as short as you can.
 - J1 pin 1 powers the ESP32-C3. The dimmer design asks for a regulated 3.3 V supply of at least 1 A.
   Power the dimmer from its own supply and leave pin 1 open on the Pico side,
   unless you checked the spare current of the Pico board 3.3 V rail.
@@ -34,7 +34,7 @@ Connect one of the Pico board I2C headers (J5 or J8) to the dimmer connector J1.
 
 ## I2C frames
 
-- 7-bit address `0x2A`, 100 kHz, Pico is master.
+- 7-bit address `0x2A`, about 20 kHz, Pico is master. The clock is slow because the cable is long and fixed.
 - All values are big-endian. The CRC is CRC-8, polynomial `0x07`, init `0xFF`, the same as the SPI link.
 
 Command (master writes 4 bytes):
@@ -88,6 +88,15 @@ The two boards are flashed one at a time, so their wire formats can differ.
 
 The bench tests are in [dimmer_bench.md](dimmer_bench.md).
 
+**What the safety rests on.**
+
+- The dimmer turns the lamp off by itself 2 s after the last valid Set alpha, whatever frame is lost.
+  A broken cable or a dead Pico end this way.
+- A lost OFF from the Pi, or a dead Pi, can take up to about 5 s: the Pico repeats the last alpha until its
+  3 s host timeout, then the 2 s dimmer timeout runs.
+- The OFF confirmation below does not switch anything off faster than that. It only tells the operator.
+- No firmware can stop a shorted TRIAC. A physical switch or the mains plug must be in reach.
+
 - The dimmer is off after boot.
 - The Pico repeats the last Set alpha every 500 ms.
   The dimmer turns the lamp off after 2 s without a valid Set alpha.
@@ -99,7 +108,7 @@ The bench tests are in [dimmer_bench.md](dimmer_bench.md).
   It also treats about 0.5 s without any SPI frame as a lost link and drops the request at once,
   so a slower keepalive makes a lit lamp flicker.
   A stopped or crashed Pi program switches the lamp off.
-- An OFF from the Pi is sent to the dimmer 3 times, one per Pico loop pass. A new on-request stops the repeats.
+- An OFF from the Pi stays pending on the Pico until the dimmer confirms it (see [OFF confirmation](#off-confirmation)).
 - At boot and after a dropped request, the Pico sends no Set alpha.
   The lamp goes off through the 2 s dimmer timeout.
 - After every idle OFF the Pico stops sending, so `TIMED_OUT` shows 2 s later. This is normal.
@@ -110,6 +119,27 @@ The bench tests are in [dimmer_bench.md](dimmer_bench.md).
   under 800 W. `18000` (off) is the exception.
   Read `ALPHA` in the status to see the real value.
 - A lamp that is on for no reason is a fire risk. Keep the lamp under watch while the link is new.
+
+## OFF confirmation
+
+An I2C ACK only says that the bytes arrived. So an OFF is checked end to end, on both links.
+
+Pico to dimmer:
+
+- An OFF stays pending until the dimmer confirms it.
+- Confirmation is 2 status reads in a row, after an ACKed OFF, that decode correctly and show `ALPHA` = `0xFFFF`.
+  Two reads are needed because the dimmer reply can be one frame old.
+- The Pico also sends the OFF at least 3 times.
+- While pending, it sends the OFF and reads the status about every 100 ms.
+- A new on-request from the Pi cancels the pending OFF.
+
+Pi to Pico (the SPI frame of the OFF can be lost too):
+
+- After an OFF the Pi waits for 2 new status reads with `link_ok`, `SET` = `18000` and no applied angle.
+  A status read before the OFF does not count.
+- It sends the OFF again every 0.5 s while it waits, for at most about 4 s.
+- Without confirmation the lamp state is unknown. The server and the scripts say so: **unplug the lamp**.
+- `ALPHA` is also `0xFFFF` without mains or lock. The lamp cannot light then.
 
 ## Exposure limit
 
@@ -127,10 +157,9 @@ A task watchdog for this is a later item.
 - At `EXPOSURE_MAX_ON_MS` (120 s) the dimmer trips.
   It forces the lamp off at once (in its 10 ms loop) and latches the trip.
 - While tripped, every on-command is refused and the lamp stays off.
-  This holds for I2C and for Wi-Fi.
 - The trip clears only when both are true:
   the counter is at or below `EXPOSURE_RESUME_MS` (60 s),
-  and the host sent an explicit OFF after the trip (`SetAlpha(18000)`, or Wi-Fi level 0).
+  and the host sent an explicit OFF after the trip (`SetAlpha(18000)`).
   An OFF that arrives early is remembered.
   The deadman and the trip itself do not count as that OFF.
   So a host that keeps sending its old angle never restarts the lamp by itself.
@@ -192,6 +221,10 @@ The reply to `0xD2` is in the MISO of the next exchange, like the sweep progress
   It is the last alpha the Pi sent, or `18000` after a timeout or a link loss. `APPLIED` is the angle the dimmer reported.
 - `AGE` is the time since the last good status read, in 100 ms units, saturating at 255.
 
+**Lost frames.** The Pico often loses the first SPI frame after an idle gap, and frames with no pause between
+them. The Pi sends each `0xD1` and `0xD2` frame twice with a 5 ms pause. A repeat of `0xD1` changes nothing.
+The cause in the Pico SPI slave is not known yet.
+
 ## Lamp power
 
 For a resistive lamp the power fraction at angle `alpha` is `P = 1 - alpha/pi + sin(2 alpha)/(2 pi)`.
@@ -228,8 +261,11 @@ for more power ramps the same way. Less power and off apply at once. The cap app
 - `tripped` and `budget_s` are unknown when `link_ok` is false (the Pico sends 0 and 0).
   `budget_s == 0` does not mean blocked: only `tripped` does.
   Only an OFF from the Pi acknowledges a trip: the Pico sends none by itself.
-- `close()` and `dimmer_off()` stop the thread and switch the lamp off. `close(lamp_off=False)` sends no
-  OFF: use it only in a process that never turned the lamp on.
+- `close()` and `dimmer_off()` stop the thread and send OFF. They do not wait for a confirmation.
+  `close(lamp_off=False)` sends no OFF: use it only in a process that never turned the lamp on.
+- `confirm_dimmer_off()` waits for the dimmer to show the lamp dark (see [OFF confirmation](#off-confirmation)).
+  It returns `False` if it cannot. `lamp_window` calls it and raises `RuntimeError` when the block itself
+  did not fail.
 - `scripts/dimmer_set.py` does the same from the command line.
   A command that turns the lamp on needs `--hold`; `--max-on-s` sets the longest time it stays on.
   `--status` sends no OFF, so it does not cut a lamp that another process holds.

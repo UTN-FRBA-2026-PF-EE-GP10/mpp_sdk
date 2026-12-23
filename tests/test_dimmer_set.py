@@ -26,6 +26,10 @@ def source(monkeypatch):
         def dimmer_off(self):
             calls.append("off")
 
+        def confirm_dimmer_off(self):
+            calls.append("confirm")
+            return True
+
         def close(self, *, lamp_off=True):
             calls.append(f"close lamp_off={lamp_off}")
 

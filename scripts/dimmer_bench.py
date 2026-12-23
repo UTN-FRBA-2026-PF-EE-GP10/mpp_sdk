@@ -531,6 +531,8 @@ class Bench:
         for _ in range(3):
             try:
                 self.source.dimmer_off()
+                if not self.source.confirm_dimmer_off():
+                    self.out("!!! LAMP OFF NOT CONFIRMED: cut the mains now !!!")
                 return
             except Exception as exc:  # noqa: BLE001
                 self.out(f"  OFF failed: {exc}")

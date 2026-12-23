@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 import scripts.curve_tracer.poll as poll_module  # noqa: E402
 from mpp_sdk.io.dimmer import LAMP_MAX_POWER, DimmerRefused, DimmerStatus  # noqa: E402
 from mpp_sdk.io.dimmer_sim import SimulatedDimmer  # noqa: E402
-from scripts.curve_tracer.lamp import _LampController, _LampHolder  # noqa: E402
+from scripts.curve_tracer.lamp import LampError, _LampController, _LampHolder  # noqa: E402
 from scripts.curve_tracer_server import (  # noqa: E402
     _LiveRunCache,
     _poll_loop,
@@ -48,6 +48,8 @@ class FakeLampSource:
         self.frozen_window = None
         self.status_hook = None
         self.link_down_threads = set()
+        self.confirmed = True
+        self.confirms = 0
 
     def set_dimmer_power(self, power, *, max_on_s):
         self.calls.append(("power", power, max_on_s))
@@ -69,6 +71,10 @@ class FakeLampSource:
         if self.off_error:
             raise self.off_error
         self.alpha = self.window = None
+
+    def confirm_dimmer_off(self):
+        self.confirms += 1
+        return self.confirmed
 
     def dimmer_window_left_s(self):
         if self.frozen_window is not None and threading.current_thread().name == "refresher":
@@ -290,6 +296,68 @@ def test_off_failure_is_200_with_an_error_after_retries(source):
     assert resp.status_code == 200
     body = resp.json()
     assert body["state"] == "unavailable" and "spi gone" in body["error"]
+
+
+def test_unconfirmed_off_is_reported_until_the_lamp_is_seen_dark(source):
+    client, lamp, _ = make_client(source)
+    with client:
+        client.post("/api/dimmer", json={"power": 0.5, "max_on_s": 20})
+        source.confirmed = False
+        source.link_ok = False
+        body = client.post("/api/dimmer/off").json()
+        assert body["state"] == "unavailable" and "unplug the lamp" in body["error"]
+        lamp.refresh_once()
+        assert "unplug the lamp" in client.get("/api/dimmer").json()["error"]
+        source.link_ok = True
+        lamp.refresh_once()
+        assert client.get("/api/dimmer").json()["state"] == "off"
+
+
+def test_a_refused_on_does_not_hide_an_unconfirmed_off(source):
+    client, lamp, _ = make_client(source)
+    with client:
+        client.post("/api/dimmer", json={"power": 0.5})
+        stale = (-1, -1)
+
+        def confirm_while_an_on_is_refused():
+            with pytest.raises(LampError):
+                lamp.on_tracked(power=0.5, alpha_deg=None, max_on_s=20, expect=stale)
+            return False
+
+        source.confirm_dimmer_off = confirm_while_an_on_is_refused
+        source.link_ok = False
+        body = client.post("/api/dimmer/off").json()
+    assert "unplug the lamp" in body["error"]
+
+
+def test_a_failed_on_keeps_the_unconfirmed_off_alarm(source):
+    client, _, _ = make_client(source)
+    with client:
+        source.confirmed = False
+        source.link_ok = False
+        client.post("/api/dimmer/off")
+        source.set_error = OSError("spi gone")
+        resp = client.post("/api/dimmer", json={"power": 0.5})
+        assert resp.status_code == 503 and "unplug the lamp" in resp.json()["detail"]
+        assert "unplug the lamp" in client.get("/api/dimmer").json()["error"]
+
+
+def test_on_with_unconfirmed_link_and_off_says_to_unplug(source, monkeypatch):
+    monkeypatch.setattr("scripts.curve_tracer.lamp._CONFIRM_S", 0.0)
+    source.link_ok = False
+    source.confirmed = False
+    client, _, _ = make_client(source)
+    with client:
+        resp = client.post("/api/dimmer", json={"power": 0.5})
+    assert resp.status_code == 503 and "unplug the lamp" in resp.json()["detail"]
+
+
+def test_shutdown_confirms_the_off(source):
+    client, _, _ = make_client(source)
+    with client:
+        client.post("/api/dimmer", json={"power": 0.5})
+        before = source.confirms
+    assert source.confirms == before + 1
 
 
 def test_off_is_idempotent(source):

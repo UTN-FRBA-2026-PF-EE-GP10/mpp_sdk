@@ -16,9 +16,8 @@
 //!   on-commands are refused until it has cooled and the host sent an explicit
 //!   OFF. It is RAM only, so a reset clears it (the lamp is off at boot anyway).
 //!
-//! Control is over I2C from the Pico (slave at `I2C_ADDRESS`). With the `wifi`
-//! feature a phone can also control it over Wi-Fi, until the first I2C command
-//! arrives. If valid I2C commands stop, the lamp goes off (deadman).
+//! Control is over I2C from the Pico (slave at `I2C_ADDRESS`) only. If valid I2C
+//! commands stop, the lamp goes off (deadman).
 
 mod i2c_slave;
 
@@ -29,7 +28,7 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{bail, Result};
+use anyhow::Result;
 use dimmer_link::ramp::ramp_step;
 use dimmer_link::slave::{applied_alpha, command_timed_out};
 use dimmer_link::{
@@ -37,21 +36,7 @@ use dimmer_link::{
     Command, Status, ALPHA_OFF, COMMAND_LEN, COMMAND_TIMEOUT_MS, FRACTION_FULL, FRACTION_OFF,
     I2C_ADDRESS, PROTOCOL_VERSION,
 };
-#[cfg(feature = "wifi")]
-use esp_idf_svc::eventloop::EspSystemEventLoop;
-#[cfg(feature = "wifi")]
-use esp_idf_svc::hal::peripherals::Peripherals;
-#[cfg(feature = "wifi")]
-use esp_idf_svc::http::server::{Configuration as HttpConfig, EspHttpServer};
-#[cfg(feature = "wifi")]
-use esp_idf_svc::http::Method;
-#[cfg(feature = "wifi")]
-use esp_idf_svc::io::Write;
 use esp_idf_svc::sys::{self, esp};
-#[cfg(feature = "wifi")]
-use esp_idf_svc::wifi::{
-    AccessPointConfiguration, AuthMethod, BlockingWifi, Configuration, EspWifi,
-};
 use i2c_slave::{Event, I2cSlave};
 use log::info;
 
@@ -86,22 +71,6 @@ const CAP_PERCENT: u32 = 39;
 const LATE_LIMIT_US: u32 = 1_000;
 /// MOC3052 LED pulse length (µs).
 const FIRE_PULSE_US: u32 = 150;
-/// Optocoupler LED test length (only allowed with no mains present).
-const OPTO_TEST: Duration = Duration::from_secs(30);
-
-/// A partial command frame older than this is dropped, so a glitch cannot shift later frames.
-
-#[cfg(feature = "wifi")]
-const AP_SSID: &str = "esp32-dimmer";
-// Set at build time so no password lives in the repository.
-#[cfg(feature = "wifi")]
-const AP_PASS: &str = env!("DIMMER_AP_PASS");
-// WPA2 needs 8 to 63 characters.
-#[cfg(feature = "wifi")]
-const _: () = assert!(
-    AP_PASS.len() >= 8 && AP_PASS.len() <= 63,
-    "DIMMER_AP_PASS must have 8 to 63 characters"
-);
 
 // Firing delay as a fraction of the half-period, 0..=65536 (constants from dimmer-link).
 // `FRACTION_OFF` never fires; `FRACTION_FULL` keeps FIRE high while locked.
@@ -121,9 +90,6 @@ static TIMED_OUT: AtomicBool = AtomicBool::new(false);
 static LAST_COMMAND_MS: AtomicU32 = AtomicU32::new(0);
 /// Rejected I2C frames (wraps).
 static BAD_FRAMES: AtomicU8 = AtomicU8::new(0);
-static OPTO_TEST_ON: AtomicBool = AtomicBool::new(false);
-/// Bumped on every LED test start or stop, so an old timer cannot end a newer test.
-static OPTO_TEST_GEN: AtomicU32 = AtomicU32::new(0);
 
 // Zero-cross state. Written only by the ZC interrupt (and reset by the watchdog).
 static RISE_US: AtomicU32 = AtomicU32::new(0);
@@ -144,7 +110,7 @@ static MISSED: AtomicU32 = AtomicU32::new(0);
 /// Extremes over the current one-second window, reset by the main loop.
 static WIN_WIDTH: (AtomicU32, AtomicU32) = (AtomicU32::new(u32::MAX), AtomicU32::new(0));
 static WIN_HALF: (AtomicU32, AtomicU32) = (AtomicU32::new(u32::MAX), AtomicU32::new(0));
-/// Last completed one-second window, as a JSON fragment for /status.
+/// Last completed one-second window, as a JSON fragment for the status log.
 static ZC_STATS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 static FIRED: AtomicU32 = AtomicU32::new(0);
 static SKIPPED: AtomicU32 = AtomicU32::new(0);
@@ -224,10 +190,6 @@ unsafe extern "C" fn zc_isr(_: *mut c_void) {
     }
     LAST_PULSE_US.store(now, Relaxed);
     PULSES.fetch_add(1, Relaxed);
-    if OPTO_TEST_ON.swap(false, Relaxed) {
-        // Mains appeared during the LED test: end it at once.
-        fire(false);
-    }
     let zero = RISE_US.load(Relaxed).wrapping_add(width / 2);
     let half = zero.wrapping_sub(LAST_ZERO_US.swap(zero, Relaxed));
     WIDTH_US.store(width, Relaxed);
@@ -309,15 +271,14 @@ fn exposure() -> std::sync::MutexGuard<'static, Exposure> {
     EXPOSURE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The one place that changes the firing fraction, for both control paths and for the
+/// The one place that changes the firing fraction, for the host and for the
 /// deadman and limiter. Returns false when an on-fraction was refused (the lamp is then off).
 ///
-/// `explicit_off` is true only for an OFF the host asked for (I2C `SetAlpha(ALPHA_OFF)`,
-/// Wi-Fi level 0). The deadman and the limiter's own forced off pass false: they must not
+/// `explicit_off` is true only for an OFF the host asked for (I2C `SetAlpha(ALPHA_OFF)`). The deadman and the limiter's own forced off pass false: they must not
 /// count as the acknowledgment that clears a trip.
 fn set_fraction(percent: u32, fraction: u32, explicit_off: bool) -> bool {
     // The power cap comes first, so full on and early angles can never reach the stores,
-    // the firing code or the status. The percent follows the cap for the Wi-Fi page.
+    // the firing code or the status. The logged percent follows the cap.
     let limited = limit_fraction(fraction);
     let percent = if limited == fraction {
         percent
@@ -325,8 +286,6 @@ fn set_fraction(percent: u32, fraction: u32, explicit_off: bool) -> bool {
         percent.min(CAP_PERCENT)
     };
     let fraction = limited;
-    // A level change ends the LED test, so the page never shows a test that is not running.
-    stop_opto_test();
     // The decision and the stores share one lock, so a trip in the main loop cannot slip
     // between them and leave the lamp on. `apply` first counts the time of the previous
     // state, so a short on-time between two loop ticks is not lost.
@@ -364,31 +323,6 @@ fn set_alpha(alpha: u16) {
     let percent = (power_at(alpha_rad) * 100.0).round().clamp(0.0, 100.0) as u32;
     // The reply to a refused command is the status frame, so the result is not needed here.
     set_fraction(percent, alpha_to_fraction(alpha), alpha >= ALPHA_OFF);
-}
-
-/// Sets the lamp power in percent: 0 = off (an explicit host OFF), 100 = full, otherwise
-/// phase control. Returns false when the limiter refused it.
-fn set_level(percent: u32) -> bool {
-    let percent = percent.min(100);
-    let fraction = match percent {
-        0 => FRACTION_OFF,
-        100 => FRACTION_FULL,
-        p => {
-            // Solve power_at(alpha) = p by bisection; power falls as alpha grows.
-            let target = p as f64 / 100.0;
-            let (mut lo, mut hi) = (0.0, std::f64::consts::PI);
-            for _ in 0..40 {
-                let mid = (lo + hi) / 2.0;
-                if power_at(mid) > target {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            ((lo / std::f64::consts::PI) * 65536.0) as u32
-        }
-    };
-    set_fraction(percent, fraction, percent == 0)
 }
 
 fn setup_gpio() -> Result<()> {
@@ -466,7 +400,7 @@ fn status_json() -> String {
         (limiter.tripped(), limiter.budget_s())
     };
     format!(
-        "{{\"tripped\":{tripped},\"budget_s\":{budget_s},\"level\":{},\"mains\":{},\"locked\":{},\"freq_hz\":{:.2},\"zc_width_us\":{},\"delay_us\":{},\"fired\":{},\"skipped\":{},\"opto_test\":{},{}}}",
+        "{{\"tripped\":{tripped},\"budget_s\":{budget_s},\"level\":{},\"mains\":{},\"locked\":{},\"freq_hz\":{:.2},\"zc_width_us\":{},\"delay_us\":{},\"fired\":{},\"skipped\":{},{}}}",
         LEVEL.load(Relaxed),
         mains,
         mains && locked(),
@@ -475,62 +409,11 @@ fn status_json() -> String {
         delay_us,
         FIRED.load(Relaxed),
         SKIPPED.load(Relaxed),
-        OPTO_TEST_ON.load(Relaxed),
         match ZC_STATS.lock().unwrap().as_str() {
             "" => "\"zc\":null",
             stats => stats,
         },
     )
-}
-
-/// Turns FIRE on for a few seconds to check the MOC3052 LED current, only with no mains.
-/// It drives FIRE directly, so the power cap does not apply to it.
-#[cfg_attr(not(feature = "wifi"), allow(dead_code))]
-fn start_opto_test() -> Result<()> {
-    let since_pulse = now_us().wrapping_sub(LAST_PULSE_US.load(Relaxed));
-    if PULSES.load(Relaxed) > 0 && since_pulse < 1_000_000 {
-        bail!("mains detected: the LED test only runs with mains disconnected");
-    }
-    if ARMED.load(Relaxed) {
-        bail!("I2C control active: the LED test is refused");
-    }
-    // The test drives FIRE directly, so it must not run while the limiter holds the lamp off.
-    if exposure().tripped() {
-        bail!("exposure limit tripped: the LED test is refused");
-    }
-    if OPTO_TEST_ON.load(Relaxed) {
-        bail!("the LED test is already running");
-    }
-    let generation = OPTO_TEST_GEN.fetch_add(1, Relaxed) + 1;
-    OPTO_TEST_ON.store(true, Relaxed);
-    fire(true);
-    thread::spawn(move || {
-        thread::sleep(OPTO_TEST);
-        if OPTO_TEST_GEN.load(Relaxed) == generation && OPTO_TEST_ON.swap(false, Relaxed) {
-            fire(false);
-        }
-    });
-    Ok(())
-}
-
-fn stop_opto_test() {
-    OPTO_TEST_GEN.fetch_add(1, Relaxed);
-    if OPTO_TEST_ON.swap(false, Relaxed) {
-        fire(false);
-    }
-}
-
-#[cfg(feature = "wifi")]
-static INDEX_HTML: &str = include_str!("index.html");
-
-/// Commands must carry `X-Dimmer: 1`. Another web page open on the phone cannot add a
-/// custom header to a cross-origin request without a CORS preflight, which this server
-/// never answers, so it cannot switch the lamp.
-#[cfg(feature = "wifi")]
-fn from_page(
-    req: &esp_idf_svc::http::server::Request<&mut esp_idf_svc::http::server::EspHttpConnection>,
-) -> bool {
-    req.header("X-Dimmer") == Some("1")
 }
 
 /// What the master reads after `RequestStatus`.
@@ -619,113 +502,13 @@ fn main() -> Result<()> {
         thread::sleep(Duration::from_millis(120));
     }
     // Boot state: lamp off. Not a host OFF in any way that matters: nothing is tripped yet.
-    set_level(0);
-
-    #[cfg(feature = "wifi")]
-    let peripherals = Peripherals::take()?;
+    set_fraction(0, FRACTION_OFF, true);
 
     let slave = I2cSlave::new()?;
     thread::Builder::new()
         .stack_size(4096)
         .spawn(move || i2c_task(slave))?;
     info!("I2C slave at 0x{I2C_ADDRESS:02X} on IO6 (SDA) and IO7 (SCL)");
-
-    #[cfg(feature = "wifi")]
-    let _wifi = {
-        let sys_loop = EspSystemEventLoop::take()?;
-        // No NVS: nothing is written to flash at run time, so the ZC interrupt is never
-        // paused by a flash write.
-        let mut wifi = BlockingWifi::wrap(
-            EspWifi::new(peripherals.modem, sys_loop.clone(), None)?,
-            sys_loop,
-        )?;
-        wifi.set_configuration(&Configuration::AccessPoint(AccessPointConfiguration {
-            ssid: AP_SSID.try_into().unwrap(),
-            password: AP_PASS.try_into().unwrap(),
-            auth_method: AuthMethod::WPA2Personal,
-            channel: 6,
-            max_connections: 4,
-            ..Default::default()
-        }))?;
-        wifi.start()?;
-        // Many ESP32-C3 SuperMini boards have a poorly matched antenna and transmit garbage
-        // at full power; 8.5 dBm (units of 0.25 dBm) is reliable and plenty for a lab bench.
-        esp!(unsafe { sys::esp_wifi_set_max_tx_power(34) })?;
-        wifi.wait_netif_up()?;
-        let ip = wifi.wifi().ap_netif().get_ip_info()?.ip;
-        info!("Access point `{AP_SSID}`: open http://{ip}");
-
-        let mut server = EspHttpServer::new(&HttpConfig {
-            stack_size: 8192,
-            ..Default::default()
-        })?;
-        server.fn_handler("/", Method::Get, |req| {
-            req.into_response(200, None, &[("Content-Type", "text/html; charset=utf-8")])?
-                .write_all(INDEX_HTML.as_bytes())
-        })?;
-        server.fn_handler("/status", Method::Get, |req| {
-            req.into_response(
-                200,
-                None,
-                &[
-                    ("Content-Type", "application/json"),
-                    ("Cache-Control", "no-store"),
-                ],
-            )?
-            .write_all(status_json().as_bytes())
-        })?;
-        // POST /level?p=0..100
-        server.fn_handler("/level", Method::Post, |req| {
-            if !from_page(&req) {
-                return req
-                    .into_status_response(403)?
-                    .write_all(b"missing X-Dimmer header");
-            }
-            // One controller at a time: after the first I2C command the Pico owns the lamp.
-            if ARMED.load(Relaxed) {
-                return req
-                    .into_status_response(409)?
-                    .write_all(b"I2C control active");
-            }
-            let query = req.uri().split_once('?').map_or("", |(_, q)| q);
-            let level = query
-                .split('&')
-                .find_map(|kv| kv.strip_prefix("p="))
-                .and_then(|v| v.parse::<u32>().ok());
-            match level {
-                Some(p) if p <= 100 => {
-                    if set_level(p) {
-                        req.into_ok_response()?.write_all(b"ok")
-                    } else {
-                        req.into_status_response(409)?.write_all(
-                            b"exposure limit: lamp refused, send level 0 after the cool-down",
-                        )
-                    }
-                }
-                _ => req
-                    .into_status_response(400)?
-                    .write_all(b"expected p=0..100"),
-            }
-        })?;
-        server.fn_handler("/opto-test", Method::Post, |req| {
-            if !from_page(&req) {
-                return req
-                    .into_status_response(403)?
-                    .write_all(b"missing X-Dimmer header");
-            }
-            match start_opto_test() {
-                Ok(()) => req.into_ok_response()?.write_all(b"ok"),
-                Err(e) => req
-                    .into_status_response(409)?
-                    .write_all(e.to_string().as_bytes()),
-            }
-        })?;
-        server.fn_handler("/opto-stop", Method::Post, |req| {
-            stop_opto_test();
-            req.into_ok_response()?.write_all(b"ok")
-        })?;
-        (wifi, server)
-    };
 
     // Watchdog: losing the zero-cross signal stops firing within ZC_TIMEOUT_US.
     let mut last_print = 0u32;
@@ -802,7 +585,7 @@ fn main() -> Result<()> {
                 d[0], d[1], d[2], d[3], d[4], w.0, w.1, h.0, h.1
             );
         }
-        // Heartbeat once the access point is up: a short flash every second.
+        // Heartbeat: a short flash every second.
         led(now % 1_000_000 < 50_000);
         if now.wrapping_sub(last_print) > 2_000_000 {
             last_print = now;

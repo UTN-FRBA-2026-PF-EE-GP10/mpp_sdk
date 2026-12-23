@@ -1,7 +1,7 @@
 //! Decision logic of the Pico (I2C master): which alpha goes to the dimmer now.
 //! Pure, so the safety rules run as host unit tests.
 
-use crate::{ALPHA_OFF, HOST_TIMEOUT_MS, PROTOCOL_VERSION, flags};
+use crate::{ALPHA_OFF, APPLIED_NONE, HOST_TIMEOUT_MS, PROTOCOL_VERSION, flags};
 
 /// Alpha to send to the dimmer.
 ///
@@ -27,27 +27,100 @@ pub fn alpha_to_send(requested: u16, host_age_ms: Option<u32>, link_lost: bool) 
 pub struct Gate {
     was_open: bool,
     blocked: bool,
-    off_left: u8,
+    off: OffConfirm,
 }
 
-/// How often one host OFF is sent: a single frame can get lost.
+/// Least number of ACKed OFF frames for one host OFF: a single frame can get lost.
 pub const OFF_SENDS: u8 = 3;
+/// Time between OFF frames (and status reads) while an OFF is not confirmed.
+pub const OFF_RETRY_MS: u32 = 100;
+/// Status reads in a row that must show the lamp off. The dimmer can answer a read with
+/// the frame before it, so one read is not enough.
+pub const OFF_CLEAN_READS: u8 = 2;
+
+/// A host OFF, from the request until the dimmer status shows that the lamp does not fire.
+/// An I2C ACK only says that the bytes arrived.
+#[derive(Debug, Default)]
+struct OffConfirm {
+    pending: bool,
+    sends: u8,
+    clean: u8,
+    last_send_ms: Option<u32>,
+}
+
+impl OffConfirm {
+    const fn new() -> Self {
+        Self {
+            pending: false,
+            sends: 0,
+            clean: 0,
+            last_send_ms: None,
+        }
+    }
+
+    fn request(&mut self) {
+        // A repeated host OFF must not restart the count, or it could never finish.
+        if !self.pending {
+            *self = Self {
+                pending: true,
+                ..Self::new()
+            };
+        }
+    }
+
+    fn send_due(&mut self, now_ms: u32) -> bool {
+        let due = self.pending
+            && self
+                .last_send_ms
+                .is_none_or(|at| now_ms.wrapping_sub(at) >= OFF_RETRY_MS);
+        if due {
+            self.last_send_ms = Some(now_ms);
+        }
+        due
+    }
+
+    fn sent(&mut self, acked: bool) {
+        if self.pending && acked {
+            self.sends = self.sends.saturating_add(1);
+        }
+    }
+
+    fn status_read(&mut self, applied: Option<u16>) {
+        // Reads before the first ACKed OFF say nothing about it.
+        if !self.pending || self.sends == 0 {
+            return;
+        }
+        self.clean = if applied == Some(APPLIED_NONE) {
+            self.clean.saturating_add(1)
+        } else {
+            0
+        };
+        self.pending = self.clean < OFF_CLEAN_READS || self.sends < OFF_SENDS;
+    }
+}
 
 impl Gate {
     pub const fn new() -> Self {
         Self {
             was_open: false,
             blocked: false,
-            off_left: 0,
+            off: OffConfirm::new(),
         }
     }
 
     /// Returns the alpha to send now, `None` to send nothing.
     ///
     /// `requested` comes from [`alpha_to_send`], `peer` is the version of a recent status,
-    /// `host_off` is true once for each OFF the host asked for. That OFF is returned
-    /// [`OFF_SENDS`] times, one per call, until a new on-request arrives.
-    pub fn step(&mut self, requested: u16, peer: Option<u8>, host_off: bool) -> Option<u16> {
+    /// `host_off` is true once for each OFF the host asked for. That OFF is returned every
+    /// [`OFF_RETRY_MS`] until [`Gate::status_read`] confirms it or a new on-request arrives.
+    /// The caller reports each frame with [`Gate::off_sent`].
+    pub fn step(
+        &mut self,
+        requested: u16,
+        peer: Option<u8>,
+        host_off: bool,
+        now_ms: u32,
+    ) -> Option<u16> {
         let open = peer == Some(PROTOCOL_VERSION);
         if host_off {
             self.blocked = false;
@@ -57,18 +130,33 @@ impl Gate {
         }
         self.was_open |= open;
         if host_off {
-            self.off_left = OFF_SENDS;
-        } else if requested != ALPHA_OFF {
-            self.off_left = 0;
+            self.off.request();
+        } else if requested != ALPHA_OFF && !self.blocked {
+            // A dropped request does not end the OFF.
+            self.off.pending = false;
         }
-        if self.off_left > 0 {
-            self.off_left -= 1;
-            Some(ALPHA_OFF)
+        if self.off.pending {
+            self.off.send_due(now_ms).then_some(ALPHA_OFF)
         } else if open && !self.blocked && requested != ALPHA_OFF {
             Some(requested)
         } else {
             None
         }
+    }
+
+    /// A host OFF is not confirmed yet: read the status at [`OFF_RETRY_MS`].
+    pub fn off_pending(&self) -> bool {
+        self.off.pending
+    }
+
+    /// The OFF frame from [`Gate::step`] was sent; `acked` is the I2C result.
+    pub fn off_sent(&mut self, acked: bool) {
+        self.off.sent(acked);
+    }
+
+    /// Result of a status read: the applied alpha, `None` if the read failed.
+    pub fn status_read(&mut self, applied: Option<u16>) {
+        self.off.status_read(applied);
     }
 
     /// The pending on-request must be dropped: only a host OFF ends this.
@@ -109,17 +197,105 @@ mod tests {
     use crate::EXPOSURE_MAX_ON_MS;
     use crate::exposure::Exposure;
 
-    #[test]
-    fn a_host_off_is_sent_three_times_and_a_new_request_stops_it() {
-        let v = Some(PROTOCOL_VERSION);
+    const CLEAN: Option<u16> = Some(APPLIED_NONE);
+
+    /// A gate with a host OFF whose first frame was ACKed at time 0.
+    fn off_gate() -> Gate {
         let mut g = Gate::new();
-        assert_eq!(g.step(ALPHA_OFF, v, true), Some(ALPHA_OFF));
-        assert_eq!(g.step(ALPHA_OFF, v, false), Some(ALPHA_OFF));
-        assert_eq!(g.step(ALPHA_OFF, v, false), Some(ALPHA_OFF));
-        assert_eq!(g.step(ALPHA_OFF, v, false), None);
-        assert_eq!(g.step(ALPHA_OFF, v, true), Some(ALPHA_OFF));
-        assert_eq!(g.step(12_000, v, false), Some(12_000));
-        assert_eq!(g.step(ALPHA_OFF, v, false), None);
+        assert_eq!(g.step(ALPHA_OFF, V, true, 0), Some(ALPHA_OFF));
+        g.off_sent(true);
+        g
+    }
+
+    /// One retry: the next frame and its status read.
+    fn retry(g: &mut Gate, now: u32, acked: bool, applied: Option<u16>) {
+        assert_eq!(g.step(ALPHA_OFF, V, false, now), Some(ALPHA_OFF));
+        g.off_sent(acked);
+        g.status_read(applied);
+    }
+
+    #[test]
+    fn a_host_off_is_resent_until_confirmed() {
+        let mut g = off_gate();
+        g.status_read(CLEAN);
+        assert_eq!(g.step(ALPHA_OFF, V, false, OFF_RETRY_MS - 1), None);
+        retry(&mut g, OFF_RETRY_MS, true, CLEAN);
+        // Two clean reads, but not yet OFF_SENDS frames.
+        assert!(g.off_pending());
+        retry(&mut g, 2 * OFF_RETRY_MS, true, CLEAN);
+        assert!(!g.off_pending());
+        assert_eq!(g.step(ALPHA_OFF, V, false, 3 * OFF_RETRY_MS), None);
+    }
+
+    #[test]
+    fn a_lit_or_failed_read_restarts_the_count() {
+        for bad in [Some(12_000), None] {
+            let mut g = off_gate();
+            retry(&mut g, 100, true, CLEAN);
+            retry(&mut g, 200, true, bad);
+            retry(&mut g, 300, true, CLEAN);
+            assert!(g.off_pending(), "{bad:?}");
+            retry(&mut g, 400, true, CLEAN);
+            assert!(!g.off_pending(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_read_without_an_acked_off_does_not_count() {
+        let mut g = Gate::new();
+        assert_eq!(g.step(ALPHA_OFF, V, true, 0), Some(ALPHA_OFF));
+        g.off_sent(false);
+        for i in 1..20 {
+            retry(&mut g, i * OFF_RETRY_MS, false, CLEAN);
+        }
+        assert!(g.off_pending());
+    }
+
+    #[test]
+    fn reads_before_the_first_acked_off_are_not_kept() {
+        let mut g = Gate::new();
+        assert_eq!(g.step(ALPHA_OFF, V, true, 0), Some(ALPHA_OFF));
+        g.off_sent(false);
+        g.status_read(CLEAN);
+        g.status_read(CLEAN);
+        for _ in 0..OFF_SENDS {
+            g.off_sent(true);
+        }
+        g.status_read(CLEAN);
+        assert!(g.off_pending());
+    }
+
+    #[test]
+    fn a_new_request_cancels_a_pending_off() {
+        let mut g = off_gate();
+        assert_eq!(g.step(12_000, V, false, 100), Some(12_000));
+        assert!(!g.off_pending());
+        assert_eq!(g.step(ALPHA_OFF, V, false, 200), None);
+    }
+
+    #[test]
+    fn a_dropped_request_does_not_cancel_a_pending_off() {
+        let mut g = off_gate();
+        assert_eq!(g.step(12_000, None, false, 100), Some(ALPHA_OFF));
+        assert!(g.blocked() && g.off_pending());
+    }
+
+    #[test]
+    fn a_repeated_host_off_keeps_the_count() {
+        let mut g = off_gate();
+        retry(&mut g, 100, true, CLEAN);
+        assert_eq!(g.step(ALPHA_OFF, V, true, 200), Some(ALPHA_OFF));
+        g.off_sent(true);
+        g.status_read(CLEAN);
+        assert!(!g.off_pending());
+    }
+
+    #[test]
+    fn the_retry_time_wraps() {
+        let mut g = Gate::new();
+        assert_eq!(g.step(ALPHA_OFF, V, true, u32::MAX), Some(ALPHA_OFF));
+        assert_eq!(g.step(ALPHA_OFF, V, false, 10), None);
+        assert_eq!(g.step(ALPHA_OFF, V, false, 99), Some(ALPHA_OFF));
     }
 
     #[test]
@@ -161,16 +337,16 @@ mod tests {
 
     #[test]
     fn only_a_matching_version_lets_alpha_through() {
-        assert_eq!(Gate::new().step(12_000, V, false), Some(12_000));
-        assert_eq!(Gate::new().step(12_000, Some(1), false), None);
-        assert_eq!(Gate::new().step(12_000, None, false), None);
+        assert_eq!(Gate::new().step(12_000, V, false, 0), Some(12_000));
+        assert_eq!(Gate::new().step(12_000, Some(1), false, 0), None);
+        assert_eq!(Gate::new().step(12_000, None, false, 0), None);
     }
 
     #[test]
     fn a_host_off_passes_while_gated_or_mismatched() {
         for peer in [None, Some(1), V] {
             assert_eq!(
-                Gate::new().step(ALPHA_OFF, peer, true),
+                Gate::new().step(ALPHA_OFF, peer, true, 0),
                 Some(ALPHA_OFF),
                 "{peer:?}"
             );
@@ -180,13 +356,13 @@ mod tests {
     #[test]
     fn a_closed_gate_drops_the_request_until_a_host_off() {
         let mut g = Gate::new();
-        assert_eq!(g.step(12_000, V, false), Some(12_000));
-        assert_eq!(g.step(12_000, None, false), None);
+        assert_eq!(g.step(12_000, V, false, 0), Some(12_000));
+        assert_eq!(g.step(12_000, None, false, 0), None);
         assert!(g.blocked());
         // The Pi keepalive repeats the on-request after the status is back.
-        assert_eq!(g.step(12_000, V, false), None);
-        assert_eq!(g.step(ALPHA_OFF, V, true), Some(ALPHA_OFF));
-        assert_eq!(g.step(12_000, V, false), Some(12_000));
+        assert_eq!(g.step(12_000, V, false, 0), None);
+        assert_eq!(g.step(ALPHA_OFF, V, true, 0), Some(ALPHA_OFF));
+        assert_eq!(g.step(12_000, V, false, 0), Some(12_000));
     }
 
     /// Pico and dimmer in 500 ms steps, the lamp trip rules included.
@@ -223,7 +399,7 @@ mod tests {
             for _ in 0..ms / 500 {
                 self.now += 500;
                 let alpha = alpha_to_send(requested, host_age, link_lost);
-                match self.gate.step(alpha, peer, false) {
+                match self.gate.step(alpha, peer, false, self.now) {
                     Some(a) => {
                         let on = a != ALPHA_OFF;
                         self.on = self.dimmer.apply(self.now, self.on, on, !on) && on;

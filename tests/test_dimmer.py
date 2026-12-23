@@ -81,7 +81,22 @@ def test_status_reads_reply_in_second_exchange(spi_mcu_source):  # noqa: F811
     src._spi.responses = [_miso_frame(0, 0, 0, 0), _status_frame()]
     status = src.dimmer_status()
     assert status is not None and status.set_alpha_deg == 90.0
-    assert [tx[3] for tx in src._spi.sent] == [0xD2, 0]
+    assert [tx[3] for tx in src._spi.sent] == [0xD2, 0xD2, 0]
+    src.close()
+
+
+def test_status_reply_found_when_the_first_request_is_lost(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source()
+    zero = _miso_frame(0, 0, 0, 0)
+    src._spi.responses = [zero, zero, _status_frame()]
+    assert src.dimmer_status() is not None
+    src.close()
+
+
+def test_off_frame_is_sent_twice(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_off()
+    assert [f[:2] for f in src._spi.sent] == [_OFF_PREFIX, _OFF_PREFIX]
     src.close()
 
 
@@ -313,8 +328,14 @@ def test_keepalive_failure_at_deadline_leaves_lamp_off_state(spi_mcu_source, clo
     src.close()
 
 
+def _no_confirm(src):
+    """For window tests with fake replies that never show a dark lamp."""
+    src.confirm_dimmer_off = lambda: True
+
+
 def _link_ok(src):
     src.dimmer_status = lambda: parse_status_frame(_status_frame(flags=0x0F))
+    _no_confirm(src)
 
 
 def test_lamp_window_off_after_normal_exit(spi_mcu_source):  # noqa: F811
@@ -349,6 +370,7 @@ def test_lamp_window_needs_exactly_one_of_power_and_alpha(spi_mcu_source):  # no
 
 def test_lamp_window_refused_when_tripped(spi_mcu_source):  # noqa: F811
     src = spi_mcu_source(dimmer_keepalive_s=0.01)
+    _no_confirm(src)
     # set command, then status request and reply
     src._spi.responses = [
         _miso_frame(0, 0, 0, 0),
@@ -381,7 +403,7 @@ def test_status_tripped_with_lamp_off_sends_nothing_more(spi_mcu_source):  # noq
     src = spi_mcu_source()
     src._spi.responses = [_miso_frame(0, 0, 0, 0), _status_frame(flags=0x1F)]
     assert src.dimmer_status().tripped
-    assert [tx[3] for tx in src._spi.sent] == [0xD2, 0]
+    assert [tx[3] for tx in src._spi.sent] == [0xD2, 0xD2, 0]
     src.close()
 
 
@@ -545,6 +567,7 @@ def _refused(src, **kw):
 
 def test_lamp_window_refused_without_reply(spi_mcu_source, fast_poll):  # noqa: F811
     src = spi_mcu_source(dimmer_keepalive_s=0.01)
+    _no_confirm(src)
     _refused(src)
     src.close()
 
@@ -565,6 +588,7 @@ def test_lamp_window_refused_when_tripped_final_status(spi_mcu_source, fast_poll
 
 def test_lamp_window_polls_past_bad_crc(spi_mcu_source, fast_poll):  # noqa: F811
     src = spi_mcu_source(dimmer_keepalive_s=0.01)
+    _no_confirm(src)
     zero = _miso_frame(0, 0, 0, 0)
     bad = _status_frame(corrupt=True)
     # set, then (request, reply) pairs: two bad polls of two attempts, then good
@@ -577,10 +601,133 @@ def test_lamp_window_polls_past_bad_crc(spi_mcu_source, fast_poll):  # noqa: F81
 
 def test_lamp_window_good_status_on_second_poll(spi_mcu_source, fast_poll):  # noqa: F811
     src = spi_mcu_source(dimmer_keepalive_s=0.01)
+    _no_confirm(src)
     answers = iter([None, parse_status_frame(_status_frame())])
     src.dimmer_status = lambda: next(answers)
     with src.lamp_window(power=0.5):
         pass
+    src.close()
+
+
+@pytest.fixture
+def fast_off(monkeypatch):
+    from mpp_sdk.io import spi_mcu
+
+    monkeypatch.setattr(spi_mcu, "_OFF_CONFIRM_S", 0.3)
+    monkeypatch.setattr(spi_mcu, "_OFF_POLL_S", 0.01)
+    monkeypatch.setattr(spi_mcu, "_OFF_RESEND_S", 0.02)
+    monkeypatch.setattr(spi_mcu, "_OFF_READ_GAP_S", 0.02)
+
+
+def _dark(**kw):
+    kw = {"set_cd": 18000, "applied": 0xFFFF, "age": 0} | kw
+    status = parse_status_frame(_status_frame(**kw))
+
+    def read():
+        # A real status is read some time before the Pi gets it.
+        time.sleep(0.11)
+        return status
+
+    return read
+
+
+def test_one_dark_read_does_not_confirm_the_off(spi_mcu_source, fast_off):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_off()
+    reads = [_dark()]
+    lit = parse_status_frame(_status_frame(age=0))
+    src.dimmer_status = lambda: reads.pop()() if reads else lit
+    assert src.confirm_dimmer_off() is False
+    src.close()
+
+
+def test_off_is_not_resent_over_a_new_on(spi_mcu_source, fast_off, monkeypatch):  # noqa: F811
+    from mpp_sdk.io import spi_mcu
+
+    monkeypatch.setattr(spi_mcu, "_OFF_RESEND_S", 0.0)
+    src = spi_mcu_source()
+    src.dimmer_off()
+    before = len(src._spi.sent)
+
+    def a_new_on_arrives():
+        src._dimmer_wire = 9000
+
+    src.dimmer_status = a_new_on_arrives
+    assert src.confirm_dimmer_off() is True
+    assert len(src._spi.sent) == before
+    src._dimmer_wire = 18000
+    src.close()
+
+
+def test_lamp_window_raises_when_the_off_is_not_confirmed(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source(dimmer_keepalive_s=0.01)
+    _link_ok(src)
+    src.confirm_dimmer_off = lambda: False
+    with pytest.raises(RuntimeError, match="unplug the lamp"), src.lamp_window(power=0.5):
+        pass
+    src.close()
+
+
+def test_the_doubled_frame_is_sent_under_the_lock(spi_mcu_source, monkeypatch):  # noqa: F811
+    from mpp_sdk.io import spi_mcu
+
+    src = spi_mcu_source()
+    free = []
+
+    def try_lock():
+        got = src._lock.acquire(blocking=False)
+        free.append(got)
+        if got:
+            src._lock.release()
+
+    def gap(_s):
+        other = threading.Thread(target=try_lock)
+        other.start()
+        other.join()
+
+    monkeypatch.setattr(spi_mcu.time, "sleep", gap)
+    src._send_dimmer_cmd(0xD1, 18000)
+    assert free == [False]
+    monkeypatch.undo()
+    src.close()
+
+
+def test_off_is_confirmed_by_two_new_dark_reads(spi_mcu_source, fast_off):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_off()
+    src.dimmer_status = _dark()
+    assert src.confirm_dimmer_off() is True
+    src.close()
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        {"age": 20},  # read before the OFF
+        {"flags": 0x0E},  # link down
+        {"applied": 9100},  # still firing
+        {"set_cd": 9000},  # the Pico did not get the OFF
+    ],
+)
+def test_off_is_not_confirmed_and_is_sent_again(spi_mcu_source, fast_off, status):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_off()
+    src.dimmer_status = _dark(**status)
+    sent = len(src._spi.sent)
+    assert src.confirm_dimmer_off() is False
+    assert [f[:2] for f in src._spi.sent[sent:]].count(_OFF_PREFIX) >= 2
+    src.close()
+
+
+def test_a_new_on_request_ends_the_off_confirmation(spi_mcu_source, fast_off):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_off()
+    src.dimmer_status = lambda: None
+    src._dimmer_wire = 9000
+    sent = len(src._spi.sent)
+    assert src.confirm_dimmer_off() is True
+    assert len(src._spi.sent) == sent
+    src._dimmer_wire = 18000
     src.close()
 
 

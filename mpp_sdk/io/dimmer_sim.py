@@ -127,6 +127,9 @@ class SimulatedDimmer:
             self._deadline = None
             self._off_command()
 
+    def confirm_dimmer_off(self) -> bool:
+        return True
+
     def dimmer_window_left_s(self) -> float | None:
         with self._lock:
             self._advance()
