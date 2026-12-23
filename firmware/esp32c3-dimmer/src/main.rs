@@ -64,9 +64,9 @@ const ZC_TIMEOUT_US: u32 = 30_000;
 const MIN_DELAY_US: u32 = 1_400;
 /// Latest firing, measured back from the next zero crossing (µs).
 const MIN_TAIL_US: u32 = 1_500;
-/// Lamp power in percent at the earliest accepted angle (`ALPHA_MIN_APPLIED`, 100 degrees).
+/// Lamp power in percent at the earliest accepted angle (`ALPHA_MIN_APPLIED`, 30 degrees).
 /// Percent of a resistive load; a halogen lamp takes more (see `ALPHA_MIN_APPLIED`).
-const CAP_PERCENT: u32 = 39;
+const CAP_PERCENT: u32 = 97;
 /// A pulse that would start later than this before the next crossing is dropped (µs).
 const LATE_LIMIT_US: u32 = 1_000;
 /// MOC3052 LED pulse length (µs).

@@ -60,7 +60,7 @@ Usage::
     mpp-sdk curve-tracer-web --demo
 
     # Lamp: --lamp-max-power 0.3 caps the lamp power the API accepts (fraction
-    # 0 to 1, default 0.39, the dimmer firmware cap). Idle is off, every on has a
+    # 0 to 1, default 0.97116, the dimmer firmware cap). Idle is off, every on has a
     # window of at most 120 s, and the lamp is switched off when the server stops.
 """
 

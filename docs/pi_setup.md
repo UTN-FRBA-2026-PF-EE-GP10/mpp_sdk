@@ -90,8 +90,9 @@ mains: read `hardware/dimmer/README.md` before bench work.
   180), plus `max_on_s` (default 30, at most 120). It returns the status.
 - `POST /api/dimmer/off` switches the lamp off. It works in every state.
 - `--lamp-max-power X` caps the power the API accepts (0 < X <= 1, default
-  0.39, the same cap as the dimmer firmware: 100 degrees, about 720 W at
-  220 V and 775 W at 230 V for the 1500 W halogen lamp, estimated). A higher request gets 422. An angle is capped by
+  0.97116, the same cap as the dimmer firmware: 30 degrees, about 1470 W and
+  6.8 A at 220 V for the 1500 W halogen lamp, estimated, above the 1000 W
+  board and 6.3 A fuse ratings). A higher request gets 422. An angle is capped by
   the power it gives.
 
 Safety model:

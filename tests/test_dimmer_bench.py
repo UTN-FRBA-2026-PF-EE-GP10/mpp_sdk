@@ -138,16 +138,15 @@ def test_judge_mains_checks():
     assert b.judge_mains_locked(locked).status == b.PASS
     assert b.judge_mains_locked([(i, st(mains=True)) for i in range(5)]).status == b.FAIL
     good = [
-        (a, st(mains=True, applied_alpha_deg=max(100.0, min(a, 153.0))))
-        for a in (10.0, 90.0, 170.0)
+        (a, st(mains=True, applied_alpha_deg=max(30.0, min(a, 153.0)))) for a in (10.0, 90.0, 170.0)
     ]
     assert b.judge_applied(good).status == b.PASS
     assert b.judge_applied([(120.0, st(mains=True, applied_alpha_deg=130.0))]).status == b.FAIL
     assert b.judge_applied([(90.0, st(mains=True))]).status == b.FAIL
     assert b.judge_applied([(10.0, st(mains=True, applied_alpha_deg=5.0))]).status == b.FAIL
-    # The cap: an early angle must be applied at 100 deg, not at its own value.
-    assert b.judge_applied([(60.0, st(mains=True, applied_alpha_deg=60.0))]).status == b.FAIL
-    assert b.judge_applied([(60.0, st(mains=True, applied_alpha_deg=100.0))]).status == b.PASS
+    # The cap: an early angle must be applied at 30 deg, not at its own value.
+    assert b.judge_applied([(20.0, st(mains=True, applied_alpha_deg=20.0))]).status == b.FAIL
+    assert b.judge_applied([(20.0, st(mains=True, applied_alpha_deg=30.0))]).status == b.PASS
     assert b.judge_dark([(0, st())]).status == b.PASS
     assert b.judge_dark([(0, st(applied_alpha_deg=90.0))]).status == b.FAIL
 
@@ -228,7 +227,7 @@ def test_judge_soak_passes_and_each_criterion_fails():
 
 def test_soak_options_are_checked():
     assert b.soak_options_error(105.0, 60.0, 60.0, 20.0) is None
-    assert b.soak_options_error(87.0, 60.0, 60.0, 20.0)
+    assert b.soak_options_error(29.0, 60.0, 60.0, 20.0)
     assert b.soak_options_error(154.0, 60.0, 60.0, 20.0)
     assert b.soak_options_error(105.0, 61.0, 61.0, 20.0)  # on window above the 60 s cap
     assert b.soak_options_error(105.0, 60.0, 59.0, 20.0)  # off shorter than on
@@ -317,7 +316,7 @@ class FakeDimmer:
             mains=self.mains,
             locked=self.mains,
             set_alpha_deg=self.set_deg,
-            applied_alpha_deg=max(100.0, min(self.set_deg, 153.0)) if fired else None,
+            applied_alpha_deg=max(30.0, min(self.set_deg, 153.0)) if fired else None,
             tripped=self.tripped,
             budget_s=budget,
         )
@@ -633,7 +632,7 @@ def test_mains_soak_fails_on_operator_no_and_on_rising_bad_frames():
 
 
 def test_mains_soak_refuses_bad_options_and_needs_mains_mode():
-    bench, dimmer, _ = make_bench(mains=True, soak_angle_deg=60.0)
+    bench, dimmer, _ = make_bench(mains=True, soak_angle_deg=20.0)
     assert bench.run_check("s", bench.c_mains_soak).status == b.FAIL
     assert dimmer.max_on == []
     bench, dimmer, _ = make_bench(mains=False)
@@ -665,7 +664,7 @@ def test_mains_soak_is_listed_as_a_mains_check_that_needs_a_human():
 
 def test_main_rejects_a_bad_soak_angle():
     with pytest.raises(SystemExit):
-        b.main(["--mains", "--soak-angle", "60"], source_factory=lambda: None, out=lambda s: None)
+        b.main(["--mains", "--soak-angle", "20"], source_factory=lambda: None, out=lambda s: None)
 
 
 def test_mains_soak_needs_a_cool_lamp_to_start():
