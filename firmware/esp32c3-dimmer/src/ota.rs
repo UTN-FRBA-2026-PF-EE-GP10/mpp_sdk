@@ -195,7 +195,8 @@ fn session(mut stream: TcpStream, key: &[u8]) -> Result<()> {
         let _ = reply(&mut stream, code);
         return Err(e);
     }
-    reply(&mut stream, Reply::Ok)?;
+    // The new image boots next in any case, so a lost reply must not stop the reboot.
+    let _ = reply(&mut stream, Reply::Ok);
     drop(stream);
     info!("update: done, rebooting");
     thread::sleep(Duration::from_secs(1));

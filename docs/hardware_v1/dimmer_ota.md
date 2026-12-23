@@ -26,16 +26,16 @@ DIMMER_OTA_KEY=...
 - `DIMMER_OTA_KEY` has at least 16 characters. Use a long random one, for example `openssl rand -hex 32`.
 - Set all three or none. Without them the radio never starts.
 - The environment wins over the file.
-- The values are inside the app image. Do not share or commit a `.bin`.
+- **The app image holds the Wi-Fi password and `DIMMER_OTA_KEY` in clear text.** Do not share or commit a `.bin`.
 
 ## Update
 
 ```sh
 cd firmware/esp32c3-dimmer
 cargo build --release
-espflash save-image --chip esp32c3 target/riscv32imc-esp-espidf/release/dimmer-fw dimmer.bin
+espflash save-image --chip esp32c3 target/riscv32imc-esp-espidf/release/dimmer-fw target/dimmer.bin
 cd ../..
-DIMMER_OTA_KEY=... uv run python3 scripts/dimmer_ota.py HOST firmware/esp32c3-dimmer/dimmer.bin
+DIMMER_OTA_KEY=... uv run python3 scripts/dimmer_ota.py HOST firmware/esp32c3-dimmer/target/dimmer.bin
 ```
 
 - Power cycle the dimmer first. It takes updates for 10 minutes after boot.
@@ -69,8 +69,10 @@ DIMMER_OTA_KEY=... uv run python3 scripts/dimmer_ota.py HOST firmware/esp32c3-di
 
 ## Remaining risks
 
-- The traffic is not encrypted. The key stops others from pushing firmware, not from reading the image.
-  Someone who can read the traffic on your network can get the secrets from the image.
+- The traffic is not encrypted. Anyone who sniffs one upload gets the Wi-Fi password and the key,
+  and can then sign their own firmware.
+- Use only a network that you control.
+- The real fix is to sign images with a public key. It is not done yet.
 - A host on the network can connect during the window. It cannot update without the key.
 - There is no version check. An older image signed with the key is accepted.
 - Wi-Fi tasks outrank the firing timer. The design keeps them apart, but it is not tested on mains.

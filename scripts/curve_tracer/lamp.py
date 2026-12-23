@@ -41,6 +41,10 @@ _CONFIRM_S = 1.5
 _CONFIRM_POLL_S = 0.25
 # The Pico's cached status can be this old.
 _ON_SETTLE_S = 1.5
+# How long a measurement waits for the dimmer to fire. It refuses ON for a moment
+# while its update radio stops.
+LIT_WAIT_S = 5.0
+NOT_FIRING = "the dimmer did not fire the lamp: switch the lamp off, then retry"
 
 
 class LampError(Exception):
@@ -168,11 +172,18 @@ class _LampController:
                         status.tripped
                         or status.set_alpha_deg >= 180.0
                         or status.timed_out
+                        # The dimmer can refuse an ON and keep the output off.
+                        or status.applied_alpha_deg is None
                         or (self._mains_seen and not powered)
                     )
                 self._mains_seen = self._mains_seen or powered
             if dark:
                 self._dark_reads += 1
+
+    def lit(self) -> bool:
+        """Read the status now: True when the dimmer is really firing."""
+        self.refresh_once()
+        return self.snapshot()["applied_alpha_deg"] is not None
 
     def watch(self) -> None:
         """A measurement starts: from now on a dimmer that does not fire counts as dark.

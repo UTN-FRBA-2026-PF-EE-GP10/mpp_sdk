@@ -166,6 +166,19 @@ mod tests {
     }
 
     #[test]
+    fn oversize_or_empty_length_is_refused() {
+        for len in [0, MAX_IMAGE_LEN + 1, u32::MAX] {
+            let mut header = header();
+            header[..4].copy_from_slice(&len.to_be_bytes());
+            let mut mac = Hmac::<Sha256>::new_from_slice(KEY).unwrap();
+            mac.update(&NONCE);
+            mac.update(&header[..36]);
+            header[36..].copy_from_slice(&mac.finalize().into_bytes());
+            assert_eq!(check_header(KEY, &NONCE, &header), Err(Reply::BadLength));
+        }
+    }
+
+    #[test]
     fn short_long_or_changed_image_is_refused() {
         let parsed = check_header(KEY, &NONCE, &header()).unwrap();
         let mut short = Image::new(parsed);
