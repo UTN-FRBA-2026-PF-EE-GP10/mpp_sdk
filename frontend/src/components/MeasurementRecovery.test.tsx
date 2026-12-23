@@ -196,6 +196,18 @@ describe('MeasurementPage recovery', () => {
     expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
   })
 
+  it('leaves the lamp field empty when the server cap cannot be read', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
+    ])
+    vi.mocked(api.fetchLamp).mockRejectedValue(new Error('offline'))
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Dynamic'))
+    await waitFor(() => expect(api.fetchLamp).toHaveBeenCalled())
+    expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('')
+    expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('pauses polling in a hidden tab and refreshes once when visible', async () => {
     resume({ state: 'running' })
     render(<MeasurementPage connected />)

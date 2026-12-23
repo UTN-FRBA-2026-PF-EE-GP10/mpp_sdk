@@ -55,7 +55,7 @@ export function LampCard() {
   const pollFailing = failures > 0 || hiddenStale
   const maxPct =
     status && Number.isFinite(status.max_power)
-      ? Math.min(100, Math.max(0, Math.floor(status.max_power * 100)))
+      ? Math.min(100, Math.max(0, Math.floor(status.max_power * 100 + 1e-6)))
       : 100
   const shownPct = Math.min(powerPct, maxPct)
   const alpha = alphaDegForPower(shownPct / 100)

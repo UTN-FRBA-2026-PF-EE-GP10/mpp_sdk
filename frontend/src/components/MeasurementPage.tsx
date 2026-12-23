@@ -179,7 +179,7 @@ function SetupForm({
     let current = true
     fetchLamp()
       .then((s) => {
-        if (current && Number.isFinite(s.max_power)) setCapPct(Math.floor(s.max_power * 100))
+        if (current && Number.isFinite(s.max_power)) setCapPct(Math.floor(s.max_power * 100 + 1e-6))
       })
       // Without the cap the operator types a value and the server checks it.
       .catch(() => {})
