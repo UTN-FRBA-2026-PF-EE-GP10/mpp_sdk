@@ -20,7 +20,8 @@ Quickstart to install the `web` extra first.
   - the Pi sends only frames that fail their CRC for 500 ms,
   - the INA229 gives no new reading for 50 ms,
   - the panel current or a voltage goes above the hardware cutoff (default
-    1.0 A and 40 V). The cutoff latches; clear it with "Reset Tripped
+    1.0 A, 45 V at the input and 40 V at the output). 45 V is above the
+    board's 40 V design limit, by user decision. The cutoff latches; clear it with "Reset Tripped
     Cutoff" in the workbench. A host can only lower these limits.
 
   The Pi side aborts the run when readings stay above v_max/i_max, when
@@ -158,7 +159,7 @@ for what protects it.
 3. Leave **Duration** blank for the default (10 s), or set your own, up
    to the server's safety backstop (600 s). **Starting duty cycle** picks
    which maximum a local tracker hill-climbs to on a multi-peak curve.
-   **v_max**/**i_max**/**v_out_max** default to 40 V / 0.9 A / 25 V and set
+   **v_max**/**i_max**/**v_out_max** default to 45 V / 0.9 A / 25 V and set
    the abort limits. A limit aborts the run only when readings stay above
    it for 5 readings in a row and at least 50 ms; a shorter streak is
    treated as a bad reading and skipped.
@@ -186,7 +187,7 @@ Useful for scripted or headless captures:
    run). Produces a figure with the P-V curve and the run's trajectory
    overlaid (colored by time), plus V/I/P time series.
 
-Other flags: `--v-max`/`--i-max`/`--v-out-max` (narrow the 40 V / 0.9 A /
+Other flags: `--v-max`/`--i-max`/`--v-out-max` (narrow the 45 V / 0.9 A /
 25 V default limits),
 `--bus`/`--device`/`--speed-hz` (SPI settings, same defaults as the other
 hardware scripts). Run `mpp-sdk run-algorithm --help` /

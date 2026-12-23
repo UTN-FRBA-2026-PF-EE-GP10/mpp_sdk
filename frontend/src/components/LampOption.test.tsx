@@ -44,7 +44,7 @@ const RUN_CONFIG = {
   max_duration_s: 600,
   default_duration_s: 10,
   default_initial_duty: 0.5,
-  default_v_max: 40,
+  default_v_max: 45,
   default_i_max: 1,
   default_v_out_max: 25,
 }
