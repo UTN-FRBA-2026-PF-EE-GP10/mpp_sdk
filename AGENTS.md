@@ -161,6 +161,8 @@ firing angle through the Pico. The Pico is the I2C master of the dimmer board
 - The I2C wire format is the `firmware/dimmer-link` crate, shared by both
   firmwares. The protocol, wiring and safety rules are in
   `docs/hardware_v1/dimmer_link.md`.
+- The dimmer takes firmware updates over Wi-Fi, and nothing else over Wi-Fi
+  (`docs/hardware_v1/dimmer_ota.md`, `scripts/dimmer_ota.py`). Never add lamp control to it.
 - The Python side is `SpiMcuSource.set_dimmer_alpha` and `scripts/dimmer_set.py`.
 - The lamp is open loop, so idle is OFF (180 degrees; 0 degrees is full on) and
   the lamp is on only inside a bounded window. Every lamp-on call has a

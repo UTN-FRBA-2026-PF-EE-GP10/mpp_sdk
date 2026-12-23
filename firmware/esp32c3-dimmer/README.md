@@ -2,7 +2,7 @@
 
 <!-- markdownlint-disable MD013 -->
 
-Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. It has no Wi-Fi.
+Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. Wi-Fi is used only for [firmware updates](../../docs/hardware_v1/dimmer_ota.md).
 
 > **Mains voltage.** The dimmer is an uncertified prototype. Read the [design calculations](../../hardware/dimmer/docs/DESIGN_CALCULATIONS.md) and follow the bring-up order below. Never touch the board, the lamp terminals or any probe while it is connected to mains.
 
@@ -16,7 +16,7 @@ Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The 
 - **Power cap:** the firing angle is never earlier than 100 degrees, also for full on (39 % of a resistive load). For the 1500 W halogen lamp that is about 720 W at 220 V and 775 W at 230 V (P ~ Vrms^1.55 estimate, confirm with a meter).
 - **Soft start:** after off, after boot and after a new lock the firing angle starts at 150 degrees and moves to the target in about 0.8 s, so a cold filament gets no full inrush. A command for more power ramps the same way. Less power and off apply at once.
 - **Exposure limit:** the time the lamp is commanded on fills a counter (`firmware/dimmer-link/src/exposure.rs`). After 120 s the lamp is forced off and every on-command is refused. The trip clears after the counter falls to 60 s and the host sends an explicit OFF. Details and how to change the numbers are in the [dimmer link](../../docs/hardware_v1/dimmer_link.md) document. A reset clears it. The Pico sends OFF only when the host asked for it, so a host that keeps sending its old angle never restarts the lamp. When the I2C link is down the Pico reports tripped clear and budget 0 to the Pi (unknown). Flash the Pico and this firmware together: an old and a new version fail the CRC. The limiter does not cover a stalled main loop (it stops the deadman too); a task watchdog is a later item.
-- **Off at boot:** the level is not stored. Nothing is written to flash at run time.
+- **Off at boot:** the level is not stored. Flash is written only by a firmware update.
 - **Logging:** status goes to the USB serial port through `log::info!`. Never use `println!` in this firmware: it panics when no USB host is attached (see [debugging notes](DEBUGGING_NOTES.md)).
 
 ## Build and flash
@@ -29,6 +29,10 @@ Prerequisites are the same as the [photodiode lab firmware](../esp32c3-bpw34/REA
 cd firmware/esp32c3-dimmer
 cargo run --release
 ```
+
+This writes our partition table (two app slots) and bootloader (rollback). Use `--release`: the
+runner in `.cargo/config.toml` takes the bootloader from the release folder.
+Later updates can go over [Wi-Fi](../../docs/hardware_v1/dimmer_ota.md).
 
 ## Control over I2C
 

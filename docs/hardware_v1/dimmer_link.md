@@ -29,6 +29,7 @@ Connect one of the Pico board I2C headers (J5 or J8) to the dimmer connector J1.
   Power the dimmer from its own supply and leave pin 1 open on the Pico side,
   unless you checked the spare current of the Pico board 3.3 V rail.
 - Connect the grounds. The dimmer ground is the isolated SELV side. The mains side stays behind the optocouplers.
+- Firmware updates of the dimmer go over Wi-Fi, not this link. See [dimmer_ota.md](dimmer_ota.md).
 - On the RP2040, GPIO5 is only I2C0 SCL and GPIO6 is only I2C1 SDA.
   No I2C block can drive this pair as SDA and SCL, so the Pico firmware drives the pair in software.
 
@@ -98,6 +99,8 @@ The bench tests are in [dimmer_bench.md](dimmer_bench.md).
 - No firmware can stop a shorted TRIAC. A physical switch or the mains plug must be in reach.
 
 - The dimmer is off after boot.
+- Wi-Fi, used only for [firmware updates](dimmer_ota.md), and the lamp are never on together.
+  After boot the first on-command waits about 1 to 2 s for the radio to stop.
 - The Pico repeats the last Set alpha every 500 ms.
   The dimmer turns the lamp off after 2 s without a valid Set alpha.
 - The dimmer checks this timeout in its own loop, not in the I2C code, so a stalled I2C driver cannot keep the lamp on.
