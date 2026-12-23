@@ -14,8 +14,9 @@ real board or the lamp.
   (`curve_ref`).
 - A saved curve holds the panels and their tilt: panel A at 90, panel B at the block angle. It is `baseline`
   only when B is at 90, else `tilted`. The optional `distance_cm` (lamp to panel, up to 1000) is stored too.
-- The web UI lights the lamp for any preset by default (alpha 130 degrees, never brighter than 100), only
-  around each measurement. A preset without a dynamic scenario can run without it.
+- The web UI lights the lamp for any preset by default, only around each measurement. A preset without a
+  dynamic scenario defaults to alpha 130 degrees and can run without it. A dynamic preset defaults to the
+  server cap.
 - It sends the lamp angle to the dimmer. The operator never does this.
 - The operator only does the `operator` items (change the B panel angle),
   then presses Continue.

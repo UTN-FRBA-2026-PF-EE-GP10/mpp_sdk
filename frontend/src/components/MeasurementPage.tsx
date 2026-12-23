@@ -200,9 +200,13 @@ function SetupForm({
   }, [])
 
   const selected = protocols?.find((p) => p.id === selectedId) ?? null
-  const maxPct = Math.min(capPct ?? 100, percentAt(LAMP_SESSION_MIN_ALPHA_DEG))
+  // Dynamic presets default to the server cap: their low plateaus scale from
+  // this level and would be too dim from a moderate one.
+  const dynamic = selected?.needs_lamp === true
+  const maxPct = dynamic ? (capPct ?? 100) : Math.min(capPct ?? 100, percentAt(LAMP_SESSION_MIN_ALPHA_DEG))
   const defaultPct = percentAt(LAMP_SESSION_DEFAULT_ALPHA_DEG)
-  const lampText = ownLampText ?? String(Math.min(defaultPct, maxPct))
+  const defaultText = dynamic ? String(capPct ?? '') : String(Math.min(defaultPct, maxPct))
+  const lampText = ownLampText ?? defaultText
   const lampPct = Number(lampText)
   const lampOn = selected !== null && (selected.needs_lamp || useLamp)
   const lampBad =
@@ -210,7 +214,7 @@ function SetupForm({
   const distance = parseDistanceCm(distanceText)
 
   function lampLevel() {
-    if (ownLampText === null && defaultPct <= maxPct) return { alpha_deg: LAMP_SESSION_DEFAULT_ALPHA_DEG }
+    if (!dynamic && ownLampText === null && defaultPct <= maxPct) return { alpha_deg: LAMP_SESSION_DEFAULT_ALPHA_DEG }
     return { power: lampPct / 100 }
   }
 

@@ -137,6 +137,20 @@ describe('MeasurementPage lamp and distance', () => {
     expect(screen.getByText('Waiting for the lamp dimmer.')).toBeTruthy()
   })
 
+  it('keeps the server cap as the default for a dynamic preset', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'two-panel-dynamic', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
+    ])
+    vi.mocked(api.fetchLamp).mockResolvedValue({ max_power: 0.39 } as never)
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Dynamic'))
+    await waitFor(() => expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('39'))
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    await screen.findByText('Place panel')
+    expect(vi.mocked(autoApi.createProtocolSession).mock.calls[0][0].lamp).toEqual({ power: 0.39 })
+  })
+
   it('sends the typed power and the distance', async () => {
     const body = await createSingle(() => {
       fireEvent.change(screen.getByLabelText(/Lamp power/), { target: { value: '30' } })
