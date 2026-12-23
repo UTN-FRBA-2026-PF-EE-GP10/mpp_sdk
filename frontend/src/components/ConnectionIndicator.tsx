@@ -36,8 +36,13 @@ function dotClass(status: ConnectionStatus, mode: CaptureMode): string {
   return 'bg-red-500'
 }
 
+// No opacity on disabled items: it pushes their explanation below readable
+// contrast, so they are greyed by colour instead.
 const itemClass =
-  'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-50'
+  'group flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm outline-none data-[highlighted]:bg-foreground/10 data-[disabled]:pointer-events-none data-[disabled]:text-muted-foreground'
+
+const descriptionClass =
+  'text-xs text-popover-foreground/75 group-data-[disabled]:text-muted-foreground'
 
 /**
  * The connection status pill - and, by clicking it, the three-way capture
@@ -125,8 +130,8 @@ export function ConnectionIndicator({
         {label}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner align="end" sideOffset={6}>
-          <Menu.Popup className="z-50 min-w-56 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg outline-none">
+        <Menu.Positioner align="end" sideOffset={6} className="z-50">
+          <Menu.Popup className="min-w-56 rounded-lg border border-foreground/30 bg-popover p-1 text-popover-foreground shadow-xl shadow-black/20 outline-none dark:shadow-black/70">
             <Menu.RadioGroup
               value={mode}
               onValueChange={(value) => setMode(value as CaptureMode)}
@@ -134,7 +139,7 @@ export function ConnectionIndicator({
               <Menu.RadioItem value="hardware" closeOnClick className={itemClass}>
                 <div className="flex flex-col">
                   <span>{CAPTURE_MODE_LABEL.hardware}</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className={descriptionClass}>
                     Live measurement off a real panel.
                   </span>
                 </div>
@@ -147,7 +152,7 @@ export function ConnectionIndicator({
               >
                 <div className="flex flex-col">
                   <span>{CAPTURE_MODE_LABEL['firmware-replay']}</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className={descriptionClass}>
                     {replayAvailable
                       ? 'Real board, a curve replayed from the firmware.'
                       : 'Needs a live link to the Pi.'}
@@ -157,7 +162,7 @@ export function ConnectionIndicator({
               <Menu.RadioItem value="simulated" closeOnClick className={itemClass}>
                 <div className="flex flex-col">
                   <span>Demo</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className={descriptionClass}>
                     No board - bundled sample data only.
                   </span>
                 </div>
@@ -169,7 +174,7 @@ export function ConnectionIndicator({
               // "PICO connected" label above (see useConnectionStatus),
               // so this is the only place either can still be told apart
               // from the other - e.g. to confirm a sweep really is idle.
-              <div className="mt-1 border-t px-2.5 pt-1.5 text-xs text-muted-foreground">
+              <div className="mt-1 border-t border-foreground/15 px-2.5 pt-1.5 text-xs text-popover-foreground/75">
                 Raw link: <span className="font-mono">{rawLink}</span>
               </div>
             )}
