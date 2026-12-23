@@ -1783,6 +1783,10 @@ mains: read <code>hardware/dimmer/README.md</code> before bench work.</p>
 <li><code>lamp_phase</code> in <code>GET /api/runs/live</code> and <code>GET /api/data</code> is <code>null</code> (no
   lamp option), <code>warming</code>, <code>measuring</code> or <code>off</code>. <code>lamp_warmup_left_s</code>
   counts down while warming.</li>
+<li>If a status read during the measurement has <code>link_ok</code> false, the lamp may have been dark.
+  A run stops and is saved as aborted. A sweep reports an error. A failed status read alone does nothing.
+  The same applies 1.5 s after an on-command when the dimmer is tripped, off or timed out,
+  or has lost mains that it had. The server refuses to save a dark sweep.</li>
 <li>Stop during the warm-up cancels the run and switches the lamp off. The
   measurement never starts.</li>
 <li>A manual <code>POST /api/dimmer/off</code> ends the lamp phase (<code>off</code>). During the
