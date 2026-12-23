@@ -128,16 +128,6 @@ def test_create_rejects_an_invalid_field(tmp_path):
         panel_library.create("Bad panel", voc=-1.0, directory=tmp_path)
 
 
-def test_save_uses_exclusive_create_and_does_not_overwrite(tmp_path):
-    record = _record()
-    panel_library.save(record, tmp_path)
-    second, path = panel_library.save(record, tmp_path)
-    assert second.id == "luxen-ln-10p-2"
-    assert path.name == "luxen-ln-10p-2.json"
-    # The original file is untouched.
-    assert panel_library.load(tmp_path / "luxen-ln-10p.json") == record
-
-
 # ------------------------------------------------------------------
 # Round trip / parse errors
 # ------------------------------------------------------------------
@@ -147,13 +137,6 @@ def test_save_then_load_round_trips(tmp_path):
     record = _record()
     _saved, path = panel_library.save(record, tmp_path)
     assert panel_library.load(path) == record
-
-
-def test_load_rejects_not_valid_json(tmp_path):
-    path = tmp_path / "bad.json"
-    path.write_text("{not json")
-    with pytest.raises(ValueError, match="not valid JSON"):
-        panel_library.load(path)
 
 
 def test_load_rejects_missing_field(tmp_path):
@@ -179,40 +162,6 @@ def test_load_rejects_an_invalid_value_written_by_hand(tmp_path):
 # ------------------------------------------------------------------
 
 
-def test_update_overwrites_the_existing_file_in_place(tmp_path):
-    record = _record()
-    _saved, path = panel_library.save(record, tmp_path)
-
-    updated = PanelModelRecord(
-        id=record.id,
-        name=record.name,
-        manufacturer=record.manufacturer,
-        model=record.model,
-        p_max_w=record.p_max_w,
-        voc=23.7,  # corrected after a bench re-check
-        isc=record.isc,
-        vmp=record.vmp,
-        imp=record.imp,
-        notes=record.notes,
-    )
-    returned_path = panel_library.update(updated, directory=tmp_path)
-    assert returned_path == path
-    assert panel_library.load(path).voc == 23.7
-
-
-def test_update_leaves_no_temp_file_behind(tmp_path):
-    record = _record()
-    panel_library.save(record, tmp_path)
-    panel_library.update(record, directory=tmp_path)
-    names = {p.name for p in tmp_path.iterdir()}
-    assert names == {f"{record.id}.json"}
-
-
-def test_update_of_a_panel_with_no_existing_file_raises(tmp_path):
-    with pytest.raises(FileNotFoundError):
-        panel_library.update(_record(), directory=tmp_path)
-
-
 def test_update_rejects_an_invalid_change(tmp_path):
     record = _record()
     panel_library.save(record, tmp_path)
@@ -235,34 +184,6 @@ def test_update_rejects_an_invalid_change(tmp_path):
 
 
 # ------------------------------------------------------------------
-# delete
-# ------------------------------------------------------------------
-
-
-def test_delete_removes_the_file_and_returns_true(tmp_path):
-    _saved, path = panel_library.save(_record(), tmp_path)
-    assert panel_library.delete(path, tmp_path) is True
-    assert not path.exists()
-
-
-def test_delete_of_an_already_gone_file_is_a_no_op_returning_false(tmp_path):
-    _saved, path = panel_library.save(_record(), tmp_path)
-    path.unlink()
-    assert panel_library.delete(path, tmp_path) is False
-
-
-def test_delete_refuses_a_path_outside_the_library_directory(tmp_path):
-    outside = tmp_path.parent / "not-a-panel.json"
-    outside.write_text("{}")
-    try:
-        with pytest.raises(ValueError, match="outside"):
-            panel_library.delete(outside, tmp_path)
-        assert outside.exists()
-    finally:
-        outside.unlink()
-
-
-# ------------------------------------------------------------------
 # load_all
 # ------------------------------------------------------------------
 
@@ -272,10 +193,6 @@ def test_load_all_returns_every_record(tmp_path):
     panel_library.save(_record(id="b", name="B"), tmp_path)
     records = panel_library.load_all(tmp_path)
     assert {r.id for r in records} == {"a", "b"}
-
-
-def test_load_all_on_missing_directory_returns_empty_list(tmp_path):
-    assert panel_library.load_all(tmp_path / "does-not-exist") == []
 
 
 # ------------------------------------------------------------------

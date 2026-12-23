@@ -35,7 +35,6 @@ _RESERVED = frozenset(
     {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(10)), *(f"lpt{i}" for i in range(10))}
 )
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
-_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 _OWNED_RE = re.compile(r"^(?:session|README|(?:curve|run)_[A-Za-z0-9_.-]+)\.(?:json|md)$")
 
 # Free-form blocks keep only the keys listed here. A key that is not listed is
@@ -351,9 +350,8 @@ def _scrub_session(
                     item[idk] = names.get(str(item[idk]).removesuffix(".json"))
             results[sc.text(str(key), "results key")] = item
         d["results"] = results
-    d["protocol_id"] = d.get("protocol_id")
-    if d["protocol_id"] is None:
-        d.pop("protocol_id")
+    if d.get("protocol_id") is None:
+        d.pop("protocol_id", None)
     return d
 
 

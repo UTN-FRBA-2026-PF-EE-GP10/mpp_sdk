@@ -25,7 +25,6 @@ from scripts.curve_tracer.limits import (
     _SWEEP_PENDING_TIMEOUT_S,
 )
 
-STATES = ("idle", "running", "cooling", "waiting_operator", "paused", "done", "aborted", "failed")
 ACTIVE_STATES = ("running", "cooling", "waiting_operator", "paused")
 _POLL_S = 0.05
 _RUN_GRACE_S = 30.0

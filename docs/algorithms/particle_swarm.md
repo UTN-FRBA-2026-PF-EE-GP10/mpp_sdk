@@ -92,7 +92,8 @@ rig. Each particle's fitness is measured one control period after
 commanding it, while the input capacitor is still slewing, so the first
 (coarse-scan) iteration sees lag-corrupted powers. On the 2-panel Hissuma
 rig at a 1 kHz loop, 6 particles locate the global basin for only ~60 %
-of seeds after a shading change. 8 particles are reliable.
+of seeds after a shading change. 8 particles are reliable. The class default is
+`n_particles=5`, so set 8 for this rig.
 
 Because the swarm's convergence depends on the RNG stream, stochastic
 algorithms are reported as mean +/- std over 30 seeds, never a single seed

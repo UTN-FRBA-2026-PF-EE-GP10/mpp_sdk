@@ -482,12 +482,8 @@ def main() -> None:
         # after ~500 ms of SPI silence. Setting stop_event and giving the
         # thread a short window to notice lets a live run exit through its
         # own zero-duty path before the process actually exits.
-        # Order matters: stop_event first, so a run in flight ends
-        # through run_control_loop's own zero-duty path rather than being
-        # abandoned at whatever duty it was driving; shutdown_event then
-        # ends the polling itself. Without this the daemon thread is just
-        # dropped wherever it stands, and the firmware only zeroes duty on
-        # its own after about 500 ms of SPI silence.
+        # Order matters: stop_event first, so a run in flight ends before
+        # shutdown_event ends the polling itself.
         stop_event.set()
         shutdown_event.set()
         poll_thread.join(timeout=3.0)

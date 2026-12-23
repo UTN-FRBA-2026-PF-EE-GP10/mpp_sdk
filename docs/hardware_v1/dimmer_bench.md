@@ -406,7 +406,7 @@ Use the session template `dimmer-bench` for the same list in the workbench.
 - The limiter counts commanded on time, not real power or real temperature. It does not tell how hot the
   panels or the lamp are.
 - The limiter does not cover a stalled dimmer main loop. A stalled loop stops the limiter and the
-  2 s deadman too. A task watchdog is a later item.
+  2 s deadman too. The task watchdog covers this case: it panics, and the board resets with the lamp off.
 - The script cannot read the mains frequency or the dimmer `BAD_FRAMES`: the SPI reply does not carry them.
 - The SPI-unplug check cannot tell a lost SPI link from a host timeout.
 - The power of the lamp against alpha is a model (`lamp_power_fraction`, resistive lamp). A real lamp is not a

@@ -38,7 +38,7 @@ class NoisySource(SignalSource):
         Standard deviation of the additive Gaussian noise on voltage [V]
         and current [A]. Zero disables that channel's noise.
     seed :
-        RNG seed for reproducible runs (PLAN requires fixed seeds).
+        RNG seed for reproducible runs.
     """
 
     def __init__(

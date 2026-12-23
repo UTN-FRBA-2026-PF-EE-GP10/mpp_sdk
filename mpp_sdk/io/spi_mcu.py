@@ -136,7 +136,7 @@ _BULK_READ_ARM_DELAY_S = 0.002
 # little under 100 ms for margin.
 _MAX_POLL_INTERVAL_S = 0.08
 
-# read() after a duty change: the firmware waits 2 ms, then up to 80 ms for
+# read() after a duty change: the firmware waits 2 ms, then up to 20 ms for
 # Vin to settle, then takes 25 samples. So the first poll waits a little,
 # and the timeout covers the worst case with margin.
 _SETTLE_FIRST_POLL_S = 0.015
@@ -212,8 +212,6 @@ class SpiMcuSource(SignalSource):
                 v, i = src.read()
                 src.write(ctl.step(v, i))
     """
-
-    _FRAME_LEN = 12
 
     def __init__(
         self,
@@ -702,7 +700,8 @@ class SpiMcuSource(SignalSource):
         Parameters
         ----------
         ron_mohm:
-            Switch on-resistance in mOhm (0..65535). Default: 6 mOhm (IPP060N06N).
+            Switch on-resistance in mOhm (0..65535). Default: 6 mOhm, the
+            IPP060N06N value. The fitted part is IPP200N25N3.
         """
         if not (0 <= ron_mohm <= 65535):
             raise ValueError(f"ron_mohm={ron_mohm} out of range 0..65535")

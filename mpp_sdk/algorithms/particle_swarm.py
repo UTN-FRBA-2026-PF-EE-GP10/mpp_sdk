@@ -53,7 +53,7 @@ class ParticleSwarm(MPPTAlgorithm):
     track_step :
         Step size of the P&O tracker used after convergence.
     seed :
-        RNG seed for reproducible runs (PLAN requires fixed seeds).
+        RNG seed for reproducible runs.
     restart_threshold :
         Relative power change ``|ΔP|/P`` during tracking that re-seeds the
         swarm and re-runs the global search. ``None`` disables it.

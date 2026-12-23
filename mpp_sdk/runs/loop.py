@@ -18,7 +18,7 @@ from .record import RunSample
 
 # Consecutive bad SPI frames before a run treats the link as down (see
 # SpiMcuSource.consecutive_bad_frames). Conceptually the same idea as
-# curve_tracer_server.py's own _BAD_FRAMES_LINK_DOWN (8, at that loop's
+# scripts/curve_tracer/poll.py's own _BAD_FRAMES_LINK_DOWN (8, at that loop's
 # ~50 ms poll period - about 400 ms to notice a pulled cable), but this
 # loop has no sleep between exchanges by default (period_s=0) and each
 # exchange is on the order of 1-2 ms, so the count is scaled up to reach

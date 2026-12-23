@@ -97,6 +97,7 @@ def test_save_load_round_trip(case, tmp_path):
     path = case.save(record, tmp_path)
     assert path.parent == tmp_path and path.suffix == ".json"
     assert case.lib.load(path) == record
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_save_creates_missing_directory(case, tmp_path):
@@ -106,12 +107,14 @@ def test_save_creates_missing_directory(case, tmp_path):
 
 def test_save_collision_suffixes_and_never_overwrites(case, tmp_path):
     first = case.save(case.make(), tmp_path)
+    original = first.read_bytes()
     second = case.save(case.make(), tmp_path)
     third = case.save(case.make(), tmp_path)
     assert first.stem != second.stem
     assert second.stem == f"{first.stem}-2"
     assert third.stem == f"{first.stem}-3"
     assert len(list(tmp_path.glob("*.json"))) == 3
+    assert first.read_bytes() == original
 
 
 def test_slug_is_clean_bounded_and_has_fallback(case):
@@ -139,11 +142,18 @@ def test_load_missing_file_raises(case, tmp_path):
         case.lib.load(tmp_path / "nope.json")
 
 
-@pytest.mark.parametrize("text", ["{not json", "[]", "null"])
-def test_load_rejects_corrupt_or_non_object_file(case, tmp_path, text):
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("{not json", "not valid JSON"),
+        ("[]", "expected a JSON object"),
+        ("null", "expected a JSON object"),
+    ],
+)
+def test_load_rejects_corrupt_or_non_object_file(case, tmp_path, text, reason):
     bad = tmp_path / "bad.json"
     bad.write_text(text)
-    with pytest.raises(ValueError, match="bad.json"):
+    with pytest.raises(ValueError, match=f"bad.json.*{reason}"):
         case.lib.load(bad)
 
 
@@ -152,7 +162,7 @@ def test_load_bad_schema_names_file(case, tmp_path):
     data = json.loads(path.read_text())
     data["schema"] = 999
     path.write_text(json.dumps(data))
-    with pytest.raises(ValueError, match=path.name):
+    with pytest.raises(ValueError, match=f"{path.name}.*schema"):
         case.lib.load(path)
 
 

@@ -43,10 +43,11 @@ $$T_c = \min \{ t \mid \forall \tau \ge t, \, P(\tau) \ge (1 - \text{band}) P_{m
 
 ---
 
-### 1.4. Transient Energy Loss ($E_{loss}$) - Planned (Selected)
+### 1.4. Transient Energy Loss ($E_{loss}$) - Implemented (Selected)
 
 $$E_{loss} = \sum_{k=1}^{T_c} (P_{mpp,k} - P_k) \cdot \Delta t_k$$
 
+- **Code:** `transient_energy_loss` in `mpp_sdk/metrics.py`.
 - **Role:** Quantifies the exact energy penalty (in Joules) incurred during the search transient.
 - **Why It Matters:** Two algorithms can converge to the same $\eta_{ss} = 100\%$ and even have similar settling times,
   but one may stay closer to the peak during the climb while the other wanders or oscillates wildly. In the bench data,
@@ -55,10 +56,11 @@ $$E_{loss} = \sum_{k=1}^{T_c} (P_{mpp,k} - P_k) \cdot \Delta t_k$$
 
 ---
 
-### 1.5. Steady-State Normalized RMSE ($nRMSE$) - Planned (Selected)
+### 1.5. Steady-State Normalized RMSE ($nRMSE$) - Implemented (Selected)
 
 $$RMSE = \sqrt{\frac{1}{M} \sum_{k=N-M+1}^{N} (P_k - P_{mpp})^2}, \qquad nRMSE = \frac{RMSE}{P_{mpp}} \times 100\%$$
 
+- **Code:** `nrmse` in `mpp_sdk/metrics.py`.
 - **Role:** Replaces raw peak-to-peak ripple ($\Delta P_{pp}$).
 - **Statistical Superiority:** Peak-to-peak ripple is easily dominated by single-sample ADC spikes or noise floor
   (0.07–0.17 W peak-to-peak over the tail in the bench runs). $nRMSE$ averages deviations over the entire tail,
@@ -67,19 +69,21 @@ $$RMSE = \sqrt{\frac{1}{M} \sum_{k=N-M+1}^{N} (P_k - P_{mpp})^2}, \qquad nRMSE =
 
 ---
 
-### 1.6. GMPP Hit Rate ($HR_{GMPP}$) - Planned (Selected)
+### 1.6. GMPP Hit Rate ($HR_{GMPP}$) - Implemented (Selected)
 
 $$HR_{GMPP} = \frac{N_{success}}{N_{total}} \times 100\%$$
 
+- **Code:** `gmpp_hit_rate` in `mpp_sdk/metrics.py`.
 - **Role:** Critical for evaluating global MPPT methods (Scan&Track, PSO) under partial shading (Scenario 2).
 - **Requirements:** Requires repeated runs ($N \ge 10$) with varying initial duties $D_0$ and RNG seeds for PSO.
 
 ---
 
-### 1.7. Panel Voltage Ripple ($\Delta V_{pp}$) - Planned (Selected)
+### 1.7. Panel Voltage Ripple ($\Delta V_{pp}$) - Implemented (Selected)
 
 $$\Delta V_{pp} = \max_{k \in \text{tail}} V_k - \min_{k \in \text{tail}} V_k$$
 
+- **Code:** `voltage_ripple` in `mpp_sdk/metrics.py`.
 - **Role:** Measures electrical stress induced by duty dithering on the SEPIC converter's input bus capacitor.
 - **Benchmark Observation:** P&O dithering induced $\sim 1.0\text{–}1.3\text{ V}$ ripple, whereas Fuzzy Logic converged
   with lower voltage ripple ($\sim 0.3\text{–}0.8\text{ V}$).

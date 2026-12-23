@@ -33,10 +33,10 @@ sequenceDiagram
     Host->>Pico: 1. Send commanded duty D over SPI
     Note over Pico: Erase all measurement buffers
     Pico->>HW: 2. Apply duty D to PWM gate driver
-    Note over Host: 3. Wait reaction delay & erase Host/sbc buffers
+    Note over Host: 3. Wait 15 ms before the first poll
     Note over Pico,HW: 4. Wait hardware reaction delay (2 ms)
     loop Settle Detection
-        Pico->>HW: 5. Monitor Vin until settled (drift < 40 mV)
+        Pico->>HW: 5. Monitor Vin until settled (drift < 50 mV, max 20 ms)
     end
     Note over Pico,HW: 6. Capture 25 raw samples of Vin, Vout, I
     Note over Pico: 7. Filter: Drop 4 min & 4 max, average middle 17
@@ -53,15 +53,17 @@ sequenceDiagram
 2. The Pico zeroes all measurement registers (`MEAS_V_MV`, `MEAS_I_MA`,
    `MEAS_ADC_VOUT_MV`, ...), clears `DUTY_SETTLED` and updates the PWM
    compare register.
-3. The Host/sbc waits at least $5 - 10\,\text{ms}$ and flushes its local
-   telemetry cache and SPI input buffers.
+3. The Host/sbc waits $15\,\text{ms}$, then asks for the result every
+   $4\,\text{ms}$, for at most $150\,\text{ms}$. If no result comes, it sends
+   the duty once more. If that also fails, `read()` returns NaN.
 4. The Pico waits $2\,\text{ms}$ for the SEPIC inductors and coupling
    capacitors to start the transition.
 5. The Pico watches $V_\text{in}$ in an 8-sample rolling window until the
-   drift is below $40\,\text{mV}$ (ceiling $80\,\text{ms}$).
-6. The Pico takes 25 consecutive readings of $V_\text{in}$, $V_\text{out}$
-   and $I$. For each channel it sorts them, drops the 4 lowest and the 4
-   highest, and averages the middle 17.
+   drift is below $50\,\text{mV}$ (ceiling $20\,\text{ms}$).
+6. The Pico takes 25 readings, $800\,\mu\text{s}$ apart, of $V_\text{in}$,
+   $V_\text{out}$ and $I$ (see [settling time](settling_time_optimization.md)).
+   For each channel it sorts them, drops the 4 lowest and the 4 highest, and
+   averages the middle 17.
 7. The Pico stores the result in `MEAS_*`, sets `DUTY_SETTLED = true` and
    parks. It runs no background sampling and does not overwrite the result
    with raw 1 ms readings.
@@ -79,16 +81,3 @@ Implementation notes:
 - The filter averages `samples[4..21]` on the INA229 and ADC channels.
 - `sensors_task` and `onchip_adc_task` run only on a trigger in MPPT mode.
   The raw 1 kHz loop is off.
-
----
-
-## Filter Specification (25-Sample Trimmed Mean)
-
-Let $S = [s_0, s_1, \dots, s_{24}]$ be an array of 25 consecutive ADC readings for a given channel
-($V_{\text{in}}$, $V_{\text{out}}$, or $I$):
-
-1. **Sort**: $$S_{\text{sorted}} = \text{sort}(S)$$
-2. **Trim Outliers**:
-   - Discard $S_{\text{sorted}}[0 \dots 3]$ (4 lowest)
-   - Discard $S_{\text{sorted}}[21 \dots 24]$ (4 highest)
-3. **Compute Average**: $$\bar{S} = \frac{1}{17} \sum_{k=4}^{20} S_{\text{sorted}}[k]$$

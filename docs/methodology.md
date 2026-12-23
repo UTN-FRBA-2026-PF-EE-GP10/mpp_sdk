@@ -14,7 +14,7 @@ against that ideal. The reference comes from the same panel model the
 simulation runs on (`TabulatedPanel.mpp()`). So the simulated world and
 the grading curve are identical, by construction.
 
-## Five harnesses, five questions
+## The harnesses and their questions
 
 | Harness | Question | Replicable on hardware? |
 | --- | --- | --- |
@@ -23,6 +23,7 @@ the grading curve are identical, by construction.
 | `compare_noise.py` | How fast does each algorithm degrade with measurement noise? | Indirectly (the bench has a fixed noise floor) |
 | `compare_rescan.py` | What is the right rescan period? | No (sim-only, feeds the trigger-policy figure) |
 | `compare_seeds.py` | How seed-sensitive is the stochastic tracker? | No (sim-only) |
+| `compare_bench_like.py` | What happens when decisions are faster than the converter settles? | No (sim-only model of the bench) |
 
 The split matters. A rich, chaotic, seeded schedule is ideal for
 *ranking*, but impossible to reproduce with a real sun. Bench scenarios
