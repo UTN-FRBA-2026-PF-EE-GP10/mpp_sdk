@@ -26,6 +26,7 @@ from mpp_sdk.sessions import (
 from mpp_sdk.sessions import library as session_library
 from mpp_sdk.sessions.naming import readable_text, record_label, session_prefix
 from scripts.curve_tracer.auto_session import AutoError, AutoIO, AutoSessionRunner
+from scripts.curve_tracer.lamp import LampError, checked_power
 from scripts.curve_tracer.library_paths import _session_path
 from scripts.curve_tracer.limits import (
     _SESSION_FIELD_VALUE_MAX_LEN,
@@ -233,6 +234,13 @@ def register_auto_routes(
             raise HTTPException(400, str(exc.args[0])) from None
         seed = body.seed if body.seed is not None else random.SystemRandom().randrange(1, 2**31)
         lamp_opt = body.lamp.model_dump(exclude_none=True) if body.lamp else None
+        # Refuse here, or every lamp item of the session pauses on the cap later.
+        # Scenario fractions are at most 1, so the base level bounds them all.
+        if lamp is not None and body.lamp is not None:
+            try:
+                checked_power(body.lamp.power, body.lamp.alpha_deg, lamp.max_power)
+            except LampError as exc:
+                raise HTTPException(exc.status_code, exc.detail) from exc
         try:
             plan = plan_session(
                 protocol,

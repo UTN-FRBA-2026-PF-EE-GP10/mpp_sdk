@@ -172,6 +172,14 @@ def test_create_errors(rig):
     assert rig.create(b_angles=[1, 2, 3]).status_code == 400
 
 
+@pytest.mark.parametrize("level", [{"power": 0.5}, {"alpha_deg": 30}])
+def test_create_refuses_lamp_above_the_server_cap(rig, level):
+    rig.lamp.max_power = 0.4
+    r = rig.create("two-panel-dynamic", lamp={**level, "warmup_s": 3})
+    assert r.status_code == 422 and "above the server cap 0.4" in r.json()["detail"]
+    assert rig.create("two-panel-dynamic", lamp={"power": 0.4}).status_code == 200
+
+
 def test_runs_whole_plan_and_maps_curve_ref(rig):
     sid = small_plan(rig, keep=4)  # sweep-before + 3 runs
     assert rig.post(sid, "start").status_code == 200
