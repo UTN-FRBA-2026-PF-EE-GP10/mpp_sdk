@@ -48,6 +48,9 @@ be a silent, uncorrectable error in the results.
 
 _SCHEMA = 1
 
+MAX_DISTANCE_CM = 1000.0
+"""Upper limit of a lamp-to-panel distance, to catch a typo or a wrong unit."""
+
 
 @dataclass(frozen=True)
 class PanelSetup:
@@ -90,6 +93,8 @@ class CurveRecord:
     # Plain-words name for people, written by the automatic session. Optional
     # and additive, so no schema bump: older files simply have none.
     title: str | None = field(default=None)
+    # Lamp-to-panel distance, when the operator measured it. Optional and additive.
+    distance_cm: float | None = field(default=None)
 
     @property
     def open_circuit_voltage(self) -> float:
@@ -120,6 +125,7 @@ class CurveRecord:
             "source": self.source,
             "session_id": self.session_id,
             "title": self.title,
+            "distance_cm": self.distance_cm,
             "points": [{"v": v, "i": i} for v, i in self.points],
         }
 
@@ -147,6 +153,7 @@ class CurveRecord:
                 # they simply have no session, same as a hand-edited file.
                 session_id=_optional_session_id(d.get("session_id")),
                 title=_optional_title(d.get("title")),
+                distance_cm=optional_distance_cm(d.get("distance_cm")),
             )
         except KeyError as exc:
             raise ValueError(f"curve record missing field {exc.args[0]!r}") from exc
@@ -167,6 +174,17 @@ def _optional_title(value: object) -> str | None:
     if value is not None and not isinstance(value, str):
         raise ValueError(f"title must be a string or null, got {type(value).__name__}")
     return value
+
+
+def optional_distance_cm(value: object) -> float | None:
+    """A distance in cm above 0 and at most `MAX_DISTANCE_CM`, or None."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError(f"distance_cm must be a number or null, got {type(value).__name__}")
+    if not 0.0 < value <= MAX_DISTANCE_CM:
+        raise ValueError(f"distance_cm must be above 0 and at most {MAX_DISTANCE_CM:g}")
+    return float(value)
 
 
 def now_utc() -> datetime:

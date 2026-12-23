@@ -26,8 +26,11 @@ export interface SetupItem {
 export interface ProtocolSessionInput {
   protocol_id: string
   operator?: string
-  /** Fraction 0 to 1 of full lamp power. Only for a protocol that needs the lamp. */
-  lamp?: { power: number }
+  /** Lamp level around each sweep and run: a fraction 0 to 1 of full power, or
+   * a firing angle. Omitted: the session does not use the lamp. */
+  lamp?: { power: number } | { alpha_deg: number }
+  /** Lamp-to-panel distance, stored on the curves of the session. */
+  distance_cm?: number
   title?: string
 }
 

@@ -259,6 +259,21 @@ describe('CurveWorkbench setup mode', () => {
     const call = vi.mocked(saveCurve).mock.calls[0][0]
     expect(call.panels).toHaveLength(2)
   })
+
+  it('saves any panel B tilt and the lamp distance, and refuses one outside 0-90', async () => {
+    await renderWithCapture({ setup: 'full' })
+    const tilt = screen.getByLabelText(/Panel B tilt/)
+    fireEvent.change(tilt, { target: { value: '91' } })
+    expect(isDisabled(button('Save curve'))).toBe(true)
+    fireEvent.change(tilt, { target: { value: '52' } })
+    fireEvent.change(screen.getByLabelText(/Lamp distance/), { target: { value: '35.5' } })
+    fireEvent.click(button('Save curve'))
+
+    await waitFor(() => expect(saveCurve).toHaveBeenCalled())
+    const call = vi.mocked(saveCurve).mock.calls[0][0]
+    expect(call.panels[1]).toEqual({ id: 'B', tilt_deg: 52 })
+    expect(call.distance_cm).toBe(35.5)
+  })
 })
 
 describe('CurveWorkbench save form accessibility', () => {

@@ -511,6 +511,16 @@ def test_save_curve_with_a_stale_sweep_id_returns_409_and_saves_nothing(client):
     assert client.get("/api/curves").json() == []
 
 
+def test_save_curve_stores_distance_and_any_tilt(client):
+    client.cache.set([(21.3, 0.006), (18.0, 0.195)], "ok")
+    body = {"label": "x", "panels": [{"id": "B", "tilt_deg": 52}], "distance_cm": 35.5}
+    r = client.post("/api/save-curve", json=body)
+    assert r.status_code == 200
+    saved = client.get("/api/curves").json()[0]
+    assert saved["distance_cm"] == 35.5 and saved["panels"][0]["tilt_deg"] == 52
+    assert client.post("/api/save-curve", json={**body, "distance_cm": 0}).status_code == 422
+
+
 def test_save_curve_round_trips(client):
     client.cache.set([(21.3, 0.006), (18.0, 0.195)], "ok")
     r = client.post(

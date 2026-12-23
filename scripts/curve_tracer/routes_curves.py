@@ -42,6 +42,7 @@ def _curve_entry(path: Path) -> dict:
         "source": r.source,
         "session_id": r.session_id,
         "title": r.title,
+        "distance_cm": r.distance_cm,
         "voc": r.open_circuit_voltage,
         "isc": r.short_circuit_current,
         "p_mpp": r.mpp()[2],
@@ -124,6 +125,7 @@ def register_curve_routes(app: FastAPI, cache: _SweepCache) -> None:
             source=snap.source,
             session_id=body.session_id,
             title=body.title,
+            distance_cm=body.distance_cm,
         )
         path = curve_library.save(record)
         return {"path": str(path), "id": path.stem, "sweep_id": snap.seq}

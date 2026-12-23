@@ -451,12 +451,15 @@ class PlanItem:
     lamp_profile: tuple[dict, ...] | None = None
     pass_no: int | None = None
     curve_ref_after: str | None = None
+    # Tilt of panel B in the block of this item. None for a single panel, and
+    # in plans stored before this field existed.
+    b_angle: int | None = None
 
     def to_dict(self) -> dict:
         d = dict(self.__dict__)
         # Left out when not set, so a plan without passes has the same JSON as
         # before and an older version of this code can still read it.
-        for key in ("pass_no", "curve_ref_after"):
+        for key in ("pass_no", "curve_ref_after", "b_angle"):
             if d[key] is None:
                 del d[key]
         if self.lamp_profile is not None:
@@ -769,13 +772,16 @@ def plan_session(
                 )
             )
         prev_angle = angle
+        first = len(items)
         if dyn:
             items.extend(_dynamic_block(blk.scenario, bid, lamp_opt, protocol, rng, seeds))
+            items[first:] = [replace(i, b_angle=angle) for i in items[first:]]
             continue
         if blk.scenario.passes:
             items.extend(
                 _pass_block(blk.scenario, bid, lamp_opt, warm, protocol, rng, seeds, sweep)
             )
+            items[first:] = [replace(i, b_angle=angle) for i in items[first:]]
             continue
         before = sweep(bid, "before")
         items.append(before)
@@ -805,6 +811,7 @@ def plan_session(
                 )
             )
         items.append(sweep(bid, "after"))
+        items[first:] = [replace(i, b_angle=angle) for i in items[first:]]
 
     names = [i.name for i in items]
     if len(set(names)) != len(names):

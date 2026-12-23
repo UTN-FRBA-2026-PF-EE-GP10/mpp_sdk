@@ -22,6 +22,10 @@ export interface LampRequest {
   warmup_s: number
 }
 
+/** Guided sessions: the preselected lamp angle, and the brightest one offered. */
+export const LAMP_SESSION_DEFAULT_ALPHA_DEG = 130
+export const LAMP_SESSION_MIN_ALPHA_DEG = 100
+
 export type LampPhase = 'warming' | 'measuring' | 'off'
 
 /** Anything the server sends that is not a known phase counts as no phase. */

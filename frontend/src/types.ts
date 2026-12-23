@@ -56,6 +56,8 @@ export interface CurveRecord {
   session_id?: string | null
   /** Readable name written by the automatic session. Absent in old records. */
   title?: string | null
+  /** Lamp-to-panel distance. Absent or null when it was not measured. */
+  distance_cm?: number | null
   voc: number
   isc: number
   p_mpp: number

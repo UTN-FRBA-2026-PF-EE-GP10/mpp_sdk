@@ -123,6 +123,7 @@ describe('MeasurementPage recovery', () => {
     vi.mocked(autoApi.sendAutoAction).mockReturnValue(new Promise(() => {}))
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByLabelText('Use the lamp around each measurement'))
     fireEvent.click(screen.getByText('Next: check the bench'))
     await screen.findByText('Place panel')
     screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
@@ -231,7 +232,10 @@ describe('MeasurementPage recovery', () => {
       { id: 'one', title: 'One', run_count: 5, estimated_s: 1200, estimated_s_with_lamp: 3600, needs_lamp: false },
     ])
     render(<MeasurementPage connected />)
-    expect(await screen.findByText(/5 measurements, about 60 min with the lamp/)).toBeTruthy()
+    // The lamp is on by default, so both estimates include it.
+    expect(await screen.findAllByText(/5 measurements, about 60 min with the lamp/)).toHaveLength(2)
+    fireEvent.click(screen.getByText('One'))
+    fireEvent.click(screen.getByLabelText('Use the lamp around each measurement'))
     expect(screen.getByText(/5 measurements, about 20 min$/)).toBeTruthy()
   })
 })

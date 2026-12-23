@@ -1085,3 +1085,34 @@ def test_dynamic_run_link_drop_before_the_save_fails_the_item(rig, monkeypatch):
     s = rig.wait(sid, ("done", "paused", "failed"))
     assert s["state"] == "paused" and "lamp was dark" in s["last_error"], s
     assert rig.client.get("/api/runs/live").json()["aborted"]
+
+
+def test_static_session_lights_the_lamp_around_sweep_and_run(rig):
+    sid = small_plan(rig, keep=2, lamp={"alpha_deg": 130, "warmup_s": 1}, distance_cm=35.5)
+    plan = rig.session(sid)["plan"]["items"]
+    assert [i["lamp"]["alpha_deg"] for i in plan] == [130, 130]
+    rig.post(sid, "start")
+    assert rig.wait(sid, ("done", "failed", "paused"))["state"] == "done"
+    assert rig.alpha_at_sweep == [130] * len(rig.alpha_at_sweep) and rig.alpha_at_sweep
+    assert any(c[:2] == ("alpha", 130) for c in rig.source.calls)
+    assert rig.source.alpha is None
+    from mpp_sdk.curves import load_all as load_all_curves
+
+    (curve,) = load_all_curves()
+    assert curve.distance_cm == 35.5 and curve.measurement == "baseline"
+    assert [(p.id, p.tilt_deg) for p in curve.panels] == [("A", 90)]
+    assert rig.session(sid)["distance_cm"] == 35.5
+
+
+@pytest.mark.parametrize(("angle", "measurement"), [(90, "baseline"), (45, "tilted")])
+def test_two_panel_sweep_saves_both_tilts(rig, angle, measurement):
+    sid = small_plan(rig, "two-panel-static", keep=2, b_angles=[angle, 60])
+    rig.post(sid, "start")
+    rig.wait(sid, ("waiting_operator",))
+    rig.post(sid, "continue")
+    assert rig.wait(sid, ("done", "failed", "paused"))["state"] == "done"
+    from mpp_sdk.curves import load_all as load_all_curves
+
+    (curve,) = load_all_curves()
+    assert curve.measurement == measurement and curve.distance_cm is None
+    assert [(p.id, p.tilt_deg) for p in curve.panels] == [("A", 90), ("B", angle)]
