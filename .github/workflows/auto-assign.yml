@@ -1,7 +1,9 @@
 name: Auto-assign PR
 
+# pull_request, not pull_request_target: GitHub blocks the latter by default on
+# public repositories. Fork PRs get a read-only token, so they only log a warning.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, ready_for_review]
 
 permissions:
