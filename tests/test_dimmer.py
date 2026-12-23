@@ -81,7 +81,22 @@ def test_status_reads_reply_in_second_exchange(spi_mcu_source):  # noqa: F811
     src._spi.responses = [_miso_frame(0, 0, 0, 0), _status_frame()]
     status = src.dimmer_status()
     assert status is not None and status.set_alpha_deg == 90.0
-    assert [tx[3] for tx in src._spi.sent] == [0xD2, 0]
+    assert [tx[3] for tx in src._spi.sent] == [0xD2, 0xD2, 0]
+    src.close()
+
+
+def test_status_reply_found_when_the_first_request_is_lost(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source()
+    zero = _miso_frame(0, 0, 0, 0)
+    src._spi.responses = [zero, zero, _status_frame()]
+    assert src.dimmer_status() is not None
+    src.close()
+
+
+def test_off_frame_is_sent_twice(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_off()
+    assert [f[:2] for f in src._spi.sent] == [_OFF_PREFIX, _OFF_PREFIX]
     src.close()
 
 
@@ -388,7 +403,7 @@ def test_status_tripped_with_lamp_off_sends_nothing_more(spi_mcu_source):  # noq
     src = spi_mcu_source()
     src._spi.responses = [_miso_frame(0, 0, 0, 0), _status_frame(flags=0x1F)]
     assert src.dimmer_status().tripped
-    assert [tx[3] for tx in src._spi.sent] == [0xD2, 0]
+    assert [tx[3] for tx in src._spi.sent] == [0xD2, 0xD2, 0]
     src.close()
 
 

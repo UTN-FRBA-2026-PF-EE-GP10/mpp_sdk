@@ -99,7 +99,10 @@ _CMD_DIMMER_STATUS = 0xD2
 # so the keepalive must be well inside that time.
 _DIMMER_HOST_TIMEOUT_S = 3.0
 _MAX_DIMMER_KEEPALIVE_S = 0.3
-_DIMMER_STATUS_ATTEMPTS = 2
+_DIMMER_STATUS_ATTEMPTS = 4
+# The Pico often loses the first SPI frame after an idle gap, and frames with no
+# pause between them. One extra frame and this pause fix that on the bench.
+_SPI_GAP_S = 0.005
 _OFF_ATTEMPTS = 3
 # The Pico refreshes the dimmer status about once a second.
 _LINK_CONFIRM_S = 1.5
@@ -375,8 +378,14 @@ class SpiMcuSource(SignalSource):
         flag, so it could overwrite the voltage and current of a run that waits for
         a settled measurement, or count a bad frame. The keepalive already uses
         the raw exchange for the same reason.
+
+        The frame goes twice because the first one may be lost (see ``_SPI_GAP_S``).
+        A repeat of the same alpha changes nothing.
         """
-        self._exchange(payload_u16, cmd)
+        with self._lock:
+            self._exchange(payload_u16, cmd)
+            time.sleep(_SPI_GAP_S)
+            self._exchange(payload_u16, cmd)
 
     def _transact(self, duty: float, cmd: int = 0) -> tuple[int, int, int, int, int]:
         """Send *duty* (and, if given, a curve-tracer bulk-read *cmd* byte).
@@ -1213,14 +1222,18 @@ class SpiMcuSource(SignalSource):
         """Read the dimmer status through the Pico, or None if no valid reply.
 
         The reply is in the MISO of the exchange after the request, like the
-        sweep progress poll. Both exchanges run back to back, inside the
-        firmware's 100 ms frame timeout.
+        sweep progress poll. The request goes twice (see ``_send_dimmer_cmd``).
+        If the Pico took the first one, the second exchange already carries the
+        reply, else the one after it does.
         """
         for _ in range(_DIMMER_STATUS_ATTEMPTS):
             with self._lock:
-                self._send_dimmer_cmd(_CMD_DIMMER_STATUS)
+                self._exchange(0, _CMD_DIMMER_STATUS)
+                time.sleep(_SPI_GAP_S)
+                early = self._exchange(0, _CMD_DIMMER_STATUS)
+                time.sleep(_SPI_GAP_S)
                 rx = self._exchange(round(self._duty * 65535), 0)
-            status = parse_status_frame(rx)
+            status = parse_status_frame(early) or parse_status_frame(rx)
             if status is not None:
                 if status.tripped:
                     with self._lock:
@@ -1271,7 +1284,7 @@ class SpiMcuSource(SignalSource):
                 self._dimmer_stop.set()
                 self._send_dimmer_cmd(_CMD_DIMMER_SET_ALPHA, WIRE_ALPHA_OFF)
                 return False
-            self._exchange(self._dimmer_wire, _CMD_DIMMER_SET_ALPHA)
+            self._send_dimmer_cmd(_CMD_DIMMER_SET_ALPHA, self._dimmer_wire)
             return True
 
     @property

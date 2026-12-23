@@ -219,6 +219,10 @@ The reply to `0xD2` is in the MISO of the next exchange, like the sweep progress
   It is the last alpha the Pi sent, or `18000` after a timeout or a link loss. `APPLIED` is the angle the dimmer reported.
 - `AGE` is the time since the last good status read, in 100 ms units, saturating at 255.
 
+**Lost frames.** The Pico often loses the first SPI frame after an idle gap, and frames with no pause between
+them. The Pi sends each `0xD1` and `0xD2` frame twice with a 5 ms pause. A repeat of `0xD1` changes nothing.
+The cause in the Pico SPI slave is not known yet.
+
 ## Lamp power
 
 For a resistive lamp the power fraction at angle `alpha` is `P = 1 - alpha/pi + sin(2 alpha)/(2 pi)`.
