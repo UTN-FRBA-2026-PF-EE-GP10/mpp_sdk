@@ -178,7 +178,7 @@ describe('MeasurementPage recovery', () => {
     fireEvent.click(await screen.findByText('Dynamic'))
     const input = screen.getByLabelText(/Lamp power/) as HTMLInputElement
     fireEvent.change(input, { target: { value: text } })
-    expect(screen.getByText('Lamp power: enter 1 to 39 percent')).toBeTruthy()
+    expect(screen.getByText('Lamp power: enter 1 to 100 percent')).toBeTruthy()
     expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -190,14 +190,14 @@ describe('MeasurementPage recovery', () => {
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Dynamic'))
     const input = screen.getByLabelText(/Lamp power/) as HTMLInputElement
-    await waitFor(() => expect(input.max).toBe('39'))
-    expect(input.value).toBe('12')
+    await waitFor(() => expect(input.value).toBe('39'))
+    expect(input.max).toBe('39')
     fireEvent.change(input, { target: { value: '40' } })
     expect(screen.getByText('Lamp power: enter 1 to 39 percent')).toBeTruthy()
     expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('keeps the default level when the server cap cannot be read', async () => {
+  it('leaves the lamp field empty when the server cap cannot be read', async () => {
     vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
       { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
     ])
@@ -205,7 +205,8 @@ describe('MeasurementPage recovery', () => {
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Dynamic'))
     await waitFor(() => expect(api.fetchLamp).toHaveBeenCalled())
-    expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('12')
+    expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('')
+    expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('pauses polling in a hidden tab and refreshes once when visible', async () => {
