@@ -74,8 +74,8 @@ The two boards are flashed one at a time, so their wire formats can differ.
   Without it the Pico sends nothing, and the dimmer timeout turns the lamp off. It still polls the status.
   An OFF from the Pi is always forwarded.
 - When that status is lost during a lamp on, the Pico drops the request.
-  It takes a new one only after an OFF from the Pi.
-  So the Pico never acknowledges an exposure trip by itself during an outage.
+  It takes a new one only after an OFF from the Pi. Until then the `0xD2` reply has bit 0 clear.
+  `lamp_window` then raises `DimmerRefused`, and its OFF ends the block.
 - Version 1 had a 9 byte status with magic `0xD1` and no `VERSION` byte. The Pico reads it as version 1.
 - On a mismatch the Pico logs one defmt warning with both versions.
   The `0xD2` reply has bit 5 set and bit 0 clear. The Pi and `/api/dimmer` report a version mismatch,
@@ -95,11 +95,12 @@ The bench tests are in [dimmer_bench.md](dimmer_bench.md).
   The timeout also releases the full-on state.
 - A new valid Set alpha clears the `TIMED_OUT` flag and the lamp follows the new angle.
 - The Pi repeats `0xD1` every 0.2 s while the lamp is on (at most every 0.3 s).
-  The Pico sets alpha to off after 3 s without a valid `0xD1`.
-  It also treats about 0.5 s without any SPI frame as a lost link and sets alpha to off at once,
+  The Pico drops the request after 3 s without a valid `0xD1`.
+  It also treats about 0.5 s without any SPI frame as a lost link and drops the request at once,
   so a slower keepalive makes a lit lamp flicker.
   A stopped or crashed Pi program switches the lamp off.
-- The Pico sets alpha to off at boot and when the SPI link to the Pi is lost.
+- At boot, after a dropped request and after an OFF from the Pi, the Pico sends no Set alpha.
+  The dimmer timeout turns the lamp off within 2 s, and `TIMED_OUT` is set while the lamp is idle.
 - The dimmer firmware limits the firing delay, so the real range is 100 to about 153 degrees at 50 Hz.
   Full on (`0`) and any angle below 100 degrees fire at 100 degrees: this keeps the 1500 W halogen lamp
   under 800 W. `18000` (off) is the exception.
@@ -130,10 +131,9 @@ A task watchdog for this is a later item.
   The deadman and the trip itself do not count as that OFF.
   So a host that keeps sending its old angle never restarts the lamp by itself.
   It must send OFF, then ask again.
-- The Pico also sends its own OFF at boot and after its 3 s host timeout.
+- The Pico sends OFF only when the Pi asked for it.
   The dimmer counts that as the acknowledgment.
-  So a crashed or idle host acknowledges by itself,
-  and the next on-command works after the cool-down.
+  After a crashed or silent host, the latch stays until the host sends OFF.
 - The time between two loop ticks is counted when a command arrives,
   so fast on and off toggling does not hide the on time.
 - The long-run duty is at most 50 percent.
@@ -223,7 +223,7 @@ for more power ramps the same way. Less power and off apply at once. The cap app
   That OFF is the acknowledgment the dimmer needs before it accepts "on" again.
 - `tripped` and `budget_s` are unknown when `link_ok` is false (the Pico sends 0 and 0).
   `budget_s == 0` does not mean blocked: only `tripped` does.
-  The Pico's own OFF (at boot and after its 3 s host timeout) also counts as the OFF acknowledgment.
+  Only an OFF from the Pi acknowledges a trip: the Pico sends none by itself.
 - `close()` and `dimmer_off()` stop the thread and switch the lamp off. `close(lamp_off=False)` sends no
   OFF: use it only in a process that never turned the lamp on.
 - `scripts/dimmer_set.py` does the same from the command line.

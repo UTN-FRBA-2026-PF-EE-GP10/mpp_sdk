@@ -19,9 +19,10 @@ pub fn alpha_to_send(requested: u16, host_age_ms: Option<u32>, link_lost: bool) 
 
 /// Lets the Pico command the dimmer only when a recent status showed our protocol version.
 ///
-/// While gated the Pico sends nothing: the dimmer deadman turns the lamp off. An OFF of the
-/// Pico's own would count as a host OFF there and acknowledge an exposure trip. A real host
-/// OFF always passes.
+/// The only OFF the Pico sends is one the host asked for: the dimmer takes every OFF as the
+/// host's acknowledgment of an exposure trip. When the Pico wants the lamp off by itself
+/// (gate closed, host silent, SPI link lost, boot) it sends nothing, and the dimmer deadman
+/// turns the lamp off. A real host OFF always passes.
 #[derive(Debug, Default)]
 pub struct Gate {
     was_open: bool,
@@ -51,7 +52,7 @@ impl Gate {
         self.was_open |= open;
         if host_off {
             Some(ALPHA_OFF)
-        } else if open && !self.blocked {
+        } else if open && !self.blocked && requested != ALPHA_OFF {
             Some(requested)
         } else {
             None
@@ -163,33 +164,91 @@ mod tests {
         assert_eq!(g.step(12_000, V, false), Some(12_000));
     }
 
+    /// Pico and dimmer in 500 ms steps, the lamp trip rules included.
+    struct Bench {
+        gate: Gate,
+        dimmer: Exposure,
+        now: u32,
+        on: bool,
+    }
+
+    impl Bench {
+        fn tripped() -> Self {
+            let mut bench = Self {
+                gate: Gate::new(),
+                dimmer: Exposure::new(),
+                now: 0,
+                on: false,
+            };
+            bench.run(12_000, Some(0), false, V, EXPOSURE_MAX_ON_MS + 1_000);
+            assert!(bench.dimmer.tripped());
+            bench
+        }
+
+        /// Returns true if the lamp was on in any step.
+        fn run(
+            &mut self,
+            requested: u16,
+            host_age: Option<u32>,
+            link_lost: bool,
+            peer: Option<u8>,
+            ms: u32,
+        ) -> bool {
+            let mut lit = false;
+            for _ in 0..ms / 500 {
+                self.now += 500;
+                let alpha = alpha_to_send(requested, host_age, link_lost);
+                match self.gate.step(alpha, peer, false) {
+                    Some(a) => {
+                        let on = a != ALPHA_OFF;
+                        self.on = self.dimmer.apply(self.now, self.on, on, !on) && on;
+                    }
+                    // No frame: the dimmer deadman turns the lamp off, which is no host OFF.
+                    None => {
+                        self.dimmer.apply(self.now, self.on, false, false);
+                        self.on = false;
+                    }
+                }
+                self.on &= !self.dimmer.tripped();
+                lit |= self.on;
+            }
+            lit
+        }
+
+        /// The Pi asks for the lamp again, with no OFF since the trip.
+        fn stays_off(&mut self) {
+            assert!(!self.run(12_000, Some(0), false, V, 5_000));
+            assert!(self.dimmer.tripped());
+        }
+    }
+
     #[test]
     fn a_status_outage_does_not_clear_an_exposure_trip() {
-        let mut gate = Gate::new();
-        let mut dimmer = Exposure::new();
-        let (mut now, mut on) = (0_u32, false);
-        let mut step = |gate: &mut Gate, dimmer: &mut Exposure, peer, ms: u32| {
-            for _ in 0..ms / 500 {
-                now += 500;
-                // No frame: the dimmer deadman turns the lamp off, which is no host OFF.
-                on = match gate.step(12_000, peer, false) {
-                    Some(a) => {
-                        dimmer.apply(now, on, a != ALPHA_OFF, a == ALPHA_OFF) && a != ALPHA_OFF
-                    }
-                    None => {
-                        dimmer.apply(now, on, false, false);
-                        false
-                    }
-                };
-                on &= !dimmer.tripped();
-            }
-            on
-        };
-        step(&mut gate, &mut dimmer, V, EXPOSURE_MAX_ON_MS + 1_000);
-        assert!(dimmer.tripped());
-        step(&mut gate, &mut dimmer, None, EXPOSURE_MAX_ON_MS);
-        assert!(!step(&mut gate, &mut dimmer, V, 5_000));
-        assert!(dimmer.tripped());
+        let mut bench = Bench::tripped();
+        bench.run(12_000, Some(0), false, None, EXPOSURE_MAX_ON_MS);
+        bench.stays_off();
+    }
+
+    #[test]
+    fn a_lost_spi_link_does_not_clear_an_exposure_trip() {
+        let mut bench = Bench::tripped();
+        bench.run(12_000, Some(0), true, V, EXPOSURE_MAX_ON_MS);
+        bench.stays_off();
+    }
+
+    #[test]
+    fn a_stalled_pi_does_not_clear_an_exposure_trip() {
+        let mut bench = Bench::tripped();
+        bench.run(12_000, Some(HOST_TIMEOUT_MS), false, V, EXPOSURE_MAX_ON_MS);
+        bench.stays_off();
+    }
+
+    #[test]
+    fn a_pico_reboot_does_not_clear_an_exposure_trip() {
+        let mut bench = Bench::tripped();
+        bench.gate = Gate::new();
+        bench.run(ALPHA_OFF, None, false, V, EXPOSURE_MAX_ON_MS);
+        bench.stays_off();
     }
 
     #[test]

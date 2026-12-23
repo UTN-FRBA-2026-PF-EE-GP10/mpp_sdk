@@ -22,6 +22,8 @@ static HOST_MS: AtomicU32 = AtomicU32::new(0);
 static HOST_SEEN: AtomicBool = AtomicBool::new(false);
 /// The Pi asked for OFF and the dimmer did not get it yet.
 static HOST_OFF: AtomicBool = AtomicBool::new(false);
+/// The gate dropped an on-request: the Pi must not see a working link.
+static BLOCKED: AtomicBool = AtomicBool::new(false);
 /// The SPI link to the Pi is down.
 static LINK_LOST: AtomicBool = AtomicBool::new(false);
 
@@ -100,7 +102,7 @@ pub fn status_reply() -> StatusReply {
     let (flags, budget_s) = spi_status_fields(
         STATUS_FLAGS.load(Ordering::Relaxed),
         STATUS_BUDGET_S.load(Ordering::Relaxed),
-        age_ms < LINK_OK_MS as u64,
+        age_ms < LINK_OK_MS as u64 && !BLOCKED.load(Ordering::Relaxed),
         STATUS_VERSION.load(Ordering::Relaxed),
     );
     StatusReply {
@@ -340,6 +342,7 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
         let peer = (status_age_ms() < GATE_MS).then(|| STATUS_VERSION.load(Ordering::Relaxed));
         let host_off = HOST_OFF.swap(false, Ordering::Relaxed);
         let out = gate.step(alpha, peer, host_off);
+        BLOCKED.store(gate.blocked(), Ordering::Relaxed);
         if gate.blocked() {
             ALPHA_SET.store(ALPHA_OFF, Ordering::Relaxed);
             HOST_SEEN.store(false, Ordering::Relaxed);

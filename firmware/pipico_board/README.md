@@ -572,7 +572,8 @@ Two independent LEDs answer two different questions:
 
 - GPIO5 and GPIO6 cannot be an I2C pair on the RP2040, so the master is bit-banged
   (open drain, timer awaits between bits, clock-stretch timeout, bus recovery).
-- The lamp is off at boot, when the SPI link is lost, and 3 s after the last valid `0xD1`.
+- The lamp is off at boot. The Pico stops its Set alpha when the SPI link is lost, and 3 s after the last
+  valid `0xD1`. The dimmer timeout then turns the lamp off within 2 s.
 - Wiring, I2C frames, safety rules and the `0xD1`/`0xD2` byte layouts:
   [docs/hardware_v1/dimmer_link.md](../../docs/hardware_v1/dimmer_link.md).
 - The decision logic is in `firmware/dimmer-link/src/master.rs`, with host unit tests.
