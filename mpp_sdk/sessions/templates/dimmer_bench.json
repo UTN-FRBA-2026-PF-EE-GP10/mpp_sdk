@@ -160,7 +160,7 @@
       "id": "t2-power-vs-alpha",
       "section": "Test 2: mains with a small lamp",
       "title": "Lamp power against alpha",
-      "instructions": "At 30, 60, 90, 120 and 150 deg, short windows, write down the lamp power from a power meter, or the panel Isc from a curve capture. Compare with lamp_power_fraction. Write down the values and the result.",
+      "instructions": "At 100, 110, 120, 135 and 150 deg, short windows, write down the lamp power from a power meter, or the panel Isc from a curve capture. Compare with lamp_power_fraction. Write down the values and the result.",
       "kind": "text"
     },
     {

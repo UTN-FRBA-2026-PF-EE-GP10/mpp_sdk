@@ -17,6 +17,9 @@ WIRE_ALPHA_OFF = 18000
 WIRE_ALPHA_UNKNOWN = 0xFFFF
 STATUS_MAGIC = 0xD2
 _AGE_UNIT_S = 0.1
+VERSION_MISMATCH_ERROR = (
+    "dimmer protocol version mismatch: flash the Pico and the dimmer from the same source"
+)
 
 # Equal to the dimmer firmware trip level (EXPOSURE_MAX_ON_MS), so a host window
 # can never be longer than what the dimmer would allow anyway.
@@ -53,11 +56,12 @@ def lamp_power_fraction(alpha_deg: float) -> float:
 
 
 # The dimmer firmware never fires earlier than this angle (dimmer-link
-# `ALPHA_MIN_APPLIED`), which caps the lamp at about 52 % of its power (about 780 W
-# of a 1500 W lamp). The server cap sits just under it, so it refuses first and
-# the firmware cap is only the backstop.
-LAMP_MIN_ALPHA_DEG = 88.0
-LAMP_MAX_POWER = 0.52
+# `ALPHA_MIN_APPLIED`), so the 1500 W halogen lamp stays under 800 W. LAMP_MAX_POWER
+# is a fraction of a resistive load. A halogen lamp takes more, about P ~ Vrms^1.55:
+# about 720 W at 220 V and 775 W at 230 V (estimate, not measured). The server cap
+# sits just under the angle, so it refuses first and the firmware is the backstop.
+LAMP_MIN_ALPHA_DEG = 100.0
+LAMP_MAX_POWER = 0.39
 
 
 def alpha_for_power(fraction: float) -> float:
@@ -100,6 +104,8 @@ class DimmerStatus:
     tripped: bool = False
     # On time left when not tripped, seconds to wait when tripped.
     budget_s: int = 0
+    # The dimmer answers with another protocol version. ``link_ok`` is then false.
+    version_mismatch: bool = False
 
 
 def parse_status_frame(rx: Sequence[int]) -> DimmerStatus | None:
@@ -122,4 +128,5 @@ def parse_status_frame(rx: Sequence[int]) -> DimmerStatus | None:
         age_s=rx[6] * _AGE_UNIT_S,
         tripped=bool(flags & 0x10),
         budget_s=rx[7],
+        version_mismatch=bool(flags & 0x20),
     )

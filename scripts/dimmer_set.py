@@ -1,15 +1,15 @@
 """Set the lamp dimmer through the Pico SPI link.
 
 Usage:
-    uv run python3 scripts/dimmer_set.py --alpha 90          # firing angle in degrees
-    uv run python3 scripts/dimmer_set.py --power 0.5         # fraction of full lamp power
+    uv run python3 scripts/dimmer_set.py --alpha 120 --hold  # firing angle in degrees
+    uv run python3 scripts/dimmer_set.py --power 0.3 --hold  # resistive power fraction
     uv run python3 scripts/dimmer_set.py --off
     uv run python3 scripts/dimmer_set.py --status
-    uv run python3 scripts/dimmer_set.py --alpha 90 --hold   # keep it on, then off
 
-Without --hold the lamp is switched off when the script exits.
-With --hold the lamp stays on for at most --max-on-s seconds (default 60, at
-most 120) or until Ctrl-C, then it is switched off.
+A command that turns the lamp on needs --hold, because the lamp goes off when
+the script exits. --status sends no off command. With --hold the lamp
+stays on for at most --max-on-s seconds (default 60, at most 120) or until
+Ctrl-C, then it is switched off.
 """
 
 import argparse
@@ -18,7 +18,11 @@ import sys
 import time
 
 from mpp_sdk.io.board import default_spi_bus
-from mpp_sdk.io.dimmer import DEFAULT_LAMP_WINDOW_S, validate_max_on_s
+from mpp_sdk.io.dimmer import (
+    ALPHA_OFF_DEG,
+    DEFAULT_LAMP_WINDOW_S,
+    validate_max_on_s,
+)
 
 
 def _print_status(source) -> None:
@@ -32,7 +36,8 @@ def _print_status(source) -> None:
         else f"{status.applied_alpha_deg:.2f} deg"
     )
     print(
-        f"link_ok={status.link_ok} mains={status.mains} locked={status.locked} "
+        f"link_ok={status.link_ok} version_mismatch={status.version_mismatch} "
+        f"mains={status.mains} locked={status.locked} "
         f"timed_out={status.timed_out} set={status.set_alpha_deg:.2f} deg "
         f"applied={applied} age={status.age_s:.1f} s "
         f"tripped={status.tripped} budget_s={status.budget_s}"
@@ -64,6 +69,11 @@ def main() -> None:
         max_on_s = validate_max_on_s(args.max_on_s)
     except ValueError as exc:
         parser.error(str(exc))
+    turns_on = (args.alpha is not None and args.alpha < ALPHA_OFF_DEG) or (
+        args.power is not None and args.power > 0
+    )
+    if turns_on and not args.hold:
+        parser.error("a command that turns the lamp on needs --hold")
 
     try:
         from mpp_sdk.io.spi_mcu import SpiMcuSource
@@ -96,8 +106,8 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nswitching off")
     finally:
-        # close() sends the off command first.
-        source.close()
+        # Every path but --status sends the off command.
+        source.close(lamp_off=not args.status)
 
 
 if __name__ == "__main__":

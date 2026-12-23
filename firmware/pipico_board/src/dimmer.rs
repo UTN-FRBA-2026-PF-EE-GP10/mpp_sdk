@@ -6,10 +6,10 @@
 //! released to the 4.7 kohm pull-ups. Every wait is a timer await, so the
 //! other tasks keep running.
 
-use dimmer_link::master::{alpha_to_send, spi_status_fields};
+use dimmer_link::master::{alpha_to_send, gate_alpha, spi_status_fields};
 use dimmer_link::{
-    ALPHA_OFF, APPLIED_NONE, COMMAND_LEN, Command, I2C_ADDRESS, KEEPALIVE_MS, STATUS_DELAY_MS,
-    STATUS_LEN, decode_status, encode_command,
+    ALPHA_OFF, APPLIED_NONE, COMMAND_LEN, Command, I2C_ADDRESS, KEEPALIVE_MS, PROTOCOL_VERSION,
+    STATUS_DELAY_MS, STATUS_LEN, decode_status, encode_command,
 };
 use embassy_rp::gpio::Flex;
 use embassy_time::{Duration, Instant, Timer};
@@ -29,11 +29,15 @@ static STATUS_BUDGET_S: AtomicU8 = AtomicU8::new(0);
 static STATUS_APPLIED: AtomicU16 = AtomicU16::new(APPLIED_NONE);
 static STATUS_MS: AtomicU64 = AtomicU64::new(0);
 static STATUS_SEEN: AtomicBool = AtomicBool::new(false);
+static STATUS_VERSION: AtomicU8 = AtomicU8::new(0);
 
 const STATUS_PERIOD: Duration = Duration::from_millis(500);
 const LOOP_PERIOD: Duration = Duration::from_millis(10);
 /// The I2C link counts as ok when a status read worked within this time.
 const LINK_OK_MS: u32 = 1_000;
+/// The lamp needs a status this recent. Longer than `LINK_OK_MS`, so that one lost read
+/// does not restart the soft start.
+const GATE_MS: u64 = 2_000;
 /// Half of one SCL period: about 100 kHz at best, slower with timer overhead.
 const HALF_BIT_US: u64 = 5;
 /// Longest a slave may hold SCL low.
@@ -75,18 +79,24 @@ pub struct StatusReply {
     pub budget_s: u8,
 }
 
-pub fn status_reply() -> StatusReply {
-    let age_ms = if STATUS_SEEN.load(Ordering::Relaxed) {
+/// Time since the last good status read, `u64::MAX` if there was none.
+fn status_age_ms() -> u64 {
+    if STATUS_SEEN.load(Ordering::Relaxed) {
         Instant::now()
             .as_millis()
             .saturating_sub(STATUS_MS.load(Ordering::Relaxed))
     } else {
         u64::MAX
-    };
+    }
+}
+
+pub fn status_reply() -> StatusReply {
+    let age_ms = status_age_ms();
     let (flags, budget_s) = spi_status_fields(
         STATUS_FLAGS.load(Ordering::Relaxed),
         STATUS_BUDGET_S.load(Ordering::Relaxed),
         age_ms < LINK_OK_MS as u64,
+        STATUS_VERSION.load(Ordering::Relaxed),
     );
     StatusReply {
         flags,
@@ -291,6 +301,7 @@ async fn read_status(bus: &mut Bus<'_>) -> bool {
             STATUS_BUDGET_S.store(status.budget_s, Ordering::Relaxed);
             STATUS_APPLIED.store(status.alpha_applied, Ordering::Relaxed);
             STATUS_MS.store(Instant::now().as_millis(), Ordering::Relaxed);
+            STATUS_VERSION.store(status.version, Ordering::Relaxed);
             STATUS_SEEN.store(true, Ordering::Relaxed);
             true
         }
@@ -305,6 +316,7 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
     let mut last_send_at = Instant::now();
     let mut last_status_at = Instant::now();
     let mut bus_ok = true;
+    let mut mismatch_logged = false;
 
     loop {
         let requested = ALPHA_SET.load(Ordering::Relaxed);
@@ -318,6 +330,10 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
             ALPHA_SET.store(ALPHA_OFF, Ordering::Relaxed);
             HOST_SEEN.store(false, Ordering::Relaxed);
         }
+
+        // Gated after the drop above: the request stays, so a matching status restores it.
+        let peer = (status_age_ms() < GATE_MS).then(|| STATUS_VERSION.load(Ordering::Relaxed));
+        let alpha = gate_alpha(alpha, peer);
 
         let due = last_send_at.elapsed() >= Duration::from_millis(KEEPALIVE_MS as u64);
         // A failed send is retried at the keepalive rhythm, so a missing
@@ -337,7 +353,18 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
         }
 
         if last_status_at.elapsed() >= STATUS_PERIOD {
-            let _ = read_status(&mut bus).await;
+            if read_status(&mut bus).await {
+                let theirs = STATUS_VERSION.load(Ordering::Relaxed);
+                let mismatch = theirs != PROTOCOL_VERSION;
+                if mismatch && !mismatch_logged {
+                    defmt::warn!(
+                        "dimmer: protocol version mismatch, Pico {} dimmer {}: lamp stays off",
+                        PROTOCOL_VERSION,
+                        theirs
+                    );
+                }
+                mismatch_logged = mismatch;
+            }
             last_status_at = Instant::now();
         }
 

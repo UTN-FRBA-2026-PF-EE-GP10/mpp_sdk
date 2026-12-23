@@ -172,9 +172,12 @@ firing angle through the Pico. The Pico is the I2C master of the dimmer board
   card. The rules are in `docs/hardware_v1/dimmer_link.md` and `docs/pi_setup.md`.
 - `scripts/curve_tracer/auto_session.py` runs a planned session by itself (one thread,
   lamp off in `finally`). See `docs/hardware_v1/automated_session.md`.
-- The lamp is 1500 W, but the dimmer firmware never fires earlier than 88 degrees
-  (about 52 % power, about 780 W), also for full on. The server cap is
-  `LAMP_MAX_POWER` (0.52). The Pi keepalive is 0.2 s because the Pico turns the
+- The lamp is 1500 W and must stay under 800 W (BTA16 TRIAC, hot weather). The
+  dimmer firmware never fires earlier than 100 degrees, also for full on: about
+  720 W at 220 V and 775 W at 230 V (P ~ Vrms^1.55 estimate, confirm with a
+  meter). The server cap is `LAMP_MAX_POWER` (0.39, resistive-load fraction).
+  The firmware soft-starts the lamp (150 degrees to the target in about 0.8 s). The Pi keepalive is 0.2 s because the
+  Pico turns the
   lamp off after about 0.5 s without SPI traffic.
 - Nothing about the lamp chain has run on hardware yet. The bench procedure is
   `docs/hardware_v1/dimmer_bench.md`. The board switches mains: read

@@ -20,8 +20,10 @@ The order is a safety order. Each test adds one hazard. Do not start a test befo
 | 2b | Same as Test 2, a 20 minute duty-cycle soak. No panels. | mains, fire, heat over time |
 | 3 | Mains and the 1500 W lamp, with the panels. | mains, fire, hot panels |
 
-The dimmer firmware never goes above 88 deg firing angle, about 52 % of the lamp power
-(about 780 W of a 1500 W lamp at 220 V). Full on and early angles fire at 88 deg.
+The dimmer firmware never fires earlier than 100 deg. For the 1500 W halogen lamp that is about
+720 W at 220 V and 775 W at 230 V (estimate with P ~ Vrms^1.55, confirm with a meter). Full on and
+early angles fire at 100 deg. After off, boot or a new zero-cross lock the firmware ramps from
+150 deg to the target in about 0.8 s, so a cold filament gets no full inrush.
 
 ## Safety rules
 
@@ -36,8 +38,9 @@ Read these before every session.
 - Have a way to cut the mains at once: a plug you can pull, or a switch on a multi-socket.
 - Mains tests: put the mains side behind an isolation transformer or a GFCI, with a fuse in line.
 - Never leave a lamp on and walk away. Never leave a lamp on while you read the screen.
-- There is no small lamp: Test 2 uses the 1500 W lamp. Start at about 300 W (120 deg) and go up in steps.
-  The board is built for 1000 W and has a 6.3 A fuse, so never go above the firmware cap (88 deg).
+- First energisation: if you have a 40-100 W incandescent lamp, use it first. If not, use the
+  1500 W lamp with the TRIAC heatsink, the fuse and a meter. With the big lamp start at about
+  300 W (130 deg) and go up in steps. Never go above the firmware cap (100 deg).
   Do not use the lamp with the panels (Test 3) before Test 2 passed.
 - If a check leaves the lamp on, or you do not know the lamp state: cut the mains first. Think after.
 - If the exposure limiter trips: the dimmer already switched the lamp off. Do not try to force it on.
@@ -215,7 +218,8 @@ that the lamp is dark when it must be.
 Preconditions:
 
 - Tests 0 and 1 passed.
-- The 1500 W lamp on J3, with no panels near it and a stand that does not move. Start at about 300 W (120 deg).
+- A 40-100 W incandescent lamp on J3 for the first energisation, if you have one. Then the 1500 W lamp,
+  with no panels near it and a stand that does not move. Start at about 300 W (130 deg).
   Check the lamp label: the power numbers below assume 1500 W at 220 V.
 - Test 0 passed with nothing connected, including the new firmware on the ESP32 and the Pico.
 - The mains side behind an isolation transformer or a GFCI. A fuse in line (see the board design notes for the value).
@@ -235,13 +239,14 @@ Steps:
    Expect `mains` true and `locked` true. Read the mains frequency from the dimmer log: about 50 Hz.
 4. `--mains --only mains-range`. It sets 170, 150, 120, 90 and 10 deg, one at a time (lowest power first),
    each in a short window with OFF between them. Expect `applied_alpha_deg`
-   equal to the requested angle between 88 and about 153 deg.
-   Below 88 deg the firmware caps the power, so 10 deg must give about 88 deg (about 780 W).
+   equal to the requested angle between 100 and about 153 deg.
+   Below 100 deg the firmware caps the power, so 90 and 10 deg must give about 100 deg (about 720 W).
    Above 153 deg the delay is limited too. Write down every pair.
    Watch the lamp and keep a hand near the plug. The 10 deg step is the cap check.
-5. Alpha sweep and lamp power. Use short windows (10 s or less), lowest power first, at 150, 120, 105 and 90 deg:
+5. Alpha sweep and lamp power. Use short windows (10 s or less), lowest power first, at 150, 120, 110 and 100 deg:
    `uv run python3 scripts/dimmer_set.py --alpha 120 --hold --max-on-s 10`.
-   Expected power with a 1500 W lamp: about 300 W at 120 deg, 500 W at 105 deg, 750 W at 90 deg.
+   Expected power with the 1500 W lamp at 220 V (P ~ Vrms^1.55 estimate): about 100 W at 150 deg,
+   420 W at 120 deg, 570 W at 110 deg, 720 W at 100 deg.
    - With a power meter: write down the power at each angle. Divide by the power at full on. Compare with
      `lamp_power_fraction(alpha)` from `mpp_sdk.io.dimmer`. Use the applied angle, not the requested one.
    - Without a power meter: use the panel short-circuit current as a light sensor. Capture a curve in the
@@ -253,8 +258,8 @@ Steps:
 Expected readings and pass criteria:
 
 - `mains` true, `locked` true, frequency about 50 Hz.
-- Applied angle equal to the requested angle inside 88 to about 153 deg, never below 87 deg.
-- A request below 88 deg (and full on) is applied at 88 deg.
+- Applied angle equal to the requested angle inside 100 to about 153 deg, never below 99 deg.
+- A request below 100 deg (and full on) is applied at 100 deg.
 - Lamp power falls as alpha rises and is near `lamp_power_fraction` (write down the difference).
 - Lamp dark at 180 deg, and dark after the keepalive stops.
 - No fuse blown, no heat or smell, `bad_frames` quiet on the dimmer log.
@@ -290,9 +295,9 @@ Preconditions:
 
 Steps:
 
-1. Start the soak. The defaults are 105 deg (about 500 W), 60 s on, 60 s off, 20 minutes:
+1. Start the soak. The defaults are 105 deg (about 650 W), 60 s on, 60 s off, 20 minutes:
    `uv run python3 scripts/dimmer_bench.py --mains --only mains-soak --out soak.json`.
-   Options: `--soak-angle` (88 to 153), `--soak-on-s` (at most 60), `--soak-off-s` (at least the ON window),
+   Options: `--soak-angle` (100 to 153), `--soak-on-s` (at most 60), `--soak-off-s` (at least the ON window),
    `--soak-minutes`.
 2. Type the confirmation line. Read the safety text. Answer the questions about `bad_frames` and the frequency
    from the dimmer USB log (or press Enter to skip them), then press Enter to start.
@@ -329,7 +334,7 @@ panels heat and cool, so that the limiter constants can be tuned.
 Preconditions:
 
 - Tests 2 and 2b passed.
-- The 1500 W lamp is on J3 (power capped at about 780 W). The TRIAC heatsink is fitted. The lamp is a heat source:
+- The 1500 W lamp is on J3 (power capped under 800 W). The TRIAC heatsink is fitted. The lamp is a heat source:
   keep it away from anything that burns, with a stand that does not move.
 - The panels sit at the planned distance. A second person watches the lamp and the panels.
 - If you have a temperature probe: on the back of the panel, at the same place every time.

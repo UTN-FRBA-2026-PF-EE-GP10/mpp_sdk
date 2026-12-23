@@ -20,6 +20,8 @@
 //! feature a phone can also control it over Wi-Fi, until the first I2C command
 //! arrives. If valid I2C commands stop, the lamp goes off (deadman).
 
+mod i2c_slave;
+
 use std::ffi::c_void;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU8, Ordering::Relaxed};
@@ -28,14 +30,16 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::{bail, Result};
+use dimmer_link::ramp::ramp_step;
 use dimmer_link::slave::{applied_alpha, command_timed_out};
 use dimmer_link::{
+    PROTOCOL_VERSION,
     alpha_to_fraction, decode_command, encode_status, exposure::Exposure, flags, limit_fraction,
     Command, Status, ALPHA_OFF, COMMAND_LEN, COMMAND_TIMEOUT_MS, FRACTION_FULL, FRACTION_OFF,
     I2C_ADDRESS,
 };
-use esp_idf_svc::hal::delay::TickType;
-use esp_idf_svc::hal::i2c::{I2cSlaveConfig, I2cSlaveDriver};
+use i2c_slave::{Event, I2cSlave};
+#[cfg(feature = "wifi")]
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::sys::{self, esp};
 use log::info;
@@ -74,8 +78,9 @@ const ZC_TIMEOUT_US: u32 = 30_000;
 const MIN_DELAY_US: u32 = 1_400;
 /// Latest firing, measured back from the next zero crossing (µs).
 const MIN_TAIL_US: u32 = 1_500;
-/// Lamp power in percent at the earliest accepted angle (`ALPHA_MIN_APPLIED`, 88 degrees).
-const CAP_PERCENT: u32 = 52;
+/// Lamp power in percent at the earliest accepted angle (`ALPHA_MIN_APPLIED`, 100 degrees).
+/// Percent of a resistive load; a halogen lamp takes more (see `ALPHA_MIN_APPLIED`).
+const CAP_PERCENT: u32 = 39;
 /// A pulse that would start later than this before the next crossing is dropped (µs).
 const LATE_LIMIT_US: u32 = 1_000;
 /// MOC3052 LED pulse length (µs).
@@ -84,7 +89,6 @@ const FIRE_PULSE_US: u32 = 150;
 const OPTO_TEST: Duration = Duration::from_secs(30);
 
 /// A partial command frame older than this is dropped, so a glitch cannot shift later frames.
-const I2C_READ_TIMEOUT_MS: u64 = 20;
 
 #[cfg(feature = "wifi")]
 const AP_SSID: &str = "esp32-dimmer";
@@ -98,6 +102,8 @@ const _: () = assert!(AP_PASS.len() >= 8 && AP_PASS.len() <= 63, "DIMMER_AP_PASS
 // Firing delay as a fraction of the half-period, 0..=65536 (constants from dimmer-link).
 // `FRACTION_OFF` never fires; `FRACTION_FULL` keeps FIRE high while locked.
 static FRACTION: AtomicU32 = AtomicU32::new(FRACTION_OFF);
+/// Fraction the ZC interrupt fires with now: the soft start between off and `FRACTION`.
+static RAMP: AtomicU32 = AtomicU32::new(FRACTION_OFF);
 static LEVEL: AtomicU32 = AtomicU32::new(0);
 /// Exposure limiter. The lock is only held for short non-blocking work, never across a
 /// blocking call.
@@ -175,6 +181,7 @@ fn mains_present() -> bool {
 /// Stops firing immediately and forgets the zero-cross lock.
 fn unlock() {
     GOOD.store(0, Relaxed);
+    RAMP.store(FRACTION_OFF, Relaxed);
     let timer = FIRE_TIMER.load(Relaxed);
     if !timer.is_null() {
         unsafe { sys::esp_timer_stop(timer) };
@@ -246,7 +253,9 @@ unsafe extern "C" fn zc_isr(_: *mut c_void) {
         return;
     }
 
-    match FRACTION.load(Relaxed) {
+    let fraction = ramp_step(RAMP.load(Relaxed), FRACTION.load(Relaxed));
+    RAMP.store(fraction, Relaxed);
+    match fraction {
         FRACTION_OFF => fire(false),
         FRACTION_FULL => fire(true),
         fraction => {
@@ -320,9 +329,21 @@ fn set_fraction(percent: u32, fraction: u32, explicit_off: bool) -> bool {
     LEVEL.store(percent, Relaxed);
     FRACTION.store(fraction, Relaxed);
     if fraction == FRACTION_OFF {
+        // Also here, so an OFF and a new on command between two crossings still ramps.
+        RAMP.store(FRACTION_OFF, Relaxed);
         fire(false);
     }
     applied
+}
+
+/// The fraction to report: where the soft start is now, and off at once after OFF.
+fn firing_fraction() -> u32 {
+    let (target, ramp) = (FRACTION.load(Relaxed), RAMP.load(Relaxed));
+    if target == FRACTION_OFF || ramp == FRACTION_OFF {
+        FRACTION_OFF
+    } else {
+        ramp.max(target)
+    }
 }
 
 /// Sets the firing angle in 0.01 degree (the I2C unit): 0 = full on, 18000 = off.
@@ -411,7 +432,7 @@ fn status_json() -> String {
     let half = HALF_US.load(Relaxed);
     let since_pulse = now_us().wrapping_sub(LAST_PULSE_US.load(Relaxed));
     let mains = PULSES.load(Relaxed) > 0 && since_pulse < ZC_TIMEOUT_US;
-    let fraction = FRACTION.load(Relaxed);
+    let fraction = firing_fraction();
     let delay_us = match fraction {
         FRACTION_OFF | FRACTION_FULL => 0,
         f if mains && half >= HALF_PERIOD_US.0 => {
@@ -510,7 +531,7 @@ fn i2c_status() -> Status {
     Status {
         flags: status_flags,
         alpha_applied: applied_alpha(
-            FRACTION.load(Relaxed),
+            firing_fraction(),
             half,
             mains && locked(),
             MIN_DELAY_US,
@@ -518,6 +539,7 @@ fn i2c_status() -> Status {
         ),
         freq_centi_hz: if mains && half > 0 { (50_000_000 / half).min(u16::MAX as u32) as u16 } else { 0 },
         bad_frames: BAD_FRAMES.load(Relaxed),
+        version: PROTOCOL_VERSION,
         budget_s,
     }
 }
@@ -528,37 +550,23 @@ fn count_bad_frame() {
 
 /// Receives command frames. The lamp deadman is not here but in the main loop, so a stalled
 /// driver cannot keep the lamp on.
-fn i2c_task(mut driver: I2cSlaveDriver<'static>) {
-    let timeout = TickType::new_millis(I2C_READ_TIMEOUT_MS).ticks();
-    let mut frame = [0u8; COMMAND_LEN];
-    let mut len = 0;
+fn i2c_task(slave: I2cSlave) {
     loop {
-        match driver.read(&mut frame[len..], timeout) {
-            Ok(n) => len += n,
-            Err(_) => {
-                if len > 0 {
-                    count_bad_frame();
-                    len = 0;
+        match slave.next() {
+            Some(Event::Write { bytes, len: COMMAND_LEN }) => match decode_command(&bytes) {
+                Ok(Command::SetAlpha(alpha)) => {
+                    set_alpha(alpha);
+                    LAST_COMMAND_MS.store(now_ms(), Relaxed);
+                    ARMED.store(true, Relaxed);
+                    TIMED_OUT.store(false, Relaxed);
                 }
-                continue;
-            }
-        }
-        if len < COMMAND_LEN {
-            continue;
-        }
-        len = 0;
-        match decode_command(&frame) {
-            Ok(Command::SetAlpha(alpha)) => {
-                set_alpha(alpha);
-                LAST_COMMAND_MS.store(now_ms(), Relaxed);
-                ARMED.store(true, Relaxed);
-                TIMED_OUT.store(false, Relaxed);
-            }
-            Ok(Command::RequestStatus) => {
-                // The master reads at least 3 ms later; the frame waits in the TX buffer.
-                let _ = driver.write(&encode_status(&i2c_status()), 0);
-            }
-            Err(_) => count_bad_frame(),
+                // The read that follows gets a fresh status.
+                Ok(Command::RequestStatus) => {}
+                Err(_) => count_bad_frame(),
+            },
+            Some(Event::Write { .. }) => count_bad_frame(),
+            Some(Event::Read) => slave.reply(&encode_status(&i2c_status())),
+            None => {}
         }
     }
 }
@@ -580,21 +588,11 @@ fn main() -> Result<()> {
     // Boot state: lamp off. Not a host OFF in any way that matters: nothing is tripped yet.
     set_level(0);
 
+    #[cfg(feature = "wifi")]
     let peripherals = Peripherals::take()?;
 
-    // SDA is IO6 and SCL is IO7. The pull-ups are on the Pico board, so the internal ones stay off.
-    let i2c = I2cSlaveDriver::new(
-        peripherals.i2c0,
-        peripherals.pins.gpio6,
-        peripherals.pins.gpio7,
-        I2C_ADDRESS,
-        &I2cSlaveConfig::new()
-            .sda_enable_pullup(false)
-            .scl_enable_pullup(false)
-            .rx_buffer_length(128)
-            .tx_buffer_length(128),
-    )?;
-    thread::Builder::new().stack_size(4096).spawn(move || i2c_task(i2c))?;
+    let slave = I2cSlave::new()?;
+    thread::Builder::new().stack_size(4096).spawn(move || i2c_task(slave))?;
     info!("I2C slave at 0x{I2C_ADDRESS:02X} on IO6 (SDA) and IO7 (SCL)");
 
     #[cfg(feature = "wifi")]

@@ -19,6 +19,7 @@ from .board import (
 )
 from .dimmer import (
     DEFAULT_LAMP_WINDOW_S,
+    VERSION_MISMATCH_ERROR,
     WIRE_ALPHA_OFF,
     DimmerRefused,
     DimmerStatus,
@@ -1143,6 +1144,8 @@ class SpiMcuSource(SignalSource):
             status = self.dimmer_status()
             if status is not None and status.link_ok:
                 return status
+            if status is not None and status.version_mismatch:
+                raise DimmerRefused(VERSION_MISMATCH_ERROR)
             if time.monotonic() >= end:
                 raise DimmerRefused("dimmer link not confirmed")
             time.sleep(_LINK_POLL_S)
@@ -1225,10 +1228,17 @@ class SpiMcuSource(SignalSource):
 
     # ── resource management ──────────────────────────────────────────────────
 
-    def close(self) -> None:
-        """Switch the lamp off, then release the SPI device."""
+    def close(self, *, lamp_off: bool = True) -> None:
+        """Switch the lamp off, then release the SPI device.
+
+        Pass ``lamp_off=False`` only if this process never turned the lamp on, so
+        that it does not cut a lamp that another process holds.
+        """
         try:
-            self.dimmer_off()
+            if lamp_off:
+                self.dimmer_off()
+            else:
+                self._stop_dimmer_keepalive()
         except OSError:
             pass
         finally:

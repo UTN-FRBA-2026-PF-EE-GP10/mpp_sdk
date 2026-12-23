@@ -381,7 +381,7 @@ def test_lamp_commands_are_not_refused_during_a_run(source):
         lamp=_LampController(holder, refresh_s=3600.0),
     )
     with TestClient(app) as client:
-        assert client.post("/api/dimmer", json={"power": 0.5}).status_code == 200
+        assert client.post("/api/dimmer", json={"power": 0.3}).status_code == 200
 
 
 class _FakeBoard(FakeLampSource):
@@ -435,7 +435,7 @@ def test_off_acts_while_a_run_occupies_the_poll_thread(monkeypatch, spi_mcu_sour
         assert holder.get() is board  # published once the source exists
         app = create_app(_SweepCache(), queue.Queue(), lamp=lamp)
         with TestClient(app) as client:
-            assert client.post("/api/dimmer", json={"power": 0.5}).status_code == 200
+            assert client.post("/api/dimmer", json={"power": 0.3}).status_code == 200
             start = time.monotonic()
             resp = client.post("/api/dimmer/off")
             assert time.monotonic() - start < 1.0
@@ -662,3 +662,22 @@ def test_alpha_at_the_cap_for_a_general_power(source):
         alpha = alpha_for_power(0.37)
         assert client.post("/api/dimmer", json={"alpha_deg": alpha}).status_code == 200
         assert client.post("/api/dimmer", json={"alpha_deg": alpha - 0.5}).status_code == 422
+
+
+def test_version_mismatch_has_its_own_error_text(source):
+    source.dimmer_status = lambda: DimmerStatus(
+        link_ok=False,
+        mains=True,
+        locked=True,
+        timed_out=False,
+        set_alpha_deg=180.0,
+        applied_alpha_deg=None,
+        age_s=0.1,
+        version_mismatch=True,
+    )
+    client, _, _ = make_client(source)
+    with client:
+        resp = client.post("/api/dimmer", json={"power": 0.3, "max_on_s": 10})
+    assert resp.status_code == 503
+    assert "version mismatch" in resp.text
+    assert source.calls[-1] == ("off",)
