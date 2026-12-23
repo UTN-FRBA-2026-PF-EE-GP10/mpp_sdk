@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -846,6 +846,34 @@
     
   
     Session Report (PDF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/panel_wiring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Panel Wiring
   
 
     
@@ -1719,7 +1747,8 @@ mains: read <code>hardware/dimmer/README.md</code> before bench work.</p>
   180), plus <code>max_on_s</code> (default 30, at most 120). It returns the status.</li>
 <li><code>POST /api/dimmer/off</code> switches the lamp off. It works in every state.</li>
 <li><code>--lamp-max-power X</code> caps the power the API accepts (0 &lt; X &lt;= 1, default
-  1.0). A higher request gets 422. An angle is capped by the power it gives.</li>
+  0.52, the same cap as the dimmer firmware: 88 degrees, about 780 W of a
+  1500 W lamp). A higher request gets 422. An angle is capped by the power it gives.</li>
 </ul>
 <p>Safety model:</p>
 <ul>
