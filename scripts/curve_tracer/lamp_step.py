@@ -48,7 +48,7 @@ class _LampPlan:
 
 
 _DARK = (
-    "the dimmer link was not ok during the measurement, the lamp may have been off: "
+    "the lamp was dark or the dimmer link was not ok during the measurement: "
     "switch the lamp off, then retry"
 )
 
@@ -252,6 +252,7 @@ class _LampStepRunner:
                 on_abort(reason)
                 return
             self._dark_since = self.lamp.dark_reads()
+            self.lamp.watch()
             if dark := self.dark_reason():
                 on_abort(dark)
                 return
@@ -283,6 +284,7 @@ class _LampStepRunner:
                 except Exception:
                     _log.exception("closing the failed step failed")
         finally:
+            self.lamp.unwatch()
             try:
                 self.lamp.off(only_if_on_gen=generations[1])
             except Exception:

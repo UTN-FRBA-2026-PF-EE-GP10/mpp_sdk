@@ -606,3 +606,55 @@ def test_run_is_stopped_and_saved_as_aborted_when_the_link_drops(make):
     assert live["aborted"] and "link was not ok" in live["abort_reason"]
     assert wait_for(lambda: offs(r))
     assert saved_run(r)["aborted"]
+
+
+def measuring_sweep(r):
+    resp = r.client.post("/api/start-sweep", json={"lamp": {"power": 0.3, "warmup_s": 0}})
+    assert resp.status_code == 204
+    assert wait_for(lambda: r.phase("sweep") == "measuring")
+
+
+def end_sweep(r):
+    r.cache.set([(1.0, 0.1)], "ok")
+    assert wait_for(lambda: r.phase("sweep") == "off")
+
+
+@pytest.mark.parametrize(
+    "change", [{"tripped": True}, {"timed_out": True}, {"alpha": None}, {"mains": False}]
+)
+def test_lamp_dark_with_a_good_link_fails_the_sweep_and_blocks_save(make, monkeypatch, change):
+    monkeypatch.setattr("scripts.curve_tracer.lamp._ON_SETTLE_S", 0.0)
+    r = make()
+    measuring_sweep(r)
+    for name, value in change.items():
+        setattr(r.source, name, value)
+    r.lamp.refresh_once()
+    end_sweep(r)
+    assert "lamp was dark" in r.cache.snapshot().command_error
+    resp = r.client.post("/api/save-curve", json={"label": "x", "measurement": "panel"})
+    assert resp.status_code == 409 and "dark" in resp.json()["detail"]
+
+
+def test_no_false_dark_right_after_on_or_without_mains(make, monkeypatch):
+    r = make()
+    r.source.timed_out = True  # old status, the sweep is faster than the settle time
+    measuring_sweep(r)
+    end_sweep(r)
+    assert r.cache.snapshot().command_error is None
+
+    monkeypatch.setattr("scripts.curve_tracer.lamp._ON_SETTLE_S", 0.0)
+    r.source.timed_out, r.source.mains = False, False  # bench without mains
+    r.commands.get_nowait()
+    measuring_sweep(r)
+    end_sweep(r)
+    assert r.cache.snapshot().command_error is None
+
+
+def test_intentionally_dark_step_is_not_counted(make, monkeypatch):
+    monkeypatch.setattr("scripts.curve_tracer.lamp._ON_SETTLE_S", 0.0)
+    r = make()
+    r.lamp.on(power=None, alpha_deg=180.0, max_on_s=10.0)
+    r.lamp.watch()
+    before = r.lamp.dark_reads()
+    r.lamp.refresh_once()
+    assert r.lamp.dark_reads() == before

@@ -1052,3 +1052,36 @@ def test_skipped_reference_sweep_message_says_what_to_do():
     runner._results = {run.curve_ref: {"status": "skipped"}}
     with pytest.raises(ItemFailed, match=r"skipped.*Retry that sweep first"):
         runner._curve_for(replace(run))
+
+
+def test_dynamic_run_link_drop_before_the_save_fails_the_item(rig, monkeypatch):
+    from scripts.curve_tracer.live_run import _LiveRunCache
+
+    original = _LiveRunCache.lamp_check
+
+    def drop_then_check(cache):
+        rig.source.link_ok = False  # after the last poll of the runner
+        return original(cache)
+
+    monkeypatch.setattr(_LiveRunCache, "lamp_check", drop_then_check)
+    sid = rig.create("two-panel-dynamic", lamp={"alpha_deg": 90, "warmup_s": 3}).json()["id"]
+    from dataclasses import replace
+
+    from mpp_sdk.sessions import library
+    from scripts.curve_tracer.library_paths import _session_path
+
+    rec = library.load(_session_path(sid))
+    plan = dict(rec.plan)
+    items = plan["items"]
+    sweep = next(i for i in items if i["kind"] == "sweep")
+    dyn = next(i for i in items if i["lamp_profile"])
+    plan["items"] = [sweep, dyn]
+    library.update(replace(rec, plan=plan))
+    ref = dyn["lamp_profile"][0].get("curve_ref") or dyn["curve_ref"]
+    sweep["id"] = ref
+    plan["items"] = [sweep, dyn]
+    library.update(replace(rec, plan=plan))
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("done", "paused", "failed"))
+    assert s["state"] == "paused" and "lamp was dark" in s["last_error"], s
+    assert rig.client.get("/api/runs/live").json()["aborted"]

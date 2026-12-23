@@ -169,6 +169,7 @@ def register_auto_routes(
             lamp=lamp,
             load_session=load_session,
             save_results=save_results,
+            set_lamp_check=run_cache.set_lamp_check,
         )
     )
 

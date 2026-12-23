@@ -86,6 +86,11 @@ def register_curve_routes(app: FastAPI, cache: _SweepCache) -> None:
                 status_code=409,
                 detail="the sweep on screen is no longer the latest sweep - nothing was saved",
             )
+        if snap.dark:
+            raise HTTPException(
+                status_code=409,
+                detail="the lamp was dark during this sweep - nothing was saved, sweep again",
+            )
         _validate_active_session_id(body.session_id)
         if len(body.label) > _CURVE_LABEL_MAX_LEN:
             raise HTTPException(

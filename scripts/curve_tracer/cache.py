@@ -27,6 +27,8 @@ class _Snapshot(NamedTuple):
     demo_source: bool
     # Which CURVE_SOURCES value a save taken right now should record.
     source: str
+    # The points on screen were measured with a dark lamp: not to be saved.
+    dark: bool = False
 
 
 class _SweepCache:
@@ -41,6 +43,8 @@ class _SweepCache:
         # do that job - every completed sweep returns the same number of
         # points (the firmware's TRACER_SWEEP_POINTS).
         self._seq = 0
+        self._dark_seq = -1
+        self._dark_next = False
         # Keyed by point index rather than a plain list: poll_sweep_progress()
         # is lossy by design (a missed poll just means a gap, not a retry),
         # so points can arrive with holes - sorting by index at snapshot
@@ -85,6 +89,15 @@ class _SweepCache:
         with self._lock:
             self._sweep_pending_since = time.monotonic()
             self._pending_seen_active = False
+            self._dark_next = False
+
+    def mark_dark(self) -> None:
+        """The last sweep was dark: its points, or the ones still to come."""
+        with self._lock:
+            if self._sweep_pending_since is None:
+                self._dark_seq = self._seq
+            else:
+                self._dark_next = True
 
     def sweep_pending(self) -> bool:
         """True from `mark_sweep_pending` until the sweep ends: its result
@@ -104,6 +117,8 @@ class _SweepCache:
                 self._sweep_pending_since = None
                 self._points = points
                 self._seq += 1
+                if self._dark_next:
+                    self._dark_seq, self._dark_next = self._seq, False
                 # The pending command's provenance becomes the data's
                 # provenance only now, together with the points it
                 # produced - never earlier, or a save taken while this
@@ -180,6 +195,7 @@ class _SweepCache:
                 partial=partial,
                 active=self._active,
                 command_error=self._command_error,
+                dark=self._dark_seq == self._seq,
                 demo_source=self._data_demo_source,
                 source=(
                     "simulated"

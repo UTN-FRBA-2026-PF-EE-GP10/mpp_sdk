@@ -37,6 +37,8 @@ class FakeLampSource:
         self.window = None
         self.link_ok = True
         self.tripped = False
+        self.timed_out = False
+        self.mains = True
         self.budget_s = 120
         self.refuse = False
         self.set_error = None
@@ -83,9 +85,9 @@ class FakeLampSource:
             self.dimmer_off()  # the acknowledgment of the Python layer
         status = DimmerStatus(
             link_ok=link_ok,
-            mains=True,
-            locked=True,
-            timed_out=False,
+            mains=self.mains,
+            locked=self.mains,
+            timed_out=self.timed_out,
             set_alpha_deg=self.alpha if self.alpha is not None else 180.0,
             applied_alpha_deg=self.alpha,
             age_s=0.1,
