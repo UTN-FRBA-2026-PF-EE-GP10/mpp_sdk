@@ -17,6 +17,9 @@ WIRE_ALPHA_OFF = 18000
 WIRE_ALPHA_UNKNOWN = 0xFFFF
 STATUS_MAGIC = 0xD2
 _AGE_UNIT_S = 0.1
+OFF_UNCONFIRMED_ERROR = (
+    "OFF failed: the dimmer did not confirm it, lamp state unknown - unplug the lamp"
+)
 VERSION_MISMATCH_ERROR = (
     "dimmer protocol version mismatch: flash the Pico and the dimmer from the same source"
 )

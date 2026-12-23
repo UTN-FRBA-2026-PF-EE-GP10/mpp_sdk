@@ -6,7 +6,7 @@
 //! released to the 4.7 kohm pull-ups. Every wait is a timer await, so the
 //! other tasks keep running.
 
-use dimmer_link::master::{Gate, alpha_to_send, spi_status_fields};
+use dimmer_link::master::{Gate, OFF_RETRY_MS, alpha_to_send, spi_status_fields};
 use dimmer_link::{
     ALPHA_OFF, APPLIED_NONE, COMMAND_LEN, Command, I2C_ADDRESS, KEEPALIVE_MS, PROTOCOL_VERSION,
     STATUS_DELAY_MS, STATUS_LEN, decode_status, encode_command,
@@ -20,7 +20,7 @@ static ALPHA_SET: AtomicU16 = AtomicU16::new(ALPHA_OFF);
 /// Time (ms since boot) of the last valid `0xD1`, valid only when `HOST_SEEN`.
 static HOST_MS: AtomicU32 = AtomicU32::new(0);
 static HOST_SEEN: AtomicBool = AtomicBool::new(false);
-/// The Pi asked for OFF and the dimmer did not get it yet.
+/// The Pi asked for OFF and the task did not take it yet.
 static HOST_OFF: AtomicBool = AtomicBool::new(false);
 /// The gate dropped an on-request: the Pi must not see a working link.
 static BLOCKED: AtomicBool = AtomicBool::new(false);
@@ -42,8 +42,9 @@ const LINK_OK_MS: u32 = 1_000;
 /// The lamp needs a status this recent. Longer than `LINK_OK_MS`, so that one lost read
 /// does not restart the soft start.
 const GATE_MS: u64 = 2_000;
-/// Half of one SCL period: about 100 kHz at best, slower with timer overhead.
-const HALF_BIT_US: u64 = 5;
+/// Half of one SCL period: about 20 kHz at best, slower with timer overhead. Slow on
+/// purpose: the cable to the dimmer is long.
+const HALF_BIT_US: u64 = 25;
 /// Longest a slave may hold SCL low.
 const STRETCH_TIMEOUT: Duration = Duration::from_millis(2);
 const STRETCH_POLL_US: u64 = 10;
@@ -293,14 +294,15 @@ async fn send(bus: &mut Bus<'_>, command: Command) -> bool {
     bus.transact_write(&frame).await.is_ok()
 }
 
-async fn read_status(bus: &mut Bus<'_>) -> bool {
+/// Returns the applied alpha, `None` if the read failed.
+async fn read_status(bus: &mut Bus<'_>) -> Option<u16> {
     if !send(bus, Command::RequestStatus).await {
-        return false;
+        return None;
     }
     Timer::after_millis(STATUS_DELAY_MS as u64).await;
     let mut frame = [0u8; STATUS_LEN];
     if bus.transact_read(&mut frame).await.is_err() {
-        return false;
+        return None;
     }
     match decode_status(&frame) {
         Ok(status) => {
@@ -310,9 +312,9 @@ async fn read_status(bus: &mut Bus<'_>) -> bool {
             STATUS_MS.store(Instant::now().as_millis(), Ordering::Relaxed);
             STATUS_VERSION.store(status.version, Ordering::Relaxed);
             STATUS_SEEN.store(true, Ordering::Relaxed);
-            true
+            Some(status.alpha_applied)
         }
-        Err(_) => false,
+        Err(_) => None,
     }
 }
 
@@ -341,7 +343,7 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
 
         let peer = (status_age_ms() < GATE_MS).then(|| STATUS_VERSION.load(Ordering::Relaxed));
         let host_off = HOST_OFF.swap(false, Ordering::Relaxed);
-        let out = gate.step(alpha, peer, host_off);
+        let out = gate.step(alpha, peer, host_off, now_ms());
         BLOCKED.store(gate.blocked(), Ordering::Relaxed);
         if gate.blocked() {
             ALPHA_SET.store(ALPHA_OFF, Ordering::Relaxed);
@@ -350,17 +352,14 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
 
         if let Some(alpha) = out {
             let due = last_send_at.elapsed() >= Duration::from_millis(KEEPALIVE_MS as u64);
-            // A failed send is retried at the keepalive rhythm, so a missing
-            // dimmer is not polled in a tight loop.
-            // An OFF comes from the gate only for a host OFF: send each repeat at once.
+            // An OFF comes from the gate only for an unconfirmed host OFF, and the gate
+            // sets its rhythm, so a missing dimmer is not polled in a tight loop.
             if alpha == ALPHA_OFF || last_sent != Some(alpha) || due {
                 let ok = send(&mut bus, Command::SetAlpha(alpha)).await;
                 last_sent = Some(alpha);
                 last_send_at = Instant::now();
-                if alpha == ALPHA_OFF && !ok {
-                    HOST_OFF.store(true, Ordering::Relaxed);
-                    // Keeps the retry from running on every loop pass.
-                    Timer::after(STATUS_PERIOD).await;
+                if alpha == ALPHA_OFF {
+                    gate.off_sent(ok);
                 }
                 if ok != bus_ok {
                     bus_ok = ok;
@@ -375,8 +374,15 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
             last_sent = None;
         }
 
-        if last_status_at.elapsed() >= STATUS_PERIOD {
-            if read_status(&mut bus).await {
+        let status_period = if gate.off_pending() {
+            Duration::from_millis(OFF_RETRY_MS as u64)
+        } else {
+            STATUS_PERIOD
+        };
+        if last_status_at.elapsed() >= status_period {
+            let applied = read_status(&mut bus).await;
+            gate.status_read(applied);
+            if applied.is_some() {
                 let theirs = STATUS_VERSION.load(Ordering::Relaxed);
                 let mismatch = theirs != PROTOCOL_VERSION;
                 if mismatch && !mismatch_logged {

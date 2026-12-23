@@ -1,8 +1,8 @@
-# Debugging notes: Wi-Fi missing on a phone charger
+# Debugging notes: dead on a phone charger
 
 <!-- markdownlint-disable MD013 -->
 
-A look back at the first bring-up of this firmware, where the fix was one line but the search took many flashes.
+A look back at the first bring-up of this firmware (which then had a Wi-Fi access point, since removed), where the fix was one line but the search took many flashes.
 
 ## The symptom
 
@@ -36,8 +36,7 @@ The board panicked during start-up, rebooted, and did it again, forever. The fix
 ## Kept from the session
 
 - Status output uses `log::info!`.
-- The blue LED shows three quick flashes at boot and one short flash per second when Wi-Fi is up, so the state is visible without a cable.
-- The Wi-Fi TX power stays capped (8.5 dBm, 10 dBm at start-up); it is enough for a phone in the same room.
+- The blue LED shows three quick flashes at boot and one short flash per second, so the state is visible without a cable.
 
 The photodiode lab and remote controller firmware had the same latent bug and now log with `log::info!` too.
 
@@ -45,4 +44,4 @@ The photodiode lab and remote controller firmware had the same latent bug and no
 
 On mains the frequency jumped between 25 and 50 Hz and the lamp never fired. The firmware rejected zero-cross pulses shorter than 300 µs as noise because the design calculation predicted 2.2 ms. The real pulses were 30–100 µs, so almost every one was thrown away.
 
-This time the evidence came first: per-second counters for edges, pulses, noise, invalid pulses and the width and half-period range went onto the status page before any fix. The first reading showed about 270 edges per second but **0 accepted pulses**, which pointed at the width limit in one step. The lesson is the same as above, from the other side: measure the signal before writing limits around an estimate of it.
+This time the evidence came first: per-second counters for edges, pulses, noise, invalid pulses and the width and half-period range went onto the status page of that time before any fix. The first reading showed about 270 edges per second but **0 accepted pulses**, which pointed at the width limit in one step. The lesson is the same as above, from the other side: measure the signal before writing limits around an estimate of it.

@@ -18,7 +18,10 @@ from .board import (
     PSU_VOUT_TARGET_CEILING_MV,
 )
 from .dimmer import (
+    _AGE_UNIT_S,
+    ALPHA_OFF_DEG,
     DEFAULT_LAMP_WINDOW_S,
+    OFF_UNCONFIRMED_ERROR,
     VERSION_MISMATCH_ERROR,
     WIRE_ALPHA_OFF,
     DimmerRefused,
@@ -101,6 +104,12 @@ _OFF_ATTEMPTS = 3
 # The Pico refreshes the dimmer status about once a second.
 _LINK_CONFIRM_S = 1.5
 _LINK_POLL_S = 0.25
+# OFF confirmation: total time, status poll, OFF resend and the least time between two
+# Pico status reads (more than the 0.1 s step of the reported age).
+_OFF_CONFIRM_S = 4.0
+_OFF_POLL_S = 0.1
+_OFF_RESEND_S = 0.5
+_OFF_READ_GAP_S = 0.15
 
 # Replay a curve stored in the firmware instead of sweeping a real panel -
 # one byte per stored curve. Must match spi_slave_pio.rs's
@@ -1080,6 +1089,53 @@ class SpiMcuSource(SignalSource):
         finally:
             self._stop_dimmer_keepalive()
 
+    def confirm_dimmer_off(self) -> bool:
+        """After dimmer_off: True when the dimmer status shows that the lamp does not fire.
+
+        Needs two status reads of the Pico, both taken after this call started, because
+        the dimmer can answer with an old frame. Resends OFF while unconfirmed, as the
+        SPI frame can be lost. Also True when a new on-command replaced the OFF.
+        Returns False after _OFF_CONFIRM_S; never raises on a link error.
+        """
+        start = sent = time.monotonic()
+        first_read: float | None = None
+        while True:
+            with self._lock:
+                if self._dimmer_wire != WIRE_ALPHA_OFF:
+                    return True
+            try:
+                status = self.dimmer_status()
+            except Exception:
+                _log.exception("dimmer status read failed")
+                status = None
+            now = time.monotonic()
+            if (
+                status is not None
+                and status.link_ok
+                and status.set_alpha_deg >= ALPHA_OFF_DEG
+                and status.applied_alpha_deg is None
+            ):
+                read = now - status.age_s
+                # The age is rounded down, so the read can be one step older.
+                if read - _AGE_UNIT_S >= start:
+                    if first_read is None:
+                        first_read = read
+                    elif read - first_read > _OFF_READ_GAP_S:
+                        return True
+            else:
+                first_read = None
+            if now - start >= _OFF_CONFIRM_S:
+                return False
+            if now - sent >= _OFF_RESEND_S:
+                sent = now
+                try:
+                    with self._lock:
+                        if self._dimmer_wire == WIRE_ALPHA_OFF:
+                            self._send_dimmer_cmd(_CMD_DIMMER_SET_ALPHA, WIRE_ALPHA_OFF)
+                except Exception:
+                    _log.exception("dimmer OFF failed")
+            time.sleep(_OFF_POLL_S)
+
     def _dimmer_off_retry(self) -> Exception | None:
         """Try dimmer_off up to _OFF_ATTEMPTS times. Returns the last error, or None on success."""
         error: Exception | None = None
@@ -1132,6 +1188,9 @@ class SpiMcuSource(SignalSource):
             raise
         finally:
             error = self._dimmer_off_retry()
+            if error is None and not self.confirm_dimmer_off():
+                error = RuntimeError(OFF_UNCONFIRMED_ERROR)
+                _log.error(OFF_UNCONFIRMED_ERROR)
             # Never replace the original exception. After a normal body the
             # caller must hear that the lamp state is unknown.
             if error is not None and not body_failed:

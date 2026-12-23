@@ -170,13 +170,14 @@ limiter does not work as designed, so Tests 2 and 3 must wait.
 ## Test 1: software I2C master timing on the Pico board
 
 Purpose: the board wires SDA to GPIO5 and SCL to GPIO6. No hardware I2C block of the RP2040 can use
-that pair, so the Pico firmware drives it in software. Check that the signals fit I2C standard mode (100 kHz).
+that pair, so the Pico firmware drives it in software. Check that the signals fit I2C standard mode.
+The firmware clocks at about 20 kHz.
 
 Preconditions:
 
 - Test 0 passed. Still no mains and no lamp.
 - A scope or a logic analyser (at least 8 MHz sample rate) on J5 or J8, pins 3 (SDA) and 4 (SCL),
-  ground on pin 2 (GNDA). The 4.7 kohm pull-ups of the Pico board are in place and the cable is short.
+  ground on pin 2 (GNDA). The 4.7 kohm pull-ups of the Pico board are in place, with the cable that the bench uses.
 - The dimmer USB log open (`log::info!` output), to read the bad frame counter.
 
 Steps:
@@ -203,7 +204,7 @@ Steps:
 
 Expected readings and pass criteria:
 
-- SCL frequency: 100 kHz or lower, and stable. Pass when it is not above 100 kHz and the timing limits hold.
+- SCL frequency: about 20 kHz or lower, and stable. Pass when the timing limits hold.
 - Start and stop timing: each value is inside the limits above.
 - Rise time: below 1000 ns on both lines.
 - Bad frames: the counter does not rise over 10 minutes. Pass when it stays still. A rising count means a noisy cable

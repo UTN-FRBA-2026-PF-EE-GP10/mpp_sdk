@@ -9,8 +9,8 @@ threads call them directly on the source the poll thread published here.
 Worst case for a lamp command: the lock is held for one SPI exchange at a time
 (a few milliseconds; the longest is the bulk read of a sweep result, with a 2 ms
 pause), so a command waits for that. An ON then also confirms the link and can
-take up to about 1.5 s more. OFF takes one exchange, or 3 attempts if the link
-fails.
+take up to about 1.5 s more. OFF sends at once, then waits for the dimmer status
+to confirm it: usually under 1 s, at most about 4 s. No lock is held while it waits.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from typing import Any
 from mpp_sdk.io.dimmer import (
     LAMP_MAX_POWER,
     MAX_LAMP_WINDOW_S,
+    OFF_UNCONFIRMED_ERROR,
     VERSION_MISMATCH_ERROR,
     DimmerRefused,
     DimmerStatus,
@@ -131,6 +132,9 @@ class _LampController:
         self._want_off = False
         self._on_at = 0.0
         self._mains_seen = False
+        # An OFF that failed or was not confirmed. Shown until a status shows the lamp
+        # dark, or a new ON.
+        self._off_unknown = False
 
     # -- status ----------------------------------------------------------------
 
@@ -182,7 +186,18 @@ class _LampController:
         with self._lock:
             self._watching = False
 
+    def _set_off_unknown(self, value: bool) -> None:
+        with self._lock:
+            self._off_unknown = value
+
     def _build(self, source: Any, status: DimmerStatus | None) -> dict:
+        if (
+            status is not None
+            and status.link_ok
+            and status.set_alpha_deg >= 180.0
+            and status.applied_alpha_deg is None
+        ):
+            self._set_off_unknown(False)
         if status is None:
             return self._unavailable("dimmer status unreadable", available=True)
         self._note(status)
@@ -236,6 +251,9 @@ class _LampController:
         with self._lock:
             snap = self._snapshot
             age = self._clock() - self._captured_at
+            off_unknown = self._off_unknown
+        if off_unknown:
+            return self._unavailable(OFF_UNCONFIRMED_ERROR, available=True)
         if snap is None:
             if self.holder.get() is None:
                 return self._unavailable("no board configured", available=False)
@@ -298,6 +316,13 @@ class _LampController:
                 _log.exception("dimmer OFF failed")
         return error
 
+    def _confirm_off(self, source: Any) -> bool:
+        try:
+            return source.confirm_dimmer_off()
+        except Exception:
+            _log.exception("dimmer OFF confirmation failed")
+            return False
+
     def dark_reads(self) -> int:
         """How many decoded status reads showed the lamp dark, or no link to it.
         A failed read is not counted."""
@@ -327,14 +352,31 @@ class _LampController:
             if only_if_on_gen is not None and self._took_gen != only_if_on_gen:
                 return None
             self._off_gen += 1
+            on_gen = self._on_gen
         self.unwatch()
         with self._cmd_lock:
             error = self._off_with_retry(source)
             seq = self._next_seq()
         if error is not None:
-            snap = self._unavailable(f"OFF failed, lamp state unknown: {error}", available=True)
+            self._set_off_unknown(True)
+            snap = self._unavailable(
+                f"OFF failed, lamp state unknown - unplug the lamp: {error}", available=True
+            )
             self._store(snap, seq)
             return snap
+        # Outside the command lock: a new ON or OFF must not wait for this.
+        confirmed = self._confirm_off(source)
+        with self._gen_lock:
+            superseded = self._on_gen != on_gen
+        if not confirmed and not superseded:
+            _log.error(OFF_UNCONFIRMED_ERROR)
+            self._set_off_unknown(True)
+            snap = self._unavailable(OFF_UNCONFIRMED_ERROR, available=True)
+            self._store(snap, seq)
+            return snap
+        self._set_off_unknown(False)
+        # A newer sequence number than the refreshes that ran during the wait.
+        seq = self._next_seq()
         try:
             snap = self._build(source, source.dimmer_status())
         except Exception as exc:
@@ -389,6 +431,7 @@ class _LampController:
                     self._on_at = self._clock()
                     if not self._watching:
                         self._mains_seen = False
+                self._set_off_unknown(False)
                 if power is not None:
                     source.set_dimmer_power(power, max_on_s=max_on_s)
                 else:
@@ -454,3 +497,6 @@ class _LampController:
                 error = self._off_with_retry(source)
             if error is not None:
                 _log.error("lamp OFF at shutdown failed: %s", error)
+            # Only if this server lit the lamp: without a dimmer the wait tells nothing.
+            elif self._took_gen and not self._confirm_off(source):
+                _log.error(OFF_UNCONFIRMED_ERROR)

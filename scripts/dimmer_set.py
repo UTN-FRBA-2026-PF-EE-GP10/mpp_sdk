@@ -9,7 +9,8 @@ Usage:
 A command that turns the lamp on needs --hold, because the lamp goes off when
 the script exits. --status sends no off command. With --hold the lamp
 stays on for at most --max-on-s seconds (default 60, at most 120) or until
-Ctrl-C, then it is switched off.
+Ctrl-C, then it is switched off. After OFF the script waits for the dimmer to
+confirm it. If it cannot, it exits with an error: unplug the lamp.
 """
 
 import argparse
@@ -21,6 +22,7 @@ from mpp_sdk.io.board import default_spi_bus
 from mpp_sdk.io.dimmer import (
     ALPHA_OFF_DEG,
     DEFAULT_LAMP_WINDOW_S,
+    OFF_UNCONFIRMED_ERROR,
     validate_max_on_s,
 )
 
@@ -106,8 +108,18 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nswitching off")
     finally:
-        # Every path but --status sends the off command.
-        source.close(lamp_off=not args.status)
+        # Every path but --status sends the off command and waits for the dimmer.
+        confirmed = True
+        try:
+            if not args.status:
+                source.dimmer_off()
+                confirmed = source.confirm_dimmer_off()
+        except OSError:
+            confirmed = False
+        finally:
+            source.close(lamp_off=not args.status)
+        if not confirmed:
+            sys.exit(OFF_UNCONFIRMED_ERROR)
 
 
 if __name__ == "__main__":

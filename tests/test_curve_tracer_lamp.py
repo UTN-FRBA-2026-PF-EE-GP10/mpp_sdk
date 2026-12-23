@@ -48,6 +48,7 @@ class FakeLampSource:
         self.frozen_window = None
         self.status_hook = None
         self.link_down_threads = set()
+        self.confirmed = True
 
     def set_dimmer_power(self, power, *, max_on_s):
         self.calls.append(("power", power, max_on_s))
@@ -69,6 +70,9 @@ class FakeLampSource:
         if self.off_error:
             raise self.off_error
         self.alpha = self.window = None
+
+    def confirm_dimmer_off(self):
+        return self.confirmed
 
     def dimmer_window_left_s(self):
         if self.frozen_window is not None and threading.current_thread().name == "refresher":
@@ -290,6 +294,21 @@ def test_off_failure_is_200_with_an_error_after_retries(source):
     assert resp.status_code == 200
     body = resp.json()
     assert body["state"] == "unavailable" and "spi gone" in body["error"]
+
+
+def test_unconfirmed_off_is_reported_until_the_lamp_is_seen_dark(source):
+    client, lamp, _ = make_client(source)
+    with client:
+        client.post("/api/dimmer", json={"power": 0.5, "max_on_s": 20})
+        source.confirmed = False
+        source.link_ok = False
+        body = client.post("/api/dimmer/off").json()
+        assert body["state"] == "unavailable" and "unplug the lamp" in body["error"]
+        lamp.refresh_once()
+        assert "unplug the lamp" in client.get("/api/dimmer").json()["error"]
+        source.link_ok = True
+        lamp.refresh_once()
+        assert client.get("/api/dimmer").json()["state"] == "off"
 
 
 def test_off_is_idempotent(source):

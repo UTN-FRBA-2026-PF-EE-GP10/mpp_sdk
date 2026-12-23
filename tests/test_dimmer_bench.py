@@ -298,6 +298,9 @@ class FakeDimmer:
         self.set_deg = alpha
         self.deadline = self.clock() + max_on_s
 
+    def confirm_dimmer_off(self):
+        return True
+
     def dimmer_off(self):
         self._advance()
         self.wire_on, self.set_deg, self.off_seen, self.deadline = False, 180.0, True, None
