@@ -62,6 +62,7 @@ _PLAN_ITEM = {
     ],
     "pass_no": "s",
     "curve_ref_after": "s",
+    "b_angle": "s",
 }
 _PLAN_SPEC = {
     "protocol_id": "s",

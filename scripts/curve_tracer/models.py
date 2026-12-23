@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, StrictFloat, StrictInt, field_validator, model_validator
 
+from mpp_sdk.curves.record import MAX_DISTANCE_CM
 from mpp_sdk.io.board import (
     CUTOFF_I_MAX_CEILING_MA,
     CUTOFF_V_MAX_CEILING_MV,
@@ -67,6 +68,7 @@ class _SaveCurveRequest(BaseModel):
     sweep_id: int | None = None
     # Plain-words name for people, set by the automatic session.
     title: str | None = Field(default=None, max_length=_CURVE_LABEL_MAX_LEN)
+    distance_cm: float | None = Field(default=None, gt=0, le=MAX_DISTANCE_CM)
 
 
 class _CreatePanelRequest(BaseModel):

@@ -12,6 +12,10 @@ real board or the lamp.
   buttons, so all the usual checks apply.
 - It saves each sweep as a curve and links each run to its reference curve
   (`curve_ref`).
+- A saved curve holds the panels and their tilt: panel A at 90, panel B at the block angle. It is `baseline`
+  only when B is at 90, else `tilted`. The optional `distance_cm` (lamp to panel, up to 1000) is stored too.
+- The web UI lights the lamp for any preset by default (alpha 130 degrees, never brighter than 100), only
+  around each measurement. A preset without a dynamic scenario can run without it.
 - It sends the lamp angle to the dimmer. The operator never does this.
 - The operator only does the `operator` items (change the B panel angle),
   then presses Continue.
@@ -22,7 +26,7 @@ real board or the lamp.
 | --- | --- |
 | `GET /api/auto/current` | `{session_id, state}` of the running session, both null when none runs. |
 | `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. `estimated_s` is without a lamp unless the preset needs one; `estimated_s_with_lamp` is with it. |
-| `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `title`. The answer has `setup_items` (the checklist to show; not stored). |
+| `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `title`, `distance_cm`. The answer has `setup_items` (the checklist to show; not stored). |
 | `GET /api/sessions/{id}/setup-items` | The setup checklist of the session protocol. 404 without a protocol. |
 | `GET /api/sessions/{id}/auto` | Progress: state, item index, current item, counts, `eta_s`, message. |
 | `POST .../auto/start` | Start, or resume. |

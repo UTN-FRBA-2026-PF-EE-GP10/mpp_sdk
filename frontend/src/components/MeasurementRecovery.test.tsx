@@ -123,6 +123,7 @@ describe('MeasurementPage recovery', () => {
     vi.mocked(autoApi.sendAutoAction).mockReturnValue(new Promise(() => {}))
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByLabelText('Use the lamp around each measurement'))
     fireEvent.click(screen.getByText('Next: check the bench'))
     await screen.findByText('Place panel')
     screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
@@ -177,7 +178,7 @@ describe('MeasurementPage recovery', () => {
     fireEvent.click(await screen.findByText('Dynamic'))
     const input = screen.getByLabelText(/Lamp power/) as HTMLInputElement
     fireEvent.change(input, { target: { value: text } })
-    expect(screen.getByText('Lamp power: enter 1 to 100 percent')).toBeTruthy()
+    expect(screen.getByText('Lamp power: enter 1 to 39 percent')).toBeTruthy()
     expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -189,14 +190,14 @@ describe('MeasurementPage recovery', () => {
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Dynamic'))
     const input = screen.getByLabelText(/Lamp power/) as HTMLInputElement
-    await waitFor(() => expect(input.value).toBe('39'))
-    expect(input.max).toBe('39')
+    await waitFor(() => expect(input.max).toBe('39'))
+    expect(input.value).toBe('12')
     fireEvent.change(input, { target: { value: '40' } })
     expect(screen.getByText('Lamp power: enter 1 to 39 percent')).toBeTruthy()
     expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('leaves the lamp field empty when the server cap cannot be read', async () => {
+  it('keeps the default level when the server cap cannot be read', async () => {
     vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
       { id: 'dyn', title: 'Dynamic', run_count: 5, estimated_s: 1500, needs_lamp: true },
     ])
@@ -204,8 +205,7 @@ describe('MeasurementPage recovery', () => {
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Dynamic'))
     await waitFor(() => expect(api.fetchLamp).toHaveBeenCalled())
-    expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('')
-    expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('12')
   })
 
   it('pauses polling in a hidden tab and refreshes once when visible', async () => {
@@ -231,7 +231,10 @@ describe('MeasurementPage recovery', () => {
       { id: 'one', title: 'One', run_count: 5, estimated_s: 1200, estimated_s_with_lamp: 3600, needs_lamp: false },
     ])
     render(<MeasurementPage connected />)
-    expect(await screen.findByText(/5 measurements, about 60 min with the lamp/)).toBeTruthy()
+    // The lamp is on by default, so both estimates include it.
+    expect(await screen.findAllByText(/5 measurements, about 60 min with the lamp/)).toHaveLength(2)
+    fireEvent.click(screen.getByText('One'))
+    fireEvent.click(screen.getByLabelText('Use the lamp around each measurement'))
     expect(screen.getByText(/5 measurements, about 20 min$/)).toBeTruthy()
   })
 })

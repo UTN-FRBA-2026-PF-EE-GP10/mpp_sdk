@@ -154,6 +154,8 @@ export interface SaveCurveInput {
   /** Bench session to stamp onto the saved CurveRecord; the server
    * validates it. Omitted (or null) saves an unstamped curve. */
   session_id?: string | null
+  /** Lamp-to-panel distance, when measured. */
+  distance_cm?: number
 }
 
 export async function saveCurve(input: SaveCurveInput): Promise<{ path: string; id: string }> {

@@ -44,6 +44,7 @@ describe('MeasurementPage setup', () => {
     } as never)
     render(<MeasurementPage connected={connected} />)
     fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByLabelText('Use the lamp around each measurement'))
     fireEvent.click(screen.getByText('Next: check the bench'))
     await screen.findByText('Place panel')
   }
@@ -115,5 +116,40 @@ describe('MeasurementPage states', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('README.md: abs-path')
     expect(autoApi.fetchSessionBundle).toHaveBeenCalledWith('s1')
     expect(autoApi.fetchSessionReport).not.toHaveBeenCalled()
+  })
+})
+
+describe('MeasurementPage lamp and distance', () => {
+  async function createSingle(before: () => void) {
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Single panel'))
+    before()
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    await screen.findByText('Place panel')
+    return vi.mocked(autoApi.createProtocolSession).mock.calls[0][0]
+  }
+
+  it('uses the lamp at 130 degrees by default', async () => {
+    const body = await createSingle(() => {})
+    expect(body.lamp).toEqual({ alpha_deg: 130 })
+    expect(body.distance_cm).toBeUndefined()
+    expect(screen.getByText('Waiting for the lamp dimmer.')).toBeTruthy()
+  })
+
+  it('sends the typed power and the distance', async () => {
+    const body = await createSingle(() => {
+      fireEvent.change(screen.getByLabelText(/Lamp power/), { target: { value: '30' } })
+      fireEvent.change(screen.getByLabelText(/Lamp to panel distance/), { target: { value: '45' } })
+    })
+    expect(body.lamp).toEqual({ power: 0.3 })
+    expect(body.distance_cm).toBe(45)
+  })
+
+  it('sends no lamp when it is switched off', async () => {
+    const body = await createSingle(() =>
+      fireEvent.click(screen.getByLabelText('Use the lamp around each measurement')),
+    )
+    expect(body.lamp).toBeUndefined()
   })
 })

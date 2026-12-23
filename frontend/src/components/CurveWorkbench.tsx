@@ -21,6 +21,7 @@ import { useDemoCapture } from '@/hooks/useDemoCapture'
 import { stepBusyReason, useLampOption, useOtherStepPhase } from '@/hooks/useLampOption'
 import { useLiveSweep } from '@/hooks/useLiveSweep'
 import { saveCurve } from '@/lib/api'
+import { MAX_DISTANCE_CM, parseDistanceCm } from '@/lib/distance'
 import { formatCapturedAt } from '@/lib/format'
 import { useSetupMode } from '@/lib/setupMode'
 import { useUnits } from '@/lib/units'
@@ -62,6 +63,9 @@ function SaveCurveForm({
   const [label, setLabel] = useState(prefilled.current)
   const [notes, setNotes] = useState('')
   const [panels, setPanels] = useState<PanelSetup[]>(single ? SINGLE_PANELS : DEFAULT_PANELS)
+  // Text, so a half-typed value is not turned into 0.
+  const [tiltText, setTiltText] = useState('90')
+  const [distanceText, setDistanceText] = useState('')
   const [status, setStatus] = useState<string>('')
   const [saving, setSaving] = useState(false)
 
@@ -70,10 +74,18 @@ function SaveCurveForm({
   // save could still send two panels.
   useEffect(() => {
     setPanels(single ? SINGLE_PANELS : DEFAULT_PANELS)
+    setTiltText('90')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [single])
 
-  function updatePanelBTilt(tilt_deg: number) {
+  const tilt = Number(tiltText)
+  const tiltBad = showPanelB && (tiltText.trim() === '' || !(tilt >= 0 && tilt <= 90))
+  const distance = parseDistanceCm(distanceText)
+  const invalid = tiltBad || distance === null
+
+  function updatePanelBTilt(text: string) {
+    setTiltText(text)
+    const tilt_deg = Number(text)
     setPanels((prev) => prev.map((p) => (p.id === 'B' ? { ...p, tilt_deg } : p)))
   }
 
@@ -87,6 +99,7 @@ function SaveCurveForm({
         measurement: kind,
         panels,
         notes,
+        distance_cm: distance ?? undefined,
       })
       setStatus(`saved: ${result.path}`)
       prefilled.current = manualLabel()
@@ -123,23 +136,40 @@ function SaveCurveForm({
         {showPanelB && (
           <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
             Panel B tilt
-            <select
-              value={panels.find((p) => p.id === 'B')?.tilt_deg ?? 90}
-              onChange={(e) => updatePanelBTilt(Number(e.target.value))}
-              className="rounded-md border bg-transparent px-2 py-1 text-sm"
-            >
+            <input
+              type="number"
+              list="panel-b-tilts"
+              min={0}
+              max={90}
+              value={tiltText}
+              onChange={(e) => updatePanelBTilt(e.target.value)}
+              aria-invalid={tiltBad}
+              className="w-20 rounded-md border bg-transparent px-2 py-1 text-sm"
+            />
+            <datalist id="panel-b-tilts">
               {PANEL_B_TILT_OPTIONS_DEG.map((deg) => (
-                <option key={deg} value={deg}>
-                  {deg}°
-                </option>
+                <option key={deg} value={deg} />
               ))}
-            </select>
+            </datalist>
           </label>
         )}
+        <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          Lamp distance (cm)
+          <input
+            type="number"
+            min={0}
+            max={MAX_DISTANCE_CM}
+            value={distanceText}
+            onChange={(e) => setDistanceText(e.target.value)}
+            placeholder="optional"
+            aria-invalid={distance === null}
+            className="w-24 rounded-md border bg-transparent px-2 py-1 text-sm"
+          />
+        </label>
         <Button
           size="sm"
           onClick={handleSave}
-          disabled={demo || !hasCapture || saving}
+          disabled={demo || !hasCapture || saving || invalid}
           // See CurveDashboardPane's note - keeps the demo-mode `title`
           // reachable by hover/focus instead of native disabled's
           // pointer-events: none swallowing both.
@@ -158,6 +188,12 @@ function SaveCurveForm({
       ) : (
         <p className="text-xs text-muted-foreground">
           Single setup: one panel (A), fixed at 90° facing the lamp squarely.
+        </p>
+      )}
+      {tiltBad && <p className="text-xs text-destructive">Panel B tilt: enter 0 to 90 degrees.</p>}
+      {distance === null && (
+        <p className="text-xs text-destructive">
+          Lamp distance: above 0, at most {MAX_DISTANCE_CM} cm.
         </p>
       )}
       {demo && (

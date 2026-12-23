@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import random
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import replace
@@ -16,6 +17,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictInt
 
+from mpp_sdk.curves.record import MAX_DISTANCE_CM
 from mpp_sdk.sessions import (
     Plan,
     PlanItem,
@@ -34,6 +36,7 @@ from scripts.curve_tracer.limits import (
 )
 from scripts.curve_tracer.models import (
     _LampOption,
+    _PanelSetupIn,
     _SaveCurveRequest,
     _StartRunRequest,
     _StartSweepRequest,
@@ -58,6 +61,20 @@ class _FromProtocolRequest(BaseModel):
     lamp: _LampOption | None = None
     b_angles: list[int | None] | None = None
     title: str | None = None
+    distance_cm: float | None = Field(default=None, gt=0, le=MAX_DISTANCE_CM)
+
+
+def _panels(protocol_id: str | None, item: PlanItem) -> tuple[list[_PanelSetupIn], str]:
+    """(panels, measurement) of a sweep. Panel A is fixed at 90 degrees."""
+    a = _PanelSetupIn(id="A", tilt_deg=90)
+    if protocol_id == "single-panel":
+        return [a], "baseline"
+    angle = item.b_angle
+    if angle is None and (m := re.fullmatch(r"b(\d+)", item.block)):
+        angle = int(m[1])  # plans stored without b_angle
+    if angle is None:  # not known: claim nothing
+        return [], "other"
+    return [a, _PanelSetupIn(id="B", tilt_deg=angle)], "baseline" if angle == 90 else "tilted"
 
 
 def register_auto_routes(
@@ -110,21 +127,28 @@ def register_auto_routes(
         body = _StartSweepRequest(lamp=_LampOption(**lamp_opt)) if lamp_opt else None
         endpoint("/api/start-sweep", "POST")(body)
 
-    def names(session_id: str, item: PlanItem) -> tuple[str, str]:
+    def names(record, item: PlanItem) -> tuple[str, str]:
         """(record label, readable title) for one plan item, from the session."""
-        record = load_session(session_id)
         label = record_label(session_prefix(record.protocol_id or "", record.created_at), item)
         return label, readable_text(item, Plan.from_dict(record.plan))
 
     def save_curve(item: PlanItem, seq: int, session_id: str) -> str:
-        label, title = names(session_id, item)
+        record = load_session(session_id)
+        label, title = names(record, item)
+        panels, measurement = _panels(record.protocol_id, item)
         body = _SaveCurveRequest(
-            label=label, measurement="baseline", session_id=session_id, sweep_id=seq, title=title
+            label=label,
+            measurement=measurement,
+            panels=panels,
+            session_id=session_id,
+            sweep_id=seq,
+            title=title,
+            distance_cm=record.distance_cm,
         )
         return endpoint("/api/save-curve", "POST")(body)["id"]
 
     def start_run(item: PlanItem, curve_id: str | None, session_id: str, use_lamp: bool) -> None:
-        label, title = names(session_id, item)
+        label, title = names(load_session(session_id), item)
         body = _StartRunRequest(
             algorithm=item.algorithm or "",
             duration_s=item.duration_s,
@@ -275,7 +299,9 @@ def register_auto_routes(
             if len(value) > _SESSION_FIELD_VALUE_MAX_LEN:
                 raise HTTPException(400, f"field {key!r} is too long")
         record = session_library.create(template, title, fields=fields)
-        record = replace(record, protocol_id=protocol.id, plan=plan.to_dict())
+        record = replace(
+            record, protocol_id=protocol.id, plan=plan.to_dict(), distance_cm=body.distance_cm
+        )
         session_library.update(record)
         return {**record.to_dict(), "setup_items": setup_items(protocol)}
 

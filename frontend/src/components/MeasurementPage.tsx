@@ -20,6 +20,8 @@ import {
   type ProtocolSummary,
   type RunningSession,
 } from '@/lib/autoApi'
+import { MAX_DISTANCE_CM, parseDistanceCm } from '@/lib/distance'
+import { LAMP_SESSION_DEFAULT_ALPHA_DEG, LAMP_SESSION_MIN_ALPHA_DEG, powerForAlpha } from '@/lib/lamp'
 import {
   AUTO_SESSION_KEY,
   currentLine,
@@ -53,6 +55,10 @@ function writeStored(id: string | null) {
   } catch {
     // Private window: the page still works, it only cannot resume after a reload.
   }
+}
+
+function percentAt(alphaDeg: number): number {
+  return Math.floor(powerForAlpha((alphaDeg * Math.PI) / 180) * 100 + 1e-6)
 }
 
 function errorText(e: unknown): string {
@@ -114,12 +120,15 @@ function ErrorLine({ text }: { text: string | null }) {
 function ProtocolCard({
   protocol,
   selected,
+  useLamp,
   onSelect,
 }: {
+  useLamp: boolean
   protocol: ProtocolSummary
   selected: boolean
   onSelect: () => void
 }) {
+  const lit = useLamp || protocol.needs_lamp
   return (
     <button
       type="button"
@@ -133,8 +142,8 @@ function ProtocolCard({
       <span className="font-medium">{protocol.title}</span>
       <span className="text-sm text-muted-foreground">
         {protocol.run_count} measurements,{' '}
-        {formatEstimate(protocol.needs_lamp ? (protocol.estimated_s_with_lamp ?? protocol.estimated_s) : protocol.estimated_s)}
-        {protocol.needs_lamp && ' with the lamp'}
+        {formatEstimate(lit ? (protocol.estimated_s_with_lamp ?? protocol.estimated_s) : protocol.estimated_s)}
+        {lit && ' with the lamp'}
       </span>
       {protocol.needs_lamp && (
         <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
@@ -154,7 +163,9 @@ function SetupForm({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [operator, setOperator] = useState('')
-  // null follows the server cap until the operator types a value.
+  const [useLamp, setUseLamp] = useState(true)
+  const [distanceText, setDistanceText] = useState('')
+  // null keeps the default angle until the operator types a value.
   const [ownLampText, setLampText] = useState<string | null>(null)
   const [capPct, setCapPct] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -189,12 +200,19 @@ function SetupForm({
   }, [])
 
   const selected = protocols?.find((p) => p.id === selectedId) ?? null
-  const maxPct = capPct ?? 100
-  const lampText = ownLampText ?? (capPct === null ? '' : String(capPct))
+  const maxPct = Math.min(capPct ?? 100, percentAt(LAMP_SESSION_MIN_ALPHA_DEG))
+  const defaultPct = percentAt(LAMP_SESSION_DEFAULT_ALPHA_DEG)
+  const lampText = ownLampText ?? String(Math.min(defaultPct, maxPct))
   const lampPct = Number(lampText)
+  const lampOn = selected !== null && (selected.needs_lamp || useLamp)
   const lampBad =
-    selected?.needs_lamp === true &&
-    (lampText.trim() === '' || !Number.isFinite(lampPct) || lampPct < 1 || lampPct > maxPct)
+    lampOn && (lampText.trim() === '' || !Number.isFinite(lampPct) || lampPct < 1 || lampPct > maxPct)
+  const distance = parseDistanceCm(distanceText)
+
+  function lampLevel() {
+    if (ownLampText === null && defaultPct <= maxPct) return { alpha_deg: LAMP_SESSION_DEFAULT_ALPHA_DEG }
+    return { power: lampPct / 100 }
+  }
 
   async function create() {
     if (!selected) return
@@ -204,9 +222,10 @@ function SetupForm({
       const session = await createProtocolSession({
         protocol_id: selected.id,
         operator: operator.trim() || undefined,
-        lamp: selected.needs_lamp ? { power: lampPct / 100 } : undefined,
+        lamp: lampOn ? lampLevel() : undefined,
+        distance_cm: distance ?? undefined,
       })
-      onCreated(session, selected.needs_lamp)
+      onCreated(session, lampOn)
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -231,6 +250,7 @@ function SetupForm({
               key={p.id}
               protocol={p}
               selected={p.id === selectedId}
+              useLamp={useLamp}
               onSelect={() => setSelectedId(p.id)}
             />
           ))}
@@ -247,7 +267,23 @@ function SetupForm({
               className="h-11 rounded-lg border bg-background px-3 text-base"
             />
           </label>
-          {selected?.needs_lamp && (
+          <label className="flex flex-col gap-1 text-sm">
+            Lamp to panel distance (cm, optional)
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={MAX_DISTANCE_CM}
+              value={distanceText}
+              onChange={(e) => setDistanceText(e.target.value)}
+              aria-invalid={distance === null}
+              className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:w-32"
+            />
+            {distance === null && (
+              <span className="text-destructive">Distance: above 0, at most {MAX_DISTANCE_CM} cm</span>
+            )}
+          </label>
+          {lampOn && (
             <label className="flex flex-col gap-1 text-sm">
               Lamp power (%)
               <input
@@ -266,9 +302,21 @@ function SetupForm({
           )}
         </div>
 
+        {selected && !selected.needs_lamp && (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={useLamp}
+              onChange={(e) => setUseLamp(e.target.checked)}
+              className="size-5"
+            />
+            Use the lamp around each measurement
+          </label>
+        )}
+
         <ErrorLine text={error} />
         <div>
-          <Button size="lg" className="min-h-11" disabled={!selected || busy || lampBad} onClick={create}>
+          <Button size="lg" className="min-h-11" disabled={!selected || busy || lampBad || distance === null} onClick={create}>
             {busy && <Loader2 className="animate-spin" />}
             Next: check the bench
           </Button>
@@ -770,8 +818,15 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
           fetchProtocols().catch(() => [] as ProtocolSummary[]),
         ])
         if (!current) return
-        const protocolId = (record as { protocol_id?: string }).protocol_id
-        setNeedsLamp(Boolean(protocols?.find((p) => p.id === protocolId)?.needs_lamp))
+        const { protocol_id: protocolId, plan } = record as {
+          protocol_id?: string
+          plan?: { items?: { lamp?: unknown; lamp_profile?: unknown }[] } | null
+        }
+        const items = plan?.items
+        setNeedsLamp(
+          Boolean(protocols?.find((p) => p.id === protocolId)?.needs_lamp) ||
+            Boolean(items?.some((i) => i.lamp || i.lamp_profile)),
+        )
         setSession({ ...record, setup_items: setup_items ?? [] })
         planIds.current = planIdsOf(record)
         setStatus(shown)

@@ -97,8 +97,9 @@ scripts/install_workbench_service.sh
    few seconds, since the sweep auto-ranges and takes the default 20 points.
 5. Fill in the save form: a **label** (a short description - suggest a
    convention like `"<date> <condition>"`, e.g.
-   `"2026-09-08 baseline lamp 30cm"`) and optional **notes** (lamp
-   distance, ambient light, anything unusual). Panel A is fixed at 90
+   `"2026-09-08 baseline lamp 30cm"`), the
+   **lamp distance** in cm, if you measured it, and optional **notes**
+   (ambient light, anything unusual). Panel A is fixed at 90
    degrees and is not editable in the form. Leave panel B's tilt at 90
    degrees for a baseline capture (both panels matching).
 6. Click **Save curve**. Confirm it appears in the "Saved curves" table
@@ -124,8 +125,8 @@ For a sweep of angles, repeat "Capture one curve" for each angle:
 1. Set panel B to the next detent by hand.
 2. Select the **Tilted** tab, not **Baseline**.
 3. Click **Start Measurement**.
-4. In the save form, pick the same angle for panel B. The selector allows
-   only the five detents.
+4. In the save form, set the same angle for panel B. The form suggests the
+   five detents and also accepts any angle from 0 to 90.
 5. Use one label prefix for the series, with the angle added, for example
    `"2026-09-08 tilted 45deg"`.
 6. Keep the lighting and panel A the same for the whole series.

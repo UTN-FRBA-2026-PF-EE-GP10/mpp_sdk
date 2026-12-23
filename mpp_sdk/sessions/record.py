@@ -13,7 +13,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from ..curves.record import now_utc  # re-exported below, not duplicated
+from ..curves.record import (
+    now_utc,  # re-exported below, not duplicated
+    optional_distance_cm,
+)
 
 _SCHEMA = 1
 
@@ -141,6 +144,8 @@ class SessionRecord:
     # Progress of an automatic session: item id -> {status, curve_id | run_id,
     # started_at, finished_at, error}. Empty for old files.
     results: dict = field(default_factory=dict)
+    # Lamp-to-panel distance of this setup, copied to the curves of the session.
+    distance_cm: float | None = None
 
     @property
     def n_steps(self) -> int:
@@ -162,6 +167,8 @@ class SessionRecord:
             extra["plan"] = self.plan
         if self.results:
             extra["results"] = self.results
+        if self.distance_cm is not None:
+            extra["distance_cm"] = self.distance_cm
         return {
             **extra,
             "schema": _SCHEMA,
@@ -199,6 +206,7 @@ class SessionRecord:
                 protocol_id=d.get("protocol_id"),
                 plan=d.get("plan"),
                 results=dict(d.get("results") or {}),
+                distance_cm=optional_distance_cm(d.get("distance_cm")),
             )
         except KeyError as exc:
             raise ValueError(f"session record missing field {exc.args[0]!r}") from exc

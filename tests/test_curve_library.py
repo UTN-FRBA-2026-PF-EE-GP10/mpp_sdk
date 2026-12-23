@@ -270,3 +270,18 @@ def test_load_rejects_a_file_that_is_not_a_json_object(tmp_path, text):
 def test_save_leaves_no_temp_file_behind(tmp_path):
     save(_record(), tmp_path)
     assert all(p.suffix == ".json" for p in tmp_path.iterdir())
+
+
+def test_distance_is_optional_and_old_files_still_load(tmp_path):
+    path = save(_record(distance_cm=35.5), tmp_path)
+    assert load(path).distance_cm == 35.5
+    data = json.loads(path.read_text())
+    del data["distance_cm"]
+    path.write_text(json.dumps(data))
+    assert load(path).distance_cm is None
+
+
+@pytest.mark.parametrize("bad", [0, -1, 1001, True, "35"])
+def test_distance_out_of_range_is_refused_on_load(bad):
+    with pytest.raises(ValueError, match="distance_cm"):
+        CurveRecord.from_dict({**_record().to_dict(), "distance_cm": bad})
