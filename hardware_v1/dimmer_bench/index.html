@@ -1686,8 +1686,10 @@ Write down every difference. The protocol is in <a href="../dimmer_link/">dimmer
 </tr>
 </tbody>
 </table>
-<p>The dimmer firmware never goes above 88 deg firing angle, about 52 % of the lamp power
-(about 780 W of a 1500 W lamp at 220 V). Full on and early angles fire at 88 deg.</p>
+<p>The dimmer firmware never fires earlier than 100 deg. For the 1500 W halogen lamp that is about
+720 W at 220 V and 775 W at 230 V (estimate with P ~ Vrms^1.55, confirm with a meter). Full on and
+early angles fire at 100 deg. After off, boot or a new zero-cross lock the firmware ramps from
+150 deg to the target in about 0.8 s, so a cold filament gets no full inrush.</p>
 <h2 id="safety-rules">Safety rules<a class="headerlink" href="#safety-rules" title="Permanent link">&para;</a></h2>
 <p>Read these before every session.</p>
 <ul>
@@ -1700,8 +1702,9 @@ Write down every difference. The protocol is in <a href="../dimmer_link/">dimmer
 <li>Have a way to cut the mains at once: a plug you can pull, or a switch on a multi-socket.</li>
 <li>Mains tests: put the mains side behind an isolation transformer or a GFCI, with a fuse in line.</li>
 <li>Never leave a lamp on and walk away. Never leave a lamp on while you read the screen.</li>
-<li>There is no small lamp: Test 2 uses the 1500 W lamp. Start at about 300 W (120 deg) and go up in steps.
-  The board is built for 1000 W and has a 6.3 A fuse, so never go above the firmware cap (88 deg).
+<li>First energisation: if you have a 40-100 W incandescent lamp, use it first. If not, use the
+  1500 W lamp with the TRIAC heatsink, the fuse and a meter. With the big lamp start at about
+  300 W (130 deg) and go up in steps. Never go above the firmware cap (100 deg).
   Do not use the lamp with the panels (Test 3) before Test 2 passed.</li>
 <li>If a check leaves the lamp on, or you do not know the lamp state: cut the mains first. Think after.</li>
 <li>If the exposure limiter trips: the dimmer already switched the lamp off. Do not try to force it on.
@@ -1756,9 +1759,9 @@ commanded state, not real firing, so every part works with no mains.</p>
 <li>The dimmer is powered from its own 3.3 V supply. J1 pins 2, 3 and 4 go to the Pico board.
   Leave pin 1 open on the Pico side (see <a href="../dimmer_link/">dimmer_link.md</a>).</li>
 <li>The Pico and the dimmer run firmware from the same commit. The Pi can reach the Pico over SPI.
-  The power cap is in the dimmer firmware only, so flash the dimmer (J2 unplugged, J1 disconnected,
-  JP1 removed, see <code>firmware/esp32c3-dimmer/README.md</code>): <code>cd firmware/esp32c3-dimmer &amp;&amp; cargo run --release</code>.
-  The Pico needs no new flash for the cap.</li>
+  Flash BOTH boards: they must have the same protocol version. Flash the dimmer with J2 unplugged,
+  J1 disconnected and JP1 removed (see <code>firmware/esp32c3-dimmer/README.md</code>):
+  <code>cd firmware/esp32c3-dimmer &amp;&amp; cargo run --release</code>. Flash the Pico as in <code>firmware/pipico_board/README.md</code>.</li>
 <li>The Pi side keeps the lamp alive every 0.2 s. The Pico turns the lamp off after about 0.5 s without any
   SPI frame, so a keepalive of 1 s would make a lit lamp flicker. Use the current Pi code.</li>
 <li>Optional: a multimeter on FIRE (GPIO4, SELV side). It must stay at 0 V.</li>
@@ -1936,7 +1939,8 @@ that the lamp is dark when it must be.</p>
 <p>Preconditions:</p>
 <ul>
 <li>Tests 0 and 1 passed.</li>
-<li>The 1500 W lamp on J3, with no panels near it and a stand that does not move. Start at about 300 W (120 deg).
+<li>A 40-100 W incandescent lamp on J3 for the first energisation, if you have one. Then the 1500 W lamp,
+  with no panels near it and a stand that does not move. Start at about 300 W (130 deg).
   Check the lamp label: the power numbers below assume 1500 W at 220 V.</li>
 <li>Test 0 passed with nothing connected, including the new firmware on the ESP32 and the Pico.</li>
 <li>The mains side behind an isolation transformer or a GFCI. A fuse in line (see the board design notes for the value).
@@ -1956,13 +1960,14 @@ that the lamp is dark when it must be.</p>
    Expect <code>mains</code> true and <code>locked</code> true. Read the mains frequency from the dimmer log: about 50 Hz.</li>
 <li><code>--mains --only mains-range</code>. It sets 170, 150, 120, 90 and 10 deg, one at a time (lowest power first),
    each in a short window with OFF between them. Expect <code>applied_alpha_deg</code>
-   equal to the requested angle between 88 and about 153 deg.
-   Below 88 deg the firmware caps the power, so 10 deg must give about 88 deg (about 780 W).
+   equal to the requested angle between 100 and about 153 deg.
+   Below 100 deg the firmware caps the power, so 90 and 10 deg must give about 100 deg (about 720 W).
    Above 153 deg the delay is limited too. Write down every pair.
    Watch the lamp and keep a hand near the plug. The 10 deg step is the cap check.</li>
-<li>Alpha sweep and lamp power. Use short windows (10 s or less), lowest power first, at 150, 120, 105 and 90 deg:
+<li>Alpha sweep and lamp power. Use short windows (10 s or less), lowest power first, at 150, 120, 110 and 100 deg:
    <code>uv run python3 scripts/dimmer_set.py --alpha 120 --hold --max-on-s 10</code>.
-   Expected power with a 1500 W lamp: about 300 W at 120 deg, 500 W at 105 deg, 750 W at 90 deg.</li>
+   Expected power with the 1500 W lamp at 220 V (P ~ Vrms^1.55 estimate): about 100 W at 150 deg,
+   420 W at 120 deg, 570 W at 110 deg, 720 W at 100 deg.</li>
 <li>With a power meter: write down the power at each angle. Divide by the power at full on. Compare with
      <code>lamp_power_fraction(alpha)</code> from <code>mpp_sdk.io.dimmer</code>. Use the applied angle, not the requested one.</li>
 <li>Without a power meter: use the panel short-circuit current as a light sensor. Capture a curve in the
@@ -1974,8 +1979,8 @@ that the lamp is dark when it must be.</p>
 <p>Expected readings and pass criteria:</p>
 <ul>
 <li><code>mains</code> true, <code>locked</code> true, frequency about 50 Hz.</li>
-<li>Applied angle equal to the requested angle inside 88 to about 153 deg, never below 87 deg.</li>
-<li>A request below 88 deg (and full on) is applied at 88 deg.</li>
+<li>Applied angle equal to the requested angle inside 100 to about 153 deg, never below 99 deg.</li>
+<li>A request below 100 deg (and full on) is applied at 100 deg.</li>
 <li>Lamp power falls as alpha rises and is near <code>lamp_power_fraction</code> (write down the difference).</li>
 <li>Lamp dark at 180 deg, and dark after the keepalive stops.</li>
 <li>No fuse blown, no heat or smell, <code>bad_frames</code> quiet on the dimmer log.</li>
@@ -2007,9 +2012,9 @@ the drift of the lamp power and the stability of the link over about 20 minutes.
 </ul>
 <p>Steps:</p>
 <ol>
-<li>Start the soak. The defaults are 105 deg (about 500 W), 60 s on, 60 s off, 20 minutes:
+<li>Start the soak. The defaults are 105 deg (about 650 W), 60 s on, 60 s off, 20 minutes:
    <code>uv run python3 scripts/dimmer_bench.py --mains --only mains-soak --out soak.json</code>.
-   Options: <code>--soak-angle</code> (88 to 153), <code>--soak-on-s</code> (at most 60), <code>--soak-off-s</code> (at least the ON window),
+   Options: <code>--soak-angle</code> (100 to 153), <code>--soak-on-s</code> (at most 60), <code>--soak-off-s</code> (at least the ON window),
    <code>--soak-minutes</code>.</li>
 <li>Type the confirmation line. Read the safety text. Answer the questions about <code>bad_frames</code> and the frequency
    from the dimmer USB log (or press Enter to skip them), then press Enter to start.</li>
@@ -2042,7 +2047,7 @@ panels heat and cool, so that the limiter constants can be tuned.</p>
 <p>Preconditions:</p>
 <ul>
 <li>Tests 2 and 2b passed.</li>
-<li>The 1500 W lamp is on J3 (power capped at about 780 W). The TRIAC heatsink is fitted. The lamp is a heat source:
+<li>The 1500 W lamp is on J3 (power capped under 800 W). The TRIAC heatsink is fitted. The lamp is a heat source:
   keep it away from anything that burns, with a stand that does not move.</li>
 <li>The panels sit at the planned distance. A second person watches the lamp and the panels.</li>
 <li>If you have a temperature probe: on the back of the panel, at the same place every time.</li>

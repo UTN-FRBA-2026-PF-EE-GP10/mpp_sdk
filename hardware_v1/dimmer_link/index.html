@@ -701,6 +701,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#protocol-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Protocol version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#safety" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1522,6 +1533,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#protocol-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Protocol version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#safety" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1604,6 +1626,9 @@
 <li>The wire format of the I2C side lives in one crate: <code>firmware/dimmer-link</code>.
   The Pico firmware and the dimmer firmware both use it.</li>
 <li>The Pi side uses two SPI commands, listed below.</li>
+<li>The dimmer uses the ESP-IDF v2 I2C slave driver (<code>firmware/esp32c3-dimmer/src/i2c_slave.rs</code>).
+  The driver leaves the glitch filter at zero. The firmware sets it to 7 clock cycles on SCL and SDA.
+  Without the filter the slow SCL edges of this bus make the dimmer miss its address (NACK).</li>
 </ul>
 <h2 id="wiring">Wiring<a class="headerlink" href="#wiring" title="Permanent link">&para;</a></h2>
 <p>Connect one of the Pico board I2C headers (J5 or J8) to the dimmer connector J1.</p>
@@ -1681,8 +1706,8 @@
 </tr>
 </tbody>
 </table>
-<p>Status (master reads 9 bytes, at least 3 ms after Request status):</p>
-<div class="highlight"><pre><span></span><code>[ 0xD1 | FLAGS | ALPHA_H | ALPHA_L | FREQ_H | FREQ_L | BAD_FRAMES | BUDGET_S | CRC ]
+<p>Status (master reads 10 bytes, at least 3 ms after Request status):</p>
+<div class="highlight"><pre><span></span><code>[ 0xD3 | FLAGS | ALPHA_H | ALPHA_L | FREQ_H | FREQ_L | BAD_FRAMES | BUDGET_S | VERSION | CRC ]
 </code></pre></div>
 <ul>
 <li><code>FLAGS</code> bit 0: mains present. Bit 1: locked to the mains. Bit 2: lamp switched off by the timeout.
@@ -1694,7 +1719,25 @@
   Not tripped: lamp-on time left before a trip.
   Tripped: seconds until the dimmer has cooled.
   <code>0</code> while tripped means cooled, waiting for an OFF.</li>
-<li>The CRC covers bytes 0 to 7.</li>
+<li><code>VERSION</code> is <code>PROTOCOL_VERSION</code> of <code>dimmer-link</code>, now 2. It stays at byte 8 in later versions.</li>
+<li>The CRC covers bytes 0 to 8.</li>
+</ul>
+<h2 id="protocol-version">Protocol version<a class="headerlink" href="#protocol-version" title="Permanent link">&para;</a></h2>
+<p>The two boards are flashed one at a time, so their wire formats can differ.</p>
+<ul>
+<li>The Pico commands the dimmer only when a status from the last 2 s shows its own version.
+  Without it the Pico sends nothing, and the dimmer timeout turns the lamp off. It still polls the status.
+  An OFF from the Pi is always forwarded.</li>
+<li>When that status is lost during a lamp on, the Pico drops the request.
+  It takes a new one only after an OFF from the Pi. Until then the <code>0xD2</code> reply has bit 0 clear.
+  <code>lamp_window</code> then raises <code>DimmerRefused</code>, and its OFF ends the block.</li>
+<li>Version 1 had a 9 byte status with magic <code>0xD1</code> and no <code>VERSION</code> byte. The Pico reads it as version 1.</li>
+<li>On a mismatch the Pico logs one defmt warning with both versions.
+  The <code>0xD2</code> reply has bit 5 set and bit 0 clear. The Pi and <code>/api/dimmer</code> report a version mismatch,
+  not a missing link.</li>
+<li>An old Pico with a new dimmer cannot check the version. Its status CRC fails, so it reports no link,
+  but it still forwards alpha. Flash both boards together.</li>
+<li>Raise <code>PROTOCOL_VERSION</code> when the meaning or the layout of a frame changes.</li>
 </ul>
 <h2 id="safety">Safety<a class="headerlink" href="#safety" title="Permanent link">&para;</a></h2>
 <p>The bench tests are in <a href="../dimmer_bench/">dimmer_bench.md</a>.</p>
@@ -1706,14 +1749,15 @@
   The timeout also releases the full-on state.</li>
 <li>A new valid Set alpha clears the <code>TIMED_OUT</code> flag and the lamp follows the new angle.</li>
 <li>The Pi repeats <code>0xD1</code> every 0.2 s while the lamp is on (at most every 0.3 s).
-  The Pico sets alpha to off after 3 s without a valid <code>0xD1</code>.
-  It also treats about 0.5 s without any SPI frame as a lost link and sets alpha to off at once,
+  The Pico drops the request after 3 s without a valid <code>0xD1</code>.
+  It also treats about 0.5 s without any SPI frame as a lost link and drops the request at once,
   so a slower keepalive makes a lit lamp flicker.
   A stopped or crashed Pi program switches the lamp off.</li>
-<li>The Pico sets alpha to off at boot and when the SPI link to the Pi is lost.</li>
-<li>The dimmer firmware limits the firing delay, so the real range is 88 to about 153 degrees at 50 Hz.
-  Full on (<code>0</code>) and any angle below 88 degrees fire at 88 degrees: this caps the lamp at about 52 % of its
-  power (about 780 W of a 1500 W lamp at 220 V). <code>18000</code> (off) is the exception.
+<li>At boot, after a dropped request and after an OFF from the Pi, the Pico sends no Set alpha.
+  The dimmer timeout turns the lamp off within 2 s, and <code>TIMED_OUT</code> is set while the lamp is idle.</li>
+<li>The dimmer firmware limits the firing delay, so the real range is 100 to about 153 degrees at 50 Hz.
+  Full on (<code>0</code>) and any angle below 100 degrees fire at 100 degrees: this keeps the 1500 W halogen lamp
+  under 800 W. <code>18000</code> (off) is the exception.
   Read <code>ALPHA</code> in the status to see the real value.</li>
 <li>A lamp that is on for no reason is a fire risk. Keep the lamp under watch while the link is new.</li>
 </ul>
@@ -1740,10 +1784,9 @@ A task watchdog for this is a later item.</p>
   The deadman and the trip itself do not count as that OFF.
   So a host that keeps sending its old angle never restarts the lamp by itself.
   It must send OFF, then ask again.</li>
-<li>The Pico also sends its own OFF at boot and after its 3 s host timeout.
+<li>The Pico sends OFF only when the Pi asked for it.
   The dimmer counts that as the acknowledgment.
-  So a crashed or idle host acknowledges by itself,
-  and the next on-command works after the cool-down.</li>
+  After a crashed or silent host, the latch stays until the host sends OFF.</li>
 <li>The time between two loop ticks is counted when a command arrives,
   so fast on and off toggling does not hide the on time.</li>
 <li>The long-run duty is at most 50 percent.
@@ -1767,8 +1810,7 @@ A task watchdog for this is a later item.</p>
 <li>Keep <code>EXPOSURE_RESUME_MS</code> below <code>EXPOSURE_MAX_ON_MS</code>.</li>
 <li>Run <code>cargo test</code> in <code>firmware/dimmer-link</code>.</li>
 <li>Build and flash the dimmer again.</li>
-<li>Flash the Pico and the dimmer together.
-  An old Pico with a new dimmer (or the reverse) fails the CRC, so the link reads as down.</li>
+<li>Flash the Pico and the dimmer together. See <a href="#protocol-version">Protocol version</a>.</li>
 <li>Check the Python side: its window limit mirrors <code>EXPOSURE_MAX_ON_MS</code>.</li>
 </ul>
 <h2 id="spi-commands-pi-to-pico">SPI commands (Pi to Pico)<a class="headerlink" href="#spi-commands-pi-to-pico" title="Permanent link">&para;</a></h2>
@@ -1800,7 +1842,8 @@ A task watchdog for this is a later item.</p>
 <ul>
 <li><code>FLAGS</code> bit 0: the I2C link works (a status read succeeded in the last second).
   Bits 1 to 3 are the dimmer flags from above, shifted up by one:
-  bit 1 mains, bit 2 locked, bit 3 timed out, bit 4 tripped.</li>
+  bit 1 mains, bit 2 locked, bit 3 timed out, bit 4 tripped.
+  Bit 5: protocol version mismatch. Bit 0 is then clear.</li>
 <li><code>BUDGET_S</code> (byte 7) is the budget from the I2C status.
   Without a good status read in the last second, <code>BUDGET_S</code> is <code>0</code> and the tripped bit is clear.
   Bit 0 then tells that the data is old.</li>
@@ -1812,9 +1855,16 @@ A task watchdog for this is a later item.</p>
 </ul>
 <h2 id="lamp-power">Lamp power<a class="headerlink" href="#lamp-power" title="Permanent link">&para;</a></h2>
 <p>For a resistive lamp the power fraction at angle <code>alpha</code> is <code>P = 1 - alpha/pi + sin(2 alpha)/(2 pi)</code>.</p>
-<p>The firmware caps the lamp at 88 degrees (<code>ALPHA_MIN_APPLIED</code>), about 52 %. The server refuses power above
-0.52 by default (<code>--lamp-max-power</code>, <code>LAMP_MAX_POWER</code>). Power for a 1500 W lamp at 220 V:
-300 W is about 120 degrees, 500 W about 105 degrees and 780 W (the cap) 88 degrees.</p>
+<p>The firmware caps the lamp at 100 degrees (<code>ALPHA_MIN_APPLIED</code>), 39 % of a resistive load. The server
+refuses power above 0.39 by default (<code>--lamp-max-power</code>, <code>LAMP_MAX_POWER</code>). The power values of the API are
+resistive-load fractions.</p>
+<p>A halogen filament changes its resistance, so its power is about P ~ Vrms^1.55, not Vrms^2. Estimate for
+the 1500 W lamp (not measured, confirm with a meter): 300 W is about 130 degrees, 500 W about 115 degrees,
+and the cap (100 degrees) gives about 720 W at 220 V and 775 W at 230 V.</p>
+<p><strong>Soft start.</strong> After off, after boot and after a new zero-cross lock the firmware starts at 150 degrees and
+moves to the target in equal steps of the firing delay (80 half-cycles to the cap, 0.8 s at 50 Hz). A command
+for more power ramps the same way. Less power and off apply at once. The cap applies during the ramp.
+<code>APPLIED</code> in the status moves during the ramp.</p>
 <h2 id="python-use">Python use<a class="headerlink" href="#python-use" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>SpiMcuSource</code> sends the commands.</li>
@@ -1833,10 +1883,12 @@ A task watchdog for this is a later item.</p>
   That OFF is the acknowledgment the dimmer needs before it accepts "on" again.</li>
 <li><code>tripped</code> and <code>budget_s</code> are unknown when <code>link_ok</code> is false (the Pico sends 0 and 0).
   <code>budget_s == 0</code> does not mean blocked: only <code>tripped</code> does.
-  The Pico's own OFF (at boot and after its 3 s host timeout) also counts as the OFF acknowledgment.</li>
-<li><code>close()</code> and <code>dimmer_off()</code> stop the thread and switch the lamp off.</li>
+  Only an OFF from the Pi acknowledges a trip: the Pico sends none by itself.</li>
+<li><code>close()</code> and <code>dimmer_off()</code> stop the thread and switch the lamp off. <code>close(lamp_off=False)</code> sends no
+  OFF: use it only in a process that never turned the lamp on.</li>
 <li><code>scripts/dimmer_set.py</code> does the same from the command line.
-  With <code>--hold</code>, <code>--max-on-s</code> sets the longest time the lamp stays on.
+  A command that turns the lamp on needs <code>--hold</code>; <code>--max-on-s</code> sets the longest time it stays on.
+  <code>--status</code> sends no OFF, so it does not cut a lamp that another process holds.
   The status line shows <code>tripped</code> and <code>budget_s</code>.</li>
 </ul>
 <div class="highlight"><pre><span></span><code><span class="k">with</span> <span class="n">SpiMcuSource</span><span class="p">()</span> <span class="k">as</span> <span class="n">src</span><span class="p">:</span>
