@@ -92,7 +92,7 @@ class AutoIO:
 
     busy: Callable[[], str | None]  # reason a manual action is active, or None
     start_sweep: Callable[[dict | None], None]
-    sweep_state: Callable[[], dict]  # {seq, pending, active, error, n_points}
+    sweep_state: Callable[[], dict]  # {seq, pending, active, error, n_points, incomplete}
     save_curve: Callable[[PlanItem, int, str], str]  # (item, sweep seq, session id) -> id
     start_run: Callable[[PlanItem, str | None, str, bool], None]  # item, curve id, session, lamp
     run_state: Callable[[], dict]  # run_cache snapshot
@@ -560,6 +560,10 @@ class AutoSessionRunner:
             self._lamp_phase = None
         if st["n_points"] == 0:
             raise ItemFailed("the sweep has no points (dark or disconnected panel?)")
+        if st.get("incomplete"):
+            raise ItemFailed(
+                "a safety abort cut the sweep short (current, power or INA fault): not saved"
+            )
         curve_id = self._call(lambda: io.save_curve(item, st["seq"], self._session_id or ""))
         self._mark(item, "done", curve_id=curve_id, finished_at=_now())
 

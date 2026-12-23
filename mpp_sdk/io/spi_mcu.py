@@ -32,6 +32,7 @@ from .dimmer import (
     validate_max_on_s,
 )
 from .spi_crc import crc8
+from .sweep_source import SweepPoints
 
 _log = logging.getLogger(__name__)
 
@@ -63,6 +64,17 @@ _CMD_SET_CONFIG_PSU_TARGET = 0xC6
 _CMD_SET_CONFIG_FIXED_DUTY = 0xC7
 _CMD_SET_CONFIG_RON = 0xC8
 _CMD_RESET_CUTOFF = 0xC9
+
+# MISO byte 10 (matching spi_slave_pio.rs). Old firmware sends only bit 0.
+_STATUS_SETTLED = 0x01
+_STATUS_CONFIG_ACK = 0x02
+_STATUS_SWEEP_ABORTED = 0x04
+# ACK byte that answers a config command (matching spi_slave_pio.rs).
+_CONFIG_ACK = 0x40
+_CONFIG_ACK_REFUSED = 0x20
+_CONFIG_ATTEMPTS = 3
+# A lost "PSU off" leaves the converter powered, so try harder.
+_PSU_OFF_ATTEMPTS = 6
 
 # Jumper divider ranges
 _DIVIDER_RANGE_MAP: dict[str | int, int] = {
@@ -145,6 +157,10 @@ _SETTLE_TIMEOUT_S = 0.150
 _SETTLE_MAX_BAD_FRAMES = 20
 # A second try resends the duty first, for a duty frame lost on the wire.
 _SETTLE_ATTEMPTS = 2
+
+
+class ConfigNotApplied(RuntimeError):
+    """The Pico did not acknowledge a configuration command, or refused it."""
 
 
 def _to_signed_i16(raw: int) -> int:
@@ -274,6 +290,7 @@ class SpiMcuSource(SignalSource):
         self._dimmer_keepalive_s = float(dimmer_keepalive_s)
         self._dimmer_stop = threading.Event()
         self._dimmer_thread: threading.Thread | None = None
+        self._status = 0
         self._spi = _spidev.SpiDev()
         self._spi.open(bus, device)
         self._spi.max_speed_hz = speed_hz
@@ -339,7 +356,8 @@ class SpiMcuSource(SignalSource):
             self._bad_frames += 1
             return None
         self._consecutive_bad_frames = 0
-        self._settled = bool(rx[10] & 0x01)
+        self._status = rx[10]
+        self._settled = bool(rx[10] & _STATUS_SETTLED)
         return rx[0:8], rx[9]
 
     def _xfer_checked(self, duty: float, cmd: int) -> tuple[list[int], int] | None:
@@ -354,20 +372,49 @@ class SpiMcuSource(SignalSource):
         duty_u16 = round(duty * 65535)
         return self._xfer_raw(duty_u16, cmd)
 
-    def _send_config_cmd(self, cmd: int, payload_u16: int = 0) -> int:
-        """Send a configuration command with a 16-bit payload, update telemetry, and return ack."""
-        result = self._xfer_raw(payload_u16, cmd)
-        if result is None:
-            v_raw, i_raw, vout_raw, temp_raw, _stale_ack = self._last_good_raw
-            return 0
-        payload, ack = result
-        v_raw = (payload[0] << 8) | payload[1]
-        i_raw = (payload[2] << 8) | payload[3]
-        vout_raw = (payload[4] << 8) | payload[5]
-        temp_raw = (payload[6] << 8) | payload[7]
-        self._last_good_raw = (v_raw, i_raw, vout_raw, temp_raw, ack)
-        self._apply_telemetry(v_raw, i_raw, vout_raw, temp_raw)
-        return ack
+    def _send_config_cmd(
+        self,
+        cmd: int,
+        payload_u16: int = 0,
+        *,
+        frames: int = 1,
+        attempts: int = _CONFIG_ATTEMPTS,
+    ) -> bool:
+        """Send a configuration command until the Pico acknowledges it.
+
+        The answer is in the ACK byte of the next exchange. Every config
+        command only sets a value, so sending it again is safe. *frames* is
+        how often the frame goes out before the answer is read.
+
+        Returns True when the Pico applied it, and False when the frame was
+        sent to an old firmware that cannot answer. Raises
+        ``ConfigNotApplied`` when it was refused or never acknowledged.
+        """
+        expected = _CONFIG_ACK | (cmd & 0x0F)
+        reason = "no valid reply from the Pico"
+        for _ in range(attempts):
+            with self._lock:
+                for _ in range(frames):
+                    self._xfer_raw(payload_u16, cmd)
+                    time.sleep(_SPI_GAP_S)
+                result = self._xfer_raw(round(self._duty * 65535), _CMD_READ_MEASUREMENT)
+                status = self._status
+            if result is None:
+                continue
+            payload, ack = result
+            words = tuple((payload[n] << 8) | payload[n + 1] for n in (0, 2, 4, 6))
+            self._last_good_raw = (*words, ack)
+            self._apply_telemetry(*words)
+            if not status & _STATUS_CONFIG_ACK:
+                return False
+            if ack == expected:
+                return True
+            if ack == expected | _CONFIG_ACK_REFUSED:
+                raise ConfigNotApplied(
+                    f"the Pico refused command {cmd:#04x} (sweep, relay or cutoff active)"
+                )
+            reason = "the Pico did not acknowledge it"
+        raise ConfigNotApplied(f"command {cmd:#04x} not applied: {reason}")
 
     def _send_dimmer_cmd(self, cmd: int, payload_u16: int = 0) -> None:
         """Send a dimmer command and discard the reply.
@@ -513,7 +560,7 @@ class SpiMcuSource(SignalSource):
 
     def request_sweep(
         self, poll_attempts: int = 20, poll_interval_s: float = 0.05
-    ) -> list[tuple[float, float]] | None:
+    ) -> SweepPoints | None:
         """Fetch the firmware's curve-tracer sweep result, if any.
 
         Three-step protocol: sends a bulk-dump request riding on a normal
@@ -540,6 +587,9 @@ class SpiMcuSource(SignalSource):
         and (before the matching firmware fix) dropped the very result
         being fetched. ``_MAX_POLL_INTERVAL_S`` enforces the ceiling.
 
+        ``partial`` on the result is True when a safety abort cut the sweep
+        short.
+
         Raises ``RuntimeError`` if the bulk-read frame's magic byte or
         checksum doesn't match, or its point count disagrees with the ack's
         - a real link fault, not a "nothing ready yet" case.
@@ -558,7 +608,13 @@ class SpiMcuSource(SignalSource):
             with self._lock:
                 ack = self._send_cmd(cmd=_CMD_REQUEST_BULK_DUMP)
                 if ack & 0x80:
-                    return self._bulk_read(ack & 0x7F)
+                    aborted = bool(self._status & _STATUS_SWEEP_ABORTED)
+                    points = self._bulk_read(ack & 0x7F)
+                    # Old firmware has no flag, but only an abort returns
+                    # less than the full step count.
+                    return SweepPoints(
+                        points, partial=aborted or len(points) < _TRACER_SWEEP_POINTS
+                    )
             if attempt < poll_attempts:
                 time.sleep(poll_interval_s)
         return None
@@ -668,7 +724,7 @@ class SpiMcuSource(SignalSource):
         self,
         vin_range: str | int = "low",
         vout_range: str | int = "low",
-    ) -> None:
+    ) -> bool:
         """Configure the ADC voltage divider jumper settings for Vin and Vout dynamically.
 
         Parameters
@@ -690,13 +746,13 @@ class SpiMcuSource(SignalSource):
 
         vin_val = _DIVIDER_RANGE_MAP[vin_key]
         vout_val = _DIVIDER_RANGE_MAP[vout_key]
+        payload = (vin_val << 8) | vout_val
+        confirmed = self._send_config_cmd(_CMD_SET_CONFIG_JUMPERS, payload)
         self._vin_range = vin_range
         self._vout_range = vout_range
+        return confirmed
 
-        payload = (vin_val << 8) | vout_val
-        self._send_config_cmd(_CMD_SET_CONFIG_JUMPERS, payload)
-
-    def set_ron(self, ron_mohm: int = 6) -> None:
+    def set_ron(self, ron_mohm: int = 6) -> bool:
         """Configure switch on-resistance in mOhm dynamically.
 
         Parameters
@@ -706,10 +762,11 @@ class SpiMcuSource(SignalSource):
         """
         if not (0 <= ron_mohm <= 65535):
             raise ValueError(f"ron_mohm={ron_mohm} out of range 0..65535")
+        confirmed = self._send_config_cmd(_CMD_SET_CONFIG_RON, ron_mohm)
         self._ron_mohm = ron_mohm
-        self._send_config_cmd(_CMD_SET_CONFIG_RON, ron_mohm)
+        return confirmed
 
-    def set_max31865(self, enabled: bool = False) -> None:
+    def set_max31865(self, enabled: bool = False) -> bool:
         """Enable or disable the MAX31865 RTD temperature sensor on the fly.
 
         Parameters
@@ -717,15 +774,16 @@ class SpiMcuSource(SignalSource):
         enabled:
             True to enable PT100 sensor polling; False to disable. Default: False.
         """
-        self._max31865_enabled = bool(enabled)
         payload = 1 if enabled else 0
-        self._send_config_cmd(_CMD_SET_CONFIG_MAX31865, payload)
+        confirmed = self._send_config_cmd(_CMD_SET_CONFIG_MAX31865, payload)
+        self._max31865_enabled = bool(enabled)
+        return confirmed
 
     def set_cutoffs(
         self,
         i_max_ma: int | None = 1000,
         v_max_mv: int | None = 40000,
-    ) -> None:
+    ) -> bool:
         """Configure hardware safety cutoff limits dynamically.
 
         Parameters
@@ -740,23 +798,25 @@ class SpiMcuSource(SignalSource):
         The firmware applies the same ceilings, so a host can only make the
         cutoffs tighter, never turn them off.
         """
+        confirmed = True
         if i_max_ma is not None:
             if not (1 <= i_max_ma <= CUTOFF_I_MAX_CEILING_MA):
                 raise ValueError(f"i_max_ma={i_max_ma} out of range 1..{CUTOFF_I_MAX_CEILING_MA}")
+            confirmed = self._send_config_cmd(_CMD_SET_CONFIG_CUTOFF_I, i_max_ma)
             self._cutoff_i_max_ma = i_max_ma
-            self._send_config_cmd(_CMD_SET_CONFIG_CUTOFF_I, i_max_ma)
 
         if v_max_mv is not None:
             if not (1 <= v_max_mv <= CUTOFF_V_MAX_CEILING_MV):
                 raise ValueError(f"v_max_mv={v_max_mv} out of range 1..{CUTOFF_V_MAX_CEILING_MV}")
+            confirmed = self._send_config_cmd(_CMD_SET_CONFIG_CUTOFF_V, v_max_mv) and confirmed
             self._cutoff_v_max_mv = v_max_mv
-            self._send_config_cmd(_CMD_SET_CONFIG_CUTOFF_V, v_max_mv)
+        return confirmed
 
-    def reset_cutoff(self) -> None:
+    def reset_cutoff(self) -> bool:
         """Reset a tripped hardware safety cutoff, restoring normal gate drive operation."""
-        self._send_config_cmd(_CMD_RESET_CUTOFF, 0)
+        return self._send_config_cmd(_CMD_RESET_CUTOFF, 0)
 
-    def set_psu_target(self, vout_target_mv: int = 5000) -> None:
+    def set_psu_target(self, vout_target_mv: int = 5000) -> bool:
         """Set target output voltage in mV for power supply mode.
 
         Parameters
@@ -769,10 +829,11 @@ class SpiMcuSource(SignalSource):
             raise ValueError(
                 f"vout_target_mv={vout_target_mv} out of range 0..{PSU_VOUT_TARGET_CEILING_MV}"
             )
+        confirmed = self._send_config_cmd(_CMD_SET_CONFIG_PSU_TARGET, vout_target_mv)
         self._psu_vout_target_mv = vout_target_mv
-        self._send_config_cmd(_CMD_SET_CONFIG_PSU_TARGET, vout_target_mv)
+        return confirmed
 
-    def set_psu_fixed_duty(self, fixed_duty: float = 0.5) -> None:
+    def set_psu_fixed_duty(self, fixed_duty: float = 0.5) -> bool:
         """Set fixed duty cycle for power supply open-loop mode.
 
         Parameters
@@ -784,9 +845,10 @@ class SpiMcuSource(SignalSource):
         if not math.isfinite(fixed_duty):
             fixed_duty = 0.0
         clamped = max(0.0, min(1.0, fixed_duty))
-        self._psu_fixed_duty = clamped
         duty_u16 = round(clamped * 65535)
-        self._send_config_cmd(_CMD_SET_CONFIG_FIXED_DUTY, duty_u16)
+        confirmed = self._send_config_cmd(_CMD_SET_CONFIG_FIXED_DUTY, duty_u16)
+        self._psu_fixed_duty = clamped
+        return confirmed
 
     def set_power_supply_mode(
         self,
@@ -796,7 +858,7 @@ class SpiMcuSource(SignalSource):
         fixed_duty: float | None = 0.5,
         *,
         confirm: bool = False,
-    ) -> None:
+    ) -> bool:
         """Activate or deactivate bench power supply mode and configure its parameters.
 
         PowerSupply mode drives the converter with no Pi watchdog, so turning
@@ -824,20 +886,39 @@ class SpiMcuSource(SignalSource):
                 "set_power_supply_mode(enabled=True) needs confirm=True: check that "
                 "the input is a bench supply, not the panel"
             )
-        if vout_target_mv is not None:
-            self.set_psu_target(vout_target_mv)
-        if fixed_duty is not None:
-            self.set_psu_fixed_duty(fixed_duty)
+        confirmed = True
+        if vout_target_mv is not None and enabled:
+            confirmed = self.set_psu_target(vout_target_mv)
+        if fixed_duty is not None and enabled:
+            confirmed = self.set_psu_fixed_duty(fixed_duty) and confirmed
 
-        self._psu_enabled = bool(enabled)
-        self._psu_open_loop = bool(open_loop)
         mode = 1 if enabled else 0
         loop_mode = 1 if open_loop else 0
         payload = (mode << 8) | loop_mode
-        self._send_config_cmd(_CMD_SET_CONFIG_PSU, payload)
         if enabled:
             # The firmware arms on the first frame and switches on the second.
-            self._send_config_cmd(_CMD_SET_CONFIG_PSU, payload)
+            confirmed = self._send_config_cmd(_CMD_SET_CONFIG_PSU, payload, frames=2) and confirmed
+        else:
+            try:
+                confirmed = self._send_config_cmd(
+                    _CMD_SET_CONFIG_PSU, payload, attempts=_PSU_OFF_ATTEMPTS
+                )
+            except ConfigNotApplied as exc:
+                message = (
+                    "PSU OFF NOT CONFIRMED: the converter may still be powered, "
+                    f"cut the input supply ({exc})"
+                )
+                _log.error(message)
+                raise ConfigNotApplied(message) from exc
+        self._psu_enabled = bool(enabled)
+        self._psu_open_loop = bool(open_loop)
+
+        # Turning off goes first: a lost target must not keep the PSU on.
+        if vout_target_mv is not None and not enabled:
+            confirmed = self.set_psu_target(vout_target_mv) and confirmed
+        if fixed_duty is not None and not enabled:
+            confirmed = self.set_psu_fixed_duty(fixed_duty) and confirmed
+        return confirmed
 
     def configure(
         self,
@@ -853,34 +934,52 @@ class SpiMcuSource(SignalSource):
         psu_vout_target_mv: int | None = None,
         psu_fixed_duty: float | None = None,
         psu_confirm: bool = False,
-    ) -> None:
+    ) -> bool:
         """Batch configure dynamic hardware and firmware parameters.
-        ``psu_confirm`` is passed on as ``set_power_supply_mode(confirm=...)``."""
+        ``psu_confirm`` is passed on as ``set_power_supply_mode(confirm=...)``.
+
+        Returns False when an old firmware could not acknowledge a command,
+        and raises ``ConfigNotApplied`` at the first one that was not applied."""
+        results: list[bool] = []
         if vin_range is not None or vout_range is not None:
-            self.set_divider_ranges(
-                vin_range=self._vin_range if vin_range is None else vin_range,
-                vout_range=self._vout_range if vout_range is None else vout_range,
+            results.append(
+                self.set_divider_ranges(
+                    vin_range=self._vin_range if vin_range is None else vin_range,
+                    vout_range=self._vout_range if vout_range is None else vout_range,
+                )
             )
         if ron_mohm is not None:
-            self.set_ron(ron_mohm)
+            results.append(self.set_ron(ron_mohm))
         if max31865 is not None:
-            self.set_max31865(max31865)
+            results.append(self.set_max31865(max31865))
         if i_max_ma is not None or v_max_mv is not None:
-            self.set_cutoffs(i_max_ma=i_max_ma, v_max_mv=v_max_mv)
+            results.append(self.set_cutoffs(i_max_ma=i_max_ma, v_max_mv=v_max_mv))
+
         # The mode frame goes out only when the mode is asked for, so a new
         # target or duty alone never needs the PowerSupply confirmation.
-        if psu_vout_target_mv is not None:
-            self.set_psu_target(psu_vout_target_mv)
-        if psu_fixed_duty is not None:
-            self.set_psu_fixed_duty(psu_fixed_duty)
-        if psu_enabled is not None or psu_open_loop is not None:
-            self.set_power_supply_mode(
-                enabled=self._psu_enabled if psu_enabled is None else psu_enabled,
-                open_loop=self._psu_open_loop if psu_open_loop is None else psu_open_loop,
-                vout_target_mv=None,
-                fixed_duty=None,
-                confirm=psu_confirm,
-            )
+        # Turning off goes first: a lost target must not keep the PSU on.
+        def set_targets() -> None:
+            if psu_vout_target_mv is not None:
+                results.append(self.set_psu_target(psu_vout_target_mv))
+            if psu_fixed_duty is not None:
+                results.append(self.set_psu_fixed_duty(psu_fixed_duty))
+
+        def set_mode() -> None:
+            if psu_enabled is not None or psu_open_loop is not None:
+                results.append(
+                    self.set_power_supply_mode(
+                        enabled=self._psu_enabled if psu_enabled is None else psu_enabled,
+                        open_loop=self._psu_open_loop if psu_open_loop is None else psu_open_loop,
+                        vout_target_mv=None,
+                        fixed_duty=None,
+                        confirm=psu_confirm,
+                    )
+                )
+
+        turning_off = psu_enabled is False
+        for step in (set_mode, set_targets) if turning_off else (set_targets, set_mode):
+            step()
+        return all(results)
 
     def _send_cmd(self, cmd: int = 0) -> int:
         """Transact once at the current duty with *cmd*, apply the

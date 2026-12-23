@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 from harness.common import algorithm_specs
 from mpp_sdk.curves import MEASUREMENT_KINDS
-from scripts.curve_tracer.cache import _SweepCache
+from scripts.curve_tracer.cache import _ConfigCache, _SweepCache
 from scripts.curve_tracer.lamp_step import _LampStepRunner
 from scripts.curve_tracer.limits import (
     _DEFAULT_I_MAX,
@@ -21,7 +21,10 @@ _NO_LAMP = {"lamp_phase": None, "lamp_warmup_left_s": None}
 
 
 def register_status_routes(
-    app: FastAPI, cache: _SweepCache, lamp_steps: _LampStepRunner | None = None
+    app: FastAPI,
+    cache: _SweepCache,
+    lamp_steps: _LampStepRunner | None = None,
+    config_cache: _ConfigCache | None = None,
 ) -> None:
     @app.get("/api/data")
     def get_data() -> dict:
@@ -34,6 +37,8 @@ def register_status_routes(
             "seq": snap.seq,
             "sweep_id": snap.seq,
             "command_error": snap.command_error,
+            "incomplete": snap.incomplete,
+            "psu_alert": config_cache.snapshot()["psu_alert"] if config_cache else None,
             "demo_source": snap.demo_source,
             # null when the last sweep had no lamp option: see lamp_step.py
             **(lamp_steps.snapshot("sweep") if lamp_steps else _NO_LAMP),

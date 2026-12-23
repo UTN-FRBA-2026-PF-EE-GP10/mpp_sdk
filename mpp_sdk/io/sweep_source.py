@@ -36,6 +36,15 @@ class SweepProgressLike(Protocol):
     final_point: bool
 
 
+class SweepPoints(list):
+    """``(V, I)`` points of one sweep. ``partial`` is True when a safety
+    abort cut it short, so it is not the whole curve."""
+
+    def __init__(self, points=(), *, partial: bool = False) -> None:
+        super().__init__(points)
+        self.partial = partial
+
+
 @runtime_checkable
 class SweepSource(Protocol):
     """The exact subset of a curve-tracer source that `_poll_loop`
