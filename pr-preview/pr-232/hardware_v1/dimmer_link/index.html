@@ -1906,6 +1906,9 @@ A task watchdog for this is a later item.</p>
   It is the last alpha the Pi sent, or <code>18000</code> after a timeout or a link loss. <code>APPLIED</code> is the angle the dimmer reported.</li>
 <li><code>AGE</code> is the time since the last good status read, in 100 ms units, saturating at 255.</li>
 </ul>
+<p><strong>Lost frames.</strong> The Pico often loses the first SPI frame after an idle gap, and frames with no pause between
+them. The Pi sends each <code>0xD1</code> and <code>0xD2</code> frame twice with a 5 ms pause. A repeat of <code>0xD1</code> changes nothing.
+The cause in the Pico SPI slave is not known yet.</p>
 <h2 id="lamp-power">Lamp power<a class="headerlink" href="#lamp-power" title="Permanent link">&para;</a></h2>
 <p>For a resistive lamp the power fraction at angle <code>alpha</code> is <code>P = 1 - alpha/pi + sin(2 alpha)/(2 pi)</code>.</p>
 <p>The firmware caps the lamp at 100 degrees (<code>ALPHA_MIN_APPLIED</code>), 39 % of a resistive load. The server
