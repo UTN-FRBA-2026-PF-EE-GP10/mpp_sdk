@@ -18,6 +18,10 @@ pub const I2C_ADDRESS: u8 = 0x2A;
 pub const ALPHA_FULL_ON: u16 = 0;
 /// Off: no firing pulse.
 pub const ALPHA_OFF: u16 = 18_000;
+/// Earliest firing angle the dimmer accepts (88 degrees). It caps the lamp at about
+/// 52 % of its power (about 780 W for a 1500 W lamp at 220 V). Full on and any
+/// earlier angle fire at this angle instead.
+pub const ALPHA_MIN_APPLIED: u16 = 8_800;
 /// `Status::alpha_applied` while the dimmer does not fire.
 pub const APPLIED_NONE: u16 = u16::MAX;
 
@@ -180,16 +184,60 @@ pub const FRACTION_OFF: u32 = u32::MAX;
 /// unit the dimmer firmware uses for its firing delay. The angle runs from 0
 /// to 180 degrees over one half-period. Alpha 0 gives `FRACTION_FULL` and
 /// `ALPHA_OFF` or more gives `FRACTION_OFF`.
-pub fn alpha_to_fraction(alpha: u16) -> u32 {
+pub const fn alpha_to_fraction(alpha: u16) -> u32 {
     if alpha >= ALPHA_OFF {
         return FRACTION_OFF;
     }
     (alpha as u32 * 65_536 + ALPHA_OFF as u32 / 2) / ALPHA_OFF as u32
 }
 
+/// `ALPHA_MIN_APPLIED` as a delay fraction.
+pub const FRACTION_MIN: u32 = alpha_to_fraction(ALPHA_MIN_APPLIED);
+
+/// The power cap: off stays off, and full on or any delay shorter than
+/// `FRACTION_MIN` becomes `FRACTION_MIN`. The dimmer firmware applies it to
+/// every command, whatever the control path, before it stores the fraction.
+pub fn limit_fraction(fraction: u32) -> u32 {
+    if fraction == FRACTION_OFF {
+        FRACTION_OFF
+    } else {
+        fraction.max(FRACTION_MIN)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cap_raises_full_on_and_early_angles_to_the_minimum() {
+        assert_eq!(limit_fraction(FRACTION_FULL), FRACTION_MIN);
+        assert_eq!(limit_fraction(1), FRACTION_MIN);
+        assert_eq!(limit_fraction(FRACTION_MIN - 1), FRACTION_MIN);
+        assert_eq!(
+            limit_fraction(alpha_to_fraction(ALPHA_MIN_APPLIED)),
+            FRACTION_MIN
+        );
+    }
+
+    #[test]
+    fn cap_leaves_off_and_later_angles_alone() {
+        assert_eq!(limit_fraction(FRACTION_OFF), FRACTION_OFF);
+        assert_eq!(limit_fraction(FRACTION_MIN + 1), FRACTION_MIN + 1);
+        assert_eq!(
+            limit_fraction(alpha_to_fraction(17_999)),
+            alpha_to_fraction(17_999)
+        );
+    }
+
+    #[test]
+    fn cap_is_88_degrees_and_about_780_watts_of_1500() {
+        assert_eq!(FRACTION_MIN, 32_040);
+        let a = ALPHA_MIN_APPLIED as f64 / ALPHA_OFF as f64 * core::f64::consts::PI;
+        let power =
+            1.0 - a / core::f64::consts::PI + (2.0 * a).sin() / (2.0 * core::f64::consts::PI);
+        assert!((1500.0 * power - 783.0).abs() < 2.0, "{}", 1500.0 * power);
+    }
 
     #[test]
     fn crc_matches_the_spi_link_vectors() {

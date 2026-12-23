@@ -171,6 +171,13 @@
       "kind": "check"
     },
     {
+      "id": "t2b-soak",
+      "section": "Test 2b: 20 minute soak with the lamp",
+      "title": "Duty-cycle soak (60 s on, 60 s off)",
+      "instructions": "Run the mains-soak check. Pass: no link gap, applied angle as requested, budget at least 20 s at each window end, lamp off in each OFF phase, frequency 49 to 51 Hz, bad_frames not rising, fuse intact. Write down heatsink temperature and lamp power at start and end.",
+      "kind": "check"
+    },
+    {
       "id": "t3-short-windows",
       "section": "Test 3: full halogen lamp with the panels",
       "title": "Short windows with the full lamp",

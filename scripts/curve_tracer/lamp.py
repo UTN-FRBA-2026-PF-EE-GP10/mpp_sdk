@@ -22,6 +22,7 @@ from collections.abc import Callable
 from typing import Any
 
 from mpp_sdk.io.dimmer import (
+    LAMP_MAX_POWER,
     MAX_LAMP_WINDOW_S,
     DimmerRefused,
     DimmerStatus,
@@ -91,7 +92,7 @@ class _LampController:
         self,
         holder: _LampHolder | None = None,
         *,
-        max_power: float = 1.0,
+        max_power: float = LAMP_MAX_POWER,
         refresh_s: float = REFRESH_S,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:

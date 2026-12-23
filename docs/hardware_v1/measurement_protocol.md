@@ -81,12 +81,14 @@ local algorithm, plus Scan&Track and PSO) has no preset. It is written as
 
 Limits of a session by passes today:
 
-- The PDF report does not grade it yet. It groups the runs by their reference
-  sweep (the sweep before the run), in the order of the curve ids. So a
-  section holds the runs of the pass after that sweep. The title of a sweep
-  after a pass says "after pass N".
-- The report has no table of mean and standard deviation by algorithm (it needs
-  two runs of an algorithm on one curve).
+- The PDF report groups the runs of a pass by the sweep before it, in time order
+  (pass 1 first), with the pass and the angle in the title. For each angle it has
+  a table of mean and standard deviation by treatment over all passes, and a
+  table of the drift of the reference (P_mpp, Voc, Isc) between the sweep before
+  and the sweep after each pass. The runs are still graded against the sweep
+  before them.
+- If a sweep is skipped, the runs of the next pass fail with a message that says
+  to retry that sweep first.
 - Start duty is tied to the pass number (`(pass - 1) mod 3`, the same duty for
   all cycling algorithms in a pass). So duty is aliased with the pass number
   modulo 3: a slow drift or a periodic effect can look like a start duty
@@ -146,7 +148,8 @@ The PDF report has a section for the dynamic runs. It uses `reacquisition_time`,
 
 Full scale values: Low 27.3 V, Mid 51.5 V, Full 75.6 V. One panel gives about
 23.5 V open circuit, so Low is enough. Two panels in series give about 35 V
-(up to 44 V when cold), so they need Mid. See `calibration.md`. Values for the load and range
+(up to 44 V when cold), so they need Mid. See `calibration.md` and
+`panel_wiring.md` (wiring and diodes). Values for the load and range
 come from the session templates `single-panel-characterization.json` and
 `full-setup-characterization.json`. The automatic session creates its record
 from one of these two templates. Their curve and run steps only say that the

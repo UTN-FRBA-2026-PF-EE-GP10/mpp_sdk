@@ -90,9 +90,11 @@ _CMD_RELEASE_RELAY = 0xB3
 _CMD_STREAM_POLL = 0xB4
 _CMD_DIMMER_SET_ALPHA = 0xD1
 _CMD_DIMMER_STATUS = 0xD2
-# The Pico turns the lamp off after 3 s without a valid set-alpha frame.
+# The Pico turns the lamp off after 3 s without a valid set-alpha frame. It also
+# treats about 0.5 s without any SPI frame as a lost link and turns the lamp off,
+# so the keepalive must be well inside that time.
 _DIMMER_HOST_TIMEOUT_S = 3.0
-_MAX_DIMMER_KEEPALIVE_S = 2.0
+_MAX_DIMMER_KEEPALIVE_S = 0.3
 _DIMMER_STATUS_ATTEMPTS = 2
 _OFF_ATTEMPTS = 3
 # The Pico refreshes the dimmer status about once a second.
@@ -213,7 +215,7 @@ class SpiMcuSource(SignalSource):
         initial_duty: float = 0.0,
         settling_time_s: float = 0.03,
         oversample_count: int = 0,
-        dimmer_keepalive_s: float = 1.0,
+        dimmer_keepalive_s: float = 0.2,
     ) -> None:
         """
         Parameters
@@ -245,8 +247,9 @@ class SpiMcuSource(SignalSource):
         oversample_count:
             Deprecated parameter retained for backwards compatibility.
         dimmer_keepalive_s:
-            Interval of the dimmer keepalive thread. Must be in (0, 2.0]
-            so the Pico's 3 s timeout never fires while the host runs.
+            Interval of the dimmer keepalive thread. Must be in (0, 0.3]:
+            the Pico treats about 0.5 s without an SPI frame as a lost link
+            and turns the lamp off, so a slower keepalive makes the lamp flicker.
         """
         if not 0.0 < dimmer_keepalive_s <= _MAX_DIMMER_KEEPALIVE_S:
             raise ValueError(f"dimmer_keepalive_s must be in (0, {_MAX_DIMMER_KEEPALIVE_S}]")

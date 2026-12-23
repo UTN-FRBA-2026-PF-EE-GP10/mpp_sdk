@@ -1017,3 +1017,17 @@ def test_passes_session_resumes_after_abort(rig):
     finished = [r for r in load_all_runs() if not r.aborted]
     assert len(finished) == 3 and len({r.label for r in finished}) == 3
     assert len([r for r in load_all_runs() if r.aborted]) == 1
+
+
+def test_skipped_reference_sweep_message_says_what_to_do():
+    from dataclasses import replace
+
+    from mpp_sdk.sessions import get_protocol, plan_session
+    from scripts.curve_tracer.auto_session import AutoSessionRunner, ItemFailed
+
+    plan = plan_session(get_protocol("two-panel-pilot-passes"), seed=1)
+    run = next(i for i in plan.items if i.kind == "run")
+    runner = AutoSessionRunner.__new__(AutoSessionRunner)
+    runner._results = {run.curve_ref: {"status": "skipped"}}
+    with pytest.raises(ItemFailed, match=r"skipped.*Retry that sweep first"):
+        runner._curve_for(replace(run))

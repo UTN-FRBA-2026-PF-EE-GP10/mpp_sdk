@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "solartec-sol10-36m",
+  "name": "Solartec SOL10-36-M",
+  "manufacturer": "Solartec",
+  "model": "SOL10-36-M",
+  "p_max_w": 10.0,
+  "voc": 21.6,
+  "isc": 0.62,
+  "vmp": 18.0,
+  "imp": 0.56,
+  "notes": "Label values are at STC (AM 1.5, 1000 W/m2, cell 25 C). Power tolerance is plus or minus 3 percent."
+}

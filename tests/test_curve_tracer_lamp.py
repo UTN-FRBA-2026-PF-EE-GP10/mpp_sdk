@@ -473,7 +473,7 @@ def test_demo_simulator_through_the_routes_trips_and_returns_409():
     sim = SimulatedDimmer(lambda: now[0])
     holder = _LampHolder()
     holder.set(sim)
-    lamp = _LampController(holder, refresh_s=3600.0)
+    lamp = _LampController(holder, max_power=1.0, refresh_s=3600.0)
     with TestClient(create_app(_SweepCache(), queue.Queue(), lamp=lamp)) as client:
         assert client.post("/api/dimmer", json={"power": 1, "max_on_s": 120}).status_code == 200
         now[0] += 120.0

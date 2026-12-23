@@ -70,6 +70,43 @@
   \hd{$E_{loss}$ [J]} & \hd{nRMSE [\%]} & \hd{$\Delta V_{pp}$ [V]} & \hd{Hits} \\
   \midrule}
 
+% Summary of a session by passes. One block for each angle of panel B.
+% #1 = key of the rows, #2 = angle title, #3 = number of passes.
+\newcommand{\DriftHead}{%
+  \toprule
+  \hd{Pass} & \hd{$P_{mpp}$ before [W]} & \hd{$P_{mpp}$ after [W]} & \hd{$P_{mpp}$ change [\%]} &
+  \hd{$V_{oc}$ change [\%]} & \hd{$I_{sc}$ change [\%]} \\
+  \midrule}
+\newcommand{\PassesAngle}[3]{%
+  \subsection{Passes, #2}
+  \IfRows{#1_aggregate}{%
+    \textbf{Runs per treatment over #3 passes} (mean $\pm$ standard deviation). A treatment is an
+    algorithm, with its start duty $d_0$ when the algorithm has more than one.\par\nopagebreak
+    \LTstart
+    \begin{longtable}[l]{@{}L{2.8cm}R{0.6cm}R{1.6cm}R{1.6cm}R{2.3cm}R{2.0cm}R{1.4cm}R{1.6cm}R{0.9cm}@{}}
+      \AggregateHead \endfirsthead
+      \AggregateHead \endhead
+      \bottomrule \endfoot
+      \Rows{#1_aggregate}
+    \end{longtable}
+    \endgroup
+  }{}
+  \IfRows{#1_drift}{%
+    \Needspace{8\baselineskip}
+    \par\medskip\textbf{Drift of the reference in each pass.} This is the change of the sweep after the
+    pass against the sweep before it. It is not an algorithm result. The runs of a pass are graded
+    against the sweep before them.\par\nopagebreak
+    \LTstart
+    \begin{longtable}[l]{@{}R{1.0cm}R{2.6cm}R{2.6cm}R{2.6cm}R{2.4cm}R{2.4cm}@{}}
+      \DriftHead \endfirsthead
+      \DriftHead \endhead
+      \bottomrule \endfoot
+      \Rows{#1_drift}
+    \end{longtable}
+    \endgroup
+  }{}
+  \clearpage}
+
 % Facts table of one or more curves. #1 = key of the rows.
 \newcommand{\FactsTable}[1]{%
   \LTstart
@@ -239,6 +276,7 @@ the curve.
   \end{longtable}
   \endgroup
 }{}
+\IfFileExists{frag/passes.tex}{\input{frag/passes.tex}}{}
 \IfFileExists{frag/curves.tex}{\input{frag/curves.tex}}{}
 
 \IfFileExists{frag/dynamic.tex}{\input{frag/dynamic.tex}}{}

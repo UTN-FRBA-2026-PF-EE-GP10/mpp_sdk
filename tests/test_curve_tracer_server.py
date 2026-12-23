@@ -1740,6 +1740,8 @@ def test_start_run_simulated_uses_the_chosen_curve_and_saves_it_as_curve_ref(cli
     assert record.source == "simulated"
 
 
+SHIPPED_PANEL_IDS = {"luxen-ln-10p", "hissuma-psf10mono", "solartec-sol10-36m"}
+
 _INLINE_POINTS = [[19.3, 0.006], [16.0, 0.34], [14.0, 0.54], [9.0, 0.57], [0.1, 0.6]]
 
 
@@ -1949,7 +1951,7 @@ def test_get_panels_seeds_and_lists_the_shipped_defaults(client):
     r = client.get("/api/panels")
     assert r.status_code == 200
     ids = {p["id"] for p in r.json()}
-    assert ids == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert ids == SHIPPED_PANEL_IDS
 
 
 def test_get_panels_reflects_the_seeded_files_on_disk(client):
@@ -2105,7 +2107,7 @@ def test_patch_panel_writes_atomically_no_temp_file_left_behind(client):
     panel_id = _create_panel(client, name="Acme A-1").json()["id"]
     client.patch(f"/api/panels/{panel_id}", json={"voc": 41.0})
     names = {p.name for p in client.panel_dir.iterdir()}
-    expected = {f"{p_id}.json" for p_id in [panel_id, "luxen-ln-10p", "hissuma-psf10mono"]}
+    expected = {f"{p_id}.json" for p_id in [panel_id, *SHIPPED_PANEL_IDS]}
     # The seeded-ids record sits beside the panel files; nothing else may.
     assert names == expected | {".seeded-defaults"}
 
@@ -2166,7 +2168,7 @@ def test_the_seeded_ids_record_is_not_listed_as_a_broken_panel(client):
     entries = client.get("/api/panels").json()
     assert (client.panel_dir / ".seeded-defaults").exists()
     assert all("error" not in e for e in entries)
-    assert {e["id"] for e in entries} == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert {e["id"] for e in entries} == SHIPPED_PANEL_IDS
 
 
 def test_a_deleted_shipped_panel_stays_deleted_after_a_server_restart(
@@ -2178,7 +2180,7 @@ def test_a_deleted_shipped_panel_stays_deleted_after_a_server_restart(
     # A restart is a fresh create_app() against the same directories.
     with _make_client(monkeypatch, tmp_path) as restarted:
         ids = {p["id"] for p in restarted.get("/api/panels").json()}
-        assert ids == {"hissuma-psf10mono"}
+        assert ids == SHIPPED_PANEL_IDS - {"luxen-ln-10p"}
 
 
 def test_an_edited_shipped_panel_survives_a_server_restart(client, monkeypatch, tmp_path):
@@ -2225,7 +2227,7 @@ def test_panels_routes_are_unaffected_by_demo_mode(demo_client):
     r = demo_client.get("/api/panels")
     assert r.status_code == 200
     ids = {p["id"] for p in r.json()}
-    assert ids == {"luxen-ln-10p", "hissuma-psf10mono"}
+    assert ids == SHIPPED_PANEL_IDS
 
 
 # ------------------------------------------------------------------
