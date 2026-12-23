@@ -1645,14 +1645,14 @@ DIMMER_OTA_KEY=...
 <li><code>DIMMER_OTA_KEY</code> has at least 16 characters. Use a long random one, for example <code>openssl rand -hex 32</code>.</li>
 <li>Set all three or none. Without them the radio never starts.</li>
 <li>The environment wins over the file.</li>
-<li>The values are inside the app image. Do not share or commit a <code>.bin</code>.</li>
+<li><strong>The app image holds the Wi-Fi password and <code>DIMMER_OTA_KEY</code> in clear text.</strong> Do not share or commit a <code>.bin</code>.</li>
 </ul>
 <h2 id="update">Update<a class="headerlink" href="#update" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>firmware/esp32c3-dimmer
 cargo<span class="w"> </span>build<span class="w"> </span>--release
-espflash<span class="w"> </span>save-image<span class="w"> </span>--chip<span class="w"> </span>esp32c3<span class="w"> </span>target/riscv32imc-esp-espidf/release/dimmer-fw<span class="w"> </span>dimmer.bin
+espflash<span class="w"> </span>save-image<span class="w"> </span>--chip<span class="w"> </span>esp32c3<span class="w"> </span>target/riscv32imc-esp-espidf/release/dimmer-fw<span class="w"> </span>target/dimmer.bin
 <span class="nb">cd</span><span class="w"> </span>../..
-<span class="nv">DIMMER_OTA_KEY</span><span class="o">=</span>...<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>python3<span class="w"> </span>scripts/dimmer_ota.py<span class="w"> </span>HOST<span class="w"> </span>firmware/esp32c3-dimmer/dimmer.bin
+<span class="nv">DIMMER_OTA_KEY</span><span class="o">=</span>...<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>python3<span class="w"> </span>scripts/dimmer_ota.py<span class="w"> </span>HOST<span class="w"> </span>firmware/esp32c3-dimmer/target/dimmer.bin
 </code></pre></div>
 <ul>
 <li>Power cycle the dimmer first. It takes updates for 10 minutes after boot.</li>
@@ -1686,8 +1686,10 @@ espflash<span class="w"> </span>save-image<span class="w"> </span>--chip<span cl
 </ul>
 <h2 id="remaining-risks">Remaining risks<a class="headerlink" href="#remaining-risks" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The traffic is not encrypted. The key stops others from pushing firmware, not from reading the image.
-  Someone who can read the traffic on your network can get the secrets from the image.</li>
+<li>The traffic is not encrypted. Anyone who sniffs one upload gets the Wi-Fi password and the key,
+  and can then sign their own firmware.</li>
+<li>Use only a network that you control.</li>
+<li>The real fix is to sign images with a public key. It is not done yet.</li>
 <li>A host on the network can connect during the window. It cannot update without the key.</li>
 <li>There is no version check. An older image signed with the key is accepted.</li>
 <li>Wi-Fi tasks outrank the firing timer. The design keeps them apart, but it is not tested on mains.
