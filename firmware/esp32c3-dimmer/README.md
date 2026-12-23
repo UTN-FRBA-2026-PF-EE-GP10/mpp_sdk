@@ -71,7 +71,9 @@ The board creates the Wi-Fi network `esp32-dimmer` (the password you set at buil
 - mains status (none, locking, locked), frequency, ZC pulse width, firing delay and angle;
 - a power slider with Off / 25 / 50 / 75 / Full buttons;
 - the expected lamp voltage for a true-RMS meter: V<sub>lamp</sub> = V<sub>in</sub> × √(power);
-- an optocoupler LED test (mains disconnected only, for no-mains checks; it is refused while the limiter is tripped).
+- an optocoupler LED test (mains disconnected only, for no-mains checks).
+  It drives FIRE directly, so the power cap does not apply.
+  It is refused while the limiter is tripped, and after the first I2C command.
 
 `GET /status` returns the same data as JSON; `POST /level?p=0..100` sets the power. Commands need the header `X-Dimmer: 1`, so another web page open on the phone cannot switch the lamp.
 

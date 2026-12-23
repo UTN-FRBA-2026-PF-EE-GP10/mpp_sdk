@@ -17,13 +17,50 @@ pub fn alpha_to_send(requested: u16, host_age_ms: Option<u32>, link_lost: bool) 
     }
 }
 
-/// Only OFF passes unless a recent status showed our protocol version (`peer`, `None`
-/// without a recent status). A dimmer that reads frames differently must not fire.
-pub fn gate_alpha(alpha: u16, peer: Option<u8>) -> u16 {
-    if peer == Some(PROTOCOL_VERSION) {
-        alpha
-    } else {
-        ALPHA_OFF
+/// Lets the Pico command the dimmer only when a recent status showed our protocol version.
+///
+/// While gated the Pico sends nothing: the dimmer deadman turns the lamp off. An OFF of the
+/// Pico's own would count as a host OFF there and acknowledge an exposure trip. A real host
+/// OFF always passes.
+#[derive(Debug, Default)]
+pub struct Gate {
+    was_open: bool,
+    blocked: bool,
+}
+
+impl Gate {
+    pub const fn new() -> Self {
+        Self {
+            was_open: false,
+            blocked: false,
+        }
+    }
+
+    /// Returns the alpha to send now, `None` to send nothing.
+    ///
+    /// `requested` comes from [`alpha_to_send`], `peer` is the version of a recent status,
+    /// `host_off` is true once for each OFF the host asked for.
+    pub fn step(&mut self, requested: u16, peer: Option<u8>, host_off: bool) -> Option<u16> {
+        let open = peer == Some(PROTOCOL_VERSION);
+        if host_off {
+            self.blocked = false;
+        } else if !open && self.was_open && requested != ALPHA_OFF {
+            // The on-request must not come back when the gate opens again.
+            self.blocked = true;
+        }
+        self.was_open |= open;
+        if host_off {
+            Some(ALPHA_OFF)
+        } else if open && !self.blocked {
+            Some(requested)
+        } else {
+            None
+        }
+    }
+
+    /// The pending on-request must be dropped: only a host OFF ends this.
+    pub fn blocked(&self) -> bool {
+        self.blocked
     }
 }
 
@@ -56,6 +93,8 @@ pub fn spi_status_fields(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::EXPOSURE_MAX_ON_MS;
+    use crate::exposure::Exposure;
 
     #[test]
     fn spi_fields_shift_the_dimmer_flags_and_carry_the_budget() {
@@ -92,11 +131,65 @@ mod tests {
         assert_eq!(spi_status_fields(0, 0, false, 1), (0, 0));
     }
 
+    const V: Option<u8> = Some(PROTOCOL_VERSION);
+
     #[test]
     fn only_a_matching_version_lets_alpha_through() {
-        assert_eq!(gate_alpha(12_000, Some(PROTOCOL_VERSION)), 12_000);
-        assert_eq!(gate_alpha(12_000, Some(1)), ALPHA_OFF);
-        assert_eq!(gate_alpha(12_000, None), ALPHA_OFF);
+        assert_eq!(Gate::new().step(12_000, V, false), Some(12_000));
+        assert_eq!(Gate::new().step(12_000, Some(1), false), None);
+        assert_eq!(Gate::new().step(12_000, None, false), None);
+    }
+
+    #[test]
+    fn a_host_off_passes_while_gated_or_mismatched() {
+        for peer in [None, Some(1), V] {
+            assert_eq!(
+                Gate::new().step(ALPHA_OFF, peer, true),
+                Some(ALPHA_OFF),
+                "{peer:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_closed_gate_drops_the_request_until_a_host_off() {
+        let mut g = Gate::new();
+        assert_eq!(g.step(12_000, V, false), Some(12_000));
+        assert_eq!(g.step(12_000, None, false), None);
+        assert!(g.blocked());
+        // The Pi keepalive repeats the on-request after the status is back.
+        assert_eq!(g.step(12_000, V, false), None);
+        assert_eq!(g.step(ALPHA_OFF, V, true), Some(ALPHA_OFF));
+        assert_eq!(g.step(12_000, V, false), Some(12_000));
+    }
+
+    #[test]
+    fn a_status_outage_does_not_clear_an_exposure_trip() {
+        let mut gate = Gate::new();
+        let mut dimmer = Exposure::new();
+        let (mut now, mut on) = (0_u32, false);
+        let mut step = |gate: &mut Gate, dimmer: &mut Exposure, peer, ms: u32| {
+            for _ in 0..ms / 500 {
+                now += 500;
+                // No frame: the dimmer deadman turns the lamp off, which is no host OFF.
+                on = match gate.step(12_000, peer, false) {
+                    Some(a) => {
+                        dimmer.apply(now, on, a != ALPHA_OFF, a == ALPHA_OFF) && a != ALPHA_OFF
+                    }
+                    None => {
+                        dimmer.apply(now, on, false, false);
+                        false
+                    }
+                };
+                on &= !dimmer.tripped();
+            }
+            on
+        };
+        step(&mut gate, &mut dimmer, V, EXPOSURE_MAX_ON_MS + 1_000);
+        assert!(dimmer.tripped());
+        step(&mut gate, &mut dimmer, None, EXPOSURE_MAX_ON_MS);
+        assert!(!step(&mut gate, &mut dimmer, V, 5_000));
+        assert!(dimmer.tripped());
     }
 
     #[test]

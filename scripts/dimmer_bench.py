@@ -36,7 +36,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from mpp_sdk.io.dimmer import DimmerStatus
+from mpp_sdk.io.dimmer import VERSION_MISMATCH_ERROR, DimmerStatus
 
 PASS, FAIL, INCONCLUSIVE, SKIP = "PASS", "FAIL", "INCONCLUSIVE", "SKIP"
 
@@ -107,6 +107,8 @@ def judge_link(reads: Sequence[Read]) -> Verdict:
     good = _valid(reads)
     if len(reads) < 3 or len(good) != len(reads):
         return Verdict(FAIL, f"{len(reads) - len(good)} of {len(reads)} reads had no valid reply")
+    if any(s.version_mismatch for _, s in good):
+        return Verdict(FAIL, VERSION_MISMATCH_ERROR)
     if not all(s.link_ok for _, s in good):
         return Verdict(FAIL, "link_ok was false")
     if any(s.mains or s.locked for _, s in good):
@@ -489,6 +491,8 @@ class Bench:
         status = self.source.dimmer_status()
         if status is None:
             raise MainsPolicyError("no valid dimmer status: not commanding the lamp")
+        if status.version_mismatch:
+            raise MainsPolicyError(f"{VERSION_MISMATCH_ERROR}: not commanding the lamp")
         if status.mains and not self.mains:
             raise MainsPolicyError(
                 "the status says mains is present, but --mains was not given: not commanding"

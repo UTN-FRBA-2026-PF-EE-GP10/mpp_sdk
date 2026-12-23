@@ -49,7 +49,8 @@ class LampError(Exception):
         self.detail = detail
 
 
-_CAP_TOLERANCE = 1e-9
+# The cap is rounded from the angle limit: 100 degrees gives 0.390010.
+_CAP_TOLERANCE = 5e-5
 
 
 def checked_power(power: float | None, alpha_deg: float | None, max_power: float) -> float:
@@ -58,7 +59,6 @@ def checked_power(power: float | None, alpha_deg: float | None, max_power: float
     An angle is capped through the power it gives, so --lamp-max-power binds both.
     """
     value = power if power is not None else lamp_power_fraction(alpha_deg)
-    # The alpha that gives exactly the cap power is found by bisection, so it can be a hair over.
     if value > max_power + _CAP_TOLERANCE:
         raise LampError(422, f"lamp power {value:.3f} is above the server cap {max_power:g}")
     return value

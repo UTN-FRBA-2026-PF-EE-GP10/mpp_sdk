@@ -2,6 +2,7 @@
 //! filter at zero, and then the slow SCL edges of the bus make it miss its own address.
 
 use std::ffi::c_void;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::Result;
 use dimmer_link::{COMMAND_LEN, I2C_ADDRESS};
@@ -21,10 +22,16 @@ const FILTER_7_CYCLES: u32 = 0x377;
 const CTR: *mut u32 = 0x6001_3004 as *mut u32;
 const CONF_UPDATE: u32 = 1 << 11;
 
+/// A read that did not fit in the queue. SCL stays stretched, so it must still be answered.
+static READ_PENDING: AtomicBool = AtomicBool::new(false);
+
 #[derive(Clone, Copy)]
 pub enum Event {
     /// One whole write transaction. `len` is the real length, even when it is too long.
-    Write { bytes: [u8; COMMAND_LEN], len: usize },
+    Write {
+        bytes: [u8; COMMAND_LEN],
+        len: usize,
+    },
     /// The master wants to read. SCL stays stretched until [`I2cSlave::reply`].
     Read,
 }
@@ -71,6 +78,10 @@ impl I2cSlave {
     }
 
     pub fn next(&self) -> Option<Event> {
+        // A read is dropped only on a full queue, so the task is not blocked and gets here.
+        if READ_PENDING.swap(false, Ordering::Relaxed) {
+            return Some(Event::Read);
+        }
         self.events.recv_front(BLOCK).map(|(event, _)| event)
     }
 
@@ -105,7 +116,9 @@ unsafe extern "C" fn on_receive(
     let mut bytes = [0; COMMAND_LEN];
     let copied = len.min(COMMAND_LEN);
     bytes[..copied].copy_from_slice(&received[..copied]);
-    queue.send_back(Event::Write { bytes, len }, 0).unwrap_or(false)
+    queue
+        .send_back(Event::Write { bytes, len }, 0)
+        .unwrap_or(false)
 }
 
 /// Runs in the I2C interrupt.
@@ -115,5 +128,8 @@ unsafe extern "C" fn on_request(
     queue: *mut c_void,
 ) -> bool {
     let queue = unsafe { &*(queue as *const Queue<Event>) };
-    queue.send_back(Event::Read, 0).unwrap_or(false)
+    queue.send_back(Event::Read, 0).unwrap_or_else(|_| {
+        READ_PENDING.store(true, Ordering::Relaxed);
+        false
+    })
 }

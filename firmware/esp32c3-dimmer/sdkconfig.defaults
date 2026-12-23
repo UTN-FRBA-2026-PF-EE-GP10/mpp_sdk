@@ -16,3 +16,6 @@ CONFIG_ESP_PHY_MAX_WIFI_TX_POWER=10
 # The v2 I2C slave driver. esp-idf-hal still links the old driver, hence the second line.
 CONFIG_I2C_ENABLE_SLAVE_DRIVER_VERSION_2=y
 CONFIG_I2C_SKIP_LEGACY_CONFLICT_CHECK=y
+
+# A task watchdog timeout resets the chip, which boots with the lamp off.
+CONFIG_ESP_TASK_WDT_PANIC=y

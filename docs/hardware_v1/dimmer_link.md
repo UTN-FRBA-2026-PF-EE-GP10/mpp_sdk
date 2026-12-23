@@ -70,8 +70,12 @@ Status (master reads 10 bytes, at least 3 ms after Request status):
 
 The two boards are flashed one at a time, so their wire formats can differ.
 
-- The Pico sends only OFF unless a status from the last 2 s shows its own version.
-  It still polls the status, so it recovers without a reset.
+- The Pico commands the dimmer only when a status from the last 2 s shows its own version.
+  Without it the Pico sends nothing, and the dimmer timeout turns the lamp off. It still polls the status.
+  An OFF from the Pi is always forwarded.
+- When that status is lost during a lamp on, the Pico drops the request.
+  It takes a new one only after an OFF from the Pi.
+  So the Pico never acknowledges an exposure trip by itself during an outage.
 - Version 1 had a 9 byte status with magic `0xD1` and no `VERSION` byte. The Pico reads it as version 1.
 - On a mismatch the Pico logs one defmt warning with both versions.
   The `0xD2` reply has bit 5 set and bit 0 clear. The Pi and `/api/dimmer` report a version mismatch,

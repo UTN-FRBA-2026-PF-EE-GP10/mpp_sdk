@@ -33,26 +33,27 @@ use anyhow::{bail, Result};
 use dimmer_link::ramp::ramp_step;
 use dimmer_link::slave::{applied_alpha, command_timed_out};
 use dimmer_link::{
-    PROTOCOL_VERSION,
     alpha_to_fraction, decode_command, encode_status, exposure::Exposure, flags, limit_fraction,
     Command, Status, ALPHA_OFF, COMMAND_LEN, COMMAND_TIMEOUT_MS, FRACTION_FULL, FRACTION_OFF,
-    I2C_ADDRESS,
+    I2C_ADDRESS, PROTOCOL_VERSION,
 };
-use i2c_slave::{Event, I2cSlave};
-#[cfg(feature = "wifi")]
-use esp_idf_svc::hal::peripherals::Peripherals;
-use esp_idf_svc::sys::{self, esp};
-use log::info;
 #[cfg(feature = "wifi")]
 use esp_idf_svc::eventloop::EspSystemEventLoop;
+#[cfg(feature = "wifi")]
+use esp_idf_svc::hal::peripherals::Peripherals;
 #[cfg(feature = "wifi")]
 use esp_idf_svc::http::server::{Configuration as HttpConfig, EspHttpServer};
 #[cfg(feature = "wifi")]
 use esp_idf_svc::http::Method;
 #[cfg(feature = "wifi")]
 use esp_idf_svc::io::Write;
+use esp_idf_svc::sys::{self, esp};
 #[cfg(feature = "wifi")]
-use esp_idf_svc::wifi::{AccessPointConfiguration, AuthMethod, BlockingWifi, Configuration, EspWifi};
+use esp_idf_svc::wifi::{
+    AccessPointConfiguration, AuthMethod, BlockingWifi, Configuration, EspWifi,
+};
+use i2c_slave::{Event, I2cSlave};
+use log::info;
 
 const ZC_GPIO: i32 = 3;
 const FIRE_GPIO: i32 = 4;
@@ -97,7 +98,10 @@ const AP_SSID: &str = "esp32-dimmer";
 const AP_PASS: &str = env!("DIMMER_AP_PASS");
 // WPA2 needs 8 to 63 characters.
 #[cfg(feature = "wifi")]
-const _: () = assert!(AP_PASS.len() >= 8 && AP_PASS.len() <= 63, "DIMMER_AP_PASS must have 8 to 63 characters");
+const _: () = assert!(
+    AP_PASS.len() >= 8 && AP_PASS.len() <= 63,
+    "DIMMER_AP_PASS must have 8 to 63 characters"
+);
 
 // Firing delay as a fraction of the half-period, 0..=65536 (constants from dimmer-link).
 // `FRACTION_OFF` never fires; `FRACTION_FULL` keeps FIRE high while locked.
@@ -280,7 +284,11 @@ unsafe extern "C" fn fire_cb(_: *mut c_void) {
     let half = HALF_US.load(Relaxed);
     let fraction = FRACTION.load(Relaxed);
     let stale = zero != TARGET_ZERO_US.load(Relaxed);
-    if !locked() || fraction == FRACTION_OFF || stale || since_zero > half.saturating_sub(LATE_LIMIT_US) {
+    if !locked()
+        || fraction == FRACTION_OFF
+        || stale
+        || since_zero > half.saturating_sub(LATE_LIMIT_US)
+    {
         SKIPPED.fetch_add(1, Relaxed);
         return;
     }
@@ -325,7 +333,11 @@ fn set_fraction(percent: u32, fraction: u32, explicit_off: bool) -> bool {
     let mut limiter = exposure();
     let prev_on = FRACTION.load(Relaxed) != FRACTION_OFF;
     let applied = limiter.apply(now_ms(), prev_on, fraction != FRACTION_OFF, explicit_off);
-    let (percent, fraction) = if applied { (percent, fraction) } else { (0, FRACTION_OFF) };
+    let (percent, fraction) = if applied {
+        (percent, fraction)
+    } else {
+        (0, FRACTION_OFF)
+    };
     LEVEL.store(percent, Relaxed);
     FRACTION.store(fraction, Relaxed);
     if fraction == FRACTION_OFF {
@@ -423,7 +435,11 @@ fn setup_gpio() -> Result<()> {
         FIRE_TIMER.store(timer, Relaxed);
 
         esp!(sys::gpio_install_isr_service(0))?;
-        esp!(sys::gpio_isr_handler_add(ZC_GPIO, Some(zc_isr), ptr::null_mut()))?;
+        esp!(sys::gpio_isr_handler_add(
+            ZC_GPIO,
+            Some(zc_isr),
+            ptr::null_mut()
+        ))?;
     }
     Ok(())
 }
@@ -440,7 +456,11 @@ fn status_json() -> String {
         }
         _ => 0,
     };
-    let freq = if mains && half > 0 { 500_000.0 / half as f32 } else { 0.0 };
+    let freq = if mains && half > 0 {
+        500_000.0 / half as f32
+    } else {
+        0.0
+    };
     let (tripped, budget_s) = {
         let limiter = exposure();
         (limiter.tripped(), limiter.budget_s())
@@ -464,11 +484,15 @@ fn status_json() -> String {
 }
 
 /// Turns FIRE on for a few seconds to check the MOC3052 LED current, only with no mains.
+/// It drives FIRE directly, so the power cap does not apply to it.
 #[cfg_attr(not(feature = "wifi"), allow(dead_code))]
 fn start_opto_test() -> Result<()> {
     let since_pulse = now_us().wrapping_sub(LAST_PULSE_US.load(Relaxed));
     if PULSES.load(Relaxed) > 0 && since_pulse < 1_000_000 {
         bail!("mains detected: the LED test only runs with mains disconnected");
+    }
+    if ARMED.load(Relaxed) {
+        bail!("I2C control active: the LED test is refused");
     }
     // The test drives FIRE directly, so it must not run while the limiter holds the lamp off.
     if exposure().tripped() {
@@ -503,7 +527,9 @@ static INDEX_HTML: &str = include_str!("index.html");
 /// custom header to a cross-origin request without a CORS preflight, which this server
 /// never answers, so it cannot switch the lamp.
 #[cfg(feature = "wifi")]
-fn from_page(req: &esp_idf_svc::http::server::Request<&mut esp_idf_svc::http::server::EspHttpConnection>) -> bool {
+fn from_page(
+    req: &esp_idf_svc::http::server::Request<&mut esp_idf_svc::http::server::EspHttpConnection>,
+) -> bool {
     req.header("X-Dimmer") == Some("1")
 }
 
@@ -537,7 +563,11 @@ fn i2c_status() -> Status {
             MIN_DELAY_US,
             MIN_TAIL_US,
         ),
-        freq_centi_hz: if mains && half > 0 { (50_000_000 / half).min(u16::MAX as u32) as u16 } else { 0 },
+        freq_centi_hz: if mains && half > 0 {
+            (50_000_000 / half).min(u16::MAX as u32) as u16
+        } else {
+            0
+        },
         bad_frames: BAD_FRAMES.load(Relaxed),
         version: PROTOCOL_VERSION,
         budget_s,
@@ -553,7 +583,10 @@ fn count_bad_frame() {
 fn i2c_task(slave: I2cSlave) {
     loop {
         match slave.next() {
-            Some(Event::Write { bytes, len: COMMAND_LEN }) => match decode_command(&bytes) {
+            Some(Event::Write {
+                bytes,
+                len: COMMAND_LEN,
+            }) => match decode_command(&bytes) {
                 Ok(Command::SetAlpha(alpha)) => {
                     set_alpha(alpha);
                     LAST_COMMAND_MS.store(now_ms(), Relaxed);
@@ -592,79 +625,106 @@ fn main() -> Result<()> {
     let peripherals = Peripherals::take()?;
 
     let slave = I2cSlave::new()?;
-    thread::Builder::new().stack_size(4096).spawn(move || i2c_task(slave))?;
+    thread::Builder::new()
+        .stack_size(4096)
+        .spawn(move || i2c_task(slave))?;
     info!("I2C slave at 0x{I2C_ADDRESS:02X} on IO6 (SDA) and IO7 (SCL)");
 
     #[cfg(feature = "wifi")]
     let _wifi = {
-    let sys_loop = EspSystemEventLoop::take()?;
-    // No NVS: nothing is written to flash at run time, so the ZC interrupt is never
-    // paused by a flash write.
-    let mut wifi = BlockingWifi::wrap(EspWifi::new(peripherals.modem, sys_loop.clone(), None)?, sys_loop)?;
-    wifi.set_configuration(&Configuration::AccessPoint(AccessPointConfiguration {
-        ssid: AP_SSID.try_into().unwrap(),
-        password: AP_PASS.try_into().unwrap(),
-        auth_method: AuthMethod::WPA2Personal,
-        channel: 6,
-        max_connections: 4,
-        ..Default::default()
-    }))?;
-    wifi.start()?;
-    // Many ESP32-C3 SuperMini boards have a poorly matched antenna and transmit garbage
-    // at full power; 8.5 dBm (units of 0.25 dBm) is reliable and plenty for a lab bench.
-    esp!(unsafe { sys::esp_wifi_set_max_tx_power(34) })?;
-    wifi.wait_netif_up()?;
-    let ip = wifi.wifi().ap_netif().get_ip_info()?.ip;
-    info!("Access point `{AP_SSID}`: open http://{ip}");
+        let sys_loop = EspSystemEventLoop::take()?;
+        // No NVS: nothing is written to flash at run time, so the ZC interrupt is never
+        // paused by a flash write.
+        let mut wifi = BlockingWifi::wrap(
+            EspWifi::new(peripherals.modem, sys_loop.clone(), None)?,
+            sys_loop,
+        )?;
+        wifi.set_configuration(&Configuration::AccessPoint(AccessPointConfiguration {
+            ssid: AP_SSID.try_into().unwrap(),
+            password: AP_PASS.try_into().unwrap(),
+            auth_method: AuthMethod::WPA2Personal,
+            channel: 6,
+            max_connections: 4,
+            ..Default::default()
+        }))?;
+        wifi.start()?;
+        // Many ESP32-C3 SuperMini boards have a poorly matched antenna and transmit garbage
+        // at full power; 8.5 dBm (units of 0.25 dBm) is reliable and plenty for a lab bench.
+        esp!(unsafe { sys::esp_wifi_set_max_tx_power(34) })?;
+        wifi.wait_netif_up()?;
+        let ip = wifi.wifi().ap_netif().get_ip_info()?.ip;
+        info!("Access point `{AP_SSID}`: open http://{ip}");
 
-    let mut server = EspHttpServer::new(&HttpConfig {
-        stack_size: 8192,
-        ..Default::default()
-    })?;
-    server.fn_handler("/", Method::Get, |req| {
-        req.into_response(200, None, &[("Content-Type", "text/html; charset=utf-8")])?
-            .write_all(INDEX_HTML.as_bytes())
-    })?;
-    server.fn_handler("/status", Method::Get, |req| {
-        req.into_response(200, None, &[("Content-Type", "application/json"), ("Cache-Control", "no-store")])?
+        let mut server = EspHttpServer::new(&HttpConfig {
+            stack_size: 8192,
+            ..Default::default()
+        })?;
+        server.fn_handler("/", Method::Get, |req| {
+            req.into_response(200, None, &[("Content-Type", "text/html; charset=utf-8")])?
+                .write_all(INDEX_HTML.as_bytes())
+        })?;
+        server.fn_handler("/status", Method::Get, |req| {
+            req.into_response(
+                200,
+                None,
+                &[
+                    ("Content-Type", "application/json"),
+                    ("Cache-Control", "no-store"),
+                ],
+            )?
             .write_all(status_json().as_bytes())
-    })?;
-    // POST /level?p=0..100
-    server.fn_handler("/level", Method::Post, |req| {
-        if !from_page(&req) {
-            return req.into_status_response(403)?.write_all(b"missing X-Dimmer header");
-        }
-        // One controller at a time: after the first I2C command the Pico owns the lamp.
-        if ARMED.load(Relaxed) {
-            return req.into_status_response(409)?.write_all(b"I2C control active");
-        }
-        let query = req.uri().split_once('?').map_or("", |(_, q)| q);
-        let level = query.split('&').find_map(|kv| kv.strip_prefix("p=")).and_then(|v| v.parse::<u32>().ok());
-        match level {
-            Some(p) if p <= 100 => {
-                if set_level(p) {
-                    req.into_ok_response()?.write_all(b"ok")
-                } else {
-                    req.into_status_response(409)?.write_all(b"exposure limit: lamp refused, send level 0 after the cool-down")
-                }
+        })?;
+        // POST /level?p=0..100
+        server.fn_handler("/level", Method::Post, |req| {
+            if !from_page(&req) {
+                return req
+                    .into_status_response(403)?
+                    .write_all(b"missing X-Dimmer header");
             }
-            _ => req.into_status_response(400)?.write_all(b"expected p=0..100"),
-        }
-    })?;
-    server.fn_handler("/opto-test", Method::Post, |req| {
-        if !from_page(&req) {
-            return req.into_status_response(403)?.write_all(b"missing X-Dimmer header");
-        }
-        match start_opto_test() {
-            Ok(()) => req.into_ok_response()?.write_all(b"ok"),
-            Err(e) => req.into_status_response(409)?.write_all(e.to_string().as_bytes()),
-        }
-    })?;
-    server.fn_handler("/opto-stop", Method::Post, |req| {
-        stop_opto_test();
-        req.into_ok_response()?.write_all(b"ok")
-    })?;
-    (wifi, server)
+            // One controller at a time: after the first I2C command the Pico owns the lamp.
+            if ARMED.load(Relaxed) {
+                return req
+                    .into_status_response(409)?
+                    .write_all(b"I2C control active");
+            }
+            let query = req.uri().split_once('?').map_or("", |(_, q)| q);
+            let level = query
+                .split('&')
+                .find_map(|kv| kv.strip_prefix("p="))
+                .and_then(|v| v.parse::<u32>().ok());
+            match level {
+                Some(p) if p <= 100 => {
+                    if set_level(p) {
+                        req.into_ok_response()?.write_all(b"ok")
+                    } else {
+                        req.into_status_response(409)?.write_all(
+                            b"exposure limit: lamp refused, send level 0 after the cool-down",
+                        )
+                    }
+                }
+                _ => req
+                    .into_status_response(400)?
+                    .write_all(b"expected p=0..100"),
+            }
+        })?;
+        server.fn_handler("/opto-test", Method::Post, |req| {
+            if !from_page(&req) {
+                return req
+                    .into_status_response(403)?
+                    .write_all(b"missing X-Dimmer header");
+            }
+            match start_opto_test() {
+                Ok(()) => req.into_ok_response()?.write_all(b"ok"),
+                Err(e) => req
+                    .into_status_response(409)?
+                    .write_all(e.to_string().as_bytes()),
+            }
+        })?;
+        server.fn_handler("/opto-stop", Method::Post, |req| {
+            stop_opto_test();
+            req.into_ok_response()?.write_all(b"ok")
+        })?;
+        (wifi, server)
     };
 
     // Watchdog: losing the zero-cross signal stops firing within ZC_TIMEOUT_US.
@@ -672,7 +732,10 @@ fn main() -> Result<()> {
     let mut last_window = 0u32;
     let mut was_tripped = false;
     let mut counts = [0u32; 5];
+    // A hung main loop loses the deadman and the limiter: panic, and the reset boots to off.
+    esp!(unsafe { sys::esp_task_wdt_add(ptr::null_mut()) })?;
     loop {
+        unsafe { sys::esp_task_wdt_reset() };
         let now = now_us();
         // Judged on real pulses: noise edges alone must not keep the lock alive.
         if locked() && now.wrapping_sub(LAST_PULSE_US.load(Relaxed)) > ZC_TIMEOUT_US {
@@ -681,8 +744,12 @@ fn main() -> Result<()> {
         }
         // Deadman: here and not in the I2C task, so a stalled I2C driver cannot keep the lamp on.
         // Off sets FRACTION_OFF and drives FIRE low, which also releases full on.
-        if command_timed_out(ARMED.load(Relaxed), LAST_COMMAND_MS.load(Relaxed), now_ms(), COMMAND_TIMEOUT_MS)
-            && !TIMED_OUT.swap(true, Relaxed)
+        if command_timed_out(
+            ARMED.load(Relaxed),
+            LAST_COMMAND_MS.load(Relaxed),
+            now_ms(),
+            COMMAND_TIMEOUT_MS,
+        ) && !TIMED_OUT.swap(true, Relaxed)
         {
             set_fraction(0, FRACTION_OFF, false);
             info!("no I2C command for {COMMAND_TIMEOUT_MS} ms: lamp off");
@@ -715,11 +782,19 @@ fn main() -> Result<()> {
                 INVALID.load(Relaxed),
                 MISSED.load(Relaxed),
             ];
-            let d: Vec<u32> = total.iter().zip(counts).map(|(t, c)| t.wrapping_sub(c)).collect();
+            let d: Vec<u32> = total
+                .iter()
+                .zip(counts)
+                .map(|(t, c)| t.wrapping_sub(c))
+                .collect();
             counts = total;
             let ext = |w: &(AtomicU32, AtomicU32)| {
                 let (lo, hi) = (w.0.swap(u32::MAX, Relaxed), w.1.swap(0, Relaxed));
-                if hi == 0 { (0, 0) } else { (lo, hi) }
+                if hi == 0 {
+                    (0, 0)
+                } else {
+                    (lo, hi)
+                }
             };
             let (w, h) = (ext(&WIN_WIDTH), ext(&WIN_HALF));
             *ZC_STATS.lock().unwrap() = format!(

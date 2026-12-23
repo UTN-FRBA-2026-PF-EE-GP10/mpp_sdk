@@ -99,9 +99,9 @@ Preconditions:
 - The dimmer is powered from its own 3.3 V supply. J1 pins 2, 3 and 4 go to the Pico board.
   Leave pin 1 open on the Pico side (see [dimmer_link.md](dimmer_link.md)).
 - The Pico and the dimmer run firmware from the same commit. The Pi can reach the Pico over SPI.
-  The power cap is in the dimmer firmware only, so flash the dimmer (J2 unplugged, J1 disconnected,
-  JP1 removed, see `firmware/esp32c3-dimmer/README.md`): `cd firmware/esp32c3-dimmer && cargo run --release`.
-  The Pico needs no new flash for the cap.
+  Flash BOTH boards: they must have the same protocol version. Flash the dimmer with J2 unplugged,
+  J1 disconnected and JP1 removed (see `firmware/esp32c3-dimmer/README.md`):
+  `cd firmware/esp32c3-dimmer && cargo run --release`. Flash the Pico as in `firmware/pipico_board/README.md`.
 - The Pi side keeps the lamp alive every 0.2 s. The Pico turns the lamp off after about 0.5 s without any
   SPI frame, so a keepalive of 1 s would make a lit lamp flicker. Use the current Pi code.
 - Optional: a multimeter on FIRE (GPIO4, SELV side). It must stay at 0 V.

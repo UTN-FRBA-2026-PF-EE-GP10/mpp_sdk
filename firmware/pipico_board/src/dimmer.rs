@@ -6,7 +6,7 @@
 //! released to the 4.7 kohm pull-ups. Every wait is a timer await, so the
 //! other tasks keep running.
 
-use dimmer_link::master::{alpha_to_send, gate_alpha, spi_status_fields};
+use dimmer_link::master::{Gate, alpha_to_send, spi_status_fields};
 use dimmer_link::{
     ALPHA_OFF, APPLIED_NONE, COMMAND_LEN, Command, I2C_ADDRESS, KEEPALIVE_MS, PROTOCOL_VERSION,
     STATUS_DELAY_MS, STATUS_LEN, decode_status, encode_command,
@@ -20,6 +20,8 @@ static ALPHA_SET: AtomicU16 = AtomicU16::new(ALPHA_OFF);
 /// Time (ms since boot) of the last valid `0xD1`, valid only when `HOST_SEEN`.
 static HOST_MS: AtomicU32 = AtomicU32::new(0);
 static HOST_SEEN: AtomicBool = AtomicBool::new(false);
+/// The Pi asked for OFF and the dimmer did not get it yet.
+static HOST_OFF: AtomicBool = AtomicBool::new(false);
 /// The SPI link to the Pi is down.
 static LINK_LOST: AtomicBool = AtomicBool::new(false);
 
@@ -54,6 +56,9 @@ pub fn host_set_alpha(alpha: u16) {
         ALPHA_SET.store(alpha, Ordering::Relaxed);
         HOST_MS.store(now_ms(), Ordering::Relaxed);
         HOST_SEEN.store(true, Ordering::Relaxed);
+        if alpha == ALPHA_OFF {
+            HOST_OFF.store(true, Ordering::Relaxed);
+        }
     }
 }
 
@@ -317,6 +322,7 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
     let mut last_status_at = Instant::now();
     let mut bus_ok = true;
     let mut mismatch_logged = false;
+    let mut gate = Gate::new();
 
     loop {
         let requested = ALPHA_SET.load(Ordering::Relaxed);
@@ -331,25 +337,38 @@ pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
             HOST_SEEN.store(false, Ordering::Relaxed);
         }
 
-        // Gated after the drop above: the request stays, so a matching status restores it.
         let peer = (status_age_ms() < GATE_MS).then(|| STATUS_VERSION.load(Ordering::Relaxed));
-        let alpha = gate_alpha(alpha, peer);
+        let host_off = HOST_OFF.swap(false, Ordering::Relaxed);
+        let out = gate.step(alpha, peer, host_off);
+        if gate.blocked() {
+            ALPHA_SET.store(ALPHA_OFF, Ordering::Relaxed);
+            HOST_SEEN.store(false, Ordering::Relaxed);
+        }
 
-        let due = last_send_at.elapsed() >= Duration::from_millis(KEEPALIVE_MS as u64);
-        // A failed send is retried at the keepalive rhythm, so a missing
-        // dimmer is not polled in a tight loop.
-        if last_sent != Some(alpha) || due {
-            let ok = send(&mut bus, Command::SetAlpha(alpha)).await;
-            last_sent = Some(alpha);
-            last_send_at = Instant::now();
-            if ok != bus_ok {
-                bus_ok = ok;
-                if ok {
-                    defmt::info!("dimmer: I2C link recovered");
-                } else {
-                    defmt::warn!("dimmer: I2C write failed");
+        if let Some(alpha) = out {
+            let due = last_send_at.elapsed() >= Duration::from_millis(KEEPALIVE_MS as u64);
+            // A failed send is retried at the keepalive rhythm, so a missing
+            // dimmer is not polled in a tight loop.
+            if host_off || last_sent != Some(alpha) || due {
+                let ok = send(&mut bus, Command::SetAlpha(alpha)).await;
+                last_sent = Some(alpha);
+                last_send_at = Instant::now();
+                if host_off && !ok {
+                    HOST_OFF.store(true, Ordering::Relaxed);
+                    // Keeps the retry from running on every loop pass.
+                    Timer::after(STATUS_PERIOD).await;
+                }
+                if ok != bus_ok {
+                    bus_ok = ok;
+                    if ok {
+                        defmt::info!("dimmer: I2C link recovered");
+                    } else {
+                        defmt::warn!("dimmer: I2C write failed");
+                    }
                 }
             }
+        } else {
+            last_sent = None;
         }
 
         if last_status_at.elapsed() >= STATUS_PERIOD {

@@ -12,7 +12,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 import scripts.curve_tracer.poll as poll_module  # noqa: E402
-from mpp_sdk.io.dimmer import DimmerRefused, DimmerStatus  # noqa: E402
+from mpp_sdk.io.dimmer import LAMP_MAX_POWER, DimmerRefused, DimmerStatus  # noqa: E402
 from mpp_sdk.io.dimmer_sim import SimulatedDimmer  # noqa: E402
 from scripts.curve_tracer.lamp import _LampController, _LampHolder  # noqa: E402
 from scripts.curve_tracer_server import (  # noqa: E402
@@ -681,3 +681,10 @@ def test_version_mismatch_has_its_own_error_text(source):
     assert resp.status_code == 503
     assert "version mismatch" in resp.text
     assert source.calls[-1] == ("off",)
+
+
+def test_alpha_100_is_inside_the_default_cap(source):
+    client, _, _ = make_client(source, max_power=LAMP_MAX_POWER)
+    with client:
+        assert client.post("/api/dimmer", json={"alpha_deg": 99.9}).status_code == 422
+        assert client.post("/api/dimmer", json={"alpha_deg": 100}).status_code == 200

@@ -688,3 +688,9 @@ def test_mains_soak_asks_again_on_garbage_and_accepts_yes():
     bench, _, log = make_bench(mains=True, answers=answers, soak_minutes=2.0)
     assert bench.run_check("s", bench.c_mains_soak).status == b.PASS
     assert any("2 cycles" in line or "1 cycles" in line for line in log)
+
+
+def test_judge_link_names_a_version_mismatch():
+    reads = [(i * 0.5, st(link_ok=False, version_mismatch=True)) for i in range(4)]
+    verdict = b.judge_link(reads)
+    assert verdict.status == b.FAIL and "version mismatch" in verdict.detail
