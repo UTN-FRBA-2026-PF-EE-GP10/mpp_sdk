@@ -1674,6 +1674,11 @@ real board or the lamp.</p>
   buttons, so all the usual checks apply.</li>
 <li>It saves each sweep as a curve and links each run to its reference curve
   (<code>curve_ref</code>).</li>
+<li>A saved curve holds the panels and their tilt: panel A at 90, panel B at the block angle. It is <code>baseline</code>
+  only when B is at 90, else <code>tilted</code>. The optional <code>distance_cm</code> (lamp to panel, up to 1000) is stored too.</li>
+<li>The web UI lights the lamp for any preset by default, only around each measurement. A preset without a
+  dynamic scenario defaults to alpha 130 degrees and can run without it. A dynamic preset defaults to the
+  server cap.</li>
 <li>It sends the lamp angle to the dimmer. The operator never does this.</li>
 <li>The operator only does the <code>operator</code> items (change the B panel angle),
   then presses Continue.</li>
@@ -1697,7 +1702,7 @@ real board or the lamp.</p>
 </tr>
 <tr>
 <td><code>POST /api/sessions/from-protocol</code></td>
-<td>Plan a session and store it. Body: <code>protocol_id</code>, <code>seed</code>, <code>operator</code>, <code>fields</code>, <code>lamp</code>, <code>b_angles</code>, <code>title</code>. The answer has <code>setup_items</code> (the checklist to show; not stored).</td>
+<td>Plan a session and store it. Body: <code>protocol_id</code>, <code>seed</code>, <code>operator</code>, <code>fields</code>, <code>lamp</code>, <code>b_angles</code>, <code>title</code>, <code>distance_cm</code>. The answer has <code>setup_items</code> (the checklist to show; not stored).</td>
 </tr>
 <tr>
 <td><code>GET /api/sessions/{id}/setup-items</code></td>
