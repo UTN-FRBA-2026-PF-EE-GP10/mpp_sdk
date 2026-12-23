@@ -9,6 +9,7 @@
 
 pub mod exposure;
 pub mod master;
+pub mod ramp;
 pub mod slave;
 
 /// 7-bit I2C address of the dimmer.
@@ -18,10 +19,10 @@ pub const I2C_ADDRESS: u8 = 0x2A;
 pub const ALPHA_FULL_ON: u16 = 0;
 /// Off: no firing pulse.
 pub const ALPHA_OFF: u16 = 18_000;
-/// Earliest firing angle the dimmer accepts (88 degrees). It caps the lamp at about
-/// 52 % of its power (about 780 W for a 1500 W lamp at 220 V). Full on and any
-/// earlier angle fire at this angle instead.
-pub const ALPHA_MIN_APPLIED: u16 = 8_800;
+/// Earliest firing angle the dimmer accepts (100 degrees). Full on and any earlier
+/// angle fire at this angle instead. A 1500 W halogen lamp then takes about 720 W at
+/// 220 V and 775 W at 230 V, estimated with P ~ Vrms^1.55 (not measured yet).
+pub const ALPHA_MIN_APPLIED: u16 = 10_000;
 /// `Status::alpha_applied` while the dimmer does not fire.
 pub const APPLIED_NONE: u16 = u16::MAX;
 
@@ -42,12 +43,20 @@ pub const KEEPALIVE_MS: u32 = 500;
 /// The master waits this long between `RequestStatus` and the read.
 pub const STATUS_DELAY_MS: u32 = 3;
 
+/// Version of this wire format, sent in every status frame. Raise it when the meaning or the
+/// layout of a frame changes. Version 1 had no version byte.
+pub const PROTOCOL_VERSION: u8 = 2;
+
 pub const COMMAND_LEN: usize = 4;
-pub const STATUS_LEN: usize = 9;
+pub const STATUS_LEN: usize = 10;
+/// Length of a version 1 status: the same fields and no version byte.
+const STATUS_V1_LEN: usize = 9;
 
 const CMD_SET_ALPHA: u8 = 0x01;
 const CMD_REQUEST_STATUS: u8 = 0x02;
-const STATUS_MAGIC: u8 = 0xD1;
+/// Changed with version 2, so that no frame can pass for both layouts.
+const STATUS_MAGIC: u8 = 0xD3;
+const STATUS_V1_MAGIC: u8 = 0xD1;
 
 /// `Status::flags` bits.
 pub mod flags {
@@ -91,6 +100,8 @@ pub struct Status {
     /// resume level (0 means cooled, waiting for an explicit OFF). Max 255: with
     /// `EXPOSURE_MAX_ON_MS` above 255 s it pins at 255.
     pub budget_s: u8,
+    /// `PROTOCOL_VERSION` of the dimmer. It stays at this place in all later versions.
+    pub version: u8,
 }
 
 /// CRC-8, polynomial 0x07, init 0xFF: the same as the SPI link to the Pi.
@@ -149,21 +160,26 @@ pub fn encode_status(status: &Status) -> [u8; STATUS_LEN] {
         freq[1],
         status.bad_frames,
         status.budget_s,
+        status.version,
         0,
     ];
-    frame[8] = crc8(&frame[..8]);
+    frame[STATUS_LEN - 1] = crc8(&frame[..STATUS_LEN - 1]);
     frame
 }
 
+/// Accepts any version, so the caller can report a mismatch. A version 1 dimmer sends one
+/// byte less and the master then reads filler, so that layout is checked too.
 pub fn decode_status(frame: &[u8]) -> Result<Status, Error> {
     if frame.len() != STATUS_LEN {
         return Err(Error::Length);
     }
-    if crc8(&frame[..8]) != frame[8] {
+    let (len, version) = match frame[0] {
+        STATUS_MAGIC => (STATUS_LEN, frame[8]),
+        STATUS_V1_MAGIC => (STATUS_V1_LEN, 1),
+        _ => return Err(Error::Unknown),
+    };
+    if crc8(&frame[..len - 1]) != frame[len - 1] {
         return Err(Error::Crc);
-    }
-    if frame[0] != STATUS_MAGIC {
-        return Err(Error::Unknown);
     }
     Ok(Status {
         flags: frame[1],
@@ -171,6 +187,7 @@ pub fn decode_status(frame: &[u8]) -> Result<Status, Error> {
         freq_centi_hz: u16::from_be_bytes([frame[4], frame[5]]),
         bad_frames: frame[6],
         budget_s: frame[7],
+        version,
     })
 }
 
@@ -231,12 +248,16 @@ mod tests {
     }
 
     #[test]
-    fn cap_is_88_degrees_and_about_780_watts_of_1500() {
-        assert_eq!(FRACTION_MIN, 32_040);
+    fn cap_is_100_degrees_and_under_800_watts_of_halogen() {
+        assert_eq!(FRACTION_MIN, 36_409);
         let a = ALPHA_MIN_APPLIED as f64 / ALPHA_OFF as f64 * core::f64::consts::PI;
         let power =
             1.0 - a / core::f64::consts::PI + (2.0 * a).sin() / (2.0 * core::f64::consts::PI);
-        assert!((1500.0 * power - 783.0).abs() < 2.0, "{}", 1500.0 * power);
+        // `power` is the resistive fraction, that is (Vrms / Vmains)^2.
+        let halogen = 1500.0 * power.powf(1.55 / 2.0);
+        assert!((halogen - 723.0).abs() < 2.0, "{halogen}");
+        let at_230 = halogen * (230.0_f64 / 220.0).powf(1.55);
+        assert!(at_230 < 800.0, "{at_230}");
     }
 
     #[test]
@@ -329,13 +350,37 @@ mod tests {
             freq_centi_hz: 5_000,
             bad_frames: 5,
             budget_s: 120,
+            version: PROTOCOL_VERSION,
         };
         let frame = encode_status(&status);
         assert_eq!(
             frame,
-            [0xD1, 0x03, 0x23, 0x28, 0x13, 0x88, 0x05, 0x78, 0xEE]
+            [0xD3, 0x03, 0x23, 0x28, 0x13, 0x88, 0x05, 0x78, 0x02, 0x78]
         );
         assert_eq!(decode_status(&frame), Ok(status));
+    }
+
+    #[test]
+    fn a_status_from_another_version_still_decodes() {
+        let mut frame = [0xD3, 0x03, 0x23, 0x28, 0x13, 0x88, 0x05, 0x78, 7, 0];
+        frame[9] = crc8(&frame[..9]);
+        assert_eq!(decode_status(&frame).map(|s| s.version), Ok(7));
+    }
+
+    #[test]
+    fn a_version_1_status_is_reported_as_version_1() {
+        // The 9 byte frame of version 1, then the filler the master reads after it.
+        for filler in [0x00, 0xFF] {
+            let frame = [0xD1, 0x03, 0x23, 0x28, 0x13, 0x88, 0x05, 0x78, 0xEE, filler];
+            assert_eq!(decode_status(&frame).map(|s| s.version), Ok(1));
+        }
+    }
+
+    #[test]
+    fn a_damaged_status_is_rejected() {
+        let mut frame = [0xD3, 0x03, 0x23, 0x28, 0x13, 0x88, 0x05, 0x78, 2, 0];
+        frame[9] = crc8(&frame[..9]) ^ 1;
+        assert_eq!(decode_status(&frame), Err(Error::Crc));
     }
 
     #[test]
@@ -346,9 +391,10 @@ mod tests {
             freq_centi_hz: 0,
             bad_frames: 0,
             budget_s: 0,
+            version: PROTOCOL_VERSION,
         });
         frame[0] = 0xD2;
-        frame[8] = crc8(&frame[..8]);
+        frame[9] = crc8(&frame[..9]);
         assert_eq!(decode_status(&frame), Err(Error::Unknown));
     }
 

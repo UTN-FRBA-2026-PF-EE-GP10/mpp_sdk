@@ -24,6 +24,7 @@ from typing import Any
 from mpp_sdk.io.dimmer import (
     LAMP_MAX_POWER,
     MAX_LAMP_WINDOW_S,
+    VERSION_MISMATCH_ERROR,
     DimmerRefused,
     DimmerStatus,
     lamp_power_fraction,
@@ -48,7 +49,8 @@ class LampError(Exception):
         self.detail = detail
 
 
-_CAP_TOLERANCE = 1e-9
+# The cap is rounded from the angle limit: 100 degrees gives 0.390010.
+_CAP_TOLERANCE = 5e-5
 
 
 def checked_power(power: float | None, alpha_deg: float | None, max_power: float) -> float:
@@ -57,7 +59,6 @@ def checked_power(power: float | None, alpha_deg: float | None, max_power: float
     An angle is capped through the power it gives, so --lamp-max-power binds both.
     """
     value = power if power is not None else lamp_power_fraction(alpha_deg)
-    # The alpha that gives exactly the cap power is found by bisection, so it can be a hair over.
     if value > max_power + _CAP_TOLERANCE:
         raise LampError(422, f"lamp power {value:.3f} is above the server cap {max_power:g}")
     return value
@@ -147,6 +148,8 @@ class _LampController:
     def _build(self, source: Any, status: DimmerStatus | None) -> dict:
         if status is None:
             return self._unavailable("dimmer status unreadable", available=True)
+        if status.version_mismatch:
+            return self._unavailable(VERSION_MISMATCH_ERROR, available=True)
         if not status.link_ok:
             return self._unavailable("dimmer link not confirmed", available=True)
         window_left = source.dimmer_window_left_s()
@@ -358,6 +361,9 @@ class _LampController:
         if status is None:
             self._off_if_current(source, off_gen, on_gen)
             raise LampError(503, "dimmer link not confirmed, lamp switched off")
+        if status.version_mismatch:
+            self._off_if_current(source, off_gen, on_gen)
+            raise LampError(503, f"{VERSION_MISMATCH_ERROR}, lamp switched off")
         with self._gen_lock:
             if self._off_gen != off_gen:
                 raise cancelled
@@ -381,7 +387,7 @@ class _LampController:
                 status = source.dimmer_status()
             except RuntimeError, OSError:
                 status = None
-            if status is not None and status.link_ok:
+            if status is not None and (status.link_ok or status.version_mismatch):
                 return status
             if time.monotonic() >= end:
                 return None

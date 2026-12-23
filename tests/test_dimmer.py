@@ -115,6 +115,13 @@ def test_close_sends_off_and_stops_thread(spi_mcu_source):  # noqa: F811
     assert not thread.is_alive()
 
 
+def test_close_without_lamp_off_sends_nothing(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source(dimmer_keepalive_s=0.01)
+    src.close(lamp_off=False)
+    assert src._spi.closed
+    assert src._spi.sent == []
+
+
 def test_keepalive_interval_limit(spi_mcu_source):  # noqa: F811
     with pytest.raises(ValueError):
         spi_mcu_source(dimmer_keepalive_s=2.5)
@@ -638,3 +645,18 @@ def test_lamp_max_power_matches_the_firmware_cap():
     # The server cap refuses before the firmware cap acts, and is within 2 % of it.
     assert lamp_power_fraction(LAMP_MIN_ALPHA_DEG) >= LAMP_MAX_POWER
     assert lamp_power_fraction(LAMP_MIN_ALPHA_DEG) - LAMP_MAX_POWER < 0.02
+
+
+def test_version_mismatch_is_not_the_same_as_no_link():
+    mismatch = parse_status_frame(_status_frame(flags=0x22))
+    assert mismatch.version_mismatch and not mismatch.link_ok
+    assert not parse_status_frame(_status_frame(flags=0x02)).version_mismatch
+
+
+def test_lamp_window_names_a_version_mismatch(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_status = lambda: parse_status_frame(_status_frame(flags=0x20))
+    with pytest.raises(DimmerRefused, match="version mismatch"), src.lamp_window(power=0.3):
+        pytest.fail("the body must not run")
+    assert src.dimmer_window_left_s() is None
+    src.close()

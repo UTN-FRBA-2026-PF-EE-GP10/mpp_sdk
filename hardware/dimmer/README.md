@@ -4,7 +4,7 @@
 
 <a href="docs/board-3d.png"><img src="docs/board-3d.png" alt="3D preview" height="320"></a> <a href="docs/photo.jpg"><img src="docs/photo.jpg" alt="Assembled board photo" height="320"></a>
 
-Two-layer 100 x 100 mm phase-control dimmer for a nominal 220 Vac, 50 Hz halogen load. The board and its 6.3 A fuse suit 1000 W. The firmware caps a 1500 W lamp at about 780 W (firing angle 88 degrees or later).
+Two-layer 100 x 100 mm phase-control dimmer for a nominal 220 Vac, 50 Hz halogen load. The board and its 6.3 A fuse suit 1000 W. The firmware keeps a 1500 W halogen lamp under 800 W (firing angle 100 degrees or later: about 720 W at 220 V and 775 W at 230 V, estimated with P ~ Vrms^1.55, confirm with a meter).
 
 - It is the lamp dimmer for the panel bench. It lights the PV panels.
 - An ESP32-C3 SuperMini controls it. The ESP32-C3 is an I2C slave.
