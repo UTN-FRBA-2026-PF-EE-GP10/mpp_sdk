@@ -546,9 +546,14 @@ def holm(p_values: Sequence[float], *, alpha: float = 0.05) -> HolmResult:
 # ---------------------------------------------------------------------------
 
 
-def _walsh_averages(values: list[float]) -> list[float]:
+def _walsh_averages(values: list[float], decimals: int | None) -> list[float]:
     n = len(values)
-    return sorted((values[i] + values[j]) / 2 for i in range(n) for j in range(i, n))
+    averages = sorted((values[i] + values[j]) / 2 for i in range(n) for j in range(i, n))
+    # A half sum of values with d decimals has at most d + 1. Without this an average
+    # equal to the equivalence margin can land one bit inside it.
+    if decimals is not None:
+        averages = [round(a, decimals + 1) for a in averages]
+    return averages
 
 
 def _median_of_sorted(values: list[float]) -> float:
@@ -599,7 +604,7 @@ def hodges_lehmann(
     """
     _check_probability(confidence, "confidence")
     values = _differences(differences, decimals)
-    walsh = _walsh_averages(values)
+    walsh = _walsh_averages(values, decimals)
     low, high, achieved = _walsh_interval(walsh, len(values), (1.0 - confidence) / 2)
     return HodgesLehmannResult(
         estimate=_median_of_sorted(walsh),
@@ -638,7 +643,7 @@ def equivalence_test(
         raise ValueError("margin must be a finite number > 0")
     _check_probability(alpha, "alpha", upper=0.5)
     values = _differences(differences, decimals)
-    walsh = _walsh_averages(values)
+    walsh = _walsh_averages(values, decimals)
     low, high, achieved = _walsh_interval(walsh, len(values), alpha)
     attainable = low is not None
     return EquivalenceResult(

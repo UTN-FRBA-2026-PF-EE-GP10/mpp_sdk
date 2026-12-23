@@ -497,6 +497,19 @@ def test_equivalence_margin_is_strict():
     assert npm.equivalence_test(exact, margin=high, decimals=None).equivalent is False
 
 
+def test_equivalence_lower_bound_on_the_margin_is_not_inside():
+    # The exact bound is (-0.3 + 0.1) / 2 = -0.1, which floats put just inside.
+    values = [-0.1, -0.3, 0.0, 0.0, 0.1, 0.0, 0.1, 0.1, -0.1, 0.1]
+    got = npm.equivalence_test(values, margin=0.1, decimals=1)
+    assert got.ci_low == -0.1
+    assert got.equivalent is False
+
+
+def test_equivalence_rejects_a_treatment_far_below_the_margin():
+    got = npm.equivalence_test([-2.0, -2.1, -1.9, -2.2, -2.0, -1.8], margin=0.5, decimals=1)
+    assert got.equivalent is False
+
+
 def test_equivalence_not_attainable_with_small_n():
     # n = 4: P(T+ <= 0) = 1/16 = 0.0625 > 0.05, so no exact 90 % interval exists.
     got = npm.equivalence_test([0.1, -0.2, 0.3, 0.2], margin=0.5, decimals=1, alpha=0.05)
