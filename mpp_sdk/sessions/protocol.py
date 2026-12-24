@@ -276,9 +276,9 @@ TWO_PANEL_SETUP = (
     SetupItem(
         "load",
         "Load resistor",
-        "Connect two 10 Ohm, 10 W resistors in series to the converter output (J4).",
-        "20 Ohm (two 10 Ohm, 10 W in series)",
-        "The load is 20 Ohm and each resistor is rated 10 W.",
+        "Connect the 50 Ohm resistor to the converter output (J4).",
+        "50 Ohm",
+        "The load is 50 Ohm and is rated 10 W or more.",
         "load_ohm",
     ),
     SetupItem(

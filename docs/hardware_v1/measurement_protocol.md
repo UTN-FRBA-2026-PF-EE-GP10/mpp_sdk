@@ -142,7 +142,7 @@ The PDF report has a section for the dynamic runs. It uses `reacquisition_time`,
 | Panel placement | no angle / A at 90 degrees, B set per block | none |
 | Wiring | polarity checked / two panels in series | none |
 | Bypass diodes | two panels only: both present | none |
-| Load resistor | 10 Ohm, 10 W / 20 Ohm (two 10 Ohm, 10 W in series) | `load_ohm` |
+| Load resistor | 10 Ohm, 10 W / 50 Ohm, 10 W or more | `load_ohm` |
 | ADC range | Low (27.3 V) / Mid (51.5 V) | `adc_range` |
 | Probe and board | powered and linked | `link` |
 | Dimmer safety | read the dimmer README | none |

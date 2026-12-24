@@ -377,14 +377,14 @@ describe('RunPane', () => {
   it('shows the Full-setup load hint by default', async () => {
     vi.mocked(fetchRunConfig).mockReturnValue(new Promise(() => {}))
     renderPane([], 'full')
-    expect(screen.getByText(/20 Ohm \(two 10 Ohm, 10 W in series\)/)).toBeTruthy()
+    expect(screen.getByText(/50 Ohm, 10 W or more/)).toBeTruthy()
   })
 
   it('shows the Single-setup load hint instead', async () => {
     vi.mocked(fetchRunConfig).mockReturnValue(new Promise(() => {}))
     renderPane([], 'single')
     expect(screen.getByText(/10 Ohm, 10 W on the output \(MPP near D = 0.37\)/)).toBeTruthy()
-    expect(screen.queryByText(/two 10 Ohm, 10 W in series/)).toBeNull()
+    expect(screen.queryByText(/50 Ohm, 10 W or more/)).toBeNull()
   })
 
   it('shows the setup form when the server reports no run in progress on mount', async () => {
