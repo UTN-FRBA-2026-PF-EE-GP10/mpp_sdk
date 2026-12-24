@@ -38,6 +38,8 @@ def test_local_maxima_counts_plateau_once():
 
     assert an.count_local_maxima(np.array([0, 1, 2, 2, 1, 3, 0.0])) == 2
     assert an.count_local_maxima(np.array([0, 1, 2.0])) == 1
+    # A bump below 1 % of the largest power is sweep noise, not a peak.
+    assert an.count_local_maxima(np.array([0, 10, 19.6, 19.55, 19.62, 10.0])) == 1
 
 
 def test_stat_leaves_out_missing_values():

@@ -555,6 +555,11 @@ def _write_campaign(results: list[camp.AngleResult], store: dict[str, str], frag
                     f"is inside $\\pm${camp.EQUIVALENCE_MARGIN_PP:g} percentage point of "
                     "$\\eta_{ss}$. This margin is a proposal: the team must confirm it.\\par\n"
                 )
+            else:
+                store[f"{key}_equivalence"] = (
+                    "The ``Equivalent'' column is filled only at 90 degrees, where the P-V curve "
+                    "has one peak.\\par\n"
+                )
         title = latex_escape(res.title)
         calls.append(f"\\CampAngle{{{key}}}{{{title}}}{{{_passes_text(res)}}}\n")
     if not calls:
