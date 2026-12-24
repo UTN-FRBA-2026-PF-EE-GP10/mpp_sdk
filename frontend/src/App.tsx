@@ -7,6 +7,7 @@ import { NewSessionPane } from '@/components/NewSessionPane'
 import { AutoRunBanner } from '@/components/AutoRunBanner'
 import { MeasurementPage } from '@/components/MeasurementPage'
 import { OperatorAlerts } from '@/components/OperatorAlerts'
+import banner from '@/assets/banner.svg'
 import { PicoConfigPane } from '@/components/PicoConfigPane'
 import { RunDatePane } from '@/components/RunDatePane'
 import { SessionPane } from '@/components/SessionPane'
@@ -317,9 +318,13 @@ export default function App() {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b bg-background px-4 py-4 print:hidden">
+      {/* Brand navy in both themes, because the logo is white. "dark" gives the
+          controls in the header the colours that read on it. */}
+      <header className="dark sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b bg-[#0C1640] px-4 py-3 text-foreground print:hidden">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <h1 className="text-lg font-semibold tracking-tight">mpp-sdk Workbench</h1>
+          <h1>
+            <img src={banner} alt="mpp-sdk Workbench" className="h-9 w-auto" />
+          </h1>
           <TopNav page={page} onSelect={goTo} />
         </div>
         {/* flex-wrap here and on the header itself: none of these three
