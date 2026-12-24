@@ -16,7 +16,7 @@
         <link rel="prev" href="../mppt_measurement_protocol/">
       
       
-        <link rel="next" href="../dimmer_bench/">
+        <link rel="next" href="../dimmer_ota/">
       
       
         
@@ -781,6 +781,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1696,6 +1724,7 @@
   Power the dimmer from its own supply and leave pin 1 open on the Pico side,
   unless you checked the spare current of the Pico board 3.3 V rail.</li>
 <li>Connect the grounds. The dimmer ground is the isolated SELV side. The mains side stays behind the optocouplers.</li>
+<li>Firmware updates of the dimmer go over Wi-Fi, not this link. See <a href="../dimmer_ota/">dimmer_ota.md</a>.</li>
 <li>On the RP2040, GPIO5 is only I2C0 SCL and GPIO6 is only I2C1 SDA.
   No I2C block can drive this pair as SDA and SCL, so the Pico firmware drives the pair in software.</li>
 </ul>
@@ -1776,6 +1805,8 @@
 <li>
 <p>The dimmer is off after boot.</p>
 </li>
+<li>Wi-Fi, used only for <a href="../dimmer_ota/">firmware updates</a>, and the lamp are never on together.
+  After boot the first on-command waits about 1 to 2 s for the radio to stop.</li>
 <li>The Pico repeats the last Set alpha every 500 ms.
   The dimmer turns the lamp off after 2 s without a valid Set alpha.</li>
 <li>The dimmer checks this timeout in its own loop, not in the I2C code, so a stalled I2C driver cannot keep the lamp on.
@@ -1792,9 +1823,9 @@
 <li>After every idle OFF the Pico stops sending, so <code>TIMED_OUT</code> shows 2 s later. This is normal.</li>
 <li>A sweep or run with <code>lamp</code> fails when a decoded status during the measurement has bit 0 clear.
   The lamp may have been dark. A failed status read alone does not fail it.</li>
-<li>The dimmer firmware limits the firing delay, so the real range is 100 to about 153 degrees at 50 Hz.
-  Full on (<code>0</code>) and any angle below 100 degrees fire at 100 degrees: this keeps the 1500 W halogen lamp
-  under 800 W. <code>18000</code> (off) is the exception.
+<li>The dimmer firmware limits the firing delay, so the real range is 30 to about 153 degrees at 50 Hz.
+  Full on (<code>0</code>) and any angle below 30 degrees fire at 30 degrees. With the 1500 W halogen lamp that
+  is above the board and fuse ratings (see <a href="#lamp-power">Lamp power</a>). <code>18000</code> (off) is the exception.
   Read <code>ALPHA</code> in the status to see the real value.</li>
 <li>A lamp that is on for no reason is a fire risk. Keep the lamp under watch while the link is new.</li>
 </ul>
@@ -1913,12 +1944,14 @@ them. The Pi sends each <code>0xD1</code> and <code>0xD2</code> frame twice with
 The cause in the Pico SPI slave is not known yet.</p>
 <h2 id="lamp-power">Lamp power<a class="headerlink" href="#lamp-power" title="Permanent link">&para;</a></h2>
 <p>For a resistive lamp the power fraction at angle <code>alpha</code> is <code>P = 1 - alpha/pi + sin(2 alpha)/(2 pi)</code>.</p>
-<p>The firmware caps the lamp at 100 degrees (<code>ALPHA_MIN_APPLIED</code>), 39 % of a resistive load. The server
-refuses power above 0.39 by default (<code>--lamp-max-power</code>, <code>LAMP_MAX_POWER</code>). The power values of the API are
+<p>The firmware caps the lamp at 30 degrees (<code>ALPHA_MIN_APPLIED</code>), 97 % of a resistive load. The server
+refuses power above 0.97116 by default (<code>--lamp-max-power</code>, <code>LAMP_MAX_POWER</code>). The power values of the API are
 resistive-load fractions.</p>
 <p>A halogen filament changes its resistance, so its power is about P ~ Vrms^1.55, not Vrms^2. Estimate for
 the 1500 W lamp (not measured, confirm with a meter): 300 W is about 130 degrees, 500 W about 115 degrees,
-and the cap (100 degrees) gives about 720 W at 220 V and 775 W at 230 V.</p>
+and the cap (30 degrees) gives about 1470 W and 6.8 A at 220 V, 1570 W and 6.9 A at 230 V.</p>
+<p><strong>Warning.</strong> The cap is above the 1000 W board rating and the 6.3 A fuse rating. The exposure limiter counts
+time only, not power.</p>
 <p><strong>Soft start.</strong> After off, after boot and after a new zero-cross lock the firmware starts at 150 degrees and
 moves to the target in equal steps of the firing delay (80 half-cycles to the cap, 0.8 s at 50 Hz). A command
 for more power ramps the same way. Less power and off apply at once. The cap applies during the ramp.

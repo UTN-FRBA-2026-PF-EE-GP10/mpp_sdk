@@ -689,17 +689,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#filter-specification-25-sample-trimmed-mean" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Filter Specification (25-Sample Trimmed Mean)
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -724,6 +713,34 @@
     
   
     Dimmer Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
   
 
     
@@ -1511,17 +1528,6 @@
   
 </li>
       
-        <li class="md-nav__item">
-  <a href="#filter-specification-25-sample-trimmed-mean" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Filter Specification (25-Sample Trimmed Mean)
-      
-    </span>
-  </a>
-  
-</li>
-      
     </ul>
   
 </nav>
@@ -1571,10 +1577,10 @@ per duty.</p>
     Host-&gt;&gt;Pico: 1. Send commanded duty D over SPI
     Note over Pico: Erase all measurement buffers
     Pico-&gt;&gt;HW: 2. Apply duty D to PWM gate driver
-    Note over Host: 3. Wait reaction delay &amp; erase Host/sbc buffers
+    Note over Host: 3. Wait 15 ms before the first poll
     Note over Pico,HW: 4. Wait hardware reaction delay (2 ms)
     loop Settle Detection
-        Pico-&gt;&gt;HW: 5. Monitor Vin until settled (drift &lt; 40 mV)
+        Pico-&gt;&gt;HW: 5. Monitor Vin until settled (drift &lt; 50 mV, max 20 ms)
     end
     Note over Pico,HW: 6. Capture 25 raw samples of Vin, Vout, I
     Note over Pico: 7. Filter: Drop 4 min &amp; 4 max, average middle 17
@@ -1590,15 +1596,17 @@ per duty.</p>
 <li>The Pico zeroes all measurement registers (<code>MEAS_V_MV</code>, <code>MEAS_I_MA</code>,
    <code>MEAS_ADC_VOUT_MV</code>, ...), clears <code>DUTY_SETTLED</code> and updates the PWM
    compare register.</li>
-<li>The Host/sbc waits at least <span class="arithmatex">\(5 - 10\,\text{ms}\)</span> and flushes its local
-   telemetry cache and SPI input buffers.</li>
+<li>The Host/sbc waits <span class="arithmatex">\(15\,\text{ms}\)</span>, then asks for the result every
+   <span class="arithmatex">\(4\,\text{ms}\)</span>, for at most <span class="arithmatex">\(150\,\text{ms}\)</span>. If no result comes, it sends
+   the duty once more. If that also fails, <code>read()</code> returns NaN.</li>
 <li>The Pico waits <span class="arithmatex">\(2\,\text{ms}\)</span> for the SEPIC inductors and coupling
    capacitors to start the transition.</li>
 <li>The Pico watches <span class="arithmatex">\(V_\text{in}\)</span> in an 8-sample rolling window until the
-   drift is below <span class="arithmatex">\(40\,\text{mV}\)</span> (ceiling <span class="arithmatex">\(80\,\text{ms}\)</span>).</li>
-<li>The Pico takes 25 consecutive readings of <span class="arithmatex">\(V_\text{in}\)</span>, <span class="arithmatex">\(V_\text{out}\)</span>
-   and <span class="arithmatex">\(I\)</span>. For each channel it sorts them, drops the 4 lowest and the 4
-   highest, and averages the middle 17.</li>
+   drift is below <span class="arithmatex">\(50\,\text{mV}\)</span> (ceiling <span class="arithmatex">\(20\,\text{ms}\)</span>).</li>
+<li>The Pico takes 25 readings, <span class="arithmatex">\(800\,\mu\text{s}\)</span> apart, of <span class="arithmatex">\(V_\text{in}\)</span>,
+   <span class="arithmatex">\(V_\text{out}\)</span> and <span class="arithmatex">\(I\)</span> (see <a href="../settling_time_optimization/">settling time</a>).
+   For each channel it sorts them, drops the 4 lowest and the 4 highest, and
+   averages the middle 17.</li>
 <li>The Pico stores the result in <code>MEAS_*</code>, sets <code>DUTY_SETTLED = true</code> and
    parks. It runs no background sampling and does not overwrite the result
    with raw 1 ms readings.</li>
@@ -1617,17 +1625,6 @@ per duty.</p>
 <li><code>sensors_task</code> and <code>onchip_adc_task</code> run only on a trigger in MPPT mode.
   The raw 1 kHz loop is off.</li>
 </ul>
-<hr />
-<h2 id="filter-specification-25-sample-trimmed-mean">Filter Specification (25-Sample Trimmed Mean)<a class="headerlink" href="#filter-specification-25-sample-trimmed-mean" title="Permanent link">&para;</a></h2>
-<p>Let <span class="arithmatex">\(S = [s_0, s_1, \dots, s_{24}]\)</span> be an array of 25 consecutive ADC readings for a given channel
-(<span class="arithmatex">\(V_{\text{in}}\)</span>, <span class="arithmatex">\(V_{\text{out}}\)</span>, or <span class="arithmatex">\(I\)</span>):</p>
-<ol>
-<li><strong>Sort</strong>: $<span class="arithmatex">\(S_{\text{sorted}} = \text{sort}(S)\)</span>$</li>
-<li><strong>Trim Outliers</strong>:</li>
-<li>Discard <span class="arithmatex">\(S_{\text{sorted}}[0 \dots 3]\)</span> (4 lowest)</li>
-<li>Discard <span class="arithmatex">\(S_{\text{sorted}}[21 \dots 24]\)</span> (4 highest)</li>
-<li><strong>Compute Average</strong>: $<span class="arithmatex">\(\bar{S} = \frac{1}{17} \sum_{k=4}^{20} S_{\text{sorted}}[k]\)</span>$</li>
-</ol>
 
 
 

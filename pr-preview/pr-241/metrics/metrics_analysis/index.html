@@ -645,6 +645,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../hardware_v1/dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../hardware_v1/dimmer_bench/" class="md-nav__link">
         
   
@@ -1094,10 +1122,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#14-transient-energy-loss-e_loss-planned-selected" class="md-nav__link">
+  <a href="#14-transient-energy-loss-e_loss-implemented-selected" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1.4. Transient Energy Loss (\(E_{loss}\)) - Planned (Selected)
+        1.4. Transient Energy Loss (\(E_{loss}\)) - Implemented (Selected)
       
     </span>
   </a>
@@ -1105,10 +1133,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#15-steady-state-normalized-rmse-nrmse-planned-selected" class="md-nav__link">
+  <a href="#15-steady-state-normalized-rmse-nrmse-implemented-selected" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1.5. Steady-State Normalized RMSE (\(nRMSE\)) - Planned (Selected)
+        1.5. Steady-State Normalized RMSE (\(nRMSE\)) - Implemented (Selected)
       
     </span>
   </a>
@@ -1116,10 +1144,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#16-gmpp-hit-rate-hr_gmpp-planned-selected" class="md-nav__link">
+  <a href="#16-gmpp-hit-rate-hr_gmpp-implemented-selected" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1.6. GMPP Hit Rate (\(HR_{GMPP}\)) - Planned (Selected)
+        1.6. GMPP Hit Rate (\(HR_{GMPP}\)) - Implemented (Selected)
       
     </span>
   </a>
@@ -1127,10 +1155,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#17-panel-voltage-ripple-delta-v_pp-planned-selected" class="md-nav__link">
+  <a href="#17-panel-voltage-ripple-delta-v_pp-implemented-selected" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1.7. Panel Voltage Ripple (\(\Delta V_{pp}\)) - Planned (Selected)
+        1.7. Panel Voltage Ripple (\(\Delta V_{pp}\)) - Implemented (Selected)
       
     </span>
   </a>
@@ -1617,10 +1645,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#14-transient-energy-loss-e_loss-planned-selected" class="md-nav__link">
+  <a href="#14-transient-energy-loss-e_loss-implemented-selected" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1.4. Transient Energy Loss (\(E_{loss}\)) - Planned (Selected)
+        1.4. Transient Energy Loss (\(E_{loss}\)) - Implemented (Selected)
       
     </span>
   </a>
@@ -1628,10 +1656,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#15-steady-state-normalized-rmse-nrmse-planned-selected" class="md-nav__link">
+  <a href="#15-steady-state-normalized-rmse-nrmse-implemented-selected" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1.5. Steady-State Normalized RMSE (\(nRMSE\)) - Planned (Selected)
+        1.5. Steady-State Normalized RMSE (\(nRMSE\)) - Implemented (Selected)
       
     </span>
   </a>
@@ -1639,10 +1667,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#16-gmpp-hit-rate-hr_gmpp-planned-selected" class="md-nav__link">
+  <a href="#16-gmpp-hit-rate-hr_gmpp-implemented-selected" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1.6. GMPP Hit Rate (\(HR_{GMPP}\)) - Planned (Selected)
+        1.6. GMPP Hit Rate (\(HR_{GMPP}\)) - Implemented (Selected)
       
     </span>
   </a>
@@ -1650,10 +1678,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#17-panel-voltage-ripple-delta-v_pp-planned-selected" class="md-nav__link">
+  <a href="#17-panel-voltage-ripple-delta-v_pp-implemented-selected" class="md-nav__link">
     <span class="md-ellipsis">
       
-        1.7. Panel Voltage Ripple (\(\Delta V_{pp}\)) - Planned (Selected)
+        1.7. Panel Voltage Ripple (\(\Delta V_{pp}\)) - Implemented (Selected)
       
     </span>
   </a>
@@ -1775,9 +1803,10 @@ used to benchmark MPPT algorithms in the <code>mpp-sdk</code> framework.</p>
   step counts provide the true invariant metric between simulation and real hardware.</li>
 </ul>
 <hr />
-<h3 id="14-transient-energy-loss-e_loss-planned-selected">1.4. Transient Energy Loss (<span class="arithmatex">\(E_{loss}\)</span>) - Planned (Selected)<a class="headerlink" href="#14-transient-energy-loss-e_loss-planned-selected" title="Permanent link">&para;</a></h3>
+<h3 id="14-transient-energy-loss-e_loss-implemented-selected">1.4. Transient Energy Loss (<span class="arithmatex">\(E_{loss}\)</span>) - Implemented (Selected)<a class="headerlink" href="#14-transient-energy-loss-e_loss-implemented-selected" title="Permanent link">&para;</a></h3>
 <div class="arithmatex">\[E_{loss} = \sum_{k=1}^{T_c} (P_{mpp,k} - P_k) \cdot \Delta t_k\]</div>
 <ul>
+<li><strong>Code:</strong> <code>transient_energy_loss</code> in <code>mpp_sdk/metrics.py</code>.</li>
 <li><strong>Role:</strong> Quantifies the exact energy penalty (in Joules) incurred during the search transient.</li>
 <li><strong>Why It Matters:</strong> Two algorithms can converge to the same <span class="arithmatex">\(\eta_{ss} = 100\%\)</span> and even have similar settling times,
   but one may stay closer to the peak during the climb while the other wanders or oscillates wildly. In the bench data,
@@ -1785,9 +1814,10 @@ used to benchmark MPPT algorithms in the <code>mpp-sdk</code> framework.</p>
   <span class="arithmatex">\(4.54\text{ J}\)</span>.</li>
 </ul>
 <hr />
-<h3 id="15-steady-state-normalized-rmse-nrmse-planned-selected">1.5. Steady-State Normalized RMSE (<span class="arithmatex">\(nRMSE\)</span>) - Planned (Selected)<a class="headerlink" href="#15-steady-state-normalized-rmse-nrmse-planned-selected" title="Permanent link">&para;</a></h3>
+<h3 id="15-steady-state-normalized-rmse-nrmse-implemented-selected">1.5. Steady-State Normalized RMSE (<span class="arithmatex">\(nRMSE\)</span>) - Implemented (Selected)<a class="headerlink" href="#15-steady-state-normalized-rmse-nrmse-implemented-selected" title="Permanent link">&para;</a></h3>
 <div class="arithmatex">\[RMSE = \sqrt{\frac{1}{M} \sum_{k=N-M+1}^{N} (P_k - P_{mpp})^2}, \qquad nRMSE = \frac{RMSE}{P_{mpp}} \times 100\%\]</div>
 <ul>
+<li><strong>Code:</strong> <code>nrmse</code> in <code>mpp_sdk/metrics.py</code>.</li>
 <li><strong>Role:</strong> Replaces raw peak-to-peak ripple (<span class="arithmatex">\(\Delta P_{pp}\)</span>).</li>
 <li><strong>Statistical Superiority:</strong> Peak-to-peak ripple is easily dominated by single-sample ADC spikes or noise floor
   (0.07–0.17 W peak-to-peak over the tail in the bench runs). <span class="arithmatex">\(nRMSE\)</span> averages deviations over the entire tail,
@@ -1795,16 +1825,18 @@ used to benchmark MPPT algorithms in the <code>mpp-sdk</code> framework.</p>
   normalizes across different power levels.</li>
 </ul>
 <hr />
-<h3 id="16-gmpp-hit-rate-hr_gmpp-planned-selected">1.6. GMPP Hit Rate (<span class="arithmatex">\(HR_{GMPP}\)</span>) - Planned (Selected)<a class="headerlink" href="#16-gmpp-hit-rate-hr_gmpp-planned-selected" title="Permanent link">&para;</a></h3>
+<h3 id="16-gmpp-hit-rate-hr_gmpp-implemented-selected">1.6. GMPP Hit Rate (<span class="arithmatex">\(HR_{GMPP}\)</span>) - Implemented (Selected)<a class="headerlink" href="#16-gmpp-hit-rate-hr_gmpp-implemented-selected" title="Permanent link">&para;</a></h3>
 <div class="arithmatex">\[HR_{GMPP} = \frac{N_{success}}{N_{total}} \times 100\%\]</div>
 <ul>
+<li><strong>Code:</strong> <code>gmpp_hit_rate</code> in <code>mpp_sdk/metrics.py</code>.</li>
 <li><strong>Role:</strong> Critical for evaluating global MPPT methods (Scan&amp;Track, PSO) under partial shading (Scenario 2).</li>
 <li><strong>Requirements:</strong> Requires repeated runs (<span class="arithmatex">\(N \ge 10\)</span>) with varying initial duties <span class="arithmatex">\(D_0\)</span> and RNG seeds for PSO.</li>
 </ul>
 <hr />
-<h3 id="17-panel-voltage-ripple-delta-v_pp-planned-selected">1.7. Panel Voltage Ripple (<span class="arithmatex">\(\Delta V_{pp}\)</span>) - Planned (Selected)<a class="headerlink" href="#17-panel-voltage-ripple-delta-v_pp-planned-selected" title="Permanent link">&para;</a></h3>
+<h3 id="17-panel-voltage-ripple-delta-v_pp-implemented-selected">1.7. Panel Voltage Ripple (<span class="arithmatex">\(\Delta V_{pp}\)</span>) - Implemented (Selected)<a class="headerlink" href="#17-panel-voltage-ripple-delta-v_pp-implemented-selected" title="Permanent link">&para;</a></h3>
 <div class="arithmatex">\[\Delta V_{pp} = \max_{k \in \text{tail}} V_k - \min_{k \in \text{tail}} V_k\]</div>
 <ul>
+<li><strong>Code:</strong> <code>voltage_ripple</code> in <code>mpp_sdk/metrics.py</code>.</li>
 <li><strong>Role:</strong> Measures electrical stress induced by duty dithering on the SEPIC converter's input bus capacitor.</li>
 <li><strong>Benchmark Observation:</strong> P&amp;O dithering induced <span class="arithmatex">\(\sim 1.0\text{–}1.3\text{ V}\)</span> ripple, whereas Fuzzy Logic converged
   with lower voltage ripple (<span class="arithmatex">\(\sim 0.3\text{–}0.8\text{ V}\)</span>).</li>

@@ -645,6 +645,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../hardware_v1/dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../hardware_v1/dimmer_bench/" class="md-nav__link">
         
   
@@ -1635,14 +1663,14 @@ deployed <code>rescan_period</code>.</p>
 <ul>
 <li><strong><span class="arithmatex">\(\Delta D_\text{scan}\)</span>:</strong> finer ⇒ won't miss a narrow global peak, but a
   longer (lossier) scan.</li>
-<li><strong>vs. local methods:</strong> the only one of the four that reaches the global MPP
-  under partial shading; in full sun it matches them but pays the one-time scan
+<li><strong>vs. local methods:</strong> it reaches the global MPP under partial shading, and
+  local trackers do not; in full sun it matches them but pays the one-time scan
   cost at startup.</li>
 </ul>
 <h2 id="implementation">Implementation<a class="headerlink" href="#implementation" title="Permanent link">&para;</a></h2>
 <p><code>mpp_sdk.ScanAndTrack(initial_duty, scan_step, track_step, min_duty, max_duty,
 rescan_period, restart_threshold, restart_samples)</code>. State is one power array
-of length <span class="arithmatex">\(N{+}1\)</span> plus the embedded P&amp;O and the four-scalar restart detector,
+of length <span class="arithmatex">\(N{+}1\)</span> plus the embedded P&amp;O and the three-scalar restart detector,
 small and bounded, suitable for the MCU port.</p>
 <h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">&para;</a></h2>
 <p>Patel &amp; Agarwal (2008), <em>MPPT scheme for PV systems operating under partially
