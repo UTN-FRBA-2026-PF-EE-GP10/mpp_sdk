@@ -113,7 +113,8 @@ describe('App capture mode', () => {
     showCurveTypes()
 
     await screen.findByRole('button', { name: 'Baseline (2)' })
-    expect(fetchCurves).toHaveBeenCalledTimes(1)
+    // Once on load, once more on opening Results.
+    expect(fetchCurves).toHaveBeenCalledTimes(2)
 
     await pickCaptureMode('Demo')
 
@@ -121,11 +122,11 @@ describe('App capture mode', () => {
     // DEMO_CURVE_BRIGHT is the only baseline fixture
     await screen.findByRole('button', { name: 'Baseline (1)' })
     // No extra fetch while sandboxed - the fixture swap does not touch the API.
-    expect(fetchCurves).toHaveBeenCalledTimes(1)
+    expect(fetchCurves).toHaveBeenCalledTimes(2)
 
     await pickCaptureMode('PICO connected')
 
-    await waitFor(() => expect(fetchCurves).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(fetchCurves).toHaveBeenCalledTimes(3))
     await screen.findByRole('button', { name: 'Baseline (2)' })
     expect(screen.queryByText(/bundled sample data/i)).toBeNull()
   })
