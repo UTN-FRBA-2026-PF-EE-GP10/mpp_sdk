@@ -402,6 +402,30 @@ export async function fetchSession(id: string): Promise<SessionRecord> {
   return (await parseJsonOrThrow(r, 'GET /api/sessions/{id}')) as SessionRecord
 }
 
+/** GET /api/sessions/{id}/summary - the report's numbers, per angle of panel B. */
+export interface AlgorithmResult {
+  algorithm: string
+  n: number
+  efficiency_pct: number
+  efficiency_q1_pct: number
+  efficiency_q3_pct: number
+  settling_s: number | null
+  never_settled: number
+  power_w: number
+}
+
+export interface AngleSummary {
+  angle: number | null
+  title: string
+  reference_w: number
+  algorithms: AlgorithmResult[]
+}
+
+export async function fetchSessionResults(id: string): Promise<{ angles: AngleSummary[] }> {
+  const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/summary`)
+  return (await parseJsonOrThrow(r, 'GET /api/sessions/{id}/summary')) as { angles: AngleSummary[] }
+}
+
 export async function patchSession(id: string, patch: SessionPatch): Promise<SessionRecord> {
   const r = await fetch(`/api/sessions/${encodeURIComponent(id)}`, {
     method: 'PATCH',
