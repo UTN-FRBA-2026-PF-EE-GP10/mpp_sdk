@@ -540,7 +540,9 @@ def _passes_text(res: camp.AngleResult) -> str:
         if f.p_value < camp.ALPHA
         else "no difference between the algorithms is detected"
     )
-    return text + f" Friedman test over the passes: p = {_p(f.p_value)}, so {verdict}."
+    # _p() already starts with "<" for very small values.
+    sign = "" if f.p_value < 0.001 else "= "
+    return text + f" Friedman test over the passes: p {sign}{_p(f.p_value)}, so {verdict}."
 
 
 def _write_campaign_figure(
