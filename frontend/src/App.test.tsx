@@ -59,11 +59,15 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-// "Baseline" appears twice on screen at once - once as the sidebar's nav
-// row (what these tests care about), once as MeasurePane's kind tab. The
-// sidebar renders first in the DOM.
-function baselineNavRow() {
-  return screen.getAllByText('Baseline')[0].closest('button')!
+function goTo(page: 'Measure' | 'Results' | 'Tools') {
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: page }))
+}
+
+/** Results with only the curves listed shows one button per curve type,
+ * with its count. */
+function showCurveTypes() {
+  goTo('Results')
+  fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'curve' } })
 }
 
 // Some CurveWorkbench buttons (Start Measurement, Hand panel to converter, Save
@@ -76,8 +80,7 @@ function isDisabled(el: HTMLElement): boolean {
 }
 
 function renderApp() {
-  // The app opens on the guided Measurement page; these tests drive the
-  // old pages under Advanced.
+  // The app opens on Measure; these tests start on the manual tools.
   const view = render(
     <ThemeProvider>
       <UnitsProvider>
@@ -89,8 +92,7 @@ function renderApp() {
       </UnitsProvider>
     </ThemeProvider>,
   )
-  fireEvent.click(screen.getByText('Advanced'))
-  fireEvent.click(screen.getByRole('button', { name: 'Measure' }))
+  goTo('Tools')
   return view
 }
 
@@ -108,27 +110,23 @@ describe('App capture mode', () => {
     vi.mocked(fetchRuns).mockResolvedValue([])
 
     renderApp()
+    showCurveTypes()
 
-    await waitFor(() => {
-      expect(within(baselineNavRow()).getByText('2')).toBeTruthy()
-    })
+    await screen.findByRole('button', { name: 'Baseline (2)' })
     expect(fetchCurves).toHaveBeenCalledTimes(1)
 
     await pickCaptureMode('Demo')
 
     await waitFor(() => expect(screen.getByText(/bundled sample data/i)).toBeTruthy())
-    await waitFor(() => {
-      expect(within(baselineNavRow()).getByText('1')).toBeTruthy() // DEMO_CURVE_BRIGHT is the only baseline fixture
-    })
+    // DEMO_CURVE_BRIGHT is the only baseline fixture
+    await screen.findByRole('button', { name: 'Baseline (1)' })
     // No extra fetch while sandboxed - the fixture swap does not touch the API.
     expect(fetchCurves).toHaveBeenCalledTimes(1)
 
     await pickCaptureMode('PICO connected')
 
     await waitFor(() => expect(fetchCurves).toHaveBeenCalledTimes(2))
-    await waitFor(() => {
-      expect(within(baselineNavRow()).getByText('2')).toBeTruthy()
-    })
+    await screen.findByRole('button', { name: 'Baseline (2)' })
     expect(screen.queryByText(/bundled sample data/i)).toBeNull()
   })
 
@@ -192,6 +190,26 @@ describe('App capture mode', () => {
   )
 })
 
+describe('App results page', () => {
+  it('lists everything, filters it, clears the filters and opens a curve', async () => {
+    vi.mocked(fetchCurves).mockResolvedValue([liveCurve(1), liveCurve(2)])
+    vi.mocked(fetchRuns).mockResolvedValue([])
+    renderApp()
+    goTo('Results')
+    await screen.findByText('Live bench curve 1')
+
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'curve 2' } })
+    expect(screen.queryByText('Live bench curve 1')).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'run' } })
+    expect(screen.getByText('Nothing matches these filters.')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    fireEvent.click(screen.getByText('Live bench curve 1'))
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+})
+
 describe('App load errors', () => {
   it('shows a banner naming what failed, with a way to retry, instead of a silently empty library', async () => {
     vi.mocked(fetchCurves).mockRejectedValue(new Error('network error'))
@@ -206,7 +224,8 @@ describe('App load errors', () => {
     fireEvent.click(screen.getByText('Retry'))
 
     await waitFor(() => expect(screen.queryByText(/Couldn't load your saved curves/)).toBeNull())
-    await waitFor(() => expect(within(baselineNavRow()).getByText('1')).toBeTruthy())
+    showCurveTypes()
+    await screen.findByRole('button', { name: 'Baseline (1)' })
   })
 
   it('ignores a stale answer from an older request after a newer retry', async () => {

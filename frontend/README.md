@@ -11,9 +11,9 @@ The UI talks to the FastAPI app in `scripts/curve_tracer_server.py`
 hold the API calls. `api.ts` is the one place that crosses the mA/A unit
 boundary. `scripts/curve_tracer_web/` is the build output, not source.
 
-## The Measurement page
+## The Measure page
 
-The app opens on the Measurement page. It has three steps:
+The app opens on the Measure page. It has three steps:
 
 1. Setup. Pick a protocol, enter your name, set the lamp power if the protocol
    needs the lamp, and tick the bench checklist.
@@ -28,8 +28,9 @@ session. The id is dropped only when the server says the session does not
 exist. A finished session opens on Report. A stopped session opens with Resume
 and Get the report. The page also asks `GET /api/auto/current`, so a session
 that runs for another browser shows "A session is running" with Open it and
-Stop. The older pages (Measure, Pico Config, Curves, Runs, Sessions) are in
-the sidebar group Advanced. While an automatic session runs, they show a
+Stop. The top navigation has Measure, Results (one filtered list of sessions,
+runs and curves, by day) and Tools (manual measure, Pico Config, new
+checklist). While an automatic session runs, Results and Tools show a
 banner, because the server refuses manual measuring in that time.
 
 To try the whole flow without hardware, run the demo server with a short time
@@ -107,15 +108,15 @@ each one with the id of its session (`session_id`, see
 `mpp_sdk/curves/record.py`). The stamp is not ownership: deleting a session
 leaves its curves and runs alone.
 
-- The Measure page and the run form do not stamp what they save.
-- The Sessions pages in Advanced show a checklist: fields, step status,
+- The manual measure page and the run form do not stamp what they save.
+- The session pages (opened from Results) show a checklist: fields, step status,
   values and notes. A curve or run step shows only how many records it
   links.
 
 ## Pico Dynamic Configuration
 
 The **Pico Configuration** pane (`src/components/PicoConfigPane.tsx`), reachable
-via the "Pico Configuration" tab in Measure or the "Pico Config" sidebar item,
+via the "Pico Configuration" tab in manual measure or Tools > Pico Config,
 allows live on-the-fly adjustment of board settings over high-speed SPI without
 recompiling firmware:
 
