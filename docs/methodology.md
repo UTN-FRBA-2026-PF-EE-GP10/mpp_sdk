@@ -14,11 +14,17 @@ from the same panel model as the simulation (`TabulatedPanel.mpp()`).
 | Harness | Question | Possible on hardware? |
 | --- | --- | --- |
 | `compare_cyclic.py` | Which algorithm is better under changing shading? | No (sim-only ranking) |
-| `compare_bank.py` | Does the simulation predict reality? | Yes: five scenarios, one shade cloth |
+| `compare_bank.py` | Does the simulation predict reality? | Yes: simple scenarios and one shade cloth |
 | `compare_noise.py` | How fast does each algorithm degrade with noise? | Indirectly (fixed noise floor) |
 | `compare_rescan.py` | What is the right rescan period? | No (feeds the trigger-policy figure) |
 | `compare_seeds.py` | How seed-sensitive is the stochastic tracker? | No |
 | `compare_bench_like.py` | What if decisions are faster than the converter settles? | No (model of the bench) |
+
+`compare_bank.py` also has sim-only cases:
+
+- Isolated irradiance ramps (down and up) and noise cases.
+- 3 panels at 1000, 600 and 300 W/m2 (3 P-V peaks). Its open-circuit voltage is above the board limit.
+- A sample rate table: the same cases with control periods of 0.5, 2, 10 and 100 ms.
 
 A rich seeded schedule is good for ranking but cannot be reproduced with the sun. Bench scenarios must be
 simple. `compare_static.py`, `compare_dynamic.py` and `animate.py` are smoke tests and demos.

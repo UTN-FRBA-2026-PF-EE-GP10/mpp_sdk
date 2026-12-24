@@ -142,6 +142,8 @@ Safety rules:
 - The Pi keepalive is 0.2 s: the Pico turns the lamp off after about 0.5 s without SPI traffic.
 - The bench procedure is `docs/hardware_v1/dimmer_bench.md`.
   The board switches mains: read `hardware/dimmer/README.md` before any bench work.
+- Bench status: the lamp has run on mains. The link, timeout and 120 s trip checks passed with mains
+  disconnected. The thermal soak and a lamp power measurement are not done.
 
 ## What not to commit
 

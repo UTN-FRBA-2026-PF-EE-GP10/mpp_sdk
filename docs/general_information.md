@@ -97,6 +97,8 @@ uv run harness/compare_cyclic.py              # ranking measurement (chaotic sha
 uv run harness/compare_bank.py                # sim-to-real test-case bank
 uv run harness/compare_noise.py               # robustness vs measurement noise
 uv run mpp-sdk compare-measured               # grade against a captured curve
+uv run mpp-sdk compare-anova                  # two-way ANOVA (needs the stats extra)
+uv run mpp-sdk thesis-results                 # thesis figures and tables from data/bench
 uv run pytest -q
 ```
 

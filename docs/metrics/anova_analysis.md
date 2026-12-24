@@ -1,8 +1,8 @@
 # Two-Way ANOVA for Comparing MPPT Algorithms
 
-Design document for a planned two-factor analysis of variance for the
-comparison harness and experimental benchmark. It is not implemented: the repo has no
-`harness/compare_anova.py` and no `statsmodels` dependency yet. The goal is to determine whether
+Two-factor analysis of variance for the comparison harness and the bench benchmark.
+`harness/compare_anova.py` implements it. It needs the optional `stats` extra (`uv sync --extra stats`).
+The goal is to determine whether
 the performance differences observed between five MPPT algorithms (Adaptive P&O is not in this design) are
 **statistically significant**, and whether they depend on the operational scenario
 (algorithm × condition interaction).
@@ -85,7 +85,7 @@ To satisfy ANOVA variance requirements, each cell must have genuine variability:
 
 ### 3.1. Assumptions Check
 
-Before running the parametric ANOVA, the planned pipeline would verify:
+Before the parametric ANOVA, the script checks:
 
 1. **Normality of Residuals:** Shapiro-Wilk test (`scipy.stats.shapiro`) on model residuals.
 2. **Homoscedasticity (Equal Variances):** Levene's test (`scipy.stats.levene`) across groups.
@@ -101,51 +101,41 @@ Decision flow:
   test with Bonferroni correction.
 - Otherwise: no statistically significant difference.
 
-### 3.2. Sketch with `statsmodels`
+### 3.2. What the script does differently
 
-`statsmodels` is not a project dependency yet. The code below is a sketch of the planned analysis.
-
-```python
-import statsmodels.api as sm
-from statsmodels.formula.api import ols
-from statsmodels.stats.multicomp import pairwise_tukeyhsd
-
-# Two-way ANOVA with Type II Sum of Squares (appropriate for factorial designs)
-model = ols("eta ~ C(algorithm) * C(scenario)", data=df).fit()
-anova_table = sm.stats.anova_lm(model, typ=2)
-
-# Post-hoc pairwise comparison (Tukey HSD)
-tukey = pairwise_tukeyhsd(df["eta"], df["algorithm"], alpha=0.05)
-```
+- It always writes the Type II ANOVA table, and flags the result when an assumption fails.
+- The assumptions fail when Shapiro-Wilk fails, or when Levene fails with fewer than 5 runs per cell.
+- Then it uses Kruskal-Wallis and Dunn (Bonferroni) on the algorithm factor. It does not do an
+  Aligned Rank Transform.
+- It runs Tukey HSD on all scenarios pooled, and again inside each scenario.
 
 ---
 
-## 4. Visualisation for Papers & Thesis
+## 4. Plots
 
-The planned analysis would produce:
+1. **Interaction plot:** mean metric against scenario, one line per algorithm.
+2. **Boxplots per cell.**
+3. **Tukey HSD heatmap:** pairwise p-values.
 
-1. **Interaction Plot:** Mean $\eta$ versus Scenario for each of the 5 algorithms. Non-parallel lines visually
-   demonstrate the Algorithm × Scenario interaction.
-2. **Boxplots per Cell:** Distribution of $\eta$ showing spread, median, and outliers across the $5 \times 2 = 10$
-   cells.
-3. **Tukey HSD Significance Heatmap:** Pairwise matrix highlighting which algorithms differ significantly
-   ($p < 0.05, p < 0.01, p < 0.001$).
+All three are in `anova_interaction.png`.
 
 ---
 
-## 5. Planned Location and Outputs
+## 5. Usage and outputs
 
-Nothing in this section exists in the repo yet. Planned layout:
-
-```text
-harness/
-├── compare_anova.py          # Main script: processes data & computes ANOVA
-├── output/
-│   ├── anova_data.csv        # Cleaned dataset (algorithm, scenario, rep, eta, nrmse)
-│   ├── anova_table.csv       # Standard ANOVA table (SS, df, MS, F, p-value)
-│   ├── anova_interaction.png # Interaction & box plots
-│   └── anova_tukey.csv       # Pairwise post-hoc comparisons
+```bash
+uv run mpp-sdk compare-anova                          # simulate the runs, then analyse
+uv run mpp-sdk compare-anova --csv metrics.csv        # analyse bench runs
+uv run mpp-sdk compare-anova --csv metrics.csv \
+    --metric nrmse --algorithm-col algorithm --scenario-col b_angle
 ```
+
+- The CSV has one row per run: an algorithm column, a scenario column and the metric column.
+- The simulation uses the two scenarios of §2.2. Repetitions change the start duty, the PSO seed and the noise seed.
+- The default output folder is `harness/output/`:
+  - `anova_data.csv`: written only when the script simulates the runs.
+  - `anova_table.csv`, `anova_tukey.csv`.
+  - `anova_interaction.png`.
 
 ---
 

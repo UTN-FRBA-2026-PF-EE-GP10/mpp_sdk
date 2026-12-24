@@ -19,8 +19,10 @@ hardware = ["spidev; platform_system == 'Linux'"]
 # curve-library/live-sweep API it talks to. Needs `hardware` too for real
 # SPI access; installable alone for API-route testing without a board.
 web = ["fastapi", "uvicorn"]
+# Two-way ANOVA with Tukey (harness/compare_anova.py).
+stats = ["statsmodels"]
 # Convenience: install everything optional in one go.
-all = ["pvlib>=0.10", "spidev; platform_system == 'Linux'", "fastapi", "uvicorn"]
+all = ["pvlib>=0.10", "spidev; platform_system == 'Linux'", "fastapi", "uvicorn", "statsmodels"]
 
 [project.scripts]
 mpp-sdk = "harness.cli:main"
