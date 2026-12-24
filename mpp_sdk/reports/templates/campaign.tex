@@ -19,8 +19,8 @@
     algorithm with different start duties are counted together. A run that never settles counts in the settling time as the longest run (worse
     than any settled time). (k/n) means that only k of n runs settled.}
   \LTstart
-  \setlength{\tabcolsep}{2pt}
-  \begin{longtable}[l]{@{}L{1.8cm}R{0.5cm}R{2.1cm}R{2.1cm}R{2.0cm}R{2.0cm}R{2.1cm}R{2.0cm}R{0.9cm}@{}}
+  \setlength{\tabcolsep}{3pt}
+  \begin{longtable}[l]{@{}L{1.7cm}R{0.4cm}R{2.0cm}R{2.0cm}R{2.0cm}R{2.0cm}R{2.0cm}R{2.0cm}R{0.8cm}@{}}
     \CampHead \endfirsthead
     \CampHead \endhead
     \bottomrule \endfoot
@@ -47,6 +47,7 @@
 }
 
 \newcommand{\CampCross}[1]{%
+  \Needspace{16\baselineskip}
   \subsection{All angles together}
   \Explain{Each line is one algorithm and each column one angle of panel B. A cell is the median
     steady-state efficiency in percent, with the interquartile range in brackets and the number of
@@ -61,4 +62,11 @@
       \bottomrule
     \end{tabularx}\par\normalsize
   }{}
+  \IfRows{crossfig}{%
+    \begin{figure}[H]
+      \centering
+      \includegraphics[width=\linewidth]{cross_eta.pdf}
+      \caption{Steady-state efficiency of every run; the black bar is the median. Higher is better.
+        Points far apart mean that the result changes from run to run.}
+    \end{figure}}{}
   \clearpage}

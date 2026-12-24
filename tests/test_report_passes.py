@@ -56,6 +56,7 @@ def test_group_titles_have_pass_and_angle(tmp_path):
     assert titles[0] == ("1", "90") and titles[11] == ("12", "90")
     assert titles[12] == ("1", "45") and titles[-1] == ("12", "45")
     assert len(titles) == 24
+    assert "\\defrows{crossfig}" in (tmp_path / "rows.tex").read_text()
 
 
 def test_mean_and_spread_table_per_treatment_over_all_passes(tmp_path):

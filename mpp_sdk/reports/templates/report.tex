@@ -46,6 +46,9 @@
 % One plain sentence above a table or figure: what it shows and how to read it.
 \newcommand{\Explain}[1]{\par\medskip{\itshape\small #1\par}\nopagebreak}
 
+% A cell with fixed lines, top aligned with the rest of its row.
+\newcommand{\Stack}[2][r]{\begin{tabular}[t]{@{}#1@{}}#2\end{tabular}}
+
 % Name of the column header style used by every table.
 \newcommand{\hd}[1]{\textbf{#1}}
 
@@ -275,7 +278,11 @@ The plan of this automatic session had \rptPlanTotal{} measurements (sweeps and 
 Each reference curve is a sweep of the panels. The runs that were graded against it follow
 the curve.
 \IfRows{barecurves}{%
-  \subsection*{Curves without runs}
+  \IfRows{closing}{%
+    \subsection*{Closing sweeps}
+    These sweeps were taken after the last pass of each angle, to check the drift. No run follows
+    them.
+  }{\subsection*{Curves without runs}}
   \FactsTable{barecurves}
 }{}
 \IfRows{noref}{%

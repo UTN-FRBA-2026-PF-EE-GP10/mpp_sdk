@@ -65,8 +65,16 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def _rows(rows: list[list[str]]) -> str:
-    return "".join(" & ".join(r) + " \\\\\n" for r in rows)
+def _rows(rows: list[list[str]], gap: str = "") -> str:
+    return "".join(" & ".join(r) + f" \\\\{gap}\n" for r in rows)
+
+
+def _stack(lines: list[str], align: str = "r") -> str:
+    """Cell text on fixed lines, so TeX never wraps it at a random place."""
+    if len(lines) == 1:
+        return lines[0]
+    # `{}` stops TeX from reading a leading `[` as the argument of the line break.
+    return f"\\Stack[{align}]{{{'\\\\{}'.join(lines)}}}"
 
 
 def _source_names(curves: Mapping[str, CurveRecord], runs: Mapping[str, RunRecord]) -> list[str]:
@@ -103,17 +111,25 @@ def _pct(x: float | None, digits: int = 1) -> str:
 
 
 def _pm(
-    s: an.Stat, scale: float = 1.0, digits: int = 2, n: int | None = None, never: str = "never"
+    s: an.Stat,
+    scale: float = 1.0,
+    digits: int = 2,
+    n: int | None = None,
+    never: str = "never",
+    stacked: bool = False,
 ) -> str:
-    """`mean $\\pm$ sd`. No sd for one value. `(m/n)` if some runs have no value."""
+    """`mean $\\pm$ sd`. No sd for one value. `(m/n)` if some runs have no value.
+
+    With `stacked`, the sd and `(m/n)` go on their own lines.
+    """
     if s.mean is None:
         return never
-    text = f"{scale * s.mean:.{digits}f}"
+    lines = [f"{scale * s.mean:.{digits}f}"]
     if s.std is not None:
-        text += f" $\\pm$ {scale * s.std:.{digits}f}"
+        lines.append(f"$\\pm$ {scale * s.std:.{digits}f}")
     if n is not None and s.n < n:
-        text += f" ({s.n}/{n})"
-    return text
+        lines.append(f"({s.n}/{n})")
+    return _stack(lines) if stacked else " ".join(lines)
 
 
 def _run_row(m: an.RunMetrics, run: RunRecord) -> list[str]:
@@ -133,16 +149,16 @@ def _run_row(m: an.RunMetrics, run: RunRecord) -> list[str]:
     ]
 
 
-def _aggregate_row(a: an.Aggregate) -> list[str]:
+def _aggregate_row(a: an.Aggregate, stacked: bool = False) -> list[str]:
     return [
         _esc(a.algorithm),
         str(a.n),
-        _pm(a.eta_ss, 100, 1),
-        _pm(a.d_trap, 100, 1),
-        _pm(a.settling_s, 1, 2, a.n),
-        _pm(a.e_loss_j, 1, 2, a.n),
-        _pm(a.nrmse, 100, 1),
-        _pm(a.ripple_v, 1, 2),
+        _pm(a.eta_ss, 100, 1, stacked=stacked),
+        _pm(a.d_trap, 100, 1, stacked=stacked),
+        _pm(a.settling_s, 1, 2, a.n, stacked=stacked),
+        _pm(a.e_loss_j, 1, 2, a.n, stacked=stacked),
+        _pm(a.nrmse, 100, 1, stacked=stacked),
+        _pm(a.ripple_v, 1, 2, stacked=stacked),
         f"{a.hits}/{a.n}",
     ]
 
@@ -458,7 +474,7 @@ def _write_passes(
                 by_treatment.setdefault(ps.treatment(run, p, several), []).append(got)
         agg = [an.aggregate(t, g) for t, g in sorted(by_treatment.items())]
         if agg:
-            store[f"{key}_aggregate"] = _rows([_aggregate_row(a) for a in agg])
+            store[f"{key}_aggregate"] = _rows([_aggregate_row(a, stacked=True) for a in agg])
         rows = [_drift_row(d) for d in drift_all if d.block == block]
         if rows:
             store[f"{key}_drift"] = _rows(rows)
@@ -467,10 +483,11 @@ def _write_passes(
     _write(frag / "passes.tex", "".join(calls))
 
 
-def _iqr(s: camp.Summary, digits: int) -> str:
+def _iqr(s: camp.Summary, digits: int) -> list[str]:
+    """Lines of a cell: the median, then the interquartile range."""
     if s.median is None:
-        return "--"
-    return f"{s.median:.{digits}f} [{s.q1:.{digits}f}, {s.q3:.{digits}f}]"
+        return ["--"]
+    return [f"{s.median:.{digits}f}", f"[{s.q1:.{digits}f}, {s.q3:.{digits}f}]"]
 
 
 def _p(x: float | None) -> str:
@@ -512,7 +529,41 @@ def _passes_text(res: camp.AngleResult) -> str:
     return text + f" Friedman test over the passes: p = {_p(f.p_value)}, so {verdict}."
 
 
-def _write_campaign(results: list[camp.AngleResult], store: dict[str, str], frag: Path) -> None:
+def _write_campaign_figure(
+    shown: list[camp.AngleResult],
+    run_rows: list[camp.RunRow],
+    names: list[str],
+    store: dict[str, str],
+    fig: Path,
+) -> None:
+    """Steady-state efficiency of every graded run, by algorithm and angle."""
+    series = []
+    for r in shown:
+        values = [
+            [
+                100 * x.metrics.eta_ss
+                for x in run_rows
+                if x.info
+                and x.info.block == r.block
+                and x.treatment == t
+                and x.status == "ok"
+                and math.isfinite(x.metrics.eta_ss)
+            ]
+            for t in names
+        ]
+        series.append((r.title, values))
+    if any(v for _, values in series for v in values):
+        figures.plot_angle_efficiency(names, series, fig / "cross_eta.pdf")
+        store["crossfig"] = "\n"
+
+
+def _write_campaign(
+    results: list[camp.AngleResult],
+    run_rows: list[camp.RunRow],
+    store: dict[str, str],
+    frag: Path,
+    fig: Path,
+) -> None:
     """Tables of each angle of a session by passes, and the table over all angles."""
     calls = []
     for n, res in enumerate(results, start=1):
@@ -521,14 +572,15 @@ def _write_campaign(results: list[camp.AngleResult], store: dict[str, str], frag
         key = f"camp{n}"
         rows = []
         for t in res.treatments:
-            cells = [_iqr(res.summaries[m.key, t], m.digits) for m in camp.METRICS]
+            lines = [_iqr(res.summaries[m.key, t], m.digits) for m in camp.METRICS]
             count = res.summaries[camp.PRIMARY, t].n
             settled = res.settled[t]
             if settled < count:
-                cells[2] += f" ({settled}/{count})"
+                lines[2].append(f"({settled}/{count})")
+            cells = [_stack(x) for x in lines]
             hits, total = res.hits[t]
             rows.append([_esc(t), str(count), *cells, f"{hits}/{total}"])
-        store[f"{key}_summary"] = _rows(rows)
+        store[f"{key}_summary"] = _rows(rows, "\\addlinespace")
         pairs = []
         for pair in res.tests[camp.PRIMARY].pairs:
             d, e = pair.difference, pair.equivalence
@@ -572,9 +624,10 @@ def _write_campaign(results: list[camp.AngleResult], store: dict[str, str], frag
         line = [_esc(t)]
         for r in shown:
             s = r.summaries.get((camp.PRIMARY, t))
-            line.append(f"{_iqr(s, 1)}, n={s.n}" if s else "--")
+            line.append(_stack([*_iqr(s, 1), f"n={s.n}"], "l") if s else "--")
         cross.append(line)
-    store["cross"] = _rows(cross)
+    store["cross"] = _rows(cross, "\\addlinespace")
+    _write_campaign_figure(shown, run_rows, names, store, fig)
     calls.append(f"\\CampCross{{{'X' * len(shown)}}}\n")
     _write(frag / "campaign.tex", _template("campaign.tex") + "".join(calls))
 
@@ -693,9 +746,10 @@ def write_report_sources(
         facts = an.curve_facts(curve)
         title = f"{curve.title or curve.label} ({cid})"
         first = next((info[r] for r, _ in graded if r in info), None)
+        heading = title
         if first is not None:
-            title = f"Pass {first.pass_no}, {ps.block_title(first.block)}: {title}"
-        calls.append(f"\\ReportCurve{{{key}}}{{{_esc(title)}}}\n")
+            heading = f"Pass {first.pass_no}, {ps.block_title(first.block)}"
+        calls.append(f"\\ReportCurve{{{key}}}{{{_esc(heading)}}}\n")
         store[f"{key}_facts"] = _rows([_facts_row(title, curve)])
         if facts is not None:
             store[f"{key}_figs"] = "\n"
@@ -725,12 +779,18 @@ def write_report_sources(
             store[f"{key}_aggregate"] = _rows([_aggregate_row(a) for a in agg])
     _write(frag / "curves.tex", "".join(calls))
     if info:
-        _write_campaign(camp.analyse(session, curves, static_runs), store, frag)
+        run_rows = camp.run_rows(session, curves, static_runs)
+        results = camp.analyse(session, curves, static_runs, run_rows)
+        _write_campaign(results, run_rows, store, frag, fig)
         _write_passes(info, curves, runs, store, frag)
     if dyn_groups:
         _write_dynamic(dyn_groups, colors, store, frag, fig)
     if bare_rows:
         store["barecurves"] = _rows(bare_rows)
+        # The sweep after the last pass of an angle grades no run by itself.
+        bare = {c for c in static_curves if c not in by_curve}
+        if bare <= {p.after_id for p in info.values()} - {p.before_id for p in info.values()}:
+            store["closing"] = "\n"
     if noref:
         store["noref"] = _rows(
             [
