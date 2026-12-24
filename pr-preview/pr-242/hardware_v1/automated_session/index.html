@@ -1728,7 +1728,7 @@ real board or the lamp.</p>
   only when B is at 90, else <code>tilted</code>. The optional <code>distance_cm</code> (lamp to panel, up to 1000) is stored too.</li>
 <li>The web UI lights the lamp for any preset by default, only around each measurement. A preset without a
   dynamic scenario defaults to alpha 130 degrees and can run without it. A dynamic preset defaults to 39
-  percent. The angle campaign preset defaults to the server cap.</li>
+  percent. The angle campaign preset defaults to 59 percent.</li>
 <li>It sends the lamp angle to the dimmer. The operator never does this.</li>
 <li>The operator only does the <code>operator</code> items (change the B panel angle),
   then presses Continue.</li>
@@ -1743,7 +1743,10 @@ real board or the lamp.</p>
 <li>Each pass runs P&amp;O, InCond, Fuzzy, Scan&amp;Track and PSO once, in random order, from start duty 0.5.</li>
 <li>One sweep before the first pass and one after each pass.</li>
 <li>Each block starts with a step that asks for its angle.</li>
-<li>The lamp is required, at the server cap.</li>
+<li>The lamp is required, at 59 percent: about 1000 W, the board rating (estimate, not measured).
+  The value is fixed for the whole plan. You can type up to the server cap.</li>
+<li>Warning: above 59 percent the lamp takes more than the 1000 W board rating. The cap (about 1470 W and
+  6.8 A) is also above the 6.3 A fuse. The thermal soak was not run. See <code>hardware/dimmer/README.md</code>.</li>
 <li>Planned time for 3 angles and 10 passes: about 3.75 h, of which 1.6 h is lamp cooling. Not measured.</li>
 </ul>
 <h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h2>

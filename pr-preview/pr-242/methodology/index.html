@@ -1696,7 +1696,7 @@ the grading curve are identical, by construction.</p>
 <tr>
 <td><code>compare_bank.py</code></td>
 <td>Does the simulation predict reality?</td>
-<td>Yes: five simple scenarios, one shade cloth</td>
+<td>Yes: simple scenarios and one shade cloth, plus sim-only cases (see below)</td>
 </tr>
 <tr>
 <td><code>compare_noise.py</code></td>
@@ -1720,6 +1720,12 @@ the grading curve are identical, by construction.</p>
 </tr>
 </tbody>
 </table>
+<p><code>compare_bank.py</code> also has sim-only cases:</p>
+<ul>
+<li><strong>Isolated ramps</strong> (irradiance down and up) and <strong>noise</strong> cases.</li>
+<li><strong>3 panels</strong> at 1000, 600 and 300 W/m2 (3 P-V peaks). Its open-circuit voltage is above the board limit.</li>
+<li><strong>Sample rate</strong> table: the same cases with control periods of 0.5, 2, 10 and 100 ms.</li>
+</ul>
 <p>The split matters. A rich, chaotic, seeded schedule is ideal for
 <em>ranking</em>, but impossible to reproduce with a real sun. Bench scenarios
 must stay simple. One experiment cannot do both jobs well.</p>
