@@ -77,7 +77,7 @@ import time  # noqa: F401  (tests patch time.monotonic through this module)
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from harness.common import algorithm_specs
+from harness.common import BENCH_TUNING, algorithm_specs
 from mpp_sdk.io.board import default_spi_bus
 from mpp_sdk.io.dimmer import LAMP_MAX_POWER
 from mpp_sdk.panels import library as panel_library
@@ -276,7 +276,7 @@ def create_app(
     config_cache = config_cache if config_cache is not None else _ConfigCache()
     lamp = lamp if lamp is not None else _LampController()
     lamp_steps = _LampStepRunner(lamp)
-    specs = {s.label.lower(): s for s in algorithm_specs()}
+    specs = {s.label.lower(): s for s in algorithm_specs(**BENCH_TUNING)}
 
     # Seeded once, here, rather than per-request: this is "first use" of
     # the panel library for this server process. A file this writes is
