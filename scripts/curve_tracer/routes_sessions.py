@@ -26,6 +26,7 @@ from scripts.curve_tracer.limits import (
     _SESSION_TITLE_MAX_LEN,
 )
 from scripts.curve_tracer.models import _CreateSessionRequest, _PatchSessionRequest
+from scripts.curve_tracer.results_summary import results_summary
 
 _REPORT_LOCK = threading.Lock()  # one TeX build at a time
 
@@ -157,6 +158,14 @@ def register_session_routes(
         except ValueError as exc:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
         return r.to_dict()
+
+    @app.get("/api/sessions/{session_id}/summary")
+    def get_session_results(session_id: str) -> dict:
+        _session_path(session_id)
+        try:
+            return results_summary(*load_from_libraries(session_id))
+        except ReportError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     @app.get("/api/sessions/{session_id}/report.pdf")
     def get_session_report(session_id: str) -> Response:
