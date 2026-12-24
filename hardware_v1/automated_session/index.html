@@ -1797,6 +1797,9 @@ real board or the lamp.</p>
 <li>Passes: default 10, from 1 to 20. Use 1 pass for a rehearsal.</li>
 <li>Each pass runs P&amp;O, InCond, Fuzzy, Scan&amp;Track and PSO once, in random order, from start duty 0.5.</li>
 <li>One sweep before the first pass and one after each pass.</li>
+<li>On the bench server all trackers use a maximum duty step of 0.005, and Fuzzy
+  uses <code>e_scale</code> 0.1 (<code>BENCH_TUNING</code> in <code>harness/common.py</code>). The simulation
+  comparisons keep 0.002 and 0.5. Report these values with the bench results.</li>
 <li>Each block starts with a step that asks for its angle.</li>
 <li>The lamp is required, at 59 percent: about 1000 W, the board rating (estimate, not measured).
   The value is fixed for the whole plan. You can type up to the server cap.</li>
