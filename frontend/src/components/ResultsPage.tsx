@@ -6,6 +6,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
+  ABOVE_PEAK_NOTE,
+  abovePeak,
   buildResults,
   filterResults,
   NO_FILTERS,
@@ -13,6 +15,7 @@ import {
   type ResultItem,
   type ResultType,
 } from '@/lib/results'
+import { findCurveForRun } from '@/lib/runPlayback'
 import type { RunSummary } from '@/lib/runs'
 import type { SessionSummary } from '@/lib/sessions'
 import { getMeasurementKindInfo, type CurveRecord } from '@/types'
@@ -189,6 +192,9 @@ export function ResultsPage({
               </Button>
             )}
           </div>
+          {dayItems.some(
+            (i) => i.type === 'run' && abovePeak(i.run, findCurveForRun(curves, i.run.curve_ref)),
+          ) && <p className="text-xs text-muted-foreground">{ABOVE_PEAK_NOTE}</p>}
           <Card className="py-0">
             <ul className="divide-y">
               {dayItems.map((item) => (
@@ -209,11 +215,13 @@ export function ResultsPage({
                     </span>
                     {item.type === 'run' && (
                       <>
-                        <ProvenanceBadge source={item.run.source} />
-                        {item.run.aborted && <Badge variant="destructive">Aborted</Badge>}
+                        {item.run.source !== 'hardware' && <ProvenanceBadge source={item.run.source} />}
+                        {item.run.aborted && <Badge variant="destructive">Stopped early</Badge>}
                       </>
                     )}
-                    {item.type === 'curve' && <ProvenanceBadge source={item.curve.source} />}
+                    {item.type === 'curve' && item.curve.source !== 'hardware' && (
+                      <ProvenanceBadge source={item.curve.source} />
+                    )}
                   </button>
                 </li>
               ))}
