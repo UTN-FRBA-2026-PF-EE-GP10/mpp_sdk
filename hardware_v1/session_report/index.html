@@ -806,6 +806,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#results-by-angle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results by angle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-in-the-report" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1554,6 +1565,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#results-by-angle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results by angle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-is-in-the-report" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1665,7 +1687,37 @@ a template change.</p>
   that the scrub missed: 422, and <code>detail</code> names the files and patterns, not the private text.</li>
 <li>Web page: the Report step has a button "Download the data (scrubbed)".</li>
 <li>The folder reads back with <code>mpp-sdk session-report --from-dir</code>.</li>
+<li>The folder also has <code>metrics.csv</code> and <code>stats.csv</code> (see below).</li>
 </ul>
+<h2 id="results-by-angle">Results by angle<a class="headerlink" href="#results-by-angle" title="Permanent link">&para;</a></h2>
+<p>For a session by passes, the PDF and the CSV files give the same numbers.</p>
+<ul>
+<li>Reference of a run: <span class="arithmatex">\(P_{mpp}\)</span> interpolated between the sweep before and after its pass.
+  The position of the run comes from the planned durations, because a bundle keeps only dates.</li>
+<li>Primary result: steady-state efficiency. Secondary: whole-run efficiency, settling time,
+  start-up energy loss, power ripple, voltage ripple, global peak hit (5 % band).</li>
+<li>Per angle: median and interquartile range for each algorithm, a Friedman test over the passes,
+  exact Wilcoxon signed-rank tests for all pairs with Holm correction, and Hodges-Lehmann intervals.</li>
+<li>At 90 degrees (one peak): equivalence test with a margin of 1 percentage point
+  (<code>EQUIVALENCE_MARGIN_PP</code>). The team must confirm this margin.</li>
+<li>A missing or aborted run drops its pass from the Friedman test, and only from the pairs of that
+  algorithm. Each pair reports its own n.</li>
+<li>The PDF warns when the passes are too few for any pair to be significant after Holm.</li>
+<li>A run that never settles is censored at the longest run duration. <code>stats.csv</code> has a <code>settled</code> count.</li>
+<li>Runs with different start duties of one algorithm are counted together.</li>
+<li>Runs above 100 % of the reference are kept, not clipped, and marked (<code>above_reference</code>).
+  Causes: coarse sweep points, lamp drift, bad readings.</li>
+<li><code>metrics.csv</code>: one line for each run, with <code>algorithm</code>, <code>b_angle</code> and the algorithm settings.</li>
+<li><code>stats.csv</code>: summaries and tests. Only the primary metric uses the exact Friedman test.
+  The tests of the other metrics are exploratory.</li>
+<li>The exact tests take some seconds for each angle.</li>
+<li>For <code>mpp-sdk compare-anova</code>, use <code>--csv metrics.csv --scenario-col b_angle --metric eta_ss_pct</code>.
+  Remove the lines with <code>status</code> other than <code>ok</code> first.</li>
+</ul>
+<p>Rebuild the two CSV files from the library or from a downloaded folder:</p>
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>mpp-sdk<span class="w"> </span>session-tables<span class="w"> </span>SESSION_ID<span class="w"> </span>--out<span class="w"> </span>tables
+uv<span class="w"> </span>run<span class="w"> </span>mpp-sdk<span class="w"> </span>session-tables<span class="w"> </span>--from-dir<span class="w"> </span>data/bench/NAME<span class="w"> </span>--out<span class="w"> </span>tables
+</code></pre></div>
 <h2 id="what-is-in-the-report">What is in the report<a class="headerlink" href="#what-is-in-the-report" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Title block, setup fields and the checklist steps that are not done.</li>
@@ -1674,6 +1726,7 @@ a template change.</p>
 <li>A table of mean and standard deviation for each algorithm that has two or more runs on a curve.</li>
 <li>For a session by passes: groups in time order, a table by treatment over all passes, and a table of
   the drift between the sweeps before and after each pass.</li>
+<li>For a session by passes, the results of each angle of panel B (see "Results by angle").</li>
 <li>A separate section for the dynamic lamp scenario (S3), when the session plan has runs with a lamp profile.</li>
 <li>Method notes (definitions of the metrics), open questions, session notes and the settings of each run.</li>
 <li>A red banner if any record is not from the real converter.</li>
