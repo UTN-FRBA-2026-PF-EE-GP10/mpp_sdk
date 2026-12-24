@@ -92,7 +92,7 @@ _DIVIDER_RANGE_MAP: dict[str | int, int] = {
 # checks the point count against the firmware source.
 _CMD_REQUEST_BULK_DUMP = 0xB1
 _BULK_MAGIC = 0xC5
-_TRACER_SWEEP_POINTS = 20
+_TRACER_SWEEP_POINTS = 40
 _BULK_FRAME_LEN = 2 + _TRACER_SWEEP_POINTS * 4 + 1
 
 # Curve-tracer sweep-trigger/relay-release commands - must match

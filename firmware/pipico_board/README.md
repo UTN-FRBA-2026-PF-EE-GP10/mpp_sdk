@@ -349,7 +349,7 @@ the curve stops short of Isc.
 
 **Sweep:**
 
-- 20 points (`TRACER_SWEEP_POINTS`), not evenly spaced: coarse below the knee, fine across it, a short tail to Isc
+- 40 points (`TRACER_SWEEP_POINTS`), not evenly spaced: coarse below the knee, fine across it, a short tail to Isc
   (`sweep_duty_for_step`).
 - Each step settles 250 ms, then averages 40 new INA229 readings (`TRACER_AVG_SAMPLES`).
 - A cutoff (700 mA, below the 1 A full scale of the INA229, or 16.1 W) zeroes the PWM and returns to idle. The
@@ -365,7 +365,7 @@ The last result is kept until fetched once (`take_last_sweep()`). Handshake:
 
 1. The Pi sends `CMD = 0xB1` on a normal frame.
 2. The Pico answers `ACK` in the next frame: `0x80 | point_count` if ready, else `0x00`.
-3. The Pi then does a separate transaction of 83 bytes (20 points): `MAGIC | N_POINTS | (V,I) x N | CHECKSUM`.
+3. The Pi then does a separate transaction of 163 bytes (40 points): `MAGIC | N_POINTS | (V,I) x N | CHECKSUM`.
 
 A frame timeout in the handshake returns to normal telemetry (`BulkState` in `spi_slave_pio.rs`).
 
