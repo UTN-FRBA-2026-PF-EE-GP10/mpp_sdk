@@ -222,6 +222,23 @@ def test_safety_abort_on_overvoltage_stops_and_zeroes_duty():
     assert source._duty == 0.0  # driven to zero, not left at the offending duty
 
 
+def test_a_gate_held_off_by_the_board_aborts_the_run():
+    class _GateOff(_FakeSource):
+        gate_off = True  # a latched Pico cutoff
+
+    samples, aborted, reason = run_control_loop(
+        _GateOff(),
+        _FixedDutyAlgorithm(0.5),
+        duration_s=10.0,
+        v_max=100.0,
+        i_max=100.0,
+        initial_duty=0.5,
+        clock=_ticking_clock(),
+        sleep=lambda _: None,
+    )
+    assert (aborted, reason, samples) == (True, "gate-off", [])
+
+
 def _ticking_clock(step=0.1):
     """Advances on every call, so a loop whose abort is missing still ends
     at its duration and fails an assertion rather than hanging."""

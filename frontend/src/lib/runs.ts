@@ -53,6 +53,7 @@ type AbortReason =
   | 'overcurrent'
   | 'output-overvoltage'
   | 'link-down'
+  | 'gate-off'
   | 'stopped'
   | (string & {})
 

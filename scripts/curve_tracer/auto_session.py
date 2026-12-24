@@ -727,7 +727,13 @@ class AutoSessionRunner:
             transient = reason in ("link-down", "invalid-reading") or (
                 reason.startswith("error:") and not _about_lamp(reason)
             )
-            raise ItemFailed(f"run aborted: {reason}", transient=transient)
+            hint = (
+                ". The board kept the gate off (safety cutoff or current sensor): press Stop, "
+                "reset the safety cutoff in the Pico settings, then press Resume."
+                if reason == "gate-off"
+                else ""
+            )
+            raise ItemFailed(f"run aborted: {reason}{hint}", transient=transient)
         if item.lamp or item.lamp_profile:
             self._check_operator_off()
         run_id = snap.get("saved_run_id")
