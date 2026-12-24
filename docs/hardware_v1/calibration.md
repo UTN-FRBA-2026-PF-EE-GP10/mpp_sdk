@@ -77,7 +77,7 @@ diode stops the supply from feeding the converter. `ADC_VOUT` in the log must ag
 ## Changing the ADC range
 
 The ranges are `Low` (about 27.3 V), `Mid` (51.5 V) and `Full` (75.6 V). Lower range means more resolution.
-Use `Low` for one panel (default) and `Mid` for two in series (about 35 V open circuit).
+Use `Low` for one panel (default) and `Mid` for two in series (34 to 45 V open circuit by label).
 The range table is in `firmware/pipico_board/README.md`.
 
 ### 1. Move the jumpers

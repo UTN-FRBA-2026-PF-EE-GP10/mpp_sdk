@@ -285,7 +285,7 @@ TWO_PANEL_SETUP = (
         "adc-range",
         "ADC range",
         "Set the board to the Mid range (51.5 V full scale). "
-        "Two panels in series give about 35 V open circuit (up to 44 V when cold).",
+        "Two panels in series give 34 to 45 V open circuit by label, depending on the pair.",
         "Mid",
         "The board reports Mid. The reading agrees with a meter within 1 percent.",
         "adc_range",
