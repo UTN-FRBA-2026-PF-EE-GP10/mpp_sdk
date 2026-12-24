@@ -118,6 +118,8 @@ uv run harness/compare_static.py # full-sun vs partial-shade comparison
 uv run harness/animate.py --shade --duty 0.1   # watch the local-maximum trap
 uv run harness/compare_cyclic.py # the ranking measurement (chaotic shading)
 uv run harness/compare_bank.py   # the sim-to-real test-case bank
+uv run mpp-sdk compare-anova    # two-way ANOVA (needs the stats extra)
+uv run mpp-sdk thesis-results   # thesis figures and tables from data/bench
 uv run harness/compare_noise.py  # robustness vs measurement noise
 uv run mpp-sdk compare-measured  # grade algorithms against a captured curve
 uv run pytest -q                 # run the test suite
