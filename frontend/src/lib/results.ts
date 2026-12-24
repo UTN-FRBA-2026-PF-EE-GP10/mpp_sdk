@@ -33,6 +33,16 @@ export function localDay(iso: string): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 }
 
+/** The measured power at the end of a run and its share of the curve peak (the
+ * report's steady-state efficiency). No share for a run that stopped early. */
+export function runNumbers(run: RunSummary, curve: CurveRecord | null): string[] {
+  const peak = curve && curve.p_mpp > 0 ? curve.p_mpp : null
+  if (run.power_w == null) return peak ? [`Curve peak ${peak.toFixed(2)} W`] : []
+  const power = `${run.power_w.toFixed(2)} W at the end`
+  if (!peak || run.aborted) return [power]
+  return [power, `${((100 * run.power_w) / peak).toFixed(1)} % of curve peak`]
+}
+
 export function buildResults(
   sessions: SessionSummary[],
   runs: RunSummary[],
@@ -45,22 +55,21 @@ export function buildResults(
       type: 'session',
       session,
       name: session.title || 'Untitled session',
-      facts: [`${progressLabel(session).replace(' / ', ' of ')} done`].concat(
+      facts: [progressLabel(session)].concat(
         session.n_failed > 0 ? [`${session.n_failed} failed`] : [],
       ),
     })),
     ...runs.map((run): ResultItem => {
       const curve = findCurveForRun(curves, run.curve_ref)
+      const name = recordName(run, 'Untitled run')
       return {
         ...base(`run-${run.id}`, run.captured_at),
         type: 'run',
         run,
-        name: recordName(run, 'Untitled run'),
-        // The run list carries no measured power, so only the peak of the
-        // reference curve can be shown without fetching every run.
+        name,
         facts: [
-          run.algorithm,
-          ...(curve ? [`Curve peak ${curve.p_mpp.toFixed(2)} W`] : []),
+          ...(name === run.algorithm ? [] : [run.algorithm]),
+          ...runNumbers(run, curve),
           `${run.duration_s.toFixed(1)} s`,
         ],
       }
