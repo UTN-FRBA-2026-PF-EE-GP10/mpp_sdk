@@ -261,6 +261,8 @@ export function CurveWorkbench({
   // Allowing Save mid-sweep would silently save the previous sweep's
   // points under the label meant for the one still in progress.
   const hasCapture = !active && points.length > 0 && !incomplete
+  // A finished sweep (seq above 0) with nothing in it: dark or missing panels.
+  const noPoints = !demo && !active && (live.sweepId ?? 0) > 0 && points.length === 0
   const lampOption = useLampOption({ kind: 'sweep' })
   const lampPhase = demo ? null : live.lampPhase
   const otherPhase = useOtherStepPhase('sweep', !demo)
@@ -362,7 +364,15 @@ export function CurveWorkbench({
             {psuAlert}
           </p>
         )}
-        {incomplete && !active && (
+        {noPoints && (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            The sweep got no points. Check that the lamp is on and the panels are connected.
+          </p>
+        )}
+        {incomplete && !active && !noPoints && (
           <p
             role="alert"
             className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"

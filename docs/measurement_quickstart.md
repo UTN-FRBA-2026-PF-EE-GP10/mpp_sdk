@@ -34,7 +34,8 @@ for details.
 3. Optional: your name, the lamp to panel distance, the lamp power. The angle campaign card always uses
    the lamp. On a card with **Use the lamp around each measurement**, leave it on.
 4. Press **Next: check the bench**.
-5. Tick every item. Check that the chips show **Pico connected** and **Lamp dimmer ready**.
+5. Tick every item. Check that the chips show **Pico connected** and **Lamp dimmer ready**. If the page
+   says **Wrong voltage range**, set it in **Tools**, **Pico Config**, then open **Measure** again.
 6. Press **Start measuring**.
 7. Do what the screen asks, then press **Continue**. Move panels only when the screen asks, with the lamp off.
 
