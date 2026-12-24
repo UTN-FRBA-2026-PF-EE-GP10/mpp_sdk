@@ -13,6 +13,31 @@ export interface ProtocolSummary {
   /** Time when the lamp is used, with the cool-down waits. Null when the lamp cannot be planned. */
   estimated_s_with_lamp?: number | null
   needs_lamp: boolean
+  /** The lamp default and limit is the server cap. */
+  full_power?: boolean
+  /** Panel B angle of each block; null for a single panel. */
+  block_angles?: number[] | null
+  /** The list of angles is free: one block for each. */
+  by_angle?: boolean
+  /** Default number of passes, when the protocol lets the operator choose. */
+  passes?: number | null
+}
+
+export interface PlanEstimate {
+  run_count: number
+  sweep_count: number
+  estimated_s: number
+}
+
+export async function fetchPlanEstimate(
+  protocolId: string,
+  input: { b_angles: number[]; passes?: number; use_lamp: boolean },
+): Promise<PlanEstimate> {
+  const q = new URLSearchParams({ use_lamp: String(input.use_lamp) })
+  for (const a of input.b_angles) q.append('b_angles', String(a))
+  if (input.passes !== undefined) q.set('passes', String(input.passes))
+  const r = await fetch(`/api/protocols/${encodeURIComponent(protocolId)}/estimate?${q}`)
+  return (await parseJsonOrThrow(r, 'GET /api/protocols/{id}/estimate')) as PlanEstimate
 }
 
 export interface SetupItem {
@@ -31,6 +56,9 @@ export interface ProtocolSessionInput {
   lamp?: { power: number } | { alpha_deg: number }
   /** Lamp-to-panel distance, stored on the curves of the session. */
   distance_cm?: number
+  /** Panel B angle of each block, in order. */
+  b_angles?: number[]
+  passes?: number
   title?: string
 }
 

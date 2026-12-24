@@ -12,7 +12,7 @@ import random
 import re
 from dataclasses import dataclass, field, replace
 
-from mpp_sdk.io.dimmer import alpha_for_power, lamp_power_fraction
+from mpp_sdk.io.dimmer import LAMP_MAX_POWER, alpha_for_power, lamp_power_fraction
 
 from .heat import estimate_cooling
 
@@ -165,6 +165,8 @@ class Protocol:
     blocks: tuple[Block, ...]
     control_period_ms: float = 100.0
     lamp: dict | None = None
+    # The caller chooses the panel B angles (one block each) and the passes.
+    by_angle: bool = False
 
     @property
     def n_runs(self) -> int:
@@ -172,7 +174,7 @@ class Protocol:
 
     @property
     def needs_lamp(self) -> bool:
-        return any(b.scenario.dynamic for b in self.blocks)
+        return self.lamp is not None or any(b.scenario.dynamic for b in self.blocks)
 
 
 _CLEANING = SetupItem(
@@ -378,6 +380,37 @@ SCENARIO_S3 = Scenario(
     S3_PLATEAU_S,
 )
 
+# All panel B angles in one session, by passes. One start duty, no rotation.
+ANGLES_DEFAULT = (90, 60, 45)
+ANGLES_MAX = 6
+ANGLE_PASSES_DEFAULT = 10
+ANGLE_PASSES_MAX = 20
+
+
+def angle_blocks(angles: tuple[int | None, ...], passes: int) -> tuple[Block, ...]:
+    """One block by passes for each panel B angle: S1 at 90 degrees, else S2."""
+    if not 1 <= len(angles) <= ANGLES_MAX:
+        raise ValueError(f"give 1 to {ANGLES_MAX} panel B angles")
+    if not all(isinstance(a, int) and 0 <= a <= 90 for a in angles):
+        raise ValueError("panel B angles must be integers from 0 to 90")
+    if len(set(angles)) != len(angles):
+        raise ValueError("panel B angles must be different from each other")
+    if not 1 <= passes <= ANGLE_PASSES_MAX:
+        raise ValueError(f"passes must be from 1 to {ANGLE_PASSES_MAX}")
+    algorithms = tuple(
+        AlgoPlan(a, (0.5,), passes, uses_seed=(a == "PSO")) for a in (*_LOCAL, "Scan&Track", "PSO")
+    )
+    return tuple(
+        Block(
+            angle,
+            Scenario("S1", "Single peak, by passes", algorithms, S1_DURATION_S, passes=passes)
+            if angle == 90
+            else Scenario("S2", "Multi peak, by passes", algorithms, S2_DURATION_S, passes=passes),
+        )
+        for angle in angles
+    )
+
+
 _PROTOCOLS = {
     p.id: p
     for p in (
@@ -416,6 +449,15 @@ _PROTOCOLS = {
             1,
             TWO_PANEL_SETUP,
             (Block(90, SCENARIO_PILOT_PASSES),),
+        ),
+        Protocol(
+            "two-panel-angles-passes",
+            "Two panels in series, all panel B angles, by passes",
+            1,
+            TWO_PANEL_SETUP,
+            angle_blocks(ANGLES_DEFAULT, ANGLE_PASSES_DEFAULT),
+            lamp={"power": LAMP_MAX_POWER},
+            by_angle=True,
         ),
     )
 }
@@ -739,10 +781,23 @@ def plan_session(
     seed: int,
     b_angles: tuple[int | None, ...] | None = None,
     lamp: dict | None = None,
+    passes: int | None = None,
 ) -> Plan:
     """Turn a protocol into an ordered plan. `b_angles` replaces the angle of
     each block, in order. The run order inside a block, or inside each pass
-    of a scenario by passes, comes from `seed`."""
+    of a scenario by passes, comes from `seed`.
+
+    A protocol `by_angle` has one block for each value of `b_angles`, and
+    only it accepts `passes`."""
+    if protocol.by_angle:
+        blocks = angle_blocks(
+            ANGLES_DEFAULT if b_angles is None else b_angles,
+            ANGLE_PASSES_DEFAULT if passes is None else passes,
+        )
+        protocol = replace(protocol, blocks=blocks)
+        b_angles = None
+    elif passes is not None:
+        raise ValueError("this protocol has a fixed number of passes")
     if b_angles is not None and len(b_angles) != len(protocol.blocks):
         raise ValueError(f"b_angles needs {len(protocol.blocks)} values")
     lamp_opt = _lamp_option(lamp if lamp is not None else protocol.lamp)
