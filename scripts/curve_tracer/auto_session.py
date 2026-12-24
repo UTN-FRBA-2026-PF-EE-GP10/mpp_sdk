@@ -177,12 +177,20 @@ class AutoSessionRunner:
             return it.text or "Do the step, then press Continue."
         if state == "cooling":
             return "Lamp cooling down, about {left} s left."
+        # The operator sees the angle all the time, also after a resume.
+        where = "" if it.b_angle is None else f"Panel B {it.b_angle} degrees"
+        if where and it.pass_no:
+            where += f", pass {it.pass_no}"
+        where += ": " if where else ""
         if state == "paused":
-            return f"{it.name} failed. Retry, skip or abort."
-        if it.kind == "sweep":
-            return f"Measuring a reference curve ({it.name})"
-        d0 = f" at D0 {it.initial_duty:g}" if it.initial_duty is not None else ""
-        return f"Measuring {it.algorithm}{d0} (item {index + 1} of {n})"
+            what = "the reference curve" if it.kind == "sweep" else f"the {it.algorithm} run"
+            text = f"{where}{what} did not finish."
+        elif it.kind == "sweep":
+            text = f"{where}measuring a reference curve"
+        else:
+            d0 = f" at D0 {it.initial_duty:g}" if it.initial_duty is not None else ""
+            text = f"{where}measuring {it.algorithm}{d0} (step {index + 1} of {n})"
+        return text[0].upper() + text[1:]
 
     def snapshot(self) -> dict:
         """Cheap: copies a few values under the lock, measures nothing."""
@@ -297,6 +305,13 @@ class AutoSessionRunner:
         results = {
             k: v for k, v in dict(record.results).items() if v.get("status") in ("done", "skipped")
         }
+        # Resume inside an angle block: ask for the angle again, the operator may
+        # have moved panel B while the session was stopped.
+        pending = next((i for i in plan.items if i.id not in results), None)
+        if results and pending is not None and pending.kind != "operator":
+            for op in plan.items:
+                if op.kind == "operator" and op.block == pending.block:
+                    results.pop(op.id, None)
         with self._lock:
             if self._state in ACTIVE_STATES and self._alive():
                 raise AutoError(409, "an automatic session is already running")
@@ -454,6 +469,8 @@ class AutoSessionRunner:
         while (reason := io.busy()) is not None:
             self._check_abort()
             if time.monotonic() > end:
+                # A lost link leaves a sweep "in progress": report the cause.
+                self._check_link()
                 raise ItemFailed(
                     f"the server stays busy: {reason}", transient=not _about_lamp(reason)
                 )
@@ -537,7 +554,7 @@ class AutoSessionRunner:
 
     def _check_link(self) -> None:
         if self._io is not None and self._io.link_lost():
-            raise ItemFailed("the Pico link was lost", transient=True)
+            raise ItemFailed("the Pico link was lost: check the Pico and its cable", transient=True)
 
     def _lamp_off(self) -> str | None:
         """Send OFF. Returns the message when the controller says the OFF failed."""
@@ -631,13 +648,33 @@ class AutoSessionRunner:
             state = res.get("status", "not run")
             raise ItemFailed(
                 f"reference sweep {ref!r} has no saved curve (it is {state}). "
-                "Retry that sweep first, then retry this run."
+                "Skip this run, or stop the session."
             )
         return res["curve_id"]
+
+    def _redo_reference(self, item: PlanItem) -> None:
+        """A run needs its reference sweep. When the operator skipped that sweep,
+        measure it now, else every run that uses it fails."""
+        ref = item.curve_ref
+        if ref is None and item.lamp_profile:
+            ref = item.lamp_profile[0].get("curve_ref")
+        if ref is None or self._results.get(ref, {}).get("status") != "skipped":
+            return
+        assert self._plan is not None
+        sweep = next((i for i in self._plan.items if i.id == ref), None)
+        if sweep is None:
+            return
+        self._cool(sweep)
+        self._sweep(sweep)
+        if failed := self._lamp_off():
+            raise ItemFailed(failed)
+        self._wait_idle()
+        self._cool(item)
 
     def _run(self, item: PlanItem) -> None:
         io = self._io
         assert io is not None
+        self._redo_reference(item)
         curve_id = self._curve_for(item)
         sid = self._session_id or ""
         if item.lamp_profile:

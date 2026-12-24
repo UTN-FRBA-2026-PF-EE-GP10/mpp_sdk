@@ -44,7 +44,7 @@ _ON_SETTLE_S = 1.5
 # How long a measurement waits for the dimmer to fire. It refuses ON for a moment
 # while its update radio stops.
 LIT_WAIT_S = 5.0
-NOT_FIRING = "the dimmer did not fire the lamp: switch the lamp off, then retry"
+NOT_FIRING = "the dimmer did not fire the lamp: check the lamp and the dimmer, then try again"
 
 
 class LampError(Exception):

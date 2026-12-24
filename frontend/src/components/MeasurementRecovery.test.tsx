@@ -105,7 +105,7 @@ describe('MeasurementPage recovery', () => {
     resume({ state: 'running', eta_s: null as never, current: null as never, counts: null as never })
     render(<MeasurementPage connected />)
     expect(await screen.findByText('Measuring')).toBeTruthy()
-    expect(screen.getByText(/0 of 4 measurements done/)).toBeTruthy()
+    expect(screen.getByText(/0 of 4 steps done/)).toBeTruthy()
   })
 
   it.each(['paused', 'cooling', 'waiting_operator'] as const)('keeps polling in %s', async (state) => {

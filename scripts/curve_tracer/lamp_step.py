@@ -54,8 +54,8 @@ class _LampPlan:
 
 
 _DARK = (
-    "the lamp was dark or the dimmer link was not ok during the measurement: "
-    "switch the lamp off, then retry"
+    "the lamp was dark or the dimmer link failed during the measurement: "
+    "check the lamp and the dimmer, then try again"
 )
 
 

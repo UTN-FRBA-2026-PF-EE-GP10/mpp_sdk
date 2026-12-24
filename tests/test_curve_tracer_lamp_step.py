@@ -626,7 +626,7 @@ def test_run_aborted_when_the_link_drops_mid_window_and_the_next_one_works(make)
     r.lamp.refresh_once()
     r.cache.set([(1.0, 0.1)], "ok")
     assert wait_for(lambda: r.phase("sweep") == "off")
-    assert "link was not ok" in r.cache.snapshot().command_error
+    assert "link failed" in r.cache.snapshot().command_error
     assert offs(r)  # the closing OFF, which unblocks the Pico
     r.source.link_ok = True
     r.commands.get_nowait()
@@ -660,7 +660,7 @@ def test_run_is_stopped_and_saved_as_aborted_when_the_link_drops(make):
     r.source.link_ok = False
     assert refresh_until(r, lambda: r.run_status() == "done")
     live = r.client.get("/api/runs/live").json()
-    assert live["aborted"] and "link was not ok" in live["abort_reason"]
+    assert live["aborted"] and "link failed" in live["abort_reason"]
     assert wait_for(lambda: offs(r))
     assert saved_run(r)["aborted"]
 

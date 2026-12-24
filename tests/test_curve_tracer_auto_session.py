@@ -344,7 +344,7 @@ def test_dark_lamp_sweep_fails_the_item_and_retry_works(rig):
     sid = small_plan(rig, keep=1, lamp={"alpha_deg": 90, "warmup_s": 3})
     rig.dark_sweep = True
     rig.post(sid, "start")
-    assert "link was not ok" in str(rig.wait(sid, {"paused", "failed"}))
+    assert "link failed" in str(rig.wait(sid, {"paused", "failed"}))
     rig.dark_sweep, rig.source.link_ok = False, True
     assert rig.post(sid, "retry").status_code < 300
     rig.wait(sid, {"done"})
@@ -1173,7 +1173,8 @@ def test_passes_session_resumes_after_abort(rig):
     assert rig.sweeps - sweeps_done == len(pending_sweeps)
     res = rig.session(sid)["results"]
     for key, old in before.items():
-        assert res[key] == old
+        if not key.endswith("-operator"):  # the angle is asked again on resume
+            assert res[key] == old
     curves = load_all_curves()
     assert len(curves) == 4 and len({c.label for c in curves}) == 4
     # The aborted run keeps its record. Apart from it, each run item has one.
@@ -1182,18 +1183,16 @@ def test_passes_session_resumes_after_abort(rig):
     assert len([r for r in load_all_runs() if r.aborted]) == 1
 
 
-def test_skipped_reference_sweep_message_says_what_to_do():
-    from dataclasses import replace
-
-    from mpp_sdk.sessions import get_protocol, plan_session
-    from scripts.curve_tracer.auto_session import AutoSessionRunner, ItemFailed
-
-    plan = plan_session(get_protocol("two-panel-pilot-passes"), seed=1)
-    run = next(i for i in plan.items if i.kind == "run")
-    runner = AutoSessionRunner.__new__(AutoSessionRunner)
-    runner._results = {run.curve_ref: {"status": "skipped"}}
-    with pytest.raises(ItemFailed, match=r"skipped.*Retry that sweep first"):
-        runner._curve_for(replace(run))
+def test_run_measures_a_skipped_reference_sweep_again(rig):
+    sid = small_plan(rig, keep=2)
+    rig.fail_sweep = True
+    rig.post(sid, "start")
+    rig.wait(sid, ("paused",))
+    rig.fail_sweep = False
+    rig.cache.set_command_error(None)
+    rig.post(sid, "skip")
+    s = rig.wait(sid, ("done",))
+    assert s["counts"]["done"] == 2 and s["counts"]["skipped"] == 0, s
 
 
 def test_dynamic_run_link_drop_before_the_save_fails_the_item(rig, monkeypatch):

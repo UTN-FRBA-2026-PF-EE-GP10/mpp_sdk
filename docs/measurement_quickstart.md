@@ -32,12 +32,30 @@ for details.
 6. Press **Start measuring**.
 7. Do what the screen asks, then press **Continue**. Move panels only when the screen asks, with the lamp off.
 
+## Angle campaign
+
+Card: **Two panels in series, all panel B angles, by passes**.
+
+- Keep the default angles `90, 60, 45` or type the angles that you measured. **Passes** is 1 to 20.
+  Use 1 for a rehearsal. The card shows the default size. The line **With these values** shows yours.
+- Keep the lamp power at 59 percent.
+- At each **Your turn** screen: set panel B to the angle on the screen. Then press **Continue**.
+  The measurement screen always shows the angle and the pass.
+- **Lamp cooling down** is normal. Do not press anything. Do not move the panels.
+- The progress counts steps: reference curves, runs and angle changes.
+- There is no pause button. To take a break, press **Stop**, then **Yes, stop now**. Press **Resume**
+  to go on. The page asks for the angle again. The measurement in progress is done again.
+- If the server or the Pi restarts, open the page again and press **Resume**.
+- If the page shows **Lost the link to the workbench**, wait. Do not press Stop.
+- Keep the page open and the sound on. The page beeps when it needs you.
+
 ## If something goes wrong
 
 | Screen | Action |
 | --- | --- |
-| Paused | Fix the cause, then **Try again** or **Skip it**. |
+| A measurement stopped | Read the red box. Fix the cause, then **Try again** or **Skip it**. |
 | You must stop | **Stop**, then **Yes, stop now**. |
+| "PICO not connected" during a session | Check the Pico and its cable. Then **Try again**. |
 | Stopped or failed | **Resume**, **Get the report** or **New session**. |
 | "The board is not connected" | Power the board and plug in the probe. |
 
