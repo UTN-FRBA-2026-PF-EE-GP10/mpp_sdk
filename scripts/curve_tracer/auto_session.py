@@ -640,6 +640,8 @@ class AutoSessionRunner:
                 time.sleep(self._poll_s)
         finally:
             self._lamp_phase = None
+        if item.lamp:
+            self._check_operator_off()  # a manual OFF leaves a dark sweep: do not save it
         if st["n_points"] == 0:
             # Seen on the bench on the first sweep after a run (Voc read 0).
             raise ItemFailed(
@@ -711,6 +713,9 @@ class AutoSessionRunner:
                 break
             if hook is not None:
                 hook(time.monotonic() - t0)
+            # A manual OFF leaves the rest of the run dark: stop it, do not count it.
+            if item.lamp or item.lamp_profile:
+                self._check_operator_off()
             if time.monotonic() - t0 > limit:
                 raise ItemFailed("run did not finish in time", transient=True)
             time.sleep(self._poll_s)
@@ -721,6 +726,8 @@ class AutoSessionRunner:
                 reason.startswith("error:") and not _about_lamp(reason)
             )
             raise ItemFailed(f"run aborted: {reason}", transient=transient)
+        if item.lamp or item.lamp_profile:
+            self._check_operator_off()
         run_id = snap.get("saved_run_id")
         if not run_id:
             raise ItemFailed("run finished without a saved record", transient=True)
