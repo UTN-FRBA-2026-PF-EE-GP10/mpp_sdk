@@ -41,7 +41,7 @@ function visibleFieldDefs(template: SessionTemplate) {
  * operator on the panel-A bench doesn't have to hunt for the right one.
  *
  * Gated on `useReadOnly()` itself, not just by the caller hiding the
- * sidebar's "New session" row (App.tsx's `canCreateSession`) or the
+ * "New checklist" tool (App.tsx's `canCreateSession`) or the
  * content switch skipping this pane while an imported session is active:
  * the same defense-in-depth every other mutating pane in this app
  * applies (see CurveCategoryPane/RunDatePane's own `readOnly.enabled`

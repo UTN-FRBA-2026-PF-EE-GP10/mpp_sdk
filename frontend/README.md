@@ -115,8 +115,7 @@ leaves its curves and runs alone.
 
 ## Pico Dynamic Configuration
 
-The **Pico Configuration** pane (`src/components/PicoConfigPane.tsx`), reachable
-via the "Pico Configuration" tab in manual measure or Tools > Pico Config,
+The **Pico Configuration** pane (`src/components/PicoConfigPane.tsx`), in Tools > Pico Config,
 allows live on-the-fly adjustment of board settings over high-speed SPI without
 recompiling firmware:
 

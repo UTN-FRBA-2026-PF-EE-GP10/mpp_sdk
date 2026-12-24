@@ -81,7 +81,7 @@ export function RunPane({
       .catch((e) => setAlgorithmsError(e instanceof Error ? e.message : String(e)))
   }, [])
 
-  // Refreshes the sidebar's run list (App.tsx's reloadToken) the moment a
+  // Refreshes the Results run list (App.tsx's reloadToken) the moment a
   // run is actually saved - keyed on the id itself, not `phase`, so this
   // fires exactly once per run even if a later poll re-delivers the same
   // "done" snapshot.
