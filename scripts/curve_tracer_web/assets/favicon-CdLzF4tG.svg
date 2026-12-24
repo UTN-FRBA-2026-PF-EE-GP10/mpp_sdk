@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" role="img" aria-label="MPP-SDK">
+<title>MPP-SDK</title>
+<rect width="500" height="500" rx="96" fill="#FFFFFF"/>
+<rect x="24" y="24" width="452" height="452" rx="74" fill="#0C1640"/>
+<defs><clipPath id="s1"><path d="M108.0 78.0H209.0L239.0 108.0V209.0L209.0 239.0H108.0L78.0 209.0V108.0ZM291.0 261.0H392.0L422.0 291.0V392.0L392.0 422.0H291.0L261.0 392.0V291.0ZM108.0 261.0H209.0L239.0 291.0V392.0L209.0 422.0H108.0L78.0 392.0V291.0Z"/></clipPath></defs>
+<g clip-path="url(#s1)">
+<rect width="500" height="500" fill="#4172E2"/>
+<circle cx="341.5" cy="158.5" r="272.0" fill="#5C9DFA"/>
+<circle cx="341.5" cy="158.5" r="182.0" fill="#BFE6FF"/>
+</g>
+<circle cx="341.5" cy="158.5" r="83.5" fill="#FFC81E"/>
+</svg>
