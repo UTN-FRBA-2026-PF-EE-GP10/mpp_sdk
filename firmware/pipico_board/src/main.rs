@@ -105,6 +105,9 @@ pub fn clamp_cutoff(value: u16, ceiling: u16) -> u16 {
     }
 }
 pub static CUTOFF_TRIPPED: AtomicBool = AtomicBool::new(false);
+// True when the gate PWM compare that is in the hardware now is 0. Not the
+// same as DUTY == 0: a cutoff, a sweep or a stale sensor also hold the gate.
+pub static GATE_OFF: AtomicBool = AtomicBool::new(true);
 
 // 0.95 * 65535, mirrors the SDK's max_duty. The Pi sends the raw SPI DUTY
 // word unvalidated, and an unclamped 100 % duty ramps a SEPIC's inductor
@@ -784,6 +787,7 @@ async fn main(spawner: Spawner) {
 
         pwm_cfg.compare_b = (duty as u32 * 1250 / 65536) as u16;
         pwm.set_config(&pwm_cfg);
+        GATE_OFF.store(pwm_cfg.compare_b == 0, Ordering::Relaxed);
 
         tick = tick.wrapping_add(1);
         if tick.is_multiple_of(500) {

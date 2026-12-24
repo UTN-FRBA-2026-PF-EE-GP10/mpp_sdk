@@ -80,6 +80,25 @@ const STATUS_SETTLED: u8 = 0x01;
 const STATUS_CONFIG_ACK: u8 = 0x02;
 /// Set on the bulk-dump ack of a sweep that a safety abort cut short.
 const STATUS_SWEEP_ABORTED: u8 = 0x04;
+/// The two bits below carry the board state. Old firmware leaves all three at
+/// 0, so without this marker the host must not read them.
+const STATUS_STATE_VALID: u8 = 0x08;
+/// The gate PWM is at 0 duty.
+const STATUS_GATE_OFF: u8 = 0x10;
+/// The tracer relay is released: the panel is on the SEPIC input.
+const STATUS_RELAY_RELEASED: u8 = 0x20;
+
+/// State bits of MISO byte 10.
+fn state_bits() -> u8 {
+    let mut bits = STATUS_STATE_VALID;
+    if crate::GATE_OFF.load(Ordering::Relaxed) {
+        bits |= STATUS_GATE_OFF;
+    }
+    if !crate::RELAY_ENGAGED.load(Ordering::Relaxed) {
+        bits |= STATUS_RELAY_RELEASED;
+    }
+    bits
+}
 
 /// ACK byte for the config frame just received: `CONFIG_ACK | (cmd & 0x0F)`,
 /// plus `CONFIG_ACK_REFUSED`. Bit 7 stays clear: it means "bulk dump ready".
@@ -320,7 +339,7 @@ fn build_tx_frame(
     } else {
         0
     };
-    let status_byte = settled | STATUS_CONFIG_ACK | status;
+    let status_byte = settled | STATUS_CONFIG_ACK | state_bits() | status;
     let checksum = miso_checksum(&bytes, ack, status_byte);
 
     let mut words = [0u32; FRAME_LEN];

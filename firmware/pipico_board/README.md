@@ -110,6 +110,13 @@ On the Pi, use `SpiMcuSource()`. Its defaults match the firmware units and check
 | 0 | This frame holds the settled measurement for the last duty |
 | 1 | This firmware acknowledges configuration commands |
 | 2 | On the frame that announces a sweep (`ACK` top bit): a safety abort cut the sweep short |
+| 3 | Bits 4 and 5 are valid. Old firmware leaves it at 0 |
+| 4 | The gate PWM is at 0 duty |
+| 5 | The tracer relay is released |
+
+Bits 3 to 5 are only in telemetry frames, not in the sweep progress or dimmer replies. A reply shows the state at
+the end of the previous exchange. `SpiMcuSource.output_state()` handles that and returns `None` when it cannot
+confirm. The applied duty value is not sent: the only free byte of the frame is not covered by the checksum.
 
 A configuration command (`0xC1` to `0xC9`) is answered in `ACK` of the next frame: `0x40 | (CMD & 0x0F)`, plus
 `0x20` if the Pico refused it. No answer means the command did not arrive, so the Pi sends it again. Old firmware
