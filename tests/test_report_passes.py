@@ -51,7 +51,8 @@ def test_groups_are_in_time_order_not_curve_id_order(tmp_path):
 
 def test_group_titles_have_pass_and_angle(tmp_path):
     session, curves, runs = build("two-panel-static-passes")
-    _, calls = _sources(tmp_path, session, curves, runs)
+    rows, calls = _sources(tmp_path, replace(session, distance_cm=40.0), curves, runs)
+    assert "Distance & 40 cm" in rows  # entered in the UI, not typed as a field
     titles = re.findall(r"Pass (\d+), panel B at (\d+) degrees", calls)
     assert titles[0] == ("1", "90") and titles[11] == ("12", "90")
     assert titles[12] == ("1", "45") and titles[-1] == ("12", "45")

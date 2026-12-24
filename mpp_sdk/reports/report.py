@@ -85,6 +85,19 @@ def _source_names(curves: Mapping[str, CurveRecord], runs: Mapping[str, RunRecor
 _TITLE_FIELDS = {"operator", "firmware_commit"}  # shown in the title block
 
 
+def _known_setup(session: SessionRecord) -> dict[str, str]:
+    """Setup values that the session already holds outside its typed fields."""
+    known = {}
+    if session.distance_cm is not None:
+        known["distance"] = f"{session.distance_cm:g} cm"
+    lamps = {(i.get("lamp") or {}).get("power") for i in (session.plan or {}).get("items", [])}
+    powers = sorted(p for p in lamps if p is not None)
+    if powers:
+        percent = ", ".join(f"{100 * p:.0f} %" for p in powers)
+        known["light_source"] = f"Halogen lamp on the dimmer, {percent} of its maximum power"
+    return known
+
+
 def _field_rows(session: SessionRecord) -> list[list[str]]:
     try:
         template = get_template(session.template_id)
@@ -94,11 +107,12 @@ def _field_rows(session: SessionRecord) -> list[list[str]]:
     labels = {d.key: d.label for d in defs}
     readonly = {d.key for d in defs if d.readonly}
     keys = [d.key for d in defs] + [k for k in session.fields if k not in labels]
+    known = _known_setup(session)
     rows = []
     for key in keys:
         if key in _TITLE_FIELDS:
             continue
-        value = session.fields.get(key, "").strip()
+        value = session.fields.get(key, "").strip() or known.get(key, "")
         if not value and key in readonly:
             continue
         label = labels.get(key) or key.replace("_", " ").capitalize()
