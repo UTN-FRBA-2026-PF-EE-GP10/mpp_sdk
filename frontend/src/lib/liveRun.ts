@@ -13,7 +13,7 @@ const ABORT_REASON_MESSAGES: Record<string, string> = {
     'the safety cutoff fired - converter output voltage exceeded the v_out_max limit. Check the load on the output.',
   'link-down': 'the link to the board was lost mid-run.',
   'gate-off':
-    'the board kept the gate off (safety cutoff or current sensor). Reset the cutoff in the Pico settings.',
+    'the board kept the gate off (safety cutoff or current sensor). Open Pico Config and press Reset Tripped Cutoff.',
   stopped: 'stopped by the operator.',
 }
 
