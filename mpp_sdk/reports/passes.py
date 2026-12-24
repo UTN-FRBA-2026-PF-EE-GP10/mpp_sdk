@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from ..curves.record import CurveRecord
 from ..runs.record import RunRecord
+from ..sessions.positions import angle_text
 from ..sessions.record import SessionRecord
 from . import analysis as an
 from .dynamic import _get, plan_items
@@ -57,9 +58,9 @@ def angle_of(block: str) -> int | None:
     return int(block[1:]) if block.startswith("b") and block[1:].isdigit() else None
 
 
-def block_title(block: str) -> str:
+def block_title(block: str, positions: list | None = None) -> str:
     angle = angle_of(block)
-    return f"panel B at {angle} degrees" if angle is not None else block
+    return f"panel B at {angle_text(angle, positions)}" if angle is not None else block
 
 
 def pass_runs(

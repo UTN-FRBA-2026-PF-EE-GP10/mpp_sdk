@@ -20,6 +20,7 @@ import numpy as np
 from .. import nonparametric as npt
 from ..curves.record import CurveRecord
 from ..runs.record import RunRecord
+from ..sessions.positions import angle_text
 from ..sessions.record import SessionRecord
 from . import analysis as an
 from . import dynamic as dyn
@@ -338,7 +339,7 @@ def analyse(
             )
             if count:
                 above[t] = count
-        title = f"panel B at {angle} degrees" if angle is not None else block
+        title = f"panel B at {angle_text(angle, session.positions)}" if angle is not None else block
         out.append(
             AngleResult(
                 block,

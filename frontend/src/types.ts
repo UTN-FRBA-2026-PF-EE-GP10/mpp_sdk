@@ -13,12 +13,8 @@ export interface PanelSetup {
 }
 
 // Bench convention: 90 degrees faces the light. Panel A stays there; panel B
-// takes any angle, because each mount has its own positions.
+// takes any angle, because each rig has its own mount positions.
 export const PANEL_A_TILT_DEG = 90
-export const OLD_MOUNT_ANGLES_DEG: number[] = [90, 70, 60, 45, 30]
-/** Positions of the book holder mount, read with a phone level from the
- * reference position (90). */
-export const NEW_MOUNT_ANGLES_DEG: number[] = [81, 75, 69, 63, 57]
 
 export interface CurvePoint {
   v: number

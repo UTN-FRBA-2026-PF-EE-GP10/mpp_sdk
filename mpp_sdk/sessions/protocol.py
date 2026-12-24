@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from mpp_sdk.io.dimmer import BOARD_LAMP_POWER, alpha_for_power, lamp_power_fraction
 
 from .heat import estimate_cooling
+from .positions import angle_text
 
 PLAN_SCHEMA = 1
 
@@ -785,13 +786,15 @@ def plan_session(
     b_angles: tuple[int | None, ...] | None = None,
     lamp: dict | None = None,
     passes: int | None = None,
+    positions: list[dict] | None = None,
 ) -> Plan:
     """Turn a protocol into an ordered plan. `b_angles` replaces the angle of
     each block, in order. The run order inside a block, or inside each pass
     of a scenario by passes, comes from `seed`.
 
     A protocol `by_angle` has one block for each value of `b_angles`, and
-    only it accepts `passes`."""
+    only it accepts `passes`. `positions` only names the angles in the operator
+    steps."""
     if protocol.by_angle:
         blocks = angle_blocks(
             ANGLES_DEFAULT if b_angles is None else b_angles,
@@ -837,7 +840,7 @@ def plan_session(
                     kind="operator",
                     block=bid,
                     est_seconds=OPERATOR_EST_S,
-                    text=f"Set panel B to {angle} degrees, then press Continue.",
+                    text=f"Set panel B to {angle_text(angle, positions)}, then press Continue.",
                 )
             )
         prev_angle = angle

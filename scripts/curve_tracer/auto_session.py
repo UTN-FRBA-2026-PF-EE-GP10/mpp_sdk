@@ -18,6 +18,7 @@ from typing import Any
 
 from mpp_sdk.sessions import Plan, PlanItem
 from mpp_sdk.sessions.heat import COOL_HEADROOM_S, HEAT_LIMIT_S, estimate_cooling
+from mpp_sdk.sessions.positions import angle_text
 from scripts.curve_tracer.lamp import LIT_WAIT_S, NOT_FIRING, checked_power
 from scripts.curve_tracer.limits import (
     _LAMP_STEP_MARGIN_S,
@@ -131,6 +132,7 @@ class AutoSessionRunner:
         self._state = "idle"
         self._session_id: str | None = None
         self._plan: Plan | None = None
+        self._positions: list | None = None
         self._results: dict[str, dict] = {}
         self._resumed = False
         self._current: PlanItem | None = None
@@ -171,17 +173,25 @@ class AutoSessionRunner:
                 self._error = error
 
     @staticmethod
-    def _message(state: str, it: PlanItem | None, index: int, n: int) -> str:
+    def _message(
+        state: str, it: PlanItem | None, index: int, n: int, positions: list | None = None
+    ) -> str:
+        # The caller runs str.format on the message, so braces of a name are doubled.
+        def plain(text: str) -> str:
+            return text.replace("{", "{{").replace("}", "}}")
+
         if it is None:
             return {"done": "All measurements are done.", "aborted": "Stopped."}.get(state, "")
         if state == "waiting_operator":
-            return it.text or "Do the step, then press Continue."
+            return plain(it.text or "Do the step, then press Continue.")
         if it.kind == "operator":  # just after Continue, before the next item starts
             return "Starting the next measurement."
         if state == "cooling":
             return "Lamp cooling down, about {left} s left."
         # The operator sees the angle all the time, also after a resume.
-        where = "" if it.b_angle is None else f"Panel B {it.b_angle} degrees"
+        where = ""
+        if it.b_angle is not None:
+            where = plain(f"Panel B {angle_text(it.b_angle, positions)}")
         if where and it.pass_no:
             where += f", pass {it.pass_no}"
         where += ": " if where else ""
@@ -264,7 +274,7 @@ class AutoSessionRunner:
             "counts": counts,
             "eta_s": eta if running else 0.0,
             "elapsed_s": (time.monotonic() - started) if started and running else 0.0,
-            "message": self._message(state, cur, index, len(plan.items)).format(
+            "message": self._message(state, cur, index, len(plan.items), self._positions).format(
                 left=int(cool_left + 0.999)
             ),
             "results": {k: v.get("status") for k, v in res.items()},
@@ -324,6 +334,7 @@ class AutoSessionRunner:
             self._cooling_left, self._cooled, self._gens = 0.0, [], None
             self._offs = offs
             self._plan, self._session_id, self._results = plan, session_id, results
+            self._positions = record.positions
             self._resumed = bool(results)
             self._current, self._error, self._lamp_phase = None, None, None
             self._state = "running"

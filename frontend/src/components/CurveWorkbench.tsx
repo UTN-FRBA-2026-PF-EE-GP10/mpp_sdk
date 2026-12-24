@@ -1,3 +1,4 @@
+import { positionLabel, usePositions } from '@/lib/positions'
 import { labelOrDefault, manualLabel } from '@/lib/manualLabel'
 import { recordName } from '@/lib/recordName'
 import { useEffect, useRef, useState } from 'react'
@@ -214,6 +215,7 @@ export function CurveWorkbench({
    * action - real SPI either way, never set alongside `demo`. */
   emphasizeReplay?: boolean
 }) {
+  const positions = usePositions()
   const info = getMeasurementKindInfo(kind)
   const { formatCurrent, formatPower } = useUnits()
   // The replay buttons belong to the two demo modes only - see the note
@@ -432,7 +434,7 @@ export function CurveWorkbench({
                         <div className="flex flex-wrap gap-1">
                           {r.panels.map((p) => (
                             <Badge key={p.id} variant="outline">
-                              {p.id}: {p.tilt_deg}°
+                              {p.id}: {p.id === 'B' ? positionLabel(p.tilt_deg, positions) : `${p.tilt_deg}°`}
                             </Badge>
                           ))}
                         </div>

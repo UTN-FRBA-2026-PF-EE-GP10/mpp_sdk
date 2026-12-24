@@ -1,6 +1,7 @@
 // The one list of the Results page: sessions, runs and curves together,
 // grouped by the day on the operator's own clock. No React here.
 
+import { positionLabel, type Position } from '@/lib/positions'
 import { recordName } from '@/lib/recordName'
 import { findCurveForRun } from '@/lib/runPlayback'
 import type { RunSummary } from '@/lib/runs'
@@ -120,10 +121,17 @@ export function runNumbers(run: RunSummary, curve: CurveRecord | null): string[]
   return [power, `${((100 * run.power_w) / peak).toFixed(1)} % of curve peak`]
 }
 
+/** "Panel B Medium (about 75°)", so the search box also finds a position. */
+export function panelBFact(curve: CurveRecord | null, positions: Position[] | null): string[] {
+  const b = curve?.panels?.find((p) => p.id === 'B')
+  return b ? [`Panel B ${positionLabel(b.tilt_deg, positions)}`] : []
+}
+
 export function buildResults(
   sessions: SessionSummary[],
   runs: RunSummary[],
   curves: CurveRecord[],
+  positions: Position[] | null = null,
 ): ResultItem[] {
   const base = (key: string, time: string) => ({ key, time, day: localDay(time) })
   const counts = runCounts(runs)
@@ -149,6 +157,7 @@ export function buildResults(
           ...(name === run.algorithm ? [] : [run.algorithm]),
           ...runNumbers(run, curve),
           `${run.duration_s.toFixed(1)} s`,
+          ...panelBFact(curve, positions),
           run.curve_ref === null
             ? 'no reference curve'
             : `curve ${curve ? recordName(curve, run.curve_ref) : run.curve_ref}`,
@@ -160,7 +169,11 @@ export function buildResults(
       type: 'curve',
       curve,
       name: recordName(curve, 'Untitled curve'),
-      facts: [getMeasurementKindInfo(curve.measurement).title, `Peak ${curve.p_mpp.toFixed(2)} W`],
+      facts: [
+        getMeasurementKindInfo(curve.measurement).title,
+        `Peak ${curve.p_mpp.toFixed(2)} W`,
+        ...panelBFact(curve, positions),
+      ],
     })),
   ]
   return items.sort((a, b) => b.time.localeCompare(a.time))

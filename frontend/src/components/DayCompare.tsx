@@ -1,4 +1,5 @@
-import { ABOVE_PEAK_NOTE, compareRuns, type AlgorithmDay, type LightGroup } from '@/lib/results'
+import { usePositions, type Position } from '@/lib/positions'
+import { ABOVE_PEAK_NOTE, compareRuns, panelBFact, type AlgorithmDay, type LightGroup } from '@/lib/results'
 import { recordName } from '@/lib/recordName'
 import type { RunSummary } from '@/lib/runs'
 import type { CurveRecord } from '@/types'
@@ -13,11 +14,14 @@ function facts(a: AlgorithmDay): string {
   return out.join(', ')
 }
 
-function Group({ group }: { group: LightGroup }) {
+function Group({ group, positions }: { group: LightGroup; positions: Position[] | null }) {
   const peak = group.curve && group.curve.p_mpp > 0 ? group.curve.p_mpp : null
   const name = group.ref === null ? null : recordName(group.curve ?? {}, group.ref)
   const best = Math.max(0, ...group.algorithms.map((a) => a.power?.median ?? 0))
-  const title = name === null ? 'No reference curve' : `Reference curve ${name}`
+  const title =
+    name === null
+      ? 'No reference curve'
+      : [`Reference curve ${name}`, ...panelBFact(group.curve, positions)].join(', ')
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <div>
@@ -64,6 +68,7 @@ function Group({ group }: { group: LightGroup }) {
 
 /** Which algorithm got the most power, for each light condition of a day. */
 export function DayCompare({ runs, curves }: { runs: RunSummary[]; curves: CurveRecord[] }) {
+  const positions = usePositions()
   if (runs.length === 0) return null
   return (
     <div className="mb-4 flex flex-col gap-5">
@@ -72,7 +77,7 @@ export function DayCompare({ runs, curves }: { runs: RunSummary[]; curves: Curve
         reference curve. A small difference from few runs can be chance.
       </p>
       {compareRuns(runs, curves).map((g) => (
-        <Group key={g.ref ?? ''} group={g} />
+        <Group key={g.ref ?? ''} group={g} positions={positions} />
       ))}
     </div>
   )

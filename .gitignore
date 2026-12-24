@@ -52,3 +52,4 @@ target/
 # KiCad backups and editor history
 hardware/**/*-backups/
 .history/
+data/positions/

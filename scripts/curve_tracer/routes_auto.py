@@ -28,6 +28,7 @@ from mpp_sdk.sessions import (
 )
 from mpp_sdk.sessions import library as session_library
 from mpp_sdk.sessions.naming import readable_text, record_label, session_prefix
+from mpp_sdk.sessions.positions import load_positions
 from mpp_sdk.sessions.protocol import ANGLE_PASSES_DEFAULT, ANGLE_PASSES_MAX
 from scripts.curve_tracer.auto_session import AutoError, AutoIO, AutoSessionRunner
 from scripts.curve_tracer.lamp import LampError, checked_power
@@ -319,6 +320,7 @@ def register_auto_routes(
                 checked_power(body.lamp.power, body.lamp.alpha_deg, lamp.max_power)
             except LampError as exc:
                 raise HTTPException(exc.status_code, exc.detail) from exc
+        positions, _ = load_positions()
         try:
             plan = plan_session(
                 protocol,
@@ -326,6 +328,7 @@ def register_auto_routes(
                 b_angles=tuple(body.b_angles) if body.b_angles is not None else None,
                 lamp=lamp_opt,
                 passes=body.passes,
+                positions=positions,
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
@@ -356,6 +359,7 @@ def register_auto_routes(
             protocol_id=protocol.id,
             plan=plan.to_dict(),
             distance_cm=body.distance_cm,
+            positions=positions if any(i.b_angle is not None for i in plan.items) else None,
             dimmed=body.dimmed,
         )
         session_library.update(record)

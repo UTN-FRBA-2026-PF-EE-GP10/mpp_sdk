@@ -1,3 +1,4 @@
+import { PositionsEditor } from '@/components/PositionsEditor'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ConnectionIndicator } from '@/components/ConnectionIndicator'
 import { CurveCategoryPane } from '@/components/CurveCategoryPane'
@@ -209,6 +210,8 @@ export default function App() {
     let pane
     if (tool === 'pico') {
       pane = <PicoConfigPane connected={isLiveConnection(connectionStatus)} />
+    } else if (tool === 'positions') {
+      pane = <PositionsEditor />
     } else if (tool === 'checklist' && !sandboxEnabled) {
       pane = (
         <NewSessionPane

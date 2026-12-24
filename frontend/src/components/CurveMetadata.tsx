@@ -1,10 +1,11 @@
+import { positionLabel, usePositions, type Position } from '@/lib/positions'
 import { formatCapturedAt } from '@/lib/format'
 import { useUnits } from '@/lib/units'
 import type { CurveRecord } from '@/types'
 
-function panelTilt(record: CurveRecord, id: string): string {
+function panelTilt(record: CurveRecord, id: string, positions: Position[] | null = null): string {
   const panel = record.panels.find((p) => p.id === id)
-  return panel ? `${panel.tilt_deg}°` : '-'
+  return panel ? positionLabel(panel.tilt_deg, positions) : '-'
 }
 
 function Field({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
@@ -24,6 +25,7 @@ function Field({ label, value, wide }: { label: string; value: string; wide?: bo
  */
 export function CurveMetadata({ record, className }: { record: CurveRecord; className?: string }) {
   const { formatCurrent, formatPower } = useUnits()
+  const positions = usePositions()
 
   return (
     <dl className={className}>
@@ -36,7 +38,7 @@ export function CurveMetadata({ record, className }: { record: CurveRecord; clas
         value={`${record.panels.length} panel${record.panels.length === 1 ? '' : 's'}`}
       />
       <Field label="Panel A" value={panelTilt(record, 'A')} />
-      <Field label="Panel B" value={panelTilt(record, 'B')} />
+      <Field label="Panel B" value={panelTilt(record, 'B', positions)} />
       <Field label="Points" value={String(record.n_points)} />
       {record.notes && <Field label="Notes" value={record.notes} wide />}
     </dl>
