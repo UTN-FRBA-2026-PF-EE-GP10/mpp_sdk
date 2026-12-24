@@ -5,6 +5,7 @@ import { SetupModeProvider } from '@/components/SetupModeProvider'
 import { ThemeProvider } from '@/components/ThemeProvider'
 import { CaptureModeContext } from '@/lib/captureMode'
 import type { RunSummary } from '@/lib/runs'
+import type { CurveRecord } from '@/types'
 
 vi.mock('@/lib/api', () => ({
   deleteRunsBatch: vi.fn(),
@@ -79,6 +80,24 @@ describe('RunDatePane - batch delete', () => {
     expect(screen.getByText('Perturb & Observe, panel B at 45 degrees, run 2 of 5')).toBeTruthy()
     expect(screen.queryByText('20261129-1423-2p-po-b45-d035-r2')).toBeNull()
     expect(screen.getByText('bench run')).toBeTruthy()
+  })
+
+  it('ranks algorithms only inside one reference curve, stopped runs apart', () => {
+    const runs = [
+      run({ id: '1', curve_ref: 'dim', algorithm: 'PSO', power_w: 3 }),
+      run({ id: '2', curve_ref: 'dim', algorithm: 'P&O', power_w: 4 }),
+      run({ id: '3', curve_ref: 'bright', algorithm: 'PSO', power_w: 7 }),
+      run({ id: '4', curve_ref: 'dim', algorithm: 'PSO', power_w: 9, aborted: true }),
+    ]
+    const curves = ['dim', 'bright'].map(
+      (id) => ({ id, path: id, label: id, p_mpp: 8 }) as CurveRecord,
+    )
+    renderPane(<RunDatePane date="2026-09-13" runs={runs} curves={curves} onRunsChanged={vi.fn()} />)
+    const dim = screen.getByRole('region', { name: 'Reference curve dim' })
+    const names = [...dim.querySelectorAll('li span.font-medium')].map((e) => e.textContent)
+    expect(names).toEqual(['P&O', 'PSO'])
+    expect(dim.textContent).toContain('1 stopped early (not counted)')
+    expect(screen.getByRole('region', { name: 'Reference curve bright' })).toBeTruthy()
   })
 
   it('has no Select toggle when no runs were captured this date', () => {

@@ -2,6 +2,7 @@ import { recordName } from '@/lib/recordName'
 import { Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ProvenanceBadge } from '@/components/ProvenanceBadge'
+import { DayCompare } from '@/components/DayCompare'
 import { RunPlayerDialog } from '@/components/RunPlayerDialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -16,7 +17,8 @@ import {
 } from '@/components/ui/table'
 import { useBatchSelection } from '@/hooks/useBatchSelection'
 import { deleteRunsBatch } from '@/lib/api'
-import { formatCapturedAt, formatSeconds } from '@/lib/format'
+import { formatSeconds } from '@/lib/format'
+import { findCurveForRun } from '@/lib/runPlayback'
 import type { RunSummary } from '@/lib/runs'
 import { readOnlyReasonText, useReadOnly } from '@/lib/readOnly'
 import type { CurveRecord } from '@/types'
@@ -74,7 +76,7 @@ export function RunDatePane({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <CardTitle>{date}</CardTitle>
-            <CardDescription>Closed-loop MPPT runs captured this day.</CardDescription>
+            <CardDescription>Which algorithm did best? Then every run.</CardDescription>
           </div>
 
           {runs.length > 0 &&
@@ -134,6 +136,8 @@ export function RunDatePane({
           </p>
         )}
 
+        <DayCompare runs={runs} curves={curves} />
+
         {runs.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No runs recorded for this date yet.
@@ -144,13 +148,11 @@ export function RunDatePane({
               <TableHeader>
                 <TableRow>
                   {selectMode && <TableHead className="w-8" />}
-                  <TableHead>Label</TableHead>
-                  <TableHead>Algorithm</TableHead>
-                  <TableHead>Captured</TableHead>
-                  <TableHead className="text-right">Duration</TableHead>
-                  <TableHead className="text-right">Samples</TableHead>
-                  <TableHead>Reference</TableHead>
-                  <TableHead>Source</TableHead>
+                  <TableHead>Run</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead className="text-right">Power at end</TableHead>
+                  <TableHead className="hidden sm:table-cell text-right">Length</TableHead>
+                  <TableHead className="hidden sm:table-cell">Reference curve</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -181,21 +183,24 @@ export function RunDatePane({
                       </TableCell>
                     )}
                     <TableCell className="font-medium">{recordName(r, 'Untitled run')}</TableCell>
-                    <TableCell>{r.algorithm}</TableCell>
-                    <TableCell>{formatCapturedAt(r.captured_at)}</TableCell>
-                    <TableCell className="text-right">{formatSeconds(r.duration_s)}</TableCell>
-                    <TableCell className="text-right">{r.n_samples}</TableCell>
-                    <TableCell>
-                      {r.curve_ref ? (
-                        <span className="text-xs text-muted-foreground">curve saved</span>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">none</span>
-                      )}
+                    <TableCell>{new Date(r.captured_at).toLocaleTimeString(undefined, {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {r.power_w == null ? '-' : `${r.power_w.toFixed(2)} W`}
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell text-right">{formatSeconds(r.duration_s)}</TableCell>
+                    <TableCell className="hidden sm:table-cell text-xs text-muted-foreground">
+                      {r.curve_ref
+                        ? recordName(findCurveForRun(curves, r.curve_ref) ?? {}, r.curve_ref)
+                        : 'none'}
                     </TableCell>
                     <TableCell>
-                      <ProvenanceBadge source={r.source} />
+                      {r.source !== 'hardware' && <ProvenanceBadge source={r.source} />}
+                      {r.aborted && <Badge variant="destructive">Stopped early</Badge>}
                     </TableCell>
-                    <TableCell>{r.aborted && <Badge variant="destructive">Aborted</Badge>}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

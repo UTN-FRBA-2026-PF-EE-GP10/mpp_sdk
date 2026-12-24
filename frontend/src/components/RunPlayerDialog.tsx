@@ -11,7 +11,7 @@ import { useRunPlayback } from '@/hooks/useRunPlayback'
 import { deleteRun, fetchRun } from '@/lib/api'
 import { DEMO_RUNS } from '@/lib/demoFixtures'
 import { formatCapturedAt, formatSeconds } from '@/lib/format'
-import { runNumbers } from '@/lib/results'
+import { ABOVE_PEAK_NOTE, abovePeak, runNumbers } from '@/lib/results'
 import { findCurveForRun, referenceCurveMessage, trailUpTo } from '@/lib/runPlayback'
 import { readOnlyReasonText, useReadOnly } from '@/lib/readOnly'
 import type { RunDetail, RunSummary } from '@/lib/runs'
@@ -149,8 +149,8 @@ function RunPlayerContent({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ProvenanceBadge source={run.source} />
-          {run.aborted && <Badge variant="destructive">Aborted</Badge>}
+          {run.source !== 'hardware' && <ProvenanceBadge source={run.source} />}
+          {run.aborted && <Badge variant="destructive">Stopped early</Badge>}
         </div>
       </div>
 
@@ -159,14 +159,16 @@ function RunPlayerContent({
           {runNumbers(run, findCurveForRun(curves, run.curve_ref)).join(' - ')}
         </p>
       )}
+      {abovePeak(run, findCurveForRun(curves, run.curve_ref)) && (
+        <p className="text-xs text-muted-foreground">{ABOVE_PEAK_NOTE}</p>
+      )}
       <p className="text-sm text-muted-foreground">
         Press Play to see how the method moved on the power curve.
       </p>
 
       {run.aborted && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          This run stopped early - the client-side safety cutoff fired before it completed. Read
-          the trace as a truncated attempt, not a finished one.
+          This run stopped early. Do not compare it with full runs.
         </p>
       )}
 

@@ -150,8 +150,8 @@ describe('RunPlayerDialog', () => {
         onDeleted={vi.fn()}
       />,
     )
-    await waitFor(() => expect(screen.getAllByText('Aborted').length).toBeGreaterThan(0))
-    expect(screen.getByText(/safety cutoff fired/)).toBeTruthy()
+    await waitFor(() => expect(screen.getAllByText('Stopped early').length).toBeGreaterThan(0))
+    expect(screen.getByText(/This run stopped early/)).toBeTruthy()
   })
 
   it('marks a simulated run unmistakably, the same way a replayed curve is marked', async () => {
@@ -172,8 +172,8 @@ describe('RunPlayerDialog', () => {
     renderDialog(
       <RunPlayerDialog run={runSummary()} curves={[]} onClose={vi.fn()} onDeleted={vi.fn()} />,
     )
-    await waitFor(() => expect(screen.getByText('Measured')).toBeTruthy())
-    expect(screen.queryByText(/not measured/)).toBeNull()
+    await waitFor(() => expect(fetchRun).toHaveBeenCalled())
+    expect(screen.queryByText(/measured/i)).toBeNull()
   })
 
   it('flags a downsampled trace instead of showing it silently', async () => {
