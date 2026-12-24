@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from mpp_sdk.runs import RunRecord, RunSample, library, load, save
-from mpp_sdk.runs.library import list_summaries
+from mpp_sdk.runs.library import end_power_w, list_summaries
 
 
 def _record(**overrides) -> RunRecord:
@@ -41,6 +41,7 @@ def _from_full_load(path):
         "source": r.source,
         "session_id": r.session_id,
         "title": r.title,
+        "power_w": end_power_w(r.samples),
     }
 
 

@@ -4,6 +4,7 @@ points), one JSON file per run."""
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 
@@ -55,12 +56,25 @@ def delete(path: Path, directory: Path | None = None) -> bool:
 
 _INDEX_NAME = ".summary-index"
 # Raise when `summarize` changes, so that cached entries are rebuilt.
-_INDEX_VERSION = 1
+_INDEX_VERSION = 2
 
 
 def run_duration_s(samples: tuple[RunSample, ...]) -> float:
     """Span between the first and last sample, 0.0 for a run with fewer than two."""
     return samples[-1].t - samples[0].t if len(samples) >= 2 else 0.0
+
+
+def end_power_w(samples: tuple[RunSample, ...]) -> float | None:
+    """Mean power of the tail of a run, the numerator of the report's steady-state
+    efficiency (`mpp_sdk.metrics.final_efficiency`). None without finite samples."""
+    # Imported here: `mpp_sdk.reports` imports this module.
+    from ..reports.analysis import tail_length
+
+    if not samples:
+        return None
+    tail = samples[-tail_length(len(samples)) :]
+    power = sum(s.voltage * s.current for s in tail) / len(tail)
+    return power if math.isfinite(power) else None
 
 
 def summarize(record: RunRecord) -> dict:
@@ -78,6 +92,7 @@ def summarize(record: RunRecord) -> dict:
         "source": record.source,
         "session_id": record.session_id,
         "title": record.title,
+        "power_w": end_power_w(samples),
     }
 
 

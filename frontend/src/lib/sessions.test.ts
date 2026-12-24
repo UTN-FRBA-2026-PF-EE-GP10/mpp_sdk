@@ -94,11 +94,11 @@ describe('isEmptyPatch', () => {
 })
 
 describe('progressLabel', () => {
-  it('formats as "done / total"', () => {
-    expect(progressLabel({ n_done: 12, n_steps: 20 })).toBe('12 / 20')
-    expect(progressLabel({ n_done: 0, n_steps: 0 })).toBe('0 / 0')
-    const auto = { done: 3, total: 16, complete: false }
-    expect(progressLabel({ n_done: 0, n_steps: 16, auto })).toBe('3 / 16')
+  it('counts checklist steps, or measurements of an automatic session', () => {
+    expect(progressLabel({ n_done: 12, n_steps: 20 })).toBe('12 of 20 steps done')
+    expect(progressLabel({ n_done: 0, n_steps: 0 })).toBe('0 of 0 steps done')
+    const auto = { done: 3, total: 16, runs_done: 2, runs_total: 9, complete: false }
+    expect(progressLabel({ n_done: 0, n_steps: 16, auto })).toBe('2 of 9 measurements done')
   })
 })
 

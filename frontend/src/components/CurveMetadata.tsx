@@ -27,6 +27,9 @@ export function CurveMetadata({ record, className }: { record: CurveRecord; clas
 
   return (
     <dl className={className}>
+      <Field label="Peak power" value={formatPower(record.p_mpp)} />
+      <Field label="Open-circuit voltage (Voc)" value={`${record.voc.toFixed(2)} V`} />
+      <Field label="Short-circuit current (Isc)" value={formatCurrent(record.isc)} />
       <Field label="Captured" value={formatCapturedAt(record.captured_at)} />
       <Field
         label="Panels"
@@ -34,9 +37,6 @@ export function CurveMetadata({ record, className }: { record: CurveRecord; clas
       />
       <Field label="Panel A" value={panelTilt(record, 'A')} />
       <Field label="Panel B" value={panelTilt(record, 'B')} />
-      <Field label="Voc" value={`${record.voc.toFixed(2)} V`} />
-      <Field label="Isc" value={formatCurrent(record.isc)} />
-      <Field label="P_mpp" value={formatPower(record.p_mpp)} />
       <Field label="Points" value={String(record.n_points)} />
       {record.notes && <Field label="Notes" value={record.notes} wide />}
     </dl>

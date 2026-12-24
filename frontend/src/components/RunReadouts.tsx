@@ -44,21 +44,21 @@ export function RunReadouts({
           (mppTh ? 'sm:grid-cols-6' : 'sm:grid-cols-5')
         }
       >
-        <Field label="t" value={sample ? `${sample.t.toFixed(2)} s` : '-'} />
-        <Field label="V" value={sample ? `${sample.v.toFixed(2)} V` : '-'} />
-        <Field label="I" value={sample ? formatCurrent(sample.i) : '-'} />
-        <Field label="P" value={sample ? formatPower(sample.v * sample.i) : '-'} />
-        <Field label="Duty" value={sample ? `${(sample.d * 100).toFixed(1)} %` : '-'} />
+        <Field label="Time" value={sample ? `${sample.t.toFixed(2)} s` : '-'} />
+        <Field label="Voltage" value={sample ? `${sample.v.toFixed(2)} V` : '-'} />
+        <Field label="Current" value={sample ? formatCurrent(sample.i) : '-'} />
+        <Field label="Power" value={sample ? formatPower(sample.v * sample.i) : '-'} />
+        <Field label="Duty cycle" value={sample ? `${(sample.d * 100).toFixed(1)} %` : '-'} />
         {mppTh && (
           <Field
-            label="P / MPP_th"
+            label="Of curve peak"
             value={ratio !== null ? `${(ratio * 100).toFixed(1)} %` : '-'}
           />
         )}
       </dl>
       {mppTh && (
         <p className="text-xs text-muted-foreground tabular-nums">
-          MPP_th (peak of the reference curve): {mppTh.v.toFixed(2)} V,{' '}
+          Curve peak (the best this panel can give): {mppTh.v.toFixed(2)} V,{' '}
           {formatCurrent(mppTh.i)}, {formatPower(pTh)}
         </p>
       )}

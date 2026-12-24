@@ -11,6 +11,7 @@ import { useRunPlayback } from '@/hooks/useRunPlayback'
 import { deleteRun, fetchRun } from '@/lib/api'
 import { DEMO_RUNS } from '@/lib/demoFixtures'
 import { formatCapturedAt, formatSeconds } from '@/lib/format'
+import { runNumbers } from '@/lib/results'
 import { findCurveForRun, referenceCurveMessage, trailUpTo } from '@/lib/runPlayback'
 import { readOnlyReasonText, useReadOnly } from '@/lib/readOnly'
 import type { RunDetail, RunSummary } from '@/lib/runs'
@@ -152,6 +153,15 @@ function RunPlayerContent({
           {run.aborted && <Badge variant="destructive">Aborted</Badge>}
         </div>
       </div>
+
+      {runNumbers(run, findCurveForRun(curves, run.curve_ref)).length > 0 && (
+        <p className="text-base font-medium tabular-nums">
+          {runNumbers(run, findCurveForRun(curves, run.curve_ref)).join(' - ')}
+        </p>
+      )}
+      <p className="text-sm text-muted-foreground">
+        Press Play to see how the method moved on the power curve.
+      </p>
 
       {run.aborted && (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">

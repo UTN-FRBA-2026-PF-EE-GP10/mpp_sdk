@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { fetchSessionResults, type AlgorithmResult, type AngleSummary } from '@/lib/api'
+import { ApiError } from '@/lib/apiError'
 
 /** A winner needs this many valid runs and this lead (percentage points). */
 const MIN_RUNS = 3
@@ -45,7 +46,14 @@ function settling(x: AlgorithmResult): string {
 }
 
 /** Which method did best at each angle of panel B, in a finished or partly finished session. */
-export function ResultsSummary({ sessionId }: { sessionId: string }) {
+export function ResultsSummary({
+  sessionId,
+  quiet = false,
+}: {
+  sessionId: string
+  /** Show nothing until there is a comparison to show. */
+  quiet?: boolean
+}) {
   const [state, setState] = useState<{ id: string; angles?: AngleSummary[] } | null>(null)
 
   useEffect(() => {
@@ -53,12 +61,17 @@ export function ResultsSummary({ sessionId }: { sessionId: string }) {
     Promise.resolve()
       .then(() => fetchSessionResults(sessionId))
       .then((r) => current && setState({ id: sessionId, angles: r.angles }))
-      .catch(() => current && setState({ id: sessionId }))
+      .catch((e) => {
+        // 404: this session has no comparison. That is not a failure.
+        const none = e instanceof ApiError && e.status === 404
+        if (current) setState({ id: sessionId, angles: none ? [] : undefined })
+      })
     return () => {
       current = false
     }
   }, [sessionId])
 
+  if (quiet && (state?.id !== sessionId || !state.angles?.length)) return null
   if (state?.id !== sessionId) return <p className="text-sm text-muted-foreground">Loading results...</p>
   if (!state.angles) {
     return <p className="text-sm text-muted-foreground">The results could not be loaded.</p>
