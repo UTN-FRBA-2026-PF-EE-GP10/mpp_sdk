@@ -43,6 +43,9 @@
 \fancyfoot[C]{\small \thepage}
 \renewcommand{\headrulewidth}{0.3pt}
 
+% One plain sentence above a table or figure: what it shows and how to read it.
+\newcommand{\Explain}[1]{\par\medskip{\itshape\small #1\par}\nopagebreak}
+
 % Name of the column header style used by every table.
 \newcommand{\hd}[1]{\textbf{#1}}
 
@@ -80,6 +83,8 @@
 \newcommand{\PassesAngle}[3]{%
   \subsection{Passes, #2}
   \IfRows{#1_aggregate}{%
+    \Explain{Mean and spread of all runs of each treatment. The tables of medians and tests in the
+      results subsections are the ones to quote.}
     \textbf{Runs per treatment over #3 passes} (mean $\pm$ standard deviation). A treatment is an
     algorithm, with its start duty $d_0$ when the algorithm has more than one.\par\nopagebreak
     \LTstart
@@ -94,8 +99,9 @@
   \IfRows{#1_drift}{%
     \Needspace{8\baselineskip}
     \par\medskip\textbf{Drift of the reference in each pass.} This is the change of the sweep after the
-    pass against the sweep before it. It is not an algorithm result. The runs of a pass are graded
-    against the sweep before them.\par\nopagebreak
+    pass against the sweep before it. It is not an algorithm result: a value near zero means that the
+    light and the panels stayed stable. Each run of a pass is graded against a value between the
+    two sweeps, at its planned time.\par\nopagebreak
     \LTstart
     \begin{longtable}[l]{@{}R{1.0cm}R{2.6cm}R{2.6cm}R{2.6cm}R{2.4cm}R{2.4cm}@{}}
       \DriftHead \endfirsthead
@@ -121,9 +127,11 @@
 % One reference curve: facts, figures, run metrics. #1 = file key, #2 = title.
 \newcommand{\ReportCurve}[2]{%
   \subsection{#2}
+  \Explain{The sweep: open-circuit voltage, short-circuit current and best power point.}
   \FactsTable{#1_facts}
 
   \IfRows{#1_figs}{%
+  \Explain{Current and power against voltage. Each hump of the power curve is a peak.}
   \begin{figure}[!htbp]
     \centering
     \includegraphics[width=\linewidth]{#1_iv.pdf}
@@ -132,6 +140,8 @@
 
   \IfRows{#1_metrics}{%
     \IfRows{#1_figs}{%
+    \Explain{Power of each run over time (closer to the dashed line is better), then the path of
+      each run on the power curve (the dots show where it ended).}
     \begin{figure}[!htbp]
       \centering
       \includegraphics[width=\linewidth]{#1_power.pdf}
@@ -143,6 +153,7 @@
       \caption{Run trajectories on the P-V curve. Dots are the tail samples used for the
         steady-state metrics.}
     \end{figure}}{}
+    \Explain{One line per run. The method notes at the end define each column.}
     \LTstart
     \begin{longtable}[l]{@{}L{3.1cm}L{1.9cm}R{1.2cm}R{1.2cm}R{1.1cm}R{1.2cm}R{1.2cm}R{1.2cm}R{1.2cm}R{0.8cm}@{}}
       \MetricsHead \endfirsthead
@@ -276,6 +287,7 @@ the curve.
   \end{longtable}
   \endgroup
 }{}
+\IfFileExists{frag/campaign.tex}{\input{frag/campaign.tex}}{}
 \IfFileExists{frag/passes.tex}{\input{frag/passes.tex}}{}
 \IfFileExists{frag/curves.tex}{\input{frag/curves.tex}}{}
 
@@ -287,7 +299,9 @@ the curve.
   \item[$P_{mpp}$ and $P_{global}$.] The best point of the sweep of the linked reference
     curve: the largest $V \cdot I$ of its points. A coarse sweep can miss a narrow peak, so
     a run can reach more than 100 \% of this value. The value is never clipped. It is shown
-    as measured and marked ``above reference''.
+    as measured and marked ``above reference''. In a session by passes, $P_{mpp}$ of a run is
+    interpolated between the sweep before and the sweep after its pass, at the planned time of
+    the run. With one of the two sweeps missing, the other one is used.
   \item[Tail window.] The last \rptTailPct{} \% of the samples of a run. It is used for
     $\eta_{ss}$, $D_{trap}$, nRMSE, $\Delta V_{pp}$ and the hit test.
   \item[Settling band.] A run has settled at the first sample after which the power stays at

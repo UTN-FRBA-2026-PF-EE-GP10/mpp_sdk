@@ -78,7 +78,8 @@ same as `data/plecs/README.md` documents its generation.
 
 One command turns a finished session into a folder for `data/bench/NAME/`. The
 folder has the layout of `data/bench/two_panels_50R_20261017/`: `session.json`,
-`curve_*.json`, `run_*.json` and a `README.md` filled from the session.
+`curve_*.json`, `run_*.json`, a `README.md` filled from the session and the tables `metrics.csv`
+and `stats.csv`.
 
 ```bash
 uv run mpp-sdk session-export SESSION_ID --out data/bench/NAME
@@ -89,7 +90,8 @@ uv run mpp-sdk session-export --from-dir some/folder --out data/bench/NAME   # s
 - Without `--overwrite`, the command refuses a folder that is not empty.
 - `--overwrite` works only on a folder that an earlier export wrote (`session.json` and
   a `README.md` with the export marker line). Other folders are refused.
-  - It replaces only `session.json`, `README.md`, `curve_*.json` and `run_*.json`.
+  - It replaces only `session.json`, `README.md`, `curve_*.json`, `run_*.json`, `metrics.csv` and
+    `stats.csv`.
   - It removes old `curve_*.json` and `run_*.json` files that the new export does not have.
   - Other files and sub-folders stay. A symbolic link in the folder is refused.
 - The web page has the same export: Report step, "Download the data (scrubbed)".

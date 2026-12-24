@@ -145,7 +145,9 @@ def main() -> None:
             control_period_ms=args.control_period_ms,
             run_info=run_info,
         )
-        settings = build_run_settings(src, algorithm, control_period_ms=args.control_period_ms)
+        settings = build_run_settings(
+            src, algorithm, control_period_ms=args.control_period_ms, initial_duty=0.5
+        )
 
     record = RunRecord(
         captured_at=runs_now_utc(),

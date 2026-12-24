@@ -67,6 +67,35 @@ The data of a session can go to the repository as one scrubbed folder. See "Expo
   that the scrub missed: 422, and `detail` names the files and patterns, not the private text.
 - Web page: the Report step has a button "Download the data (scrubbed)".
 - The folder reads back with `mpp-sdk session-report --from-dir`.
+- The folder also has `metrics.csv` and `stats.csv` (see below).
+
+## Results by angle
+
+For a session by passes, the PDF and the CSV files give the same numbers.
+
+- Reference of a run: $P_{mpp}$ interpolated between the sweep before and after its pass.
+  The position of the run comes from the planned durations, because a bundle keeps only dates.
+- Primary result: steady-state efficiency. Secondary: whole-run efficiency, settling time,
+  start-up energy loss, power ripple, voltage ripple, global peak hit (5 % band).
+- Per angle: median and interquartile range for each algorithm, a Friedman test over the passes,
+  exact Wilcoxon signed-rank tests for all pairs with Holm correction, and Hodges-Lehmann intervals.
+- At 90 degrees (one peak): equivalence test with a margin of 1 percentage point
+  (`EQUIVALENCE_MARGIN_PP`). The team must confirm this margin.
+- A pass with a missing or aborted run is left out of the paired tests. The report says how many.
+- Runs with different start duties of one algorithm are counted together.
+- Runs above 100 % of the reference are kept, not clipped, and marked (`above_reference`).
+  Causes: coarse sweep points, lamp drift, bad readings.
+- `metrics.csv`: one line for each run, with `algorithm`, `b_angle` and the algorithm settings.
+- `stats.csv`: summaries and tests. Only the primary metric uses the exact Friedman test.
+  The tests of the other metrics are exploratory.
+- The exact tests take some seconds for each angle.
+
+Rebuild the two CSV files from the library or from a downloaded folder:
+
+```bash
+uv run mpp-sdk session-tables SESSION_ID --out tables
+uv run mpp-sdk session-tables --from-dir data/bench/NAME --out tables
+```
 
 ## What is in the report
 
@@ -76,6 +105,7 @@ The data of a session can go to the repository as one scrubbed folder. See "Expo
 - A table of mean and standard deviation for each algorithm that has two or more runs on a curve.
 - For a session by passes: groups in time order, a table by treatment over all passes, and a table of
   the drift between the sweeps before and after each pass.
+- For a session by passes, the results of each angle of panel B (see "Results by angle").
 - A separate section for the dynamic lamp scenario (S3), when the session plan has runs with a lamp profile.
 - Method notes (definitions of the metrics), open questions, session notes and the settings of each run.
 - A red banner if any record is not from the real converter.

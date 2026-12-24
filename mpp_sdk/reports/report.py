@@ -21,6 +21,7 @@ from ..runs.record import RunRecord
 from ..sessions import get_template
 from ..sessions.record import SessionRecord
 from . import analysis as an
+from . import campaign as camp
 from . import dynamic as dyn
 from . import figures
 from . import passes as ps
@@ -449,12 +450,12 @@ def _write_passes(
             if p.block != block:
                 continue
             run = runs[rid]
-            ref = an.resolve_reference(run, curves)
-            if ref is None or an.not_graded_reason(run, curves[ref]) is not None:
+            ref = camp.reference_of(run, p, curves)
+            if ref is None:
                 continue
-            by_treatment.setdefault(ps.treatment(run, p, several), []).append(
-                an.run_metrics(rid, run, curves[ref])
-            )
+            got, _ = camp.graded_metrics(rid, run, ref, curves)
+            if got is not None:
+                by_treatment.setdefault(ps.treatment(run, p, several), []).append(got)
         agg = [an.aggregate(t, g) for t, g in sorted(by_treatment.items())]
         if agg:
             store[f"{key}_aggregate"] = _rows([_aggregate_row(a) for a in agg])
@@ -464,6 +465,105 @@ def _write_passes(
         n_pass = len({p.pass_no for p in info.values() if p.block == block})
         calls.append(f"\\PassesAngle{{{key}}}{{{_esc(ps.block_title(block))}}}{{{n_pass}}}\n")
     _write(frag / "passes.tex", "".join(calls))
+
+
+def _iqr(s: camp.Summary, digits: int) -> str:
+    if s.median is None:
+        return "--"
+    return f"{s.median:.{digits}f} [{s.q1:.{digits}f}, {s.q3:.{digits}f}]"
+
+
+def _p(x: float | None) -> str:
+    return "--" if x is None else ("$<$0.001" if x < 0.001 else f"{x:.3f}")
+
+
+def _interval(low: float | None, high: float | None) -> str:
+    return "n too small" if low is None else f"[{low:+.2f}, {high:+.2f}]"
+
+
+def _passes_text(res: camp.AngleResult) -> str:
+    t = res.tests[camp.PRIMARY]
+    text = (
+        f"{res.n_passes} passes planned. {t.n} complete passes are used in the paired tests and "
+        f"{t.dropped} incomplete passes are left out of them."
+    )
+    if res.above:
+        who = ", ".join(f"{_esc(name)}: {count}" for name, count in sorted(res.above.items()))
+        text += (
+            f" Runs above 100\\,\\% of the reference ({who}) are kept as measured, not clipped. "
+            "They happen when the sweep misses the true peak (coarse points), when the lamp "
+            "drifts, or with bad readings. Check these runs before you quote the angle."
+        )
+    f = t.friedman
+    if f is None:
+        return text + " There are not enough data for the tests."
+    verdict = (
+        "at least one algorithm differs from another"
+        if f.p_value < camp.ALPHA
+        else "no difference between the algorithms is detected"
+    )
+    return text + f" Friedman test over the passes: p = {_p(f.p_value)}, so {verdict}."
+
+
+def _write_campaign(results: list[camp.AngleResult], store: dict[str, str], frag: Path) -> None:
+    """Tables of each angle of a session by passes, and the table over all angles."""
+    calls = []
+    for n, res in enumerate(results, start=1):
+        if not res.treatments:
+            continue
+        key = f"camp{n}"
+        rows = []
+        for t in res.treatments:
+            cells = [_iqr(res.summaries[m.key, t], m.digits) for m in camp.METRICS]
+            count = res.summaries[camp.PRIMARY, t].n
+            settled = res.summaries["settling_s", t].n
+            if settled < count:
+                cells[2] += f" ({settled}/{count})"
+            hits, total = res.hits[t]
+            rows.append([_esc(t), str(count), *cells, f"{hits}/{total}"])
+        store[f"{key}_summary"] = _rows(rows)
+        pairs = []
+        for pair in res.tests[camp.PRIMARY].pairs:
+            d, e = pair.difference, pair.equivalence
+            same = "--"
+            if e is not None:
+                same = "n too small" if e.equivalent is None else ("yes" if e.equivalent else "no")
+            pairs.append(
+                [
+                    _esc(pair.a),
+                    _esc(pair.b),
+                    f"{d.estimate:+.2f}",
+                    _interval(d.ci_low, d.ci_high),
+                    _p(pair.wilcoxon.p_value),
+                    _p(pair.p_holm),
+                    same,
+                ]
+            )
+        if pairs:
+            store[f"{key}_pairs"] = _rows(pairs)
+            if res.single_peak:
+                store[f"{key}_equivalence"] = (
+                    "``Equivalent'' is yes when the 90\\,\\% confidence interval of the difference "
+                    f"is inside $\\pm${camp.EQUIVALENCE_MARGIN_PP:g} percentage point of "
+                    "$\\eta_{ss}$. This margin is a proposal: the team must confirm it.\\par\n"
+                )
+        title = latex_escape(res.title)
+        calls.append(f"\\CampAngle{{{key}}}{{{title}}}{{{_passes_text(res)}}}\n")
+    if not calls:
+        return
+    shown = [r for r in results if r.treatments]
+    names = sorted({t for r in shown for t in r.treatments})
+    store["crosshead"] = _rows([["\\hd{Algorithm}"] + [f"\\hd{{{_esc(r.title)}}}" for r in shown]])
+    cross = []
+    for t in names:
+        line = [_esc(t)]
+        for r in shown:
+            s = r.summaries.get((camp.PRIMARY, t))
+            line.append(f"{_iqr(s, 1)}, n={s.n}" if s else "--")
+        cross.append(line)
+    store["cross"] = _rows(cross)
+    calls.append(f"\\CampCross{{{'X' * len(shown)}}}\n")
+    _write(frag / "campaign.tex", _template("campaign.tex") + "".join(calls))
 
 
 def write_report_sources(
@@ -586,7 +686,8 @@ def write_report_sources(
             if reason is not None:
                 rows.append(_not_graded_row(rid, run, reason))
                 continue
-            mt = an.run_metrics(rid, run, curve)
+            ref = camp.reference_of(run, info.get(rid), curves) if rid in info else None
+            mt = an.run_metrics(rid, run, curve, p_mpp=ref.p_mpp if ref else None)
             results.append((mt, run))
             rows.append(_run_row(mt, run))
         store[f"{key}_metrics"] = _rows(rows)
@@ -600,6 +701,7 @@ def write_report_sources(
             store[f"{key}_aggregate"] = _rows([_aggregate_row(a) for a in agg])
     _write(frag / "curves.tex", "".join(calls))
     if info:
+        _write_campaign(camp.analyse(session, curves, static_runs), store, frag)
         _write_passes(info, curves, runs, store, frag)
     if dyn_groups:
         _write_dynamic(dyn_groups, colors, store, frag, fig)
