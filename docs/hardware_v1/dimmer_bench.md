@@ -71,18 +71,16 @@ uv run python3 scripts/dimmer_bench.py --only trip --only no-restart
 How the script reads results:
 
 - Each check prints `PASS`, `FAIL` or `INCONCLUSIVE`.
-- The exit code is `0` (all passed), `1` (a check failed), `2` (inconclusive, none failed),
-  `3` (refused to start) or `130` (interrupted).
-- Without `--mains` the script refuses to command an angle when the status says `mains` is true.
-  This protects you from a wrong belief that the lamp is disconnected.
-- The script starts a second Python process to hold an angle. It kills that process to test the timeouts.
-- The child process shares the SPI bus with the script. A status read of the script can be split by
-  a keepalive frame of the child. The script then retries the read.
-- The child applies the same mains rule as the script and refuses to start without the mains state of its parent.
-- If the script is killed with SIGKILL while the child holds an angle, the child keeps the angle until its
-  window ends: at most 40 s. Then it sends OFF. Cut the mains if the lamp is lit.
-- `no-restart` streams on-commands for up to the budget plus 75 s, with no status reads. Only the dimmer trip
-  bounds it (each on-command has a 30 s window, renewed every 10 s). Run it only with no mains (Test 0).
+- Exit codes: `0` all passed, `1` a check failed, `2` inconclusive (none failed), `3` refused to start,
+  `130` interrupted.
+- Without `--mains` the script refuses to command an angle if the status says `mains` is true.
+- A second Python process holds the angle. The script kills it to test the timeouts. It applies the same mains
+  rule and refuses to start without the mains state of its parent.
+- Both processes share the SPI bus, so a status read can be split by a keepalive frame. The script retries.
+- If the script gets SIGKILL while the child holds an angle, the child keeps it for at most 40 s, then sends
+  OFF. Cut the mains if the lamp is lit.
+- `no-restart` streams on-commands for the budget plus 75 s with no status reads. Only the dimmer trip bounds
+  it. Run it only with no mains (Test 0).
 - `--out` writes every status read to a JSON file. Keep it with the session.
 
 ## Test 0: Pico to dimmer link, no mains, no lamp
@@ -284,14 +282,11 @@ the drift of the lamp power and the stability of the link over about 20 minutes.
 
 Why a duty cycle and not 20 minutes continuous:
 
-- The dimmer limiter allows at most 120 s of lamp on time. Then it trips and needs about 60 s to resume.
-- The host window (`MAX_LAMP_WINDOW_S`) is also 120 s for each on-command.
-- So a continuous 20 minute lamp-on is not possible, and this test must not try to bypass it.
-- The soak is a cycle: lamp ON for a window (default 60 s), then OFF (default 60 s), repeated until 20 minutes
-  have passed (default 10 cycles, about 10 minutes of lamp on). The OFF phase also refills the budget.
-- The limiter cools at the same rate as it heats. So the OFF time must be at least the ON window (on <= off),
-  or the heat adds up each cycle. The script refuses an OFF time shorter than the ON window.
-- The ON window is at most 60 s, so a full window and a 20 s margin always fit in the budget.
+- The limiter allows 120 s of on time, then trips and needs about 60 s. `MAX_LAMP_WINDOW_S` is also 120 s.
+  This test must not try to bypass them.
+- Default cycle: 60 s on, 60 s off, for 20 minutes (10 cycles, about 10 minutes of lamp on).
+- OFF must be at least as long as ON (the limiter cools at the rate it heats). The script refuses a shorter OFF.
+- ON is at most 60 s, so a window plus a 20 s margin always fits in the budget.
 
 Preconditions:
 
@@ -406,15 +401,14 @@ Use the session template `dimmer-bench` for the same list in the workbench.
 
 ## What this does not prove
 
-- Nothing here ran on hardware yet. The limits and times in this page are the design values, not measured values.
-- A pass of Test 0 does not prove the lamp is safe on mains. It proves the logic with no mains.
-- The limiter counts commanded on time, not real power or real temperature. It does not tell how hot the
-  panels or the lamp are.
-- The limiter does not cover a stalled dimmer main loop. A stalled loop stops the limiter and the
-  2 s deadman too. The task watchdog covers this case: it panics, and the board resets with the lamp off.
-- The script cannot read the mains frequency or the dimmer `BAD_FRAMES`: the SPI reply does not carry them.
+- Nothing here ran on hardware yet. Limits and times are design values, not measured values.
+- A pass of Test 0 proves the logic with no mains, not that the lamp is safe on mains.
+- The limiter counts commanded on time, not real power or temperature of the panels or lamp.
+- A stalled dimmer main loop stops the limiter and the 2 s deadman. The task watchdog covers it (panic, reset,
+  lamp off).
+- The SPI reply does not carry the mains frequency or `BAD_FRAMES`.
 - The SPI-unplug check cannot tell a lost SPI link from a host timeout.
-- The power of the lamp against alpha is a model (`lamp_power_fraction`, resistive lamp). A real lamp is not a
-  pure resistor when cold, and the TRIAC adds leakage at low power.
-- Short windows without the panels do not show what a long run does to the panels.
-- One session is one sample. Repeat the checks on another day before you trust the numbers.
+- Lamp power against alpha is a model (`lamp_power_fraction`, resistive lamp). A cold lamp is not a pure
+  resistor and the TRIAC adds leakage at low power.
+- Short windows do not show what a long run does to the panels.
+- One session is one sample. Repeat on another day before you trust the numbers.

@@ -198,7 +198,7 @@ To change the limits after a bench thermal test:
 
 ## SPI commands (Pi to Pico)
 
-Both use the 12-byte frame of the [measurement protocol](mppt_measurement_protocol.md) with the usual CRC.
+Both use the 12-byte frame of the [measurement protocol](measurement_timing.md) with the usual CRC.
 
 | CMD | Name | MOSI |
 | --- | --- | --- |

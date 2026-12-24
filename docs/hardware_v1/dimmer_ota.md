@@ -53,7 +53,7 @@ DIMMER_OTA_KEY=... uv run python3 scripts/dimmer_ota.py HOST firmware/esp32c3-di
   So the exposure counter is zero, and the reboot cannot clear a trip.
 - During an update and on a new image not yet confirmed, on-commands are refused.
   The status shows `ALPHA` as `0xFFFF`.
-- The 100 degree cap, the deadman, the exposure limit and the task watchdog do not change.
+- The 30 degree minimum angle, the deadman, the exposure limit and the task watchdog do not change.
 
 ## Checks and rollback
 
