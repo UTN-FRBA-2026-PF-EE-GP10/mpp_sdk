@@ -81,7 +81,10 @@ For a session by passes, the PDF and the CSV files give the same numbers.
   exact Wilcoxon signed-rank tests for all pairs with Holm correction, and Hodges-Lehmann intervals.
 - At 90 degrees (one peak): equivalence test with a margin of 1 percentage point
   (`EQUIVALENCE_MARGIN_PP`). The team must confirm this margin.
-- A pass with a missing or aborted run is left out of the paired tests. The report says how many.
+- A missing or aborted run drops its pass from the Friedman test, and only from the pairs of that
+  algorithm. Each pair reports its own n.
+- The PDF warns when the passes are too few for any pair to be significant after Holm.
+- A run that never settles is censored at the longest run duration. `stats.csv` has a `settled` count.
 - Runs with different start duties of one algorithm are counted together.
 - Runs above 100 % of the reference are kept, not clipped, and marked (`above_reference`).
   Causes: coarse sweep points, lamp drift, bad readings.

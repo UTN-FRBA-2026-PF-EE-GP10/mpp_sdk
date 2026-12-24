@@ -61,4 +61,22 @@ def test_tables_and_tests_give_the_known_answer(session_data, monkeypatch):
     assert not wide.above
     partial = side.tests[camp.PRIMARY]
     assert (partial.n, partial.dropped) == (11, 1)
+    # Only the pairs of the algorithm that lost a run lose that pass.
+    assert {p.n for p in partial.pairs if "PSO" in (p.a, p.b)} == {11}
+    assert {p.n for p in partial.pairs if "PSO" not in (p.a, p.b)} == {12}
     assert all(p.equivalence is None for p in partial.pairs)  # two peaks
+
+
+def test_a_run_that_never_settles_is_censored_and_small_n_is_flagged():
+    session, curves, runs = build("two-panel-static-passes")
+    slow = next(rid for rid, run in runs.items() if run.algorithm == "PSO")
+    stuck = tuple(replace(s, current=s.current / 2) for s in runs[slow].samples)
+    runs[slow] = replace(runs[slow], samples=stuck)
+    rows = camp.run_rows(session, curves, runs)
+    block = next(r.info.block for r in rows if r.run_id == slow)
+    few = [r for r in rows if r.info.block == block and r.info.pass_no <= 5]
+    res = next(a for a in camp.analyse(session, curves, runs, few) if a.block == block)
+    # Five passes: the lost settling time is worst, and no pair can reach 0.05.
+    assert res.settled["PSO"] == 4 and res.summaries["settling_s", "PSO"].n == 5
+    assert res.tests["settling_s"].n == 5
+    assert camp.smallest_holm_p(res.tests[camp.PRIMARY].pairs) == pytest.approx(10 / 16)

@@ -454,7 +454,7 @@ def _write_passes(
             if ref is None:
                 continue
             got, _ = camp.graded_metrics(rid, run, ref, curves)
-            if got is not None:
+            if got is not None and not run.aborted:
                 by_treatment.setdefault(ps.treatment(run, p, several), []).append(got)
         agg = [an.aggregate(t, g) for t, g in sorted(by_treatment.items())]
         if agg:
@@ -484,9 +484,16 @@ def _interval(low: float | None, high: float | None) -> str:
 def _passes_text(res: camp.AngleResult) -> str:
     t = res.tests[camp.PRIMARY]
     text = (
-        f"{res.n_passes} passes planned. {t.n} complete passes are used in the paired tests and "
-        f"{t.dropped} incomplete passes are left out of them."
+        f"{res.n_passes} passes planned. {t.n} passes have all algorithms and are used in the "
+        f"Friedman test, {t.dropped} incomplete passes are left out of it. Each pair uses all "
+        "passes in which both algorithms ran (column n)."
     )
+    lowest = camp.smallest_holm_p(t.pairs)
+    if t.pairs and lowest > camp.ALPHA:
+        text += (
+            " \\textbf{Warning:} with so few passes, no pair can be significant after the Holm "
+            f"correction (smallest possible p (Holm) is {_p(lowest)})."
+        )
     if res.above:
         who = ", ".join(f"{_esc(name)}: {count}" for name, count in sorted(res.above.items()))
         text += (
@@ -516,7 +523,7 @@ def _write_campaign(results: list[camp.AngleResult], store: dict[str, str], frag
         for t in res.treatments:
             cells = [_iqr(res.summaries[m.key, t], m.digits) for m in camp.METRICS]
             count = res.summaries[camp.PRIMARY, t].n
-            settled = res.summaries["settling_s", t].n
+            settled = res.settled[t]
             if settled < count:
                 cells[2] += f" ({settled}/{count})"
             hits, total = res.hits[t]
@@ -532,6 +539,7 @@ def _write_campaign(results: list[camp.AngleResult], store: dict[str, str], frag
                 [
                     _esc(pair.a),
                     _esc(pair.b),
+                    str(pair.n),
                     f"{d.estimate:+.2f}",
                     _interval(d.ci_low, d.ci_high),
                     _p(pair.wilcoxon.p_value),

@@ -96,12 +96,21 @@ class Pair:
     p_holm: float
     difference: npt.HodgesLehmannResult  # a - b
     equivalence: npt.EquivalenceResult | None
+    n: int  # passes in which both ran
+    dropped: int
+
+
+def smallest_holm_p(pairs: tuple[Pair, ...]) -> float:
+    """The smallest corrected p that the exact test can give with these passes."""
+    if not pairs:
+        return 1.0
+    return min(1.0, len(pairs) * 2.0 ** (1 - max(p.n for p in pairs)))
 
 
 @dataclass(frozen=True)
 class Tests:
-    n: int  # complete passes used
-    dropped: int  # passes left out because a value is missing
+    n: int  # passes with all treatments, used by the Friedman test
+    dropped: int  # the other passes
     friedman: npt.FriedmanResult | None
     pairs: tuple[Pair, ...]
 
@@ -116,6 +125,7 @@ class AngleResult:
     summaries: dict[tuple[str, str], Summary]  # (metric key, treatment)
     hits: dict[str, tuple[int, int]]  # treatment -> (hits, runs)
     above: dict[str, int]  # treatment -> runs above 100 % of the reference
+    settled: dict[str, int]  # treatment -> runs that settled
     tests: dict[str, Tests]  # by metric key
 
     @property
@@ -216,10 +226,14 @@ def _summary(values: list[float]) -> Summary:
     return Summary(len(values), float(med), float(q1), float(q3))
 
 
-def _value(row: RunRow | None, metric: Metric) -> float | None:
+def _value(row: RunRow | None, metric: Metric, censor_s: float) -> float | None:
     if row is None or row.status != "ok" or row.metrics is None:
         return None
     x = getattr(row.metrics, metric.attr)
+    # A run that never settles is censored, not missing: it gets `censor_s`, which
+    # is worse than any settled time. `e_loss_j` is None only with bad timestamps.
+    if x is None and metric.attr == "settling_s" and row.metrics.e_loss_j is not None:
+        x = censor_s
     return None if x is None or not math.isfinite(x) else metric.scale * x
 
 
@@ -233,18 +247,21 @@ def _tests(
     metric: Metric, treatments: list[str], table: list[list[float | None]], equivalence: bool
 ) -> Tests:
     kept, dropped = npt.complete_blocks(table)
-    if len(treatments) < 2 or not kept:
-        return Tests(len(kept), len(dropped), None, ())
     friedman = None
-    if len(kept) >= 2:
+    if len(treatments) >= 2 and len(kept) >= 2:
         method = PRIMARY_FRIEDMAN if metric.key == PRIMARY else "chi2"
         friedman = _friedman(tuple(tuple(line) for line in kept), method)
-    columns = list(zip(*kept, strict=True))
     raw = []
     for i, j in itertools.combinations(range(len(treatments)), 2):
-        diff = npt.paired_differences(columns[j], columns[i])  # i - j
-        raw.append((i, j, diff, npt.wilcoxon_signed_rank(diff, decimals=_DECIMALS)))
-    adjusted = npt.holm([w.p_value for *_, w in raw], alpha=ALPHA).adjusted
+        # Each pair keeps its own passes: a lost run of a third treatment is no loss.
+        both, lost = npt.complete_blocks([[line[i], line[j]] for line in table])
+        if not both:
+            continue
+        first, second = zip(*both, strict=True)
+        diff = npt.paired_differences(second, first)  # i - j
+        w = npt.wilcoxon_signed_rank(diff, decimals=_DECIMALS)
+        raw.append((i, j, diff, w, len(both), len(lost)))
+    adjusted = npt.holm([r[3].p_value for r in raw], alpha=ALPHA).adjusted if raw else ()
     pairs = tuple(
         Pair(
             treatments[i],
@@ -257,8 +274,10 @@ def _tests(
             )
             if equivalence
             else None,
+            n,
+            lost,
         )
-        for (i, j, diff, w), p in zip(raw, adjusted, strict=True)
+        for (i, j, diff, w, n, lost), p in zip(raw, adjusted, strict=True)
     )
     return Tests(len(kept), len(dropped), friedman, pairs)
 
@@ -286,9 +305,14 @@ def analyse(
         first = next(i for i in items if i.block == block)
         angle = first.b_angle if first.b_angle is not None else ps.angle_of(block)
         summaries, tests = {}, {}
+        censor_s = max(
+            (r.run.samples[-1].t - r.run.samples[0].t for r in mine if r.status == "ok"),
+            default=0.0,
+        )
         for metric in METRICS:
             table = [
-                [_value(by_key.get((block, p, t)), metric) for t in treatments] for p in passes
+                [_value(by_key.get((block, p, t)), metric, censor_s) for t in treatments]
+                for p in passes
             ]
             for k, t in enumerate(treatments):
                 summaries[metric.key, t] = _summary(
@@ -300,10 +324,15 @@ def analyse(
                 table,
                 metric.key == PRIMARY and angle == SINGLE_PEAK_ANGLE,
             )
-        hits, above = {}, {}
+        hits, above, settled = {}, {}, {}
         for t in treatments:
             ok = [r.metrics.hit for r in mine if r.treatment == t and r.status == "ok"]
             hits[t] = (sum(ok), len(ok))
+            settled[t] = sum(
+                r.metrics.settling_s is not None
+                for r in mine
+                if r.treatment == t and r.status == "ok"
+            )
             count = sum(
                 r.metrics.above_reference for r in mine if r.treatment == t and r.status == "ok"
             )
@@ -312,7 +341,16 @@ def analyse(
         title = f"panel B at {angle} degrees" if angle is not None else block
         out.append(
             AngleResult(
-                block, angle, title, tuple(treatments), len(passes), summaries, hits, above, tests
+                block,
+                angle,
+                title,
+                tuple(treatments),
+                len(passes),
+                summaries,
+                hits,
+                above,
+                settled,
+                tests,
             )
         )
     return out
@@ -393,7 +431,7 @@ def stats_csv(results: list[AngleResult]) -> str:
     header = [
         "block", "b_angle", "metric", "role", "test", "treatment_a", "treatment_b", "n",
         "method",
-        "passes_dropped", "median", "q1", "q3", "statistic", "p_value", "p_holm",
+        "passes_dropped", "settled", "median", "q1", "q3", "statistic", "p_value", "p_holm",
         "estimate_a_minus_b", "ci_low", "ci_high", "confidence", "margin", "equivalent",
     ]  # fmt: skip
     lines = []
@@ -414,7 +452,10 @@ def stats_csv(results: list[AngleResult]) -> str:
             key = metric.key
             for t in res.treatments:
                 s = res.summaries[key, t]
-                add(res, key, "summary", treatment_a=t, n=s.n, median=s.median, q1=s.q1, q3=s.q3)
+                add(
+                    res, key, "summary", treatment_a=t, n=s.n, median=s.median, q1=s.q1,
+                    q3=s.q3, settled=res.settled[t] if key == "settling_s" else None,
+                )  # fmt: skip
             tests = res.tests[key]
             f = tests.friedman
             add(
@@ -423,10 +464,15 @@ def stats_csv(results: list[AngleResult]) -> str:
                 method=f.method if f else None,
             )  # fmt: skip
             for pair in tests.pairs:
-                who = {"treatment_a": pair.a, "treatment_b": pair.b, "n": tests.n}
+                who = {
+                    "treatment_a": pair.a,
+                    "treatment_b": pair.b,
+                    "n": pair.n,
+                    "passes_dropped": pair.dropped,
+                }
                 d, w = pair.difference, pair.wilcoxon
                 add(
-                    res, key, "wilcoxon", **who, passes_dropped=tests.dropped,
+                    res, key, "wilcoxon", **who,
                     method=w.method, statistic=w.statistic, p_value=w.p_value, p_holm=pair.p_holm,
                     estimate_a_minus_b=d.estimate, ci_low=d.ci_low, ci_high=d.ci_high,
                     confidence=d.confidence_achieved,
@@ -434,7 +480,7 @@ def stats_csv(results: list[AngleResult]) -> str:
                 e = pair.equivalence
                 if e is not None:
                     add(
-                        res, key, "equivalence", **who, passes_dropped=tests.dropped,
+                        res, key, "equivalence", **who,
                         estimate_a_minus_b=e.estimate, ci_low=e.ci_low, ci_high=e.ci_high,
                         confidence=e.confidence_achieved, margin=e.margin,
                         equivalent=e.equivalent,

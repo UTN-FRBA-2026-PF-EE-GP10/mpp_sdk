@@ -6,7 +6,7 @@
   \midrule}
 \newcommand{\PairHead}{%
   \toprule
-  \hd{A} & \hd{B} & \hd{A $-$ B [points]} & \hd{95\,\% interval} & \hd{p} & \hd{p (Holm)} &
+  \hd{A} & \hd{B} & \hd{n} & \hd{A $-$ B [points]} & \hd{95\,\% interval} & \hd{p} & \hd{p (Holm)} &
   \hd{Equivalent} \\
   \midrule}
 
@@ -16,7 +16,8 @@
   \Explain{Each line is one algorithm. A cell is the median over the passes, with the interquartile
     range (the middle half of the values) in brackets. Higher efficiency and more hits are better.
     Lower time, loss and ripple are better. $\eta_{ss}$ is the primary result. Runs of one
-    algorithm with different start duties are counted together.}
+    algorithm with different start duties are counted together. A run that never settles counts in the settling time as the longest run (worse
+    than any settled time). (k/n) means that only k of n runs settled.}
   \LTstart
   \setlength{\tabcolsep}{2pt}
   \begin{longtable}[l]{@{}L{1.8cm}R{0.5cm}R{2.1cm}R{2.1cm}R{2.0cm}R{2.0cm}R{2.1cm}R{2.0cm}R{0.9cm}@{}}
@@ -34,7 +35,7 @@
       0.05. The interval is the Hodges-Lehmann confidence interval. A large p does not show that
       two algorithms are equal.}
     \LTstart
-    \begin{longtable}[l]{@{}L{2.4cm}L{2.4cm}R{2.2cm}R{3.0cm}R{1.3cm}R{1.5cm}R{2.0cm}@{}}
+    \begin{longtable}[l]{@{}L{2.2cm}L{2.2cm}R{0.5cm}R{2.2cm}R{3.0cm}R{1.3cm}R{1.5cm}R{2.0cm}@{}}
       \PairHead \endfirsthead
       \PairHead \endhead
       \bottomrule \endfoot
