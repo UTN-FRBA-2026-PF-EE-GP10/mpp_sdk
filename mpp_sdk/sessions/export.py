@@ -87,6 +87,7 @@ _RESULT_SPEC = {
     "curve_id": "id",
     "run_id": "id",
     "error": "s",
+    "retries": [{"attempt": "int", "error": "s", "at": "date"}],
 }
 # Session fields that are kept. The template field keys plus the keys that
 # the planner and the report read. Other keys are dropped.
@@ -345,6 +346,9 @@ def _scrub_session(
             for tk in ("started_at", "finished_at"):
                 if tk in item:
                     item[tk] = _date_only_str(item[tk])
+            for retry in item.get("retries") or []:
+                if "at" in retry:
+                    retry["at"] = _date_only_str(retry["at"])
             for idk, names in (("curve_id", curve_names), ("run_id", run_names)):
                 if idk in item:
                     item[idk] = names.get(str(item[idk]).removesuffix(".json"))

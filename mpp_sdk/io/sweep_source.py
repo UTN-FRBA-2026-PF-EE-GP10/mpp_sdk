@@ -38,11 +38,46 @@ class SweepProgressLike(Protocol):
 
 class SweepPoints(list):
     """``(V, I)`` points of one sweep. ``partial`` is True when a safety
-    abort cut it short, so it is not the whole curve."""
+    abort cut it short, so it is not the whole curve. ``trimmed`` counts the
+    impossible tail points that `trim_impossible_tail` removed."""
 
-    def __init__(self, points=(), *, partial: bool = False) -> None:
+    def __init__(self, points=(), *, partial: bool = False, trimmed: int = 0) -> None:
         super().__init__(points)
         self.partial = partial
+        self.trimmed = trimmed
+
+
+# A tail point is impossible when it is this close to 0 V (part of the highest
+# voltage) and its current is this far below the current at higher voltage.
+_TAIL_MAX_V_FRACTION = 0.1
+_TAIL_MIN_I_FRACTION = 0.8
+
+
+def trim_impossible_tail(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Drop the last points of a sweep that no panel can produce.
+
+    Panel current never falls when the voltage goes down, also with bypass
+    diodes. So a current far below the short-circuit plateau near 0 V is a bad
+    measurement. Only the end of the sweep is checked. Returns *points*
+    itself when nothing is dropped.
+    """
+    if not points:
+        return points
+    v_near_zero = _TAIL_MAX_V_FRACTION * max(v for v, _ in points)
+    keep = len(points)
+    while keep > 1:
+        v, i = points[keep - 1]
+        plateau = max((pi for pv, pi in points[: keep - 1] if pv >= v), default=0.0)
+        if v > v_near_zero or i >= _TAIL_MIN_I_FRACTION * plateau:
+            break
+        keep -= 1
+    if keep == len(points):
+        return points
+    return SweepPoints(
+        points[:keep],
+        partial=bool(getattr(points, "partial", False)),
+        trimmed=len(points) - keep,
+    )
 
 
 @runtime_checkable

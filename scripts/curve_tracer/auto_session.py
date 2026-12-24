@@ -34,6 +34,10 @@ _IDLE_TIMEOUT_S = 30.0
 _COOL_HEADROOM_S = COOL_HEADROOM_S
 _HEAT_LIMIT_S = HEAT_LIMIT_S
 _MAX_COOL_S = 300.0  # a longer wait is a fault, not a pause
+_AUTO_RETRIES = 2  # per item, for transient failures only
+_RETRY_DELAY_S = 3.0  # lamp off, before the next attempt
+_OFF_CONFIRM_S = 10.0  # keep sending an OFF that the board did not confirm
+_LAMP_WORDS = ("lamp", "dimmer", "dark", "firing", "limiter")
 
 
 class AutoError(Exception):
@@ -50,7 +54,17 @@ class _Aborted(Exception):
 
 
 class ItemFailed(Exception):
-    """One item failed. The runner pauses and lets the operator decide."""
+    """One item failed. A transient failure is tried again on its own; else the
+    runner pauses and lets the operator decide."""
+
+    def __init__(self, message: str, *, transient: bool = False) -> None:
+        super().__init__(message)
+        self.transient = transient
+
+
+def _about_lamp(text: str) -> bool:
+    """Lamp and dimmer problems are never retried without the operator."""
+    return any(word in text.lower() for word in _LAMP_WORDS)
 
 
 def _now() -> str:
@@ -100,6 +114,7 @@ class AutoIO:
     load_session: Callable[[str], Any]
     save_results: Callable[[str, dict], None]
     set_lamp_check: Callable[[Callable[[], str | None]], None] = lambda _check: None
+    link_lost: Callable[[], bool] = lambda: False  # the Pico stopped answering
 
 
 class AutoSessionRunner:
@@ -344,6 +359,8 @@ class AutoSessionRunner:
                 self._check_abort()
                 if self._results.get(item.id, {}).get("status") in ("done", "skipped"):
                     continue
+                retries = 0
+                offs = self._operator_offs()
                 while True:
                     with self._lock:
                         self._current, self._state = item, "running"
@@ -355,10 +372,23 @@ class AutoSessionRunner:
                     except ItemFailed as exc:
                         self._stop_run_if_any()
                         self._lamp_off()
-                        self._mark(item, "failed", error=str(exc), finished_at=_now())
-                        if self._pause(str(exc)) == "skip":
-                            self._mark(item, "skipped", error=str(exc), finished_at=_now())
+                        error = str(exc)
+                        retry = exc.transient and retries < _AUTO_RETRIES
+                        if retry and self._operator_offs() == offs:
+                            self._log_retry(item, error)
+                            self._sleep(_RETRY_DELAY_S * self._time_scale)
+                        # Read again: OFF can arrive during the delay.
+                        if retry and self._operator_offs() == offs:
+                            retries += 1
+                            continue
+                        if retry:
+                            error += " (not retried: the operator switched the lamp off)"
+                        self._mark(item, "failed", error=error, finished_at=_now())
+                        if self._pause(error) == "skip":
+                            self._mark(item, "skipped", error=error, finished_at=_now())
                             break
+                        retries = 0
+                        offs = self._operator_offs()
             with self._lock:
                 self._current = None
             self._set("done")
@@ -376,6 +406,9 @@ class AutoSessionRunner:
                 if self._state in ACTIVE_STATES:
                     self._state = "failed"
                     self._error = self._error or "the session runner stopped unexpectedly"
+
+    def _operator_offs(self) -> int:
+        return getattr(self._io.lamp, "operator_offs", 0)
 
     def _pause(self, reason: str) -> str:
         """Wait for retry or skip. No lamp is on here. Abort ends the wait."""
@@ -405,6 +438,10 @@ class AutoSessionRunner:
                 # Whatever the item did, the lamp is off before the next one. When the
                 # OFF failed, the state is unknown: stop here, do not go on.
                 failed = self._lamp_off()
+                end = time.monotonic() + _OFF_CONFIRM_S * self._time_scale
+                while failed and not self._abort.is_set() and time.monotonic() < end:
+                    time.sleep(self._poll_s)
+                    failed = self._lamp_off()
                 if failed and not self._abort.is_set():
                     raise ItemFailed(failed)
 
@@ -417,7 +454,9 @@ class AutoSessionRunner:
         while (reason := io.busy()) is not None:
             self._check_abort()
             if time.monotonic() > end:
-                raise ItemFailed(f"the server stays busy: {reason}")
+                raise ItemFailed(
+                    f"the server stays busy: {reason}", transient=not _about_lamp(reason)
+                )
             time.sleep(self._poll_s)
 
     def _lamp_need(self, item: PlanItem) -> float | None:
@@ -489,6 +528,17 @@ class AutoSessionRunner:
             results = {k: dict(v) for k, v in self._results.items()}
         self._io.save_results(self._session_id, results)
 
+    def _log_retry(self, item: PlanItem, error: str) -> None:
+        """Keep every automatic retry in the session results."""
+        with self._lock:
+            log = list(self._results.get(item.id, {}).get("retries", []))
+        log.append({"attempt": len(log) + 1, "error": error, "at": _now()})
+        self._mark(item, "running", retries=log)
+
+    def _check_link(self) -> None:
+        if self._io is not None and self._io.link_lost():
+            raise ItemFailed("the Pico link was lost", transient=True)
+
     def _lamp_off(self) -> str | None:
         """Send OFF. Returns the message when the controller says the OFF failed."""
         io = self._io
@@ -547,18 +597,22 @@ class AutoSessionRunner:
         try:
             while True:
                 self._check_abort()
+                self._check_link()
                 st = io.sweep_state()
-                if st.get("error"):
-                    raise ItemFailed(f"sweep failed: {st['error']}")
+                if err := st.get("error"):
+                    raise ItemFailed(f"sweep failed: {err}", transient=not _about_lamp(err))
                 if st["seq"] > before and not st["pending"] and not st["active"]:
                     break
                 if time.monotonic() > end:
-                    raise ItemFailed("sweep did not finish in time")
+                    raise ItemFailed("sweep did not finish in time", transient=True)
                 time.sleep(self._poll_s)
         finally:
             self._lamp_phase = None
         if st["n_points"] == 0:
-            raise ItemFailed("the sweep has no points (dark or disconnected panel?)")
+            # Seen on the bench on the first sweep after a run (Voc read 0).
+            raise ItemFailed(
+                "the sweep has no points (dark or disconnected panel?)", transient=True
+            )
         if st.get("incomplete"):
             raise ItemFailed(
                 "a safety abort cut the sweep short (current, power or INA fault): not saved"
@@ -599,19 +653,25 @@ class AutoSessionRunner:
         limit = (item.duration_s or 0.0) + (item.lamp or {}).get("warmup_s", 0.0) + _RUN_GRACE_S
         while True:
             self._check_abort()
+            self._check_link()
             snap = io.run_state()
             if snap.get("status") != "running":
                 break
             if hook is not None:
                 hook(time.monotonic() - t0)
             if time.monotonic() - t0 > limit:
-                raise ItemFailed("run did not finish in time")
+                raise ItemFailed("run did not finish in time", transient=True)
             time.sleep(self._poll_s)
         if snap.get("aborted"):
-            raise ItemFailed(f"run aborted: {snap.get('abort_reason')}")
+            reason = str(snap.get("abort_reason"))
+            # A safety limit or a Stop is never retried.
+            transient = reason in ("link-down", "invalid-reading") or (
+                reason.startswith("error:") and not _about_lamp(reason)
+            )
+            raise ItemFailed(f"run aborted: {reason}", transient=transient)
         run_id = snap.get("saved_run_id")
         if not run_id:
-            raise ItemFailed("run finished without a saved record")
+            raise ItemFailed("run finished without a saved record", transient=True)
         self._mark(item, "done", run_id=run_id, finished_at=_now())
 
     def _lamp_on(self, alpha: float, window_s: float) -> None:

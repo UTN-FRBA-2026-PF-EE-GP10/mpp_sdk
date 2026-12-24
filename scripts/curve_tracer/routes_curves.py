@@ -118,13 +118,17 @@ def register_curve_routes(app: FastAPI, cache: _SweepCache) -> None:
                     detail="each panel needs an id of at most "
                     f"{_CURVE_PANEL_ID_MAX_LEN} characters and a finite tilt_deg",
                 )
+        notes = body.notes
+        if snap.trimmed:
+            trim_note = f"trimmed {snap.trimmed} impossible tail point(s) near 0 V"
+            notes = f"{notes}\n{trim_note}" if notes else trim_note
         record = CurveRecord(
             captured_at=now_utc(),
             label=body.label,
             measurement=body.measurement,
             panels=tuple(PanelSetup(id=p.id, tilt_deg=p.tilt_deg) for p in body.panels),
             points=tuple(snap.points),
-            notes=body.notes,
+            notes=notes,
             # Recorded by the server, never taken from the request: the
             # page cannot be trusted to know (or to admit) that the curve
             # on screen was replayed rather than measured.

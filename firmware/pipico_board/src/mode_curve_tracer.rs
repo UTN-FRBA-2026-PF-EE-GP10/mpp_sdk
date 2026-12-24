@@ -220,6 +220,9 @@ const TRACER_SWEEP_HEADROOM_PERCENT: u32 = 115;
 /// chase noise, so the sweep aborts instead.
 const TRACER_MIN_VOC_MV: u16 = 500;
 
+/// Extra Voc readings before a low one is taken as "no panel".
+const TRACER_VOC_RETRIES: u32 = 2;
+
 /// Curves `run_demo_sweep` replays, as `(V mV, I mA)` - both captured on
 /// this bench off a real panel under a lamp, at two brightnesses, so the
 /// shapes and the Voc/Isc/MPP relationships are real rather than
@@ -582,7 +585,16 @@ impl CurveTracer {
     async fn auto_range(&mut self) -> Option<u16> {
         let hard_max = (TRACER_PWM_MAX as u32 * TRACER_SWEEP_DUTY_MAX_PERCENT / 100).max(1) as u16;
 
-        let (voc, _) = self.probe(0, TRACER_SCAN_SETTLE_MS).await?;
+        let (mut voc, _) = self.probe(0, TRACER_SCAN_SETTLE_MS).await?;
+        // The first sweep after a run read Voc 0 on the bench: the panel may
+        // not be on the tracer path yet. Waiting at duty 0 is harmless.
+        for _ in 0..TRACER_VOC_RETRIES {
+            if voc >= TRACER_MIN_VOC_MV {
+                break;
+            }
+            defmt::warn!("curve_tracer: Voc {} mV, measuring again", voc);
+            voc = self.probe(0, TRACER_SCAN_SETTLE_MS).await?.0;
+        }
         if voc < TRACER_MIN_VOC_MV {
             defmt::warn!(
                 "curve_tracer: Voc {} mV below {} mV - no panel to sweep (dark, \
