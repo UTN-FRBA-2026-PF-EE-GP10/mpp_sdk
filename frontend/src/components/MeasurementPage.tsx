@@ -763,7 +763,7 @@ function MeasureView({
               {finished}
             </span>{' '}
             of {total} {unit}
-            {(active || state === 'cooling') && eta && `, ${eta.charAt(0).toLowerCase()}${eta.slice(1)}`}
+            {(active || state === 'cooling' || waiting || state === 'paused') && eta && `, ${eta.charAt(0).toLowerCase()}${eta.slice(1)}`}
           </p>
         </div>
 
