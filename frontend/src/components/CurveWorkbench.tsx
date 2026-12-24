@@ -1,6 +1,7 @@
 import { labelOrDefault, manualLabel } from '@/lib/manualLabel'
 import { recordName } from '@/lib/recordName'
 import { useEffect, useRef, useState } from 'react'
+import { AnglePicker } from '@/components/AnglePicker'
 import { CurveDetailDialog } from '@/components/CurveDetailDialog'
 import { LampOptionFields, LampPhaseLine } from '@/components/LampOptionFields'
 import { LiveChart } from '@/components/LiveChart'
@@ -32,11 +33,6 @@ import {
   type PanelSetup,
 } from '@/types'
 
-const DEFAULT_PANELS: PanelSetup[] = [
-  { id: 'A', tilt_deg: PANEL_A_TILT_DEG },
-  { id: 'B', tilt_deg: 90 },
-]
-
 // Single setup: the Luxen LN-10P session - one panel, no B to tilt.
 const SINGLE_PANELS: PanelSetup[] = [{ id: 'A', tilt_deg: PANEL_A_TILT_DEG }]
 
@@ -56,39 +52,34 @@ function SaveCurveForm({
 }) {
   const { mode: setupMode } = useSetupMode()
   const single = setupMode === 'single'
-  const showPanelB = !single
+  // Baseline is by definition both panels at 90.
+  const showPanelB = !single && kind !== 'baseline'
+  // Tilted starts unset, so no angle is recorded that the operator did not choose.
+  const initialTilt = kind === 'tilted' ? '' : '90'
 
   // A form left open must not save with an old time: an untouched prefill is
   // rebuilt at save time.
   const prefilled = useRef(manualLabel())
   const [label, setLabel] = useState(prefilled.current)
   const [notes, setNotes] = useState('')
-  const [panels, setPanels] = useState<PanelSetup[]>(single ? SINGLE_PANELS : DEFAULT_PANELS)
   // Text, so a half-typed value is not turned into 0.
-  const [tiltText, setTiltText] = useState('90')
+  const [tiltText, setTiltText] = useState(initialTilt)
   const [distanceText, setDistanceText] = useState('')
   const [status, setStatus] = useState<string>('')
   const [saving, setSaving] = useState(false)
 
-  // Flipping the global setup while this form is open must not leave a
-  // stale panel B in state once the field hides - otherwise a Single-mode
-  // save could still send two panels.
+  // Panel B leaves the save with the Single setup; a chosen angle does not
+  // carry over to the next one.
   useEffect(() => {
-    setPanels(single ? SINGLE_PANELS : DEFAULT_PANELS)
-    setTiltText('90')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [single])
+    setTiltText(initialTilt)
+  }, [single, initialTilt])
 
   const tilt = Number(tiltText)
-  const tiltBad = showPanelB && (tiltText.trim() === '' || !(tilt >= 0 && tilt <= 90))
+  const tiltOutOfRange = showPanelB && (tiltText.trim() === '' || !(tilt >= 0 && tilt <= 90))
+  const tiltIsBaseline = showPanelB && kind === 'tilted' && !tiltOutOfRange && tilt === 90
+  const tiltBad = tiltOutOfRange || tiltIsBaseline
   const distance = parseDistanceCm(distanceText)
   const invalid = tiltBad || distance === null
-
-  function updatePanelBTilt(text: string) {
-    setTiltText(text)
-    const tilt_deg = Number(text)
-    setPanels((prev) => prev.map((p) => (p.id === 'B' ? { ...p, tilt_deg } : p)))
-  }
 
   async function handleSave() {
     if (demo) return // defense in depth - the button is disabled anyway
@@ -98,7 +89,7 @@ function SaveCurveForm({
       const result = await saveCurve({
         label: labelOrDefault(label === prefilled.current ? '' : label),
         measurement: kind,
-        panels,
+        panels: single ? SINGLE_PANELS : [...SINGLE_PANELS, { id: 'B', tilt_deg: showPanelB ? tilt : 90 }],
         notes,
         distance_cm: distance ?? undefined,
         sweep_id: sweepId,
@@ -136,18 +127,15 @@ function SaveCurveForm({
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-sm text-muted-foreground">Panel A: fixed at 90° (reference)</span>
         {showPanelB && (
-          <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            Panel B tilt
-            <input
-              type="number"
-              min={0}
-              max={90}
+          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            Panel B angle
+            <AnglePicker
+              label="Panel B angle"
               value={tiltText}
-              onChange={(e) => updatePanelBTilt(e.target.value)}
-              aria-invalid={tiltBad}
-              className="w-20 rounded-md border bg-transparent px-2 py-1 text-sm"
+              onChange={setTiltText}
+              invalid={tiltBad}
             />
-          </label>
+          </span>
         )}
         <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
           Lamp distance (cm)
@@ -176,17 +164,17 @@ function SaveCurveForm({
           {saving ? 'Saving...' : 'Save curve'}
         </Button>
       </div>
-      {showPanelB ? (
-        <p className="text-xs text-muted-foreground">
-          90° faces the lamp squarely (both panels matching = baseline); lower angles tilt panel B
-          right, away from the light.
-        </p>
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          Single setup: one panel (A), fixed at 90° facing the lamp squarely.
-        </p>
+      <p className="text-xs text-muted-foreground">
+        {single
+          ? 'Single setup: one panel (A), fixed at 90° facing the lamp squarely.'
+          : kind === 'baseline'
+            ? 'Baseline: both panels at 90°, facing the lamp squarely.'
+            : '90° faces the lamp squarely; lower angles turn panel B away from the light.'}
+      </p>
+      {tiltOutOfRange && (
+        <p className="text-xs text-destructive">Panel B angle: choose or enter 0 to 90 degrees.</p>
       )}
-      {tiltBad && <p className="text-xs text-destructive">Panel B tilt: enter 0 to 90 degrees.</p>}
+      {tiltIsBaseline && <p className="text-xs text-destructive">For 90 choose Baseline.</p>}
       {distance === null && (
         <p className="text-xs text-destructive">
           Lamp distance: above 0, at most {MAX_DISTANCE_CM} cm.

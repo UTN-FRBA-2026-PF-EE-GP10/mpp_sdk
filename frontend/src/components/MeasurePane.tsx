@@ -65,8 +65,8 @@ export function MeasurePane({
     [kinds, single],
   )
 
-  // Switching to Single while Tilted is the selected tab would otherwise
-  // leave `kind` pointing at a tab that just vanished from the row above -
+  // Switching to Single while Tilted is selected would otherwise
+  // leave `kind` pointing at an option that just vanished from the list -
   // jump to the first still-capturable kind instead. Only reacts to
   // `single` flipping, not to `kind`/`kinds` themselves, so it never fights
   // an operator's own pick the rest of the time.
@@ -96,16 +96,20 @@ export function MeasurePane({
       {section === 'curve' && (
         <>
           <div>
-            <p className="mb-2 text-sm text-muted-foreground">Capturing under:</p>
-            <Tabs value={kind} onValueChange={(value) => setKind(value as string)}>
-              <TabsList>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              Type
+              <select
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+                className="rounded-md border bg-background px-2 py-1.5 text-sm text-foreground"
+              >
                 {capturableKinds.map((k) => (
-                  <TabsTrigger key={k} value={k}>
+                  <option key={k} value={k}>
                     {getMeasurementKindInfo(k).title}
-                  </TabsTrigger>
+                  </option>
                 ))}
-              </TabsList>
-            </Tabs>
+              </select>
+            </label>
             {single && kinds.includes('tilted') && (
               <p className="mt-1 text-xs text-muted-foreground">
                 Tilted needs panel B - unavailable in Single setup.

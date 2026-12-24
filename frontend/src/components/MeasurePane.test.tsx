@@ -102,7 +102,7 @@ describe('MeasurePane', () => {
 
   it('defaults to the curve tab, with Run an algorithm reachable alongside it', () => {
     renderPane('hardware')
-    expect(screen.getByText('Capturing under:')).toBeTruthy()
+    expect(screen.getByLabelText('Type')).toBeTruthy()
     expect(screen.getByText('Run an algorithm')).toBeTruthy()
   })
 
@@ -110,10 +110,10 @@ describe('MeasurePane', () => {
     renderPane('hardware')
     fireEvent.click(screen.getByText('Run an algorithm'))
     expect(screen.getByText('Live MPPT run')).toBeTruthy()
-    expect(screen.queryByText('Capturing under:')).toBeNull()
+    expect(screen.queryByLabelText('Type')).toBeNull()
 
     fireEvent.click(screen.getByText('Capture a curve'))
-    expect(screen.getByText('Capturing under:')).toBeTruthy()
+    expect(screen.getByLabelText('Type')).toBeTruthy()
     expect(isDisabled(button('Start Measurement'))).toBe(false)
   })
 
@@ -138,28 +138,28 @@ describe('MeasurePane', () => {
 })
 
 describe('MeasurePane setup mode', () => {
+  const options = () =>
+    within(screen.getByLabelText('Type')).getAllByRole('option').map((o) => o.textContent)
+
   it('offers Tilted as a kind to capture in Full setup', () => {
     renderPane('hardware', 'connected', { setup: 'full', kinds: ['baseline', 'tilted'] })
-    const capturingUnder = screen.getByText('Capturing under:').parentElement!
-    expect(within(capturingUnder).getByText('Tilted')).toBeTruthy()
+    expect(options()).toEqual(['Baseline', 'Tilted'])
   })
 
   it('hides Tilted as a kind to capture in Single setup, with a one-line note why', () => {
     renderPane('hardware', 'connected', { setup: 'single', kinds: ['baseline', 'tilted'] })
-    const capturingUnder = screen.getByText('Capturing under:').parentElement!
-    expect(within(capturingUnder).queryByText('Tilted')).toBeNull()
+    expect(options()).toEqual(['Baseline'])
     expect(screen.getByText(/Tilted needs panel B/)).toBeTruthy()
   })
 
   it('moves off Tilted when the setup switches to Single while Tilted is selected', () => {
     const view = renderPane('hardware', 'connected', { setup: 'full', kinds: ['baseline', 'tilted'] })
-    const capturingUnder = () => screen.getByText('Capturing under:').parentElement!
-    const tab = (name: string) => within(capturingUnder()).getByRole('tab', { name })
-    fireEvent.click(tab('Tilted'))
-    expect(tab('Tilted').getAttribute('aria-selected')).toBe('true')
+    const type = () => screen.getByLabelText('Type') as HTMLSelectElement
+    fireEvent.change(type(), { target: { value: 'tilted' } })
+    expect(type().value).toBe('tilted')
 
     view.setSetup('single')
-    expect(within(capturingUnder()).queryByRole('tab', { name: 'Tilted' })).toBeNull()
-    expect(tab('Baseline').getAttribute('aria-selected')).toBe('true')
+    expect(options()).toEqual(['Baseline'])
+    expect(type().value).toBe('baseline')
   })
 })

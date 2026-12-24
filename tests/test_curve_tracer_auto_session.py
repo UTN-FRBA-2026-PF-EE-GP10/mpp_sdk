@@ -1348,3 +1348,22 @@ def test_angles_preset_and_estimate(rig):
     assert len(items) == 8 and items[1]["b_angle"] == 88
     lamps = {i["lamp"]["power"] for i in items if i["kind"] != "operator"}
     assert lamps == {0.59}  # the board level, not the server cap
+
+
+def test_dimmed_is_stored_and_marks_every_reference_curve(rig):
+    from mpp_sdk.sessions import Plan, library
+    from scripts.curve_tracer.library_paths import _session_path
+    from scripts.curve_tracer.routes_auto import _panels
+
+    assert rig.create("single-panel", dimmed=True).status_code == 400
+    sid = rig.create(
+        "two-panel-angles-passes", dimmed=True, lamp={"alpha_deg": 90, "warmup_s": 3}
+    ).json()["id"]
+    record = library.load(_session_path(sid))
+    assert record.dimmed
+    for item in Plan.from_dict(record.plan).items:
+        if item.kind == "sweep":
+            assert _panels(record.protocol_id, item, record.dimmed)[1] == "dimmed"
+    old = record.to_dict()
+    del old["dimmed"]
+    assert type(record).from_dict(old).dimmed is False

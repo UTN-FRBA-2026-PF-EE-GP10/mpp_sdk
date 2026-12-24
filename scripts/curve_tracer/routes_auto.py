@@ -64,10 +64,13 @@ class _FromProtocolRequest(BaseModel):
     b_angles: list[int | None] | None = None
     passes: StrictInt | None = Field(default=None, ge=1, le=ANGLE_PASSES_MAX)
     title: str | None = None
+    dimmed: bool = False
     distance_cm: float | None = Field(default=None, gt=0, le=MAX_DISTANCE_CM)
 
 
-def _panels(protocol_id: str | None, item: PlanItem) -> tuple[list[_PanelSetupIn], str]:
+def _panels(
+    protocol_id: str | None, item: PlanItem, dimmed: bool = False
+) -> tuple[list[_PanelSetupIn], str]:
     """(panels, measurement) of a sweep. Panel A is fixed at 90 degrees."""
     a = _PanelSetupIn(id="A", tilt_deg=90)
     if protocol_id == "single-panel":
@@ -77,7 +80,8 @@ def _panels(protocol_id: str | None, item: PlanItem) -> tuple[list[_PanelSetupIn
         angle = int(m[1])  # plans stored without b_angle
     if angle is None:  # not known: claim nothing
         return [], "other"
-    return [a, _PanelSetupIn(id="B", tilt_deg=angle)], "baseline" if angle == 90 else "tilted"
+    kind = "dimmed" if dimmed else "baseline" if angle == 90 else "tilted"
+    return [a, _PanelSetupIn(id="B", tilt_deg=angle)], kind
 
 
 def register_auto_routes(
@@ -141,7 +145,7 @@ def register_auto_routes(
     def save_curve(item: PlanItem, seq: int, session_id: str) -> str:
         record = load_session(session_id)
         label, title = names(record, item)
-        panels, measurement = _panels(record.protocol_id, item)
+        panels, measurement = _panels(record.protocol_id, item, record.dimmed)
         body = _SaveCurveRequest(
             label=label,
             measurement=measurement,
@@ -300,6 +304,8 @@ def register_auto_routes(
             protocol = get_protocol(body.protocol_id)
         except KeyError as exc:
             raise HTTPException(400, str(exc.args[0])) from None
+        if body.dimmed and not protocol.by_angle:
+            raise HTTPException(400, "dimmed is only for an angle campaign")
         seed = body.seed if body.seed is not None else random.SystemRandom().randrange(1, 2**31)
         lamp_opt = body.lamp.model_dump(exclude_none=True) if body.lamp else None
         if lamp_opt is None and protocol.lamp is not None:
@@ -346,7 +352,11 @@ def register_auto_routes(
                 raise HTTPException(400, f"field {key!r} is too long")
         record = session_library.create(template, title, fields=fields)
         record = replace(
-            record, protocol_id=protocol.id, plan=plan.to_dict(), distance_cm=body.distance_cm
+            record,
+            protocol_id=protocol.id,
+            plan=plan.to_dict(),
+            distance_cm=body.distance_cm,
+            dimmed=body.dimmed,
         )
         session_library.update(record)
         return {**record.to_dict(), "setup_items": setup_items(protocol)}

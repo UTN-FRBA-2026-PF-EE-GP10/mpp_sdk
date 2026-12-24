@@ -146,6 +146,8 @@ class SessionRecord:
     results: dict = field(default_factory=dict)
     # Lamp-to-panel distance of this setup, copied to the curves of the session.
     distance_cm: float | None = None
+    # A dimmed campaign: its reference curves are saved as "dimmed".
+    dimmed: bool = False
 
     @property
     def n_steps(self) -> int:
@@ -169,6 +171,8 @@ class SessionRecord:
             extra["results"] = self.results
         if self.distance_cm is not None:
             extra["distance_cm"] = self.distance_cm
+        if self.dimmed:
+            extra["dimmed"] = True
         return {
             **extra,
             "schema": _SCHEMA,
@@ -207,6 +211,7 @@ class SessionRecord:
                 plan=d.get("plan"),
                 results=dict(d.get("results") or {}),
                 distance_cm=optional_distance_cm(d.get("distance_cm")),
+                dimmed=bool(d.get("dimmed", False)),
             )
         except KeyError as exc:
             raise ValueError(f"session record missing field {exc.args[0]!r}") from exc

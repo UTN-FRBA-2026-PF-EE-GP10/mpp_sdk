@@ -1,5 +1,6 @@
-import { Check, Download, Lightbulb, Loader2 } from 'lucide-react'
+import { Check, Download, Lightbulb, Loader2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnglePicker } from '@/components/AnglePicker'
 import { ResultsSummary } from '@/components/ResultsSummary'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -48,6 +49,7 @@ import {
   upperFirst,
 } from '@/lib/measurement'
 import { cn } from '@/lib/utils'
+import { getMeasurementKindInfo } from '@/types'
 
 const POLL_MS = 1000
 const RETRY_MS = 3000
@@ -198,6 +200,10 @@ function SetupForm({
   // null keeps the default of the protocol until the operator types.
   const [ownAnglesText, setAnglesText] = useState<string | null>(null)
   const [ownPassesText, setPassesText] = useState<string | null>(null)
+  // The type and the angle list apply only to a protocol that is `by_angle`.
+  const [type, setType] = useState<'baseline' | 'tilted' | 'dimmed'>('tilted')
+  const [ownAngleList, setAngleList] = useState<number[] | null>(null)
+  const [angleDraft, setAngleDraft] = useState('')
   const [estimate, setEstimate] = useState<{ key: string; value: PlanEstimate } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -246,7 +252,10 @@ function SetupForm({
   const dynamicText = capPct === null ? '' : String(Math.min(capPct, LAMP_SESSION_DYNAMIC_DEFAULT_PCT))
   const staticText = String(Math.min(defaultPct, maxPct))
   const presetText = String(Math.min(Math.round((presetPower ?? 0) * 100), maxPct))
-  const defaultText = presetPower !== null ? presetText : dynamic ? dynamicText : staticText
+  const byAngle = selected?.by_angle === true
+  const dimmed = byAngle && type === 'dimmed'
+  // A dimmed level has no sensible default: the operator types it.
+  const defaultText = dimmed ? '' : presetPower !== null ? presetText : dynamic ? dynamicText : staticText
   const lampText = ownLampText ?? defaultText
   const lampPct = Number(lampText)
   const lampOn = selected !== null && (selected.needs_lamp || useLamp)
@@ -255,14 +264,23 @@ function SetupForm({
   const distance = parseDistanceCm(distanceText)
 
   const blocks = selected?.block_angles ?? null
-  const byAngle = selected?.by_angle === true
   const defaultAngles = blocks ? distinctAngles(blocks) : []
   const anglesText = ownAnglesText ?? defaultAngles.join(', ')
-  const angles = blocks ? parseAngles(anglesText, byAngle ? undefined : defaultAngles.length) : null
+  const angleList = ownAngleList ?? defaultAngles
+  const listAngles = type === 'baseline' ? [90] : angleList.length > 0 ? angleList : null
+  const angles = !blocks
+    ? null
+    : byAngle
+      ? listAngles
+      : parseAngles(anglesText, defaultAngles.length)
+  const draft = /^\d{1,2}$/.test(angleDraft) && Number(angleDraft) <= 90 ? Number(angleDraft) : null
   const passesText = ownPassesText ?? String(selected?.passes ?? '')
   const passes = selected?.passes ? parsePasses(passesText) : null
   const planBad = (blocks !== null && angles === null) || (!!selected?.passes && passes === null)
-  const typed = ownAnglesText !== null || ownPassesText !== null
+  const typed =
+    ownAnglesText !== null ||
+    ownPassesText !== null ||
+    (byAngle && (ownAngleList !== null || type === 'baseline'))
   const planAngles = blocks && angles ? (byAngle ? angles : blockAngles(blocks, angles)) : undefined
   // One string, so the effect below runs only when the request changes.
   const estimateKey =
@@ -288,6 +306,14 @@ function SetupForm({
     setSelectedId(id)
     setAnglesText(null)
     setPassesText(null)
+    setType('tilted')
+    setAngleList(null)
+    setAngleDraft('')
+  }
+
+  function addAngle(angle: number) {
+    if (angleList.length < ANGLES_MAX && !angleList.includes(angle)) setAngleList([...angleList, angle])
+    setAngleDraft('')
   }
 
   function lampLevel() {
@@ -309,6 +335,7 @@ function SetupForm({
         distance_cm: distance ?? undefined,
         b_angles: ownAnglesText !== null || byAngle ? planAngles : undefined,
         passes: passes ?? undefined,
+        dimmed: dimmed || undefined,
       })
       onCreated(session, lampOn)
     } catch (e) {
@@ -413,8 +440,74 @@ function SetupForm({
 
         {selected && blocks && (
           <div className="flex flex-col gap-2 text-sm">
+            {byAngle && (
+              <label className="flex flex-col gap-1">
+                Type
+                <select
+                  value={type}
+                  onChange={(e) => {
+                    setType(e.target.value as typeof type)
+                    setLampText(null)
+                  }}
+                  className="h-11 rounded-lg border bg-background px-3 text-base sm:w-48"
+                >
+                  {(['baseline', 'tilted', 'dimmed'] as const).map((k) => (
+                    <option key={k} value={k}>
+                      {getMeasurementKindInfo(k).title}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-muted-foreground">
+                      {getMeasurementKindInfo(type).description}
+                      {type === 'tilted' && ' Keep 90 in the list as the reference.'}
+                    </span>
+              </label>
+            )}
+            {byAngle && type !== 'baseline' && (
+              <div className="flex flex-col gap-2">
+                <span>Panel B angles (degrees)</span>
+                <ul className="flex flex-wrap gap-2">
+                  {angleList.map((a) => (
+                    <li key={a}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Remove ${a} degrees`}
+                        onClick={() => setAngleList(angleList.filter((x) => x !== a))}
+                      >
+                        {a}° <X />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                {angleList.length < ANGLES_MAX && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AnglePicker
+                      label="Add panel B angle"
+                      value={angleDraft}
+                      onChange={(value, picked) =>
+                        picked ? addAngle(Number(value)) : setAngleDraft(value)
+                      }
+                      className="h-11"
+                    />
+                    {angleDraft !== '' && (
+                      <Button
+                        variant="secondary"
+                        disabled={draft === null || angleList.includes(draft)}
+                        onClick={() => draft !== null && addAngle(draft)}
+                      >
+                        Add
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {angleList.length === 0 && (
+                  <span className="text-destructive">Add 1 to {ANGLES_MAX} angles</span>
+                )}
+              </div>
+            )}
             <div className="flex flex-col gap-3 sm:flex-row">
-              <label className="flex flex-1 flex-col gap-1">
+              {!byAngle && <label className="flex flex-1 flex-col gap-1">
                 Panel B angles (degrees)
                 <input
                   type="text"
@@ -425,11 +518,11 @@ function SetupForm({
                 />
                 {angles === null && (
                   <span className="text-destructive">
-                    Enter {byAngle ? `1 to ${ANGLES_MAX}` : defaultAngles.length} different whole
-                    numbers from 0 to 90, separated by commas
+                    Enter {defaultAngles.length} different whole numbers from 0 to 90, separated by
+                    commas
                   </span>
                 )}
-              </label>
+              </label>}
               {!!selected.passes && (
                 <label className="flex flex-col gap-1">
                   Passes

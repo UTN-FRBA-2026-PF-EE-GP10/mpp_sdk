@@ -40,6 +40,7 @@ function renderWorkbench(
     setup?: SetupMode
     onSaved?: () => void
     records?: CurveRecord[]
+    kind?: string
   } = {},
 ) {
   const tree = (setup: SetupMode) => (
@@ -47,7 +48,7 @@ function renderWorkbench(
       <UnitsProvider>
         <SetupModeContext.Provider value={{ mode: setup, setMode: vi.fn() }}>
           <CurveWorkbench
-            kind="baseline"
+            kind={opts.kind ?? "baseline"}
             records={opts.records ?? []}
             connected={!demo}
             onSaved={opts.onSaved ?? vi.fn()}
@@ -179,7 +180,8 @@ describe('CurveWorkbench setup mode', () => {
     // `hasCapture` - tests that care about a specific label set their own
     // afterward, overwriting this one.
     fireEvent.change(screen.getByPlaceholderText(/label, e.g/), { target: { value: 'capture' } })
-    await waitFor(() => expect(isDisabled(button('Save curve'))).toBe(false))
+    // A tilted form stays blocked until an angle is chosen, so wait for the sweep.
+    await waitFor(() => expect(screen.getByText(/last capture/)).toBeTruthy())
     return view
   }
 
@@ -220,9 +222,9 @@ describe('CurveWorkbench setup mode', () => {
   })
 
   it('drops panel B from a save after switching from Full to Single with the form open', async () => {
-    const view = await renderWithCapture({ setup: 'full' })
+    const view = await renderWithCapture({ setup: 'full', kind: 'dimmed' })
     view.setSetup('single')
-    expect(screen.queryByText('Panel B tilt')).toBeNull()
+    expect(screen.queryByText('Panel B angle')).toBeNull()
     fireEvent.click(button('Save curve'))
 
     await waitFor(() => expect(saveCurve).toHaveBeenCalled())
@@ -231,14 +233,14 @@ describe('CurveWorkbench setup mode', () => {
     expect(vi.mocked(saveCurve).mock.calls[0][0].sweep_id).toBe(1)
   })
 
-  it('shows Panel B tilt in Full setup (today\'s behaviour)', () => {
-    renderWorkbench(false, { setup: 'full' })
-    expect(screen.getByText('Panel B tilt')).toBeTruthy()
+  it('shows the panel B angle in Full setup (today\'s behaviour)', () => {
+    renderWorkbench(false, { setup: 'full', kind: 'tilted' })
+    expect(screen.getByText('Panel B angle')).toBeTruthy()
   })
 
   it('hides Panel B tilt in Single setup, and explains the one-panel setup instead', () => {
-    renderWorkbench(false, { setup: 'single' })
-    expect(screen.queryByText('Panel B tilt')).toBeNull()
+    renderWorkbench(false, { setup: 'single', kind: 'tilted' })
+    expect(screen.queryByText('Panel B angle')).toBeNull()
     expect(screen.getByText(/Single setup: one panel/)).toBeTruthy()
   })
 
@@ -298,12 +300,17 @@ describe('CurveWorkbench setup mode', () => {
     expect(call.panels).toHaveLength(2)
   })
 
-  it('saves any panel B tilt and the lamp distance, and refuses one outside 0-90', async () => {
-    await renderWithCapture({ setup: 'full' })
-    const tilt = screen.getByLabelText(/Panel B tilt/)
-    fireEvent.change(tilt, { target: { value: '91' } })
+  it('saves a typed or listed panel B angle and the lamp distance, and refuses 90 and above', async () => {
+    await renderWithCapture({ setup: 'full', kind: 'tilted' })
+    const pick = screen.getByLabelText('Panel B angle')
     expect(isDisabled(button('Save curve'))).toBe(true)
-    fireEvent.change(tilt, { target: { value: '52' } })
+    fireEvent.change(pick, { target: { value: '90' } })
+    expect(screen.getByText('For 90 choose Baseline.')).toBeTruthy()
+    fireEvent.change(pick, { target: { value: 'other' } })
+    const typed = screen.getByLabelText('Panel B angle, other angle')
+    fireEvent.change(typed, { target: { value: '91' } })
+    expect(isDisabled(button('Save curve'))).toBe(true)
+    fireEvent.change(typed, { target: { value: '52' } })
     fireEvent.change(screen.getByLabelText(/Lamp distance/), { target: { value: '35.5' } })
     fireEvent.click(button('Save curve'))
 
