@@ -38,6 +38,53 @@ pub fn breach(v_mv: u16, i_ma: u16) -> bool {
     i_ma > TRACER_I_MAX_MA || p_mw > TRACER_P_MAX_MW
 }
 
+/// Highest output voltage the gate may run at, whatever the input cutoff is:
+/// the board's design limit.
+pub const VOUT_CUTOFF_CEILING_MV: u16 = 40000;
+
+/// Output cutoff for the configured voltage cutoff `vmax_mv`: the same value,
+/// but never above the design limit.
+pub fn vout_cutoff_mv(vmax_mv: u16) -> u16 {
+    vmax_mv.min(VOUT_CUTOFF_CEILING_MV)
+}
+
+/// True if the output voltage must trip the cutoff.
+pub fn vout_trips(v_out_mv: u16, vmax_mv: u16) -> bool {
+    v_out_mv > vout_cutoff_mv(vmax_mv)
+}
+
+/// Below this input voltage the ADC error is too large to tell the ranges apart.
+pub const RANGE_DETECT_MIN_MV: u16 = 5000;
+/// A raw ADC code from here up is saturated, so its ratio means nothing.
+pub const RANGE_DETECT_MAX_RAW: u16 = 4090;
+/// Accepted error around a nominal divider ratio. The nominal ratios are far
+/// enough apart that the accepted bands do not overlap.
+const RANGE_DETECT_TOLERANCE_PCT: u32 = 10;
+
+/// Which divider range the jumpers really have, from the INA229 bus voltage
+/// against the `ADC_PWR` pin voltage of the same node.
+///
+/// `ratios_x100` holds the divider ratios in the order of the `0xC1` encoding
+/// (Full, Mid, Low); the result uses the same encoding. `None` when the
+/// reading cannot tell.
+pub fn detect_divider_range(
+    ina_mv: u16,
+    adc_raw: u16,
+    pin_mv: u16,
+    ratios_x100: [u32; 3],
+) -> Option<u8> {
+    if ina_mv < RANGE_DETECT_MIN_MV || adc_raw >= RANGE_DETECT_MAX_RAW || pin_mv == 0 {
+        return None;
+    }
+    let ratio_x100 = ina_mv as u32 * 100 / pin_mv as u32;
+    ratios_x100
+        .iter()
+        .position(|&nominal| {
+            ratio_x100.abs_diff(nominal) * 100 <= nominal * RANGE_DETECT_TOLERANCE_PCT
+        })
+        .map(|index| index as u8)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -76,6 +123,44 @@ mod tests {
         assert!(v_mv as u32 * i_ma as u32 / 1000 > TRACER_P_MAX_MW);
         assert!(i_ma <= TRACER_I_MAX_MA);
         assert!(breach(v_mv, i_ma));
+    }
+
+    #[test]
+    fn vout_cutoff_stays_at_the_design_limit() {
+        assert!(!vout_trips(40_000, 45_000));
+        assert!(vout_trips(40_001, 45_000));
+        assert!(vout_trips(40_001, u16::MAX));
+    }
+
+    #[test]
+    fn vout_cutoff_follows_a_tighter_limit() {
+        assert!(!vout_trips(20_000, 20_000));
+        assert!(vout_trips(20_001, 20_000));
+    }
+
+    const RATIOS: [u32; 3] = [2_350, 1_600, 850];
+
+    #[test]
+    fn each_divider_ratio_is_detected() {
+        for (pin_mv, range) in [(1_000, 0), (1_469, 1), (2_765, 2)] {
+            assert_eq!(
+                detect_divider_range(23_500, 2_000, pin_mv, RATIOS),
+                Some(range)
+            );
+        }
+    }
+
+    #[test]
+    fn an_unusable_reading_detects_nothing() {
+        // Ratio between two bands, input too low, ADC saturated, no pin voltage.
+        for (ina_mv, raw, pin_mv) in [
+            (12_000, 2_000, 1_000),
+            (4_999, 700, 588),
+            (52_000, 4_095, 3_237),
+            (20_000, 0, 0),
+        ] {
+            assert_eq!(detect_divider_range(ina_mv, raw, pin_mv, RATIOS), None);
+        }
     }
 
     #[test]

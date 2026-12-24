@@ -297,8 +297,13 @@ See [ADC calibration](../../docs/hardware_v1/calibration.md) to redo the fit.
 
 - The firmware boots at `Low`. A board with no jumper fitted is `Full`.
 - Both channels use the same count. Set the ranges in the Pico Config page to match the jumpers. No reflash.
-- The range is not sensed and not saved. The Pi sends it again when the link returns. Other settings return to
-  defaults after a board restart. The range is logged at boot.
+- The range is not saved, and the firmware never changes it by itself. The Pi sends it again when the link
+  returns. Other settings return to defaults after a board restart. The range is logged at boot.
+- With the input at 5 V or more, the firmware compares INA229 Vin with `ADC_PWR` once a second. If they match
+  another range than the Vin setting, it logs a warning (`defmt` only, so a probe is needed). The Vout setting
+  is not checked.
+- On `Low` jumpers `ADC_VOUT` saturates at about 27.5 V, so the 40 V output cutoff cannot trip. Use `Mid` or
+  `Full` when the output can go above that.
 - After a range change: move the jumpers, set the ranges, check `ADC_VOUT`/`ADC_PWR` with a meter at two points.
   The ADC gain/zero fit does not change. See [Changing the ADC range](../../docs/hardware_v1/calibration.md).
 
