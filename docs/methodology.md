@@ -19,11 +19,17 @@ the grading curve are identical, by construction.
 | Harness | Question | Replicable on hardware? |
 | --- | --- | --- |
 | `compare_cyclic.py` | Which algorithm is better under realistic, changing shading? | No, and it does not need to be (sim-only ranking) |
-| `compare_bank.py` | Does the simulation predict reality? | Yes: five simple scenarios, one shade cloth |
+| `compare_bank.py` | Does the simulation predict reality? | Yes: simple scenarios and one shade cloth, plus sim-only cases (see below) |
 | `compare_noise.py` | How fast does each algorithm degrade with measurement noise? | Indirectly (the bench has a fixed noise floor) |
 | `compare_rescan.py` | What is the right rescan period? | No (sim-only, feeds the trigger-policy figure) |
 | `compare_seeds.py` | How seed-sensitive is the stochastic tracker? | No (sim-only) |
 | `compare_bench_like.py` | What happens when decisions are faster than the converter settles? | No (sim-only model of the bench) |
+
+`compare_bank.py` also has sim-only cases:
+
+- **Isolated ramps** (irradiance down and up) and **noise** cases.
+- **3 panels** at 1000, 600 and 300 W/m2 (3 P-V peaks). Its open-circuit voltage is above the board limit.
+- **Sample rate** table: the same cases with control periods of 0.5, 2, 10 and 100 ms.
 
 The split matters. A rich, chaotic, seeded schedule is ideal for
 *ranking*, but impossible to reproduce with a real sun. Bench scenarios
