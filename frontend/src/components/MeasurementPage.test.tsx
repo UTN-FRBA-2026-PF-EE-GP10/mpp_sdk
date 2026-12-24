@@ -79,6 +79,22 @@ describe('MeasurementPage setup', () => {
   })
 })
 
+describe('MeasurementPage voltage range', () => {
+  it('warns when the Pi range differs from the one the protocol needs', async () => {
+    vi.mocked(api.fetchPicoConfig).mockResolvedValue({
+      config: { vin_range: 'low', vout_range: 'low' },
+    } as never)
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({
+      ...session,
+      setup_items: [{ id: 'adc-range', title: 'ADC range', how: '', expected: 'Mid', pass_criteria: '' }],
+    } as never)
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    expect(await screen.findByText(/Wrong voltage range/)).toBeTruthy()
+  })
+})
+
 describe('MeasurementPage start and progress', () => {
   it('preselects the angle campaign and keeps the other protocols closed', async () => {
     vi.mocked(autoApi.fetchProtocols).mockResolvedValue([

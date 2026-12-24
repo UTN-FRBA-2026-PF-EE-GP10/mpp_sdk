@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { CurveWorkbench } from '@/components/CurveWorkbench'
 import { LampCard } from '@/components/LampCard'
 import { LampProvider } from '@/components/LampProvider'
-import { PicoConfigPane } from '@/components/PicoConfigPane'
 import { RunPane } from '@/components/RunPane'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCaptureMode } from '@/lib/captureMode'
@@ -13,7 +12,7 @@ import {
   type CurveRecord,
 } from '@/types'
 
-type Section = 'curve' | 'run' | 'config'
+type Section = 'curve' | 'run'
 
 /**
  * Now that the flat page's kind cards are gone, the operator picks what
@@ -81,19 +80,18 @@ export function MeasurePane({
   // One lamp poll for the card and for the "use the lamp" option of a sweep
   // or a run below it.
   return (
-    <LampProvider active={section !== 'config'}>
+    <LampProvider active>
     <div className="flex flex-col gap-4">
       <Tabs value={section} onValueChange={(value) => setSection(value as Section)}>
         <TabsList>
           <TabsTrigger value="curve">Capture a curve</TabsTrigger>
           <TabsTrigger value="run">Run an algorithm</TabsTrigger>
-          <TabsTrigger value="config">Pico Configuration</TabsTrigger>
         </TabsList>
       </Tabs>
 
       {/* Both a curve and a run need the panels lit, so the lamp sits above
-          both workflows; the Pico config tab has nothing to do with it. */}
-      {section !== 'config' && <LampCard />}
+          both workflows. */}
+      <LampCard />
 
       {section === 'curve' && (
         <>
@@ -129,10 +127,6 @@ export function MeasurePane({
 
       {section === 'run' && (
         <RunPane curves={curves} connectionStatus={connectionStatus} onRunSaved={onRunSaved} />
-      )}
-
-      {section === 'config' && (
-        <PicoConfigPane connected={connected} />
       )}
     </div>
     </LampProvider>

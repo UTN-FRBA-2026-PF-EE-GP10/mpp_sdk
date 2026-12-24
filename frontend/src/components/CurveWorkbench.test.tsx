@@ -203,6 +203,22 @@ describe('CurveWorkbench setup mode', () => {
     expect(isDisabled(button('Save curve'))).toBe(true)
   })
 
+  it('says why the chart is empty when a sweep got no points', async () => {
+    vi.mocked(fetchLiveSweep).mockResolvedValue({
+      points: [],
+      partial: [],
+      active: false,
+      link: 'ok',
+      seq: 1,
+      commandError: null,
+      demoSource: false,
+      incomplete: true,
+    })
+    renderWorkbench(false, {})
+    await waitFor(() => expect(screen.getByText(/The sweep got no points/)).toBeTruthy())
+    expect(screen.queryByText(/Partial sweep/)).toBeNull()
+  })
+
   it('drops panel B from a save after switching from Full to Single with the form open', async () => {
     const view = await renderWithCapture({ setup: 'full' })
     view.setSetup('single')

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePolling } from '@/hooks/usePolling'
 import { unlockAlerts } from '@/lib/alerts'
-import { fetchLamp, fetchSession, fetchSessions, type LampStatus } from '@/lib/api'
+import { fetchLamp, fetchPicoConfig, fetchSession, fetchSessions, type LampStatus, type PicoConfig } from '@/lib/api'
 import { ApiError } from '@/lib/apiError'
 import {
   createProtocolSession,
@@ -517,6 +517,16 @@ function Checklist({
   const [lamp, setLamp] = useState<LampStatus | null>(null)
   const items = plainSetupItems(session.setup_items, needsLamp)
   const all = ticked.size === items.length
+  // The Pi keeps the voltage range between sessions, so it can be left from
+  // another panel setup. Only warn: the operator changes it.
+  const needRange = session.setup_items.find((i) => i.id === 'adc-range')?.expected ?? null
+  const [pico, setPico] = useState<PicoConfig | null>(null)
+  const wrongRange =
+    needRange !== null &&
+    pico !== null &&
+    [pico.vin_range, pico.vout_range].some(
+      (r) => String(r).toLowerCase() !== needRange.toLowerCase(),
+    )
   // The dimmer answers without mains too, so "link ok" alone would show it as ready.
   const noMains = lamp !== null && lamp.available && lamp.link_ok && lamp.mains === false
   const lampReady = lamp !== null && lamp.available && lamp.link_ok && !lamp.tripped && !noMains
@@ -544,6 +554,19 @@ function Checklist({
       clearInterval(timer)
     }
   }, [needsLamp])
+
+  useEffect(() => {
+    if (needRange === null) return
+    let current = true
+    Promise.resolve()
+      .then(() => fetchPicoConfig())
+      // Without an answer there is no warning: the checklist item still asks.
+      .then((r) => current && setPico(r.config))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [needRange])
 
   function toggle(id: string) {
     setTicked((prev) => {
@@ -591,6 +614,13 @@ function Checklist({
             <StatusChip ok={lampReady} label={lampReady ? 'Lamp dimmer ready' : 'Lamp dimmer not ready'} />
           )}
         </div>
+        {wrongRange && pico && (
+          <p role="alert" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+            Wrong voltage range. The Pi has {upperFirst(String(pico.vin_range))} (input) and{' '}
+            {upperFirst(String(pico.vout_range))} (output). This measurement needs {needRange}. Change it in Tools,
+            Pico Config, then open Measure again.
+          </p>
+        )}
         <ErrorLine text={error} />
         <div className="flex flex-wrap items-center gap-2">
           <Button size="lg" className="min-h-11" disabled={blocker !== null || starting} onClick={onStart}>
@@ -804,7 +834,13 @@ function MeasureView({
           {canStop &&
             (confirmAbort ? (
               <>
-                <Button size="lg" className="min-h-11" variant="destructive" disabled={busy} onClick={() => onAction('abort')}>
+                <Button size="lg" className="min-h-11" variant="destructive" disabled={busy}
+                  onClick={() => {
+                    // Disarm, or Resume would show an armed stop button.
+                    setConfirmAbort(false)
+                    onAction('abort')
+                  }}
+                >
                   Yes, stop now
                 </Button>
                 <Button size="lg" className="min-h-11" variant="ghost" onClick={() => setConfirmAbort(false)}>
@@ -817,6 +853,9 @@ function MeasureView({
               </Button>
             ))}
         </div>
+        {canStop && confirmAbort && (
+          <Hint>Stop turns off the lamp and ends the run now. Saved results are kept. You can press Resume later.</Hint>
+        )}
         {state === 'paused' && (
           <div className="flex flex-col gap-1">
             <Hint>Try again: repeats this measurement.</Hint>
