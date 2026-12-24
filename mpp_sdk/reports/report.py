@@ -545,6 +545,23 @@ def _passes_text(res: camp.AngleResult) -> str:
     return text + f" Friedman test over the passes: p {sign}{_p(f.p_value)}, so {verdict}."
 
 
+def _quality_text(runs: list[RunRecord]) -> str:
+    """Link and timing counters of the runs, so that a bad link is visible."""
+    counted = [r for r in runs if r.bad_frames is not None]
+    if not counted:
+        return ""
+    text = (
+        f" Link quality over {len(counted)} runs: "
+        f"{sum(r.bad_frames or 0 for r in counted)} bad SPI frames "
+        f"(in {sum(1 for r in counted if r.bad_frames)} runs), "
+        f"{sum(r.suspect_readings or 0 for r in counted)} suspect readings"
+    )
+    periods = [r.step_period_max_ms for r in counted if r.step_period_max_ms is not None]
+    if periods:
+        text += f", longest control period {max(periods):.0f} ms"
+    return text + "."
+
+
 def _write_campaign_figure(
     shown: list[camp.AngleResult],
     run_rows: list[camp.RunRow],
@@ -629,7 +646,8 @@ def _write_campaign(
                     "has one peak.\\par\n"
                 )
         title = latex_escape(res.title)
-        calls.append(f"\\CampAngle{{{key}}}{{{title}}}{{{_passes_text(res)}}}\n")
+        quality = _quality_text([r.run for r in run_rows if r.info and r.info.block == res.block])
+        calls.append(f"\\CampAngle{{{key}}}{{{title}}}{{{_passes_text(res) + quality}}}\n")
     if not calls:
         return
     shown = [r for r in results if r.treatments]

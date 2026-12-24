@@ -44,7 +44,12 @@ def _table(rows: str, key: str) -> list[list[str]]:
 
 def test_groups_are_in_time_order_not_curve_id_order(tmp_path):
     session, curves, runs = build("two-panel-pilot-passes")
+    runs = {k: replace(r, bad_frames=2) for k, r in runs.items()}
     _, calls = _sources(tmp_path, session, curves, runs)
+    assert (
+        "Link quality over 10 runs: 20 bad SPI frames"
+        in (tmp_path / "frag" / "campaign.tex").read_text()
+    )
     passes = [int(n) for n in re.findall(r"Pass (\d+), panel B at 90 degrees", calls)]
     assert passes == list(range(1, 11))  # curve-id order would give 1, 10, 2, ...
 

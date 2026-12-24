@@ -88,7 +88,9 @@ For a session by passes, the PDF and the CSV files give the same numbers.
 - Runs with different start duties of one algorithm are counted together.
 - Runs above 100 % of the reference are kept, not clipped, and marked (`above_reference`).
   Causes: coarse sweep points, lamp drift, bad readings.
-- `metrics.csv`: one line for each run, with `algorithm`, `b_angle` and the algorithm settings.
+- `metrics.csv`: one line for each run, with `algorithm`, `b_angle`, the algorithm settings and the
+  link counters (`bad_frames`, `suspect_readings`, `settle_failures`, `step_period_max_ms`).
+- Each angle of the PDF gives the totals of the link counters. Check them before you use the results.
 - `stats.csv`: summaries and tests. Only the primary metric uses the exact Friedman test.
   The tests of the other metrics are exploratory.
 - The exact tests take some seconds for each angle.
