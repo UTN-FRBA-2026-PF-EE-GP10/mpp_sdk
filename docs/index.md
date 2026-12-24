@@ -34,14 +34,15 @@ Tracking** (MPPT) algorithms for photovoltaic systems.
 One page each, with the equations and references:
 
 - [Perturb & Observe](algorithms/perturb_observe.md) - classical hill-climbing baseline
+- [Adaptive Perturb & Observe](algorithms/adaptive_perturb_observe.md) - variable-step P&O
 - [Incremental Conductance](algorithms/incremental_conductance.md) - explicit at-the-MPP test
 - [Fuzzy Logic](algorithms/fuzzy_logic.md) - graduated-step local tracker
 - [Scan-and-Track](algorithms/scan_and_track.md) - global MPPT (scan + local refine)
 - [Particle Swarm](algorithms/particle_swarm.md) - global MPPT (population search)
 - [Restart Policy](algorithms/restart_policy.md) - when a global tracker re-searches
 
-The first three are **local** trackers (they get trapped on local maxima under
-partial shading); the last two are **global** methods that escape the trap.
+Scan-and-Track and Particle Swarm are **global** methods. The other trackers are
+**local**: they can stay on a local maximum under partial shading.
 
 ---
 

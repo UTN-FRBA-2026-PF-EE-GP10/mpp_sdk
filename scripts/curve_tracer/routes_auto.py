@@ -199,12 +199,7 @@ def register_auto_routes(
 
     @app.middleware("http")
     async def refuse_manual_while_auto(request: Request, call_next):
-        if (
-            request.method == "POST"
-            and request.url.path in _MANUAL_PATHS
-            and runner.active()
-            and not (request.url.path == "/api/dimmer" and request.method == "GET")
-        ):
+        if request.method == "POST" and request.url.path in _MANUAL_PATHS and runner.active():
             return JSONResponse(
                 status_code=409,
                 content={"detail": "an automatic session is running: abort it first"},

@@ -1,8 +1,8 @@
 """Single entry point (``mpp-sdk``) for every harness/example/script.
 
-Every script under ``harness/``, ``examples/``, and ``scripts/`` (plus the
-top-level ``main.py`` quickstart) already exposes its own ``main() -> None``
-and stays directly runnable on its own (``python harness/compare_static.py``,
+Each command maps to the ``main()`` of a script under ``harness/``,
+``examples/`` or ``scripts/`` (or ``main.py``). Each script stays
+directly runnable on its own (``python harness/compare_static.py``,
 ``python main.py``, ...) — this dispatcher is a second, discoverable way to
 reach the same entry points, not a replacement. Run ``mpp-sdk --help`` (or
 ``python -m harness --help``) to list everything.
@@ -53,7 +53,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
 
-    # Commands that parse their own argv (animate, spi-test) get their
+    # Commands that parse their own argv (True in _COMMANDS) get their
     # remaining args forwarded untouched. This is done by hand rather than
     # via argparse subparsers + nargs=REMAINDER: that combination mishandles
     # "-"-prefixed tokens (a known argparse limitation - REMAINDER on a

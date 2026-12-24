@@ -6,10 +6,10 @@ methodology warning in ``mpp_sdk.metrics`` calls for: instead of grading a
 fixed start in steady conditions, every controller must repeatedly
 *re-acquire* the MPP as the P-V curve changes shape under it.
 
-The schedule is deliberately chaotic but **reproducible** (fixed RNG seed,
-per the PLAN's reproducibility policy). It alternates *plateaus* — a
-per-panel irradiance pair held for a random 0.4–1.5 s — with, on roughly
-half of the transitions, a **ramp**: the irradiance slews linearly to the
+The schedule is deliberately chaotic but **reproducible** (fixed RNG seed).
+It alternates *plateaus* — a per-panel irradiance pair held for a random
+0.4–1.5 s — with, on roughly half of the transitions, a **ramp**: the
+irradiance slews linearly to the
 next plateau over 0.2–0.8 s (quantized to 50 W/m², each sub-step moving
 power by only a few percent). Plateau conditions mix:
 

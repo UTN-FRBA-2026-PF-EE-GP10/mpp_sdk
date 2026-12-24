@@ -27,25 +27,14 @@ without maintaining separate branches or modifying code when swapping hardware.
   overrides it.
 - **Python.** Both boards run Python 3.14, installed by uv. The Debian 13
   system Python (3.13) is not supported.
-- **204 routes.** The server routes that return `204 No Content` return an
-  explicit empty `Response`. This works on all FastAPI versions.
 - **Firmware.** No change. The SPI protocol is the same on both boards.
 
 ---
 
-## 3. Hardware Wiring Reference
+## 3. Wiring
 
-The host SPI pins connect to the RP2040 Pico (acting as SPI slave) using 3.3V logic on both boards:
-
-```text
-Raspberry Pi 5 (GPIO Header)       RP2040 Pico (Slave)      BeagleBone Black (P9 Header)
-─────────────────────────────      ───────────────────      ────────────────────────────
-GPIO 11 (SPI0_SCLK)          ──►   GPIO 14 (SCK)       ◄──  P9.31 (SPI1_SCLK)
-GPIO 9  (SPI0_MISO)          ◄──   GPIO 11 (TX/MISO)   ──►  P9.29 (SPI1_D0 / MISO)
-GPIO 10 (SPI0_MOSI)          ──►   GPIO 12 (RX/MOSI)   ◄──  P9.30 (SPI1_D1 / MOSI)
-GPIO 8  (SPI0_CE0)           ──►   GPIO 13 (CSn)       ◄──  P9.28 (SPI1_CS0)
-GND                          ───   GND                 ───  P9.1 or P9.2 (GND)
-```
+See the Pi table in [Wire the Pico](pi_setup.md#wire-the-pico) and the BBB
+table in the [BBB setup](beaglebone_setup_guide.md#wire-the-pico).
 
 ---
 

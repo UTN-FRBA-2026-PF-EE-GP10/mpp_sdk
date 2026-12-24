@@ -37,8 +37,8 @@ Four changes, in this order:
    - `SpiMcuSource` has a raw mode (`settling_time_s = 0.0`). The step
      response tool `scripts/sepic_step_response.py` uses it to record
      transients every 3 ms.
-   - For closed-loop tracking, `settling_time_s` is `0.05` (50 ms). This
-     covers the filter and the hardware.
+   - For closed-loop tracking, any `settling_time_s` above 0 (default 0.03)
+     makes the host wait for the settled measurement of the Pico.
    - With $\Delta D = 0.002$ (0.2 %), the algorithms converge to
      $V_\text{mpp} \approx 14.30\,\text{V}$ (error under 0.6 % of the sweep
      peak) with an oscillation span of about 1.0 V.

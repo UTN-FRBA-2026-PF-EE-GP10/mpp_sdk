@@ -74,7 +74,7 @@ def register_run_routes(
         for path, summary in run_library.list_summaries():
             # Run files, like curve files, are hand-editable JSON - a
             # single malformed one must not take the whole listing down
-            # (see get_curves above for the same pattern).
+            # (see get_curves in routes_curves.py for the same pattern).
             if isinstance(summary, str):
                 entries.append({"id": path.stem, "path": str(path), "error": summary})
             else:
@@ -115,7 +115,7 @@ def register_run_routes(
             )
         _validate_active_session_id(body.session_id)
         # A hardware run and curve-tracer sweep polling cannot share the
-        # one SPI link (see the module docstring) - refuse up front rather
+        # one SPI link (see curve_tracer_server.py) - refuse up front rather
         # than let a run queue behind a sweep and appear to "complete"
         # while the firmware actually held the gate at 0 throughout,
         # displaced by the sweep the whole time. A simulated run never
@@ -377,7 +377,7 @@ def register_run_routes(
         until the next one starts) - `status` is `"idle"` (nothing has run
         yet), `"running"`, or `"done"`. `vout` is the converter output
         voltage from the most recent sample only (`RunSample` itself never
-        carries it - see the module docstring on why); `voltage`/
+        carries it - see the curve_tracer_server.py docstring on why); `voltage`/
         `current`/`duty` are that same latest sample's input-side reading,
         for a page that wants a live readout without decoding `samples`.
 
@@ -436,7 +436,7 @@ def register_run_routes(
     @app.post("/api/runs/delete-batch")
     def post_delete_runs_batch(body: _BatchDeleteRequest) -> dict:
         """Delete several runs in one request - same shape and reasoning
-        as `post_delete_curves_batch` above."""
+        as `post_delete_curves_batch` in routes_curves.py."""
         if len(body.ids) > _MAX_BATCH_DELETE_IDS:
             raise HTTPException(
                 status_code=400,

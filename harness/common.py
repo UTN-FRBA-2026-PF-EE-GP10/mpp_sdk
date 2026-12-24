@@ -1,11 +1,7 @@
 """Shared roster, run loop and irradiance-condition builder for the harness.
 
-Every ``compare_*`` / ``animate`` / ``snapshot`` script used to declare its
-own copy of the algorithm roster (in one of three incompatible shapes), its
-own ``read -> step -> write`` measurement loop, and its own
-``build_conditions`` helper. This module is the single place those live:
-adding an algorithm to the harness is now a one-line change to
-:func:`algorithm_specs`.
+One place for these, shared by the ``compare_*``, ``animate`` and ``snapshot``
+scripts: add an algorithm to the harness in :func:`algorithm_specs`.
 """
 
 from collections.abc import Callable, Iterable
@@ -39,35 +35,22 @@ def algorithm_specs(
       ``compare_bank.py`` for why).
     """
 
+    # Omitted, not None: the controllers then keep their own default.
+    rescan = {} if rescan_period is None else {"rescan_period": rescan_period}
+
     def _scan_and_track(d: float) -> object:
-        if rescan_period is None:
-            return mpp_sdk.ScanAndTrack(
-                initial_duty=d, track_step=0.002, min_duty=0.1, max_duty=0.9
-            )
         return mpp_sdk.ScanAndTrack(
-            initial_duty=d,
-            track_step=0.002,
-            rescan_period=rescan_period,
-            min_duty=0.1,
-            max_duty=0.9,
+            initial_duty=d, track_step=0.002, min_duty=0.1, max_duty=0.9, **rescan
         )
 
     def _pso(d: float) -> object:
-        if rescan_period is None:
-            return mpp_sdk.ParticleSwarm(
-                initial_duty=d,
-                track_step=0.002,
-                n_particles=pso_particles,
-                min_duty=0.1,
-                max_duty=0.9,
-            )
         return mpp_sdk.ParticleSwarm(
             initial_duty=d,
             track_step=0.002,
             n_particles=pso_particles,
-            rescan_period=rescan_period,
             min_duty=0.1,
             max_duty=0.9,
+            **rescan,
         )
 
     return [

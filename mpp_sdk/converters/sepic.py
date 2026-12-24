@@ -27,9 +27,8 @@ class SEPICConverter:
     SDK's algorithms is unchanged.
 
     These are idealisations. Real-hardware deviations (switching and
-    conduction losses, ripple, sub-CCM operation at light load) will
-    be added when the demonstrator is wired and we have measurements
-    to fit against.
+    conduction losses, ripple, sub-CCM operation at light load) are not
+    modelled here.
     """
 
     def __init__(self, min_duty: float = 0.05, max_duty: float = 0.95) -> None:

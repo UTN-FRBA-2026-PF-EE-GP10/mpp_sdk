@@ -32,7 +32,7 @@ class FieldDef:
     table - a panel model snapshot (`panel_model_voc` and friends) is the
     only case today. It is the data `PATCH /api/sessions/{id}` checks
     against to refuse an edit to one of these fields after the fact (see
-    `curve_tracer_server.py`'s `patch_session`) - declared here, on the
+    `scripts/curve_tracer/routes_sessions.py`'s `patch_session`) - declared here, on the
     template, rather than inferred from the key's shape, so a future
     snapshot field can't be forgotten by a regex that doesn't know about
     it yet."""

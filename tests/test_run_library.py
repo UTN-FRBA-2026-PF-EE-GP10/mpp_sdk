@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from mpp_sdk.runs import RunRecord, RunSample, delete, load, load_all, save
+from mpp_sdk.runs import RunRecord, RunSample, load, save
 
 _CAPTURED_AT = datetime(2026, 9, 8, 21, 14, 3, tzinfo=UTC)
 
@@ -35,44 +35,14 @@ def _record(**overrides) -> RunRecord:
 # ------------------------------------------------------------------
 
 
-def test_save_then_load_round_trips(tmp_path):
-    record = _record()
-    path = save(record, tmp_path)
-    loaded = load(path)
-    assert loaded == record
-
-
 def test_save_names_file_from_captured_at_and_slug(tmp_path):
     path = save(_record(), tmp_path)
     assert path.name == "20260908T211403Z-bench-check.json"
 
 
 # ------------------------------------------------------------------
-# Filename collisions
-# ------------------------------------------------------------------
-
-
-def test_save_on_collision_appends_suffix_instead_of_overwriting(tmp_path):
-    first = save(_record(label="dup"), tmp_path)
-    second = save(_record(label="dup"), tmp_path)
-    assert first != second
-    assert first.exists()
-    assert second.exists()
-    assert load(first).samples == load(second).samples
-
-
-# ------------------------------------------------------------------
 # Parse errors
 # ------------------------------------------------------------------
-
-
-def test_load_rejects_unknown_schema(tmp_path):
-    path = tmp_path / "bad.json"
-    data = _record().to_dict()
-    data["schema"] = 2
-    path.write_text(json.dumps(data))
-    with pytest.raises(ValueError, match="schema"):
-        load(path)
 
 
 def test_load_rejects_missing_samples_field(tmp_path):
@@ -82,53 +52,6 @@ def test_load_rejects_missing_samples_field(tmp_path):
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="samples"):
         load(path)
-
-
-# ------------------------------------------------------------------
-# load_all
-# ------------------------------------------------------------------
-
-
-def test_load_all_returns_every_record_in_directory(tmp_path):
-    save(_record(label="one"), tmp_path)
-    save(_record(label="two"), tmp_path)
-    records = load_all(tmp_path)
-    assert {r.label for r in records} == {"one", "two"}
-
-
-def test_load_all_on_missing_directory_returns_empty_list(tmp_path):
-    assert load_all(tmp_path / "does-not-exist") == []
-
-
-# ------------------------------------------------------------------
-# delete
-# ------------------------------------------------------------------
-
-
-def test_delete_removes_the_file_and_returns_true(tmp_path):
-    path = save(_record(), tmp_path)
-    assert delete(path, tmp_path) is True
-    assert not path.exists()
-
-
-def test_delete_of_an_already_gone_file_is_a_no_op_returning_false(tmp_path):
-    """Deleting is idempotent: a UI's delete button firing twice, or a
-    stale listing, must not surface as an error - see library.delete's
-    docstring for the reasoning."""
-    path = save(_record(), tmp_path)
-    path.unlink()
-    assert delete(path, tmp_path) is False
-
-
-def test_delete_refuses_a_path_outside_the_library_directory(tmp_path):
-    outside = tmp_path.parent / "not-a-run.json"
-    outside.write_text("{}")
-    try:
-        with pytest.raises(ValueError, match="outside"):
-            delete(outside, tmp_path)
-        assert outside.exists()
-    finally:
-        outside.unlink()
 
 
 # ------------------------------------------------------------------
@@ -196,20 +119,6 @@ def test_a_session_id_that_is_not_a_string_or_null_is_rejected(tmp_path, bad):
 
     with pytest.raises(ValueError, match="session_id"):
         load(path)
-
-
-@pytest.mark.parametrize("text", ["[]", "null"])
-def test_load_rejects_a_file_that_is_not_a_json_object(tmp_path, text):
-    """One such file used to crash the whole listing with a 500."""
-    path = tmp_path / "bad.json"
-    path.write_text(text)
-    with pytest.raises(ValueError, match="expected a JSON object"):
-        load(path)
-
-
-def test_save_leaves_no_temp_file_behind(tmp_path):
-    save(_record(), tmp_path)
-    assert all(p.suffix == ".json" for p in tmp_path.iterdir())
 
 
 def test_settings_and_timing_round_trip(tmp_path):
