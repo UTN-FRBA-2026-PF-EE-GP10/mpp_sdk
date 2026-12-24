@@ -24,7 +24,9 @@ export interface LampRequest {
 
 /** Guided sessions: the preselected lamp angle, and the brightest one offered. */
 export const LAMP_SESSION_DEFAULT_ALPHA_DEG = 130
-export const LAMP_SESSION_MIN_ALPHA_DEG = 100
+export const LAMP_SESSION_MIN_ALPHA_DEG = 30
+/** Preselected power of a dynamic preset. Its low plateaus scale from this level. */
+export const LAMP_SESSION_DYNAMIC_DEFAULT_PCT = 39
 
 export type LampPhase = 'warming' | 'measuring' | 'off'
 

@@ -21,7 +21,12 @@ import {
   type RunningSession,
 } from '@/lib/autoApi'
 import { MAX_DISTANCE_CM, parseDistanceCm } from '@/lib/distance'
-import { LAMP_SESSION_DEFAULT_ALPHA_DEG, LAMP_SESSION_MIN_ALPHA_DEG, powerForAlpha } from '@/lib/lamp'
+import {
+  LAMP_SESSION_DEFAULT_ALPHA_DEG,
+  LAMP_SESSION_DYNAMIC_DEFAULT_PCT,
+  LAMP_SESSION_MIN_ALPHA_DEG,
+  powerForAlpha,
+} from '@/lib/lamp'
 import {
   AUTO_SESSION_KEY,
   currentLine,
@@ -200,12 +205,13 @@ function SetupForm({
   }, [])
 
   const selected = protocols?.find((p) => p.id === selectedId) ?? null
-  // Dynamic presets default to the server cap: their low plateaus scale from
+  // Dynamic presets start higher than static ones: their low plateaus scale from
   // this level and would be too dim from a moderate one.
   const dynamic = selected?.needs_lamp === true
   const maxPct = dynamic ? (capPct ?? 100) : Math.min(capPct ?? 100, percentAt(LAMP_SESSION_MIN_ALPHA_DEG))
   const defaultPct = percentAt(LAMP_SESSION_DEFAULT_ALPHA_DEG)
-  const defaultText = dynamic ? String(capPct ?? '') : String(Math.min(defaultPct, maxPct))
+  const dynamicText = capPct === null ? '' : String(Math.min(capPct, LAMP_SESSION_DYNAMIC_DEFAULT_PCT))
+  const defaultText = dynamic ? dynamicText : String(Math.min(defaultPct, maxPct))
   const lampText = ownLampText ?? defaultText
   const lampPct = Number(lampText)
   const lampOn = selected !== null && (selected.needs_lamp || useLamp)

@@ -52,7 +52,7 @@ class LampError(Exception):
         self.detail = detail
 
 
-# The cap is rounded from the angle limit: 100 degrees gives 0.390010.
+# The cap is rounded from the angle limit: 30 degrees gives 0.971166.
 _CAP_TOLERANCE = 5e-5
 
 
