@@ -42,6 +42,8 @@ Card: **Two panels in series, all panel B angles, by passes**.
 
 - Keep the default angles `90, 60, 45` or type the angles that you measured. **Passes** is 1 to 20.
   Use 1 for a rehearsal. The card shows the default size. The line **With these values** shows yours.
+- Use whole degrees on the bench scale, where panel A is 90. When panel B is at the same angle as A,
+  type **90**, also if the phone shows 88. Only the angle 90 gets the single peak analysis.
 - Keep the lamp power at 59 percent.
 - At each **Your turn** screen: set panel B to the angle on the screen. Then press **Continue**.
   The measurement screen always shows the angle and the pass.
