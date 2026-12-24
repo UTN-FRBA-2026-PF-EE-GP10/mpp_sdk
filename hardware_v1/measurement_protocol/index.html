@@ -926,6 +926,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Setup items">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#light-calibration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Light calibration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1629,6 +1646,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Setup items">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#light-calibration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Light calibration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1948,8 +1982,30 @@ In <code>two-panel-full</code> it has none, because the angle does not change.</
 <td>connected, off</td>
 <td><code>lamp_link</code></td>
 </tr>
+<tr>
+<td>Light calibration</td>
+<td>two panels only: one power peak at 90 degrees</td>
+<td>none</td>
+</tr>
 </tbody>
 </table>
+<h3 id="light-calibration">Light calibration<a class="headerlink" href="#light-calibration" title="Permanent link">&para;</a></h3>
+<p>Do this after the panels are clean and before the first run. Both panels are in
+series and at 90 degrees.</p>
+<ol>
+<li>Open Tools, Manual measure, Capture a curve. Take a sweep with the lamp and look
+   at the curve on the screen.</li>
+<li>Two peaks, or a step in the I-V curve, mean that one panel gets less light.</li>
+<li>Move or aim the lamp. Sweep again. If the step gets smaller, continue in that
+   direction. If it gets larger, go back.</li>
+<li>Stop when there is one peak. Mark the place of the lamp on the floor and
+   write down the distance.</li>
+<li>Unplug the lamp from the mains before you touch it.</li>
+</ol>
+<p>As a guide from one bench day (Solartec and Luxen): the lower current step was
+about 11 to 16 % below the upper one with one peak, and 17 % or more with two.
+If the lamp position does not change the step, swap the panels to see if one
+panel is weaker.</p>
 <p>Full scale values: Low 27.3 V, Mid 51.5 V, Full 75.6 V. One panel gives about
 23.5 V open circuit, so Low is enough. Two panels in series give 34 to 45 V
 by label, depending on the pair, so they need Mid. See <code>calibration.md</code> and
