@@ -10,7 +10,6 @@ import pytest
 
 pytest.importorskip("fastapi")
 
-from mpp_sdk.io.spi_mcu import SweepProgress  # noqa: E402
 from scripts.curve_tracer.cache import _ConfigCache, _SweepCache  # noqa: E402
 from scripts.curve_tracer.poll import _BAD_FRAMES_LINK_DOWN, _BoardSync, _poll_loop  # noqa: E402
 
@@ -88,12 +87,10 @@ def test_a_reboot_during_a_sweep_ends_it(monkeypatch):
         def poll_sweep_progress(self):
             self.polls += 1
             self.no_sweep_reported = self.polls > 1
-            return (
-                None
-                if self.no_sweep_reported
-                else SweepProgress(
-                    index=0, voltage=1.0, current=1.0, active=True, final_point=False
-                )
+            if self.no_sweep_reported:
+                return None
+            return types.SimpleNamespace(
+                index=0, voltage=1.0, current=1.0, active=True, final_point=False
             )
 
     cache = _SweepCache()
