@@ -328,10 +328,8 @@ def test_request_sweep_resends_cmd_on_every_poll(spi_mcu_source):
     replies "ready" to a request that arrives *after* the result lands."""
     src = spi_mcu_source()
     src.request_sweep(poll_attempts=3, poll_interval_s=0)
-    # 1 initial ask + 3 polls, every one carrying the request byte.
-    assert len(src._spi.sent) == 4
-    for frame in src._spi.sent:
-        assert frame[3] == 0xB1
+    # 1 initial ask + 3 polls, each one a request and then the ack read.
+    assert [frame[3] for frame in src._spi.sent] == [0xB1, 0x00] * 4
 
 
 def test_flipped_ack_bit_does_not_trigger_a_bulk_read(spi_mcu_source):
@@ -994,6 +992,50 @@ def test_settle_failures_is_a_read_only_counter(spi_mcu_source):
     assert src.settle_failures == 0
     with pytest.raises(AttributeError):
         src.settle_failures = 1
+
+
+class _ArmedPico(_FakeSpiDev):
+    """A finished sweep is waiting. As in the firmware, the frame after a
+    request carries the ack, and the frame after that is the bulk read."""
+
+    def __init__(self, points: list[tuple[int, int]]) -> None:
+        super().__init__()
+        self.points = points
+        self.state = "idle"
+
+    def xfer2(self, tx: list[int]) -> list[int]:
+        self.sent.append(list(tx))
+        if self.state == "bulk":
+            self.state = "idle"
+            if len(tx) != _TEST_BULK_FRAME_LEN:  # wrong frame: result is gone
+                self.points = []
+                return _miso_frame(0, 0, 0, 0)
+            return _bulk_frame(self.points)
+        ack = 0
+        if self.state == "ack":
+            ack, self.state = 0x80 | len(self.points), "bulk"
+        elif tx[3] == 0xB1 and self.points:
+            self.state = "ack"
+        return _miso_frame(0, 0, 0, 0, ack=ack)
+
+
+def test_request_sweep_keeps_the_ack_from_other_threads(spi_mcu_source, monkeypatch):
+    """A lamp frame from another thread, sent while the fetch sleeps, must
+    not take the ack of the request."""
+    src = spi_mcu_source()
+    points = [(1000 * n, 100 * n) for n in range(5)]
+    src._spi = _ArmedPico(points)
+
+    def other_thread_sends(seconds: float) -> None:
+        # Sleeps outside the lock are where another thread gets the bus.
+        if not src._lock._is_owned():
+            src._exchange(0, 0xD2)
+
+    from mpp_sdk.io import spi_mcu
+
+    monkeypatch.setattr(spi_mcu.time, "sleep", other_thread_sends)
+    result = src.request_sweep(poll_attempts=3, poll_interval_s=0.05)
+    assert result == [pytest.approx((v / 1000, i / 1000)) for v, i in points]
 
 
 class _FakePico(_FakeSpiDev):
