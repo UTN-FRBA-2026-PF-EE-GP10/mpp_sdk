@@ -1,6 +1,6 @@
 ---
 name: assisted-measurement
-description: Start an assisted bench measurement session with the Raspberry Pi workbench and the Pico probe. Checks the tools first, connects over ssh, starts the workbench server, watches the Pico, and guides the operator through curves and algorithm runs. Use when the user wants to measure panels on the real converter, start a bench session, or check the bench before a session.
+description: Start an assisted bench measurement session with the Raspberry Pi workbench and the Pico probe. Checks the tools first, connects over ssh, starts the workbench server, watches the Pico, and guides the operator through curves and algorithm runs, or runs the automated two-panel campaign with scripts/bench.py. Use when the user wants to measure panels on the real converter, start a bench session, or check the bench before a session.
 ---
 
 # Assisted measurement
@@ -8,6 +8,11 @@ description: Start an assisted bench measurement session with the Raspberry Pi w
 You guide an operator through one bench session. The operator does all
 physical work (wires, jumpers, lamp, panel tilt). You do the checks, the
 server, the monitors and the analysis.
+
+Two paths after Step 5:
+
+- **Automated two-panel campaign**: use "Automated campaign" below.
+- **Manual session**: use Steps 6 and 7.
 
 ## Rules
 
@@ -23,7 +28,9 @@ server, the monitors and the analysis.
    sweep cutoffs (700 mA, 16.1 W) protect the board. If a limit trips, find
    the cause. A debounce or a filter is a separate, agreed change.
 4. **Do not run the hardware yourself.** The operator starts sweeps and
-   runs in the workbench. You watch and report.
+   runs in the workbench. You watch and report. One exception: the
+   `bench.py` commands of "Automated campaign", after the operator says yes.
+   Never turn the lamp on when the operator is not present.
 5. Keep replies short. Report facts, then one recommendation.
 
 ## Step 0: ask the operator
@@ -137,6 +144,45 @@ The probe is on the laptop. Firmware sources are in
 A killed `probe-rs run` can leave the core halted: check DHCSR as above.
 The probe sometimes drops with an ARM error. The board keeps running. Use
 a loop that reattaches.
+
+## Automated campaign
+
+`scripts/bench.py` talks to the workbench on the Pi and prints short text.
+Use it, not `curl`. Run each command as:
+
+```bash
+ssh "$PI" 'cd <repo> && python3 scripts/bench.py <command>'
+```
+
+Tell the operator first:
+
+- Unplug the floodlight at the mains before you touch it or the cables.
+- Set the angle of panel B only when asked.
+- Stay present. The lamp comes on by itself.
+
+Then:
+
+1. `status`: the server answers, the lamp is off with mains and link ok, no
+   auto session runs.
+2. `config mid mid`, if the jumpers are Mid. A server restart sets the ranges
+   back to `low`.
+3. `sweep --lamp 0.59` (ask first): check Voc, Isc, Pmax and the local maxima.
+4. `campaign start` (ask first). Defaults: panel B at 90 and 57, 10 passes,
+   lamp 0.59. Options: `--angles`, `--passes`, `--title`, `--operator`,
+   `--distance-cm`. It sets the ranges to mid/mid and prints the session id
+   and the estimated time.
+5. `watch`, with `run_in_background`. It prints nothing until it needs you.
+   Do not poll in the meantime.
+6. On exit:
+   - `10` operator needed: give the operator the message. When the operator
+     confirms the step, run `continue`, then `watch` again.
+   - `11` paused: report the error. When the cause is fixed, run `retry` (or
+     `skip`, or `abort`), then `watch` again.
+   - `0` finished: go to Step 8.
+   - `12` stopped, `13` server unreachable, or an ssh error: check that the
+     lamp is off, then run `status`.
+7. To stop: `abort`, then `lamp-off`. If `lamp-off` fails, the operator
+   unplugs the floodlight at the mains.
 
 ## Step 6: monitors
 
