@@ -175,6 +175,15 @@ class Protocol:
         return any(b.scenario.dynamic for b in self.blocks)
 
 
+_CLEANING = SetupItem(
+    "panel-cleaning",
+    "Clean the panels",
+    "With the lamp off and the panels cool, wipe the glass of each panel with a soft "
+    "tissue, isopropyl alcohol and a little tap water. Let it dry.",
+    None,
+    "The glass is clean and dry.",
+)
+
 _COMMON = (
     SetupItem(
         "link",
@@ -203,6 +212,7 @@ _COMMON = (
 )
 
 SINGLE_SETUP = (
+    _CLEANING,
     SetupItem(
         "panel-placement",
         "Panel placement",
@@ -238,6 +248,7 @@ SINGLE_SETUP = (
 )
 
 TWO_PANEL_SETUP = (
+    _CLEANING,
     SetupItem(
         "panel-placement",
         "Panel placement",
