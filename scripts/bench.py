@@ -201,7 +201,9 @@ def cmd_sweep(api: Api, args) -> int:
         busy = data["active"] or data.get("lamp_phase") in ("warming", "measuring")
         error = data.get("command_error")
         elapsed = time.monotonic() - start
-        if error and (error != before.get("command_error") or elapsed > _STALE_ERROR_S):
+        # A lamp sweep clears the old error only after the warm-up.
+        stale = elapsed > _STALE_ERROR_S and not busy
+        if error and (error != before.get("command_error") or stale):
             raise BenchError(f"sweep failed: {error}")
         if data["seq"] > before["seq"] and not busy:
             break

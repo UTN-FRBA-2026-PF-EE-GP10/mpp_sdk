@@ -62,6 +62,7 @@ class Rig:
         self.alpha_at_sweep: list = []
         self.fail_sweep = False
         self.dark_sweep = False
+        self.flicker_sweeps = 0  # the next N sweeps see the lamp dark for a moment
         self.partial_sweep = False
         self.empty_sweeps = 0  # the next N sweeps return no points
         self.link_lost_sweeps = 0  # the next N sweeps lose the Pico link
@@ -89,6 +90,9 @@ class Rig:
             self.sweeps += 1
             self.alpha_at_sweep.append(self.source.alpha)
             self.alpha_at_sweep.append(self.source.alpha)
+            if self.flicker_sweeps:
+                self.flicker_sweeps -= 1
+                self.lamp._dark_reads += 1
             if self.dark_sweep:
                 self.source.link_ok = False  # the Pico blocks the request
             if self.link_lost_sweeps:
@@ -390,7 +394,17 @@ def test_dark_lamp_sweep_fails_the_item_and_retry_works(rig):
     rig.dark_sweep, rig.source.link_ok = False, True
     assert rig.post(sid, "retry").status_code < 300
     rig.wait(sid, {"done"})
-    assert rig.sweeps <= 2  # lamp failures are not retried
+    assert rig.sweeps <= 2  # a lost link is not retried
+
+
+@pytest.mark.parametrize("flickers, state, retries", [(1, "done", 1), (2, "paused", 1)])
+def test_a_momentary_dark_lamp_is_retried_once(rig, flickers, state, retries):
+    sid = small_plan(rig, keep=1, lamp={"alpha_deg": 90, "warmup_s": 3})
+    rig.flicker_sweeps = flickers
+    rig.post(sid, "start")
+    assert rig.wait(sid, ("done", "paused", "failed"))["state"] == state
+    assert len(_retries(rig, sid)) == retries and "lamp was dark" in _retries(rig, sid)[0]
+    rig.post(sid, "abort")
 
 
 def test_partial_sweep_fails_the_item_and_saves_nothing(rig):
