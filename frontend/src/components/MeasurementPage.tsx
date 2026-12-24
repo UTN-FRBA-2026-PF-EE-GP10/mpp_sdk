@@ -483,10 +483,14 @@ function Checklist({
   const [lamp, setLamp] = useState<LampStatus | null>(null)
   const items = plainSetupItems(session.setup_items, needsLamp)
   const all = ticked.size === items.length
-  const lampReady = lamp !== null && lamp.available && lamp.link_ok && !lamp.tripped
+  // The dimmer answers without mains too, so "link ok" alone would show it as ready.
+  const noMains = lamp !== null && lamp.available && lamp.link_ok && lamp.mains === false
+  const lampReady = lamp !== null && lamp.available && lamp.link_ok && !lamp.tripped && !noMains
   const blocker = !connected
     ? 'The board is not connected. Power it and plug in the probe.'
-    : needsLamp && !lampReady
+    : needsLamp && noMains
+      ? 'The lamp dimmer has no mains power. Plug it in.'
+      : needsLamp && !lampReady
       ? (lamp?.error ?? 'Waiting for the lamp dimmer.')
       : !all
         ? 'Tick every item above.'

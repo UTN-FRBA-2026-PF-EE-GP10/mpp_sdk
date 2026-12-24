@@ -65,6 +65,18 @@ describe('MeasurementPage setup', () => {
     expect((start as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText('The board is not connected. Power it and plug in the probe.')).toBeTruthy()
   })
+
+  it('says why Start is disabled when the lamp dimmer has no mains', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'single-panel', title: 'Single panel', run_count: 5, estimated_s: 1500, needs_lamp: true },
+    ])
+    vi.mocked(api.fetchLamp).mockResolvedValue({ available: true, link_ok: true, mains: false, max_power: 0.98 } as never)
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    expect(await screen.findByText('The lamp dimmer has no mains power. Plug it in.')).toBeTruthy()
+  })
 })
 
 describe('MeasurementPage states', () => {
