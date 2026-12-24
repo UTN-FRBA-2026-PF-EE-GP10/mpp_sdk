@@ -886,6 +886,7 @@ AUTO_LABEL = "20261129-1423-1p-fuzzy-single-d020-r1"
 
 def test_automatic_labels_are_clean_and_keep_readable_names(tmp_path):
     assert find_private(AUTO_LABEL) == []
+    assert find_private(f"{AUTO_LABEL}-2") == []  # a retried measurement
     session, curves, runs = _library()
     curves = {
         k: replace(c, label=f"{AUTO_LABEL[:-3]}-b{i}") for i, (k, c) in enumerate(curves.items())
