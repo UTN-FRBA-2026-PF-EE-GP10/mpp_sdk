@@ -79,6 +79,27 @@ describe('MeasurementPage setup', () => {
   })
 })
 
+describe('MeasurementPage start and progress', () => {
+  it('preselects the angle campaign and keeps the other protocols closed', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'single-panel', title: 'Single panel', run_count: 5, estimated_s: 1500, needs_lamp: false },
+      { id: 'two-panel-angles-passes', title: 'All angles', run_count: 150, estimated_s: 13000, needs_lamp: true },
+    ])
+    render(<MeasurementPage connected />)
+    const main = await screen.findByRole('button', { name: /All angles/ })
+    await waitFor(() => expect(main.getAttribute('aria-pressed')).toBe('true'))
+    expect(screen.getByText('Single panel').closest('details')?.open).toBe(false)
+  })
+
+  it('counts measurement runs, not reference curves', async () => {
+    resume({ state: 'running', eta_s: 13200, results: { sweep: 'done', r1: 'done', r2: 'running' } })
+    const plan = { items: [{ id: 'sweep', kind: 'sweep' }, { id: 'r1', kind: 'run' }, { id: 'r2', kind: 'run' }] }
+    vi.mocked(api.fetchSession).mockResolvedValue({ ...session, plan } as never)
+    render(<MeasurementPage connected />)
+    expect((await screen.findByText(/of 2 measurements, about 3 h 40 min left/)).textContent).toMatch(/^1 of 2/)
+  })
+})
+
 describe('MeasurementPage states', () => {
   it('asks the operator and sends Continue', async () => {
     resume({ state: 'waiting_operator', message: 'Set panel B to 45 degrees' })
