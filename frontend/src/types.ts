@@ -12,13 +12,9 @@ export interface PanelSetup {
   tilt_deg: number
 }
 
-// Bench tilt convention: light travels from 180 degrees toward 0 degrees.
-// 90 degrees is vertical, facing the light squarely - the untilted
-// reference, not zero. Panel A is fixed at 90 and never adjusted. Panel B
-// sits on a mount with five fixed detents; lower angles turn it further
-// right, away from the light, so it receives less illumination.
+// Bench convention: 90 degrees faces the light. Panel A stays there; panel B
+// takes any angle, because each mount has its own positions.
 export const PANEL_A_TILT_DEG = 90
-export const PANEL_B_TILT_OPTIONS_DEG = [90, 70, 60, 45, 30] as const
 
 export interface CurvePoint {
   v: number
@@ -77,16 +73,16 @@ export function isLiveConnection(status: ConnectionStatus): boolean {
 const MEASUREMENT_KIND_INFO: Record<MeasurementKind, { title: string; description: string }> = {
   baseline: {
     title: 'Baseline',
-    description: 'Both panels at 90 degrees, facing the light squarely.',
+    description: 'Full light. Both panels at 90 degrees, facing the light.',
   },
   tilted: {
     title: 'Tilted',
     description:
-      'Panel B off 90 degrees (one capture or a full sweep across its angles), shading it relative to panel A.',
+      'Full light. Panel B at any angle other than 90 degrees.',
   },
   dimmed: {
     title: 'Dimmed',
-    description: 'Varying illumination under a controllable lamp dimmer.',
+    description: 'Less light than normal. Panel B can be at any angle.',
   },
   other: {
     title: 'Other',

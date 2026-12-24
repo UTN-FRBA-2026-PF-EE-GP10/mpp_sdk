@@ -41,15 +41,21 @@ Load choice:
 
 1. Open port 8000. Open **Tools**, **Manual measure**.
 2. Check the connection pill: **PICO connected**, **Replay on the board** or **Demo**.
-3. Choose the **Baseline** or **Tilted** tab.
+3. Choose the tab: **Baseline**, **Tilted** or **Dimmed**.
 4. Press **Start Measurement**. The sweep has 40 points.
 5. Fill the save form: a label (for example `2026-09-08 baseline lamp 30cm`), lamp distance in cm, notes.
 6. Press **Save curve**. The curve is under **Curves > Baseline**.
 
+## Curve types
+
+- **Baseline:** full light, both panels at 90 degrees.
+- **Tilted:** full light, panel B at another angle.
+- **Dimmed:** less light than normal. Panel B can be at any angle.
+
 ## Tilted series
 
 - Lamp angle: light from 180 toward 0 degrees. 90 degrees faces the light.
-- Panel A stays at 90. Panel B takes the detents 90, 70, 60, 45 and 30. The form accepts 0 to 90.
+- Panel A stays at 90. Panel B takes any angle from 0 to 90. Measure it on your mount.
 - Use a label prefix plus the angle.
 - Compare with `uv run mpp-sdk compare-measured`.
 

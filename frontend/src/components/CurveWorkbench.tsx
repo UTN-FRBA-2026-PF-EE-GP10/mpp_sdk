@@ -28,7 +28,6 @@ import { useUnits } from '@/lib/units'
 import {
   getMeasurementKindInfo,
   PANEL_A_TILT_DEG,
-  PANEL_B_TILT_OPTIONS_DEG,
   type CurveRecord,
   type PanelSetup,
 } from '@/types'
@@ -141,7 +140,6 @@ function SaveCurveForm({
             Panel B tilt
             <input
               type="number"
-              list="panel-b-tilts"
               min={0}
               max={90}
               value={tiltText}
@@ -149,11 +147,6 @@ function SaveCurveForm({
               aria-invalid={tiltBad}
               className="w-20 rounded-md border bg-transparent px-2 py-1 text-sm"
             />
-            <datalist id="panel-b-tilts">
-              {PANEL_B_TILT_OPTIONS_DEG.map((deg) => (
-                <option key={deg} value={deg} />
-              ))}
-            </datalist>
           </label>
         )}
         <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
