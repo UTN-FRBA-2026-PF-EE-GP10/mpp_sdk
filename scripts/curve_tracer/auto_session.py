@@ -305,13 +305,15 @@ class AutoSessionRunner:
         results = {
             k: v for k, v in dict(record.results).items() if v.get("status") in ("done", "skipped")
         }
-        # Resume inside an angle block: ask for the angle again, the operator may
-        # have moved panel B while the session was stopped.
+        # Resume between two angle steps: ask for the last angle again, the operator
+        # may have moved panel B while the session was stopped. The step can belong
+        # to an earlier block (the dynamic block reuses the 90 degrees step).
         pending = next((i for i in plan.items if i.id not in results), None)
         if results and pending is not None and pending.kind != "operator":
-            for op in plan.items:
-                if op.kind == "operator" and op.block == pending.block:
-                    results.pop(op.id, None)
+            before = plan.items[: plan.items.index(pending)]
+            last = next((i for i in reversed(before) if i.kind == "operator"), None)
+            if last is not None:
+                results.pop(last.id, None)
         with self._lock:
             if self._state in ACTIVE_STATES and self._alive():
                 raise AutoError(409, "an automatic session is already running")
