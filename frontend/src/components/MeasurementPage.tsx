@@ -42,7 +42,6 @@ import {
   usableText,
   KNOWN_STATES,
   plainSetupItems,
-  progressFraction,
   stateTitle,
   stepFor,
   upperFirst,
@@ -687,8 +686,9 @@ function MeasureView({
   const [confirmAbort, setConfirmAbort] = useState(false)
   const headRef = useRef<HTMLDivElement>(null)
   const report = useReportDownload(sessionId)
-  const frac = progressFraction(status)
   const { finished, total, unit } = progressCount(status, runIds)
+  // The bar follows the same count as the number under it.
+  const frac = total > 0 ? Math.min(1, finished / total) : 0
   const state = status.state
   const active = state === 'running'
   const known = KNOWN_STATES.includes(state)
@@ -909,7 +909,7 @@ function Unfinished({ onOpen }: { onOpen: (id: string) => void }) {
         {list.map((s) => (
           <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm">
-              {s.title}, {formatCapturedAt(s.created_at)}, {s.auto?.done} of {s.auto?.total} done
+              {s.title}, {formatCapturedAt(s.created_at)}, {s.auto?.done} of {s.auto?.total} steps done
             </span>
             <Button size="lg" className="min-h-11" variant="outline" onClick={() => onOpen(s.id)}>
               Open
