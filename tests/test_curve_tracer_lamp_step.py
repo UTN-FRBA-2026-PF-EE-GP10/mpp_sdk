@@ -403,7 +403,7 @@ def test_sweep_phases_and_lamp_off_when_the_result_lands(make):
     data = r.client.get("/api/data").json()
     assert data["lamp_phase"] == "warming" and data["lamp_warmup_left_s"] > 0
     assert r.commands.empty()  # the start command waits for the warm-up
-    assert r.source.calls[0] == ("power", 0.3, pytest.approx(0.3 + 15.0 + 5.0))
+    assert r.source.calls[0] == ("power", 0.3, pytest.approx(0.3 + 30.0 + 5.0))
     assert wait_for(lambda: r.phase("sweep") == "measuring")
     assert r.commands.get_nowait() == "start_sweep" and r.cache.sweep_pending()
     assert not lamp_off(r)

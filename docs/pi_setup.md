@@ -115,7 +115,7 @@ The server switches the lamp dimmer through the Pico.
 - The server switches the lamp on, waits `warmup_s`, measures, and switches it off.
 - It also switches it off on Stop, abort, error, a sweep that never reports, and server stop.
 - The lamp time is `warmup_s` + duration + 5 s. It must be at most 110 s (the dimmer trips at 120 s).
-  A sweep counts as 15 s. A longer total gets 422 with the numbers.
+  A sweep counts as 30 s. A longer total gets 422 with the numbers.
 - If the sweep start command fails, the step ends and the lamp goes off.
 - Refused before anything starts:
   - 409: dimmer tripped, or its budget is smaller than the total (the message gives the wait time).
