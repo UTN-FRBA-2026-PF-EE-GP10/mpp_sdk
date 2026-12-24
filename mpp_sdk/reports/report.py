@@ -484,8 +484,8 @@ def _interval(low: float | None, high: float | None) -> str:
 def _passes_text(res: camp.AngleResult) -> str:
     t = res.tests[camp.PRIMARY]
     text = (
-        f"{res.n_passes} passes planned. {t.n} passes have all algorithms and are used in the "
-        f"Friedman test, {t.dropped} incomplete passes are left out of it. Each pair uses all "
+        f"Passes planned: {res.n_passes}. Passes with all algorithms (used in the Friedman "
+        f"test): {t.n}. Incomplete passes (not in this test): {t.dropped}. Each pair uses all "
         "passes in which both algorithms ran (column n)."
     )
     lowest = camp.smallest_holm_p(t.pairs)
@@ -608,6 +608,17 @@ def write_report_sources(
     m.append(macro("rptSetupKind", session.setup))
     m.append(macro("rptDemoSources", ", ".join(demo)))
     m.append("\\newif\\ifrptdemo\n" + ("\\rptdemotrue\n" if demo else "\\rptdemofalse\n"))
+    # An automatic session does not use the checklist: report the plan instead,
+    # unless the operator did record steps.
+    planned = [i for i in dyn.plan_items(session) if i.kind in ("sweep", "run")]
+    auto = bool(planned) and all(s.status == "todo" for s in steps)
+    m.append("\\newif\\ifrptautoplan\n" + ("\\rptautoplantrue\n" if auto else ""))
+    states = [session.results.get(i.id, {}).get("status") for i in planned]
+    m.append(macro("rptPlanTotal", len(planned)))
+    for st, name in (("done", "Done"), ("skipped", "Skipped"), ("failed", "Failed")):
+        m.append(macro(f"rptPlan{name}", states.count(st)))
+    other = len(states) - sum(states.count(st) for st in ("done", "skipped", "failed"))
+    m.append(macro("rptPlanTodo", other))
     m.append(macro("rptStepsTotal", len(steps)))
     for st, name in (
         ("done", "Done"),

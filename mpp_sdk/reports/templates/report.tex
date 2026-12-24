@@ -85,7 +85,7 @@
   \IfRows{#1_aggregate}{%
     \Explain{Mean and spread of all runs of each treatment. The tables of medians and tests in the
       results subsections are the ones to quote.}
-    \textbf{Runs per treatment over #3 passes} (mean $\pm$ standard deviation). A treatment is an
+    \textbf{Runs per treatment (passes: #3)} (mean $\pm$ standard deviation). A treatment is an
     algorithm, with its start duty $d_0$ when the algorithm has more than one.\par\nopagebreak
     \LTstart
     \begin{longtable}[l]{@{}L{2.8cm}R{0.6cm}R{1.6cm}R{1.6cm}R{2.3cm}R{2.0cm}R{1.4cm}R{1.6cm}R{0.9cm}@{}}
@@ -222,7 +222,7 @@
   \hd{Session date} & \rptDate \\
   \hd{Operator} & \rptOperator \\
   \hd{Firmware commit} & \rptFirmware \\
-  \hd{Checklist template} & \rptTemplateId \\
+  \ifrptautoplan\else\hd{Checklist template} & \rptTemplateId \\ \fi
   \hd{Session id} & \rptSessionId \\
   \hd{Report generated} & \rptGenerated \\
   \bottomrule
@@ -245,6 +245,12 @@ The values below are the setup fields of the session.
 \end{longtable}
 \endgroup
 
+\ifrptautoplan
+\subsection*{Measurements done}
+The plan of this automatic session had \rptPlanTotal{} measurements (sweeps and runs):
+\rptPlanDone{} done, \rptPlanSkipped{} skipped, \rptPlanFailed{} failed,
+\rptPlanTodo{} not done.
+\else
 \subsection*{Checklist outcome}
 \rptStepsTotal{} steps: \rptStepsDone{} done, \rptStepsSkipped{} skipped,
 \rptStepsFailed{} failed, \rptStepsTodo{} not started.
@@ -261,6 +267,7 @@ The values below are the setup fields of the session.
   \Rows{notdone}
 \end{longtable}
 \endgroup
+\fi
 
 % ---- Reference curves and runs -----------------------------------------
 \clearpage
@@ -327,8 +334,9 @@ the curve.
     different settings are pooled; the appendix lists the settings of each run.
   \IfFileExists{frag/dynamic_notes.tex}{\input{frag/dynamic_notes.tex}}{}
   \item[Curve values.] $V_{oc}$ and $I_{sc}$ are the largest measured voltage and current of
-    the sweep, not extrapolated. Local maxima are counted on the sampled power without
-    smoothing.
+    the sweep, not extrapolated. A local maximum counts
+    only if it is at least 1 \% of the largest power above the dips beside it. Smaller bumps
+    are noise.
 \end{description}
 
 % ---- Notes and open questions ---------------------------------------------
