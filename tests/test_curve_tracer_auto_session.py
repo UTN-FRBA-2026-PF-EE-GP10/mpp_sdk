@@ -325,22 +325,30 @@ def test_an_operator_lamp_off_stops_the_automatic_retry(rig):
     assert s["state"] == "paused" and "lamp off" in s["last_error"] and rig.sweeps == 1
 
 
-def test_an_operator_lamp_off_between_items_pauses_before_relighting(rig, monkeypatch):
-    original = AutoSessionRunner._sweep
+def test_an_operator_lamp_off_just_before_an_on_pauses_without_relighting(rig):
+    real, ons = rig.lamp.on_tracked, []
 
-    def sweep_then_off(runner, item):
-        original(runner, item)
-        if rig.sweeps == 1:
+    def off_first(**kwargs):
+        ons.append(None)
+        if len(ons) == 2:  # after every check of the runner, before the ON of item 2
             rig.client.post("/api/dimmer/off")
+            sent.append(len(_alphas(rig)))
+        return real(**kwargs)
 
-    monkeypatch.setattr(AutoSessionRunner, "_sweep", sweep_then_off)
+    sent: list[int] = []
+    rig.lamp.on_tracked = off_first
     sid = small_plan(rig, keep=2, lamp={"alpha_deg": 90, "warmup_s": 3})
     rig.post(sid, "start")
     s = rig.wait(sid, ("paused", "done"))
-    assert s["state"] == "paused" and "lamp off" in s["last_error"] and rig.source.alpha is None
+    assert s["state"] == "paused" and "lamp off" in s["last_error"]
+    assert len(_alphas(rig)) == sent[0]
     rig.post(sid, "retry")
     rig.wait(sid, ("running", "cooling", "done"))
     assert rig.wait(sid, ("done", "paused"))["state"] == "done"
+
+
+def _alphas(rig) -> list:
+    return [c for c in rig.source.calls if c[0] == "alpha" and c[1] is not None]
 
 
 def test_sweep_failure_pauses_then_skip_and_retry(rig):
