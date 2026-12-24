@@ -48,15 +48,17 @@ pub fn vout_cutoff_mv(vmax_mv: u16) -> u16 {
     vmax_mv.min(VOUT_CUTOFF_CEILING_MV)
 }
 
-/// True if the output voltage must trip the cutoff.
-pub fn vout_trips(v_out_mv: u16, vmax_mv: u16) -> bool {
-    v_out_mv > vout_cutoff_mv(vmax_mv)
+/// True if the output voltage must trip the cutoff. A saturated reading
+/// (`adc_raw`) also trips: on `Low` jumpers the channel tops out near 27.5 V,
+/// below the design limit, and the real voltage is then unknown.
+pub fn vout_trips(v_out_mv: u16, adc_raw: u16, vmax_mv: u16) -> bool {
+    adc_raw >= ADC_SATURATED_RAW || v_out_mv > vout_cutoff_mv(vmax_mv)
 }
 
 /// Below this input voltage the ADC error is too large to tell the ranges apart.
 pub const RANGE_DETECT_MIN_MV: u16 = 5000;
-/// A raw ADC code from here up is saturated, so its ratio means nothing.
-pub const RANGE_DETECT_MAX_RAW: u16 = 4090;
+/// A raw ADC code from here up is saturated: the real voltage is unknown.
+pub const ADC_SATURATED_RAW: u16 = 4090;
 /// Accepted error around a nominal divider ratio. The nominal ratios are far
 /// enough apart that the accepted bands do not overlap.
 const RANGE_DETECT_TOLERANCE_PCT: u32 = 10;
@@ -73,7 +75,7 @@ pub fn detect_divider_range(
     pin_mv: u16,
     ratios_x100: [u32; 3],
 ) -> Option<u8> {
-    if ina_mv < RANGE_DETECT_MIN_MV || adc_raw >= RANGE_DETECT_MAX_RAW || pin_mv == 0 {
+    if ina_mv < RANGE_DETECT_MIN_MV || adc_raw >= ADC_SATURATED_RAW || pin_mv == 0 {
         return None;
     }
     let ratio_x100 = ina_mv as u32 * 100 / pin_mv as u32;
@@ -127,15 +129,18 @@ mod tests {
 
     #[test]
     fn vout_cutoff_stays_at_the_design_limit() {
-        assert!(!vout_trips(40_000, 45_000));
-        assert!(vout_trips(40_001, 45_000));
-        assert!(vout_trips(40_001, u16::MAX));
+        assert!(!vout_trips(40_000, 0, 45_000));
+        assert!(vout_trips(40_001, 0, 45_000));
+        assert!(vout_trips(40_001, 0, u16::MAX));
     }
 
     #[test]
     fn vout_cutoff_follows_a_tighter_limit() {
-        assert!(!vout_trips(20_000, 20_000));
-        assert!(vout_trips(20_001, 20_000));
+        assert!(!vout_trips(20_000, 0, 20_000));
+        assert!(vout_trips(20_001, 0, 20_000));
+        // Low jumpers: the reading tops out under the limit.
+        assert!(!vout_trips(27_500, 4089, 45_000));
+        assert!(vout_trips(27_500, 4090, 45_000));
     }
 
     const RATIOS: [u32; 3] = [2_350, 1_600, 850];

@@ -745,8 +745,9 @@ async fn main(spawner: Spawner) {
             let v_out = ADC_LIVE_VOUT_MV.load(Ordering::Relaxed);
             let imax = CUTOFF_IMAX_MA.load(Ordering::Relaxed);
             let vmax = CUTOFF_VMAX_MV.load(Ordering::Relaxed);
+            let vout_raw = ADC_RAW_VOUT.load(Ordering::Relaxed);
             let vout_max = vout_cutoff_mv(vmax);
-            if i_meas > imax || v_ina > vmax || v_in > vmax || vout_trips(v_out, vmax) {
+            if i_meas > imax || v_ina > vmax || v_in > vmax || vout_trips(v_out, vout_raw, vmax) {
                 CUTOFF_TRIPPED.store(true, Ordering::Relaxed);
                 defmt::error!(
                     "Hardware cutoff tripped: I={} mA (max {}), Vin={} mV (INA) {} mV (ADC) (max {}), Vout={} mV (max {})",
