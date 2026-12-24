@@ -810,7 +810,8 @@ def write_report_sources(
             store[f"{key}_above"] = "\n"
         groups: dict[str, list[an.RunMetrics]] = {}
         for mt, run in results:
-            groups.setdefault(run.algorithm, []).append(mt)
+            if not run.aborted:  # listed above, but a part run is not a result
+                groups.setdefault(run.algorithm, []).append(mt)
         agg = [an.aggregate(a, g) for a, g in sorted(groups.items()) if len(g) >= 2]
         if agg:
             store[f"{key}_aggregate"] = _rows([_aggregate_row(a) for a in agg])

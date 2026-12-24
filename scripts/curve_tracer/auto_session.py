@@ -176,6 +176,8 @@ class AutoSessionRunner:
             return {"done": "All measurements are done.", "aborted": "Stopped."}.get(state, "")
         if state == "waiting_operator":
             return it.text or "Do the step, then press Continue."
+        if it.kind == "operator":  # just after Continue, before the next item starts
+            return "Starting the next measurement."
         if state == "cooling":
             return "Lamp cooling down, about {left} s left."
         # The operator sees the angle all the time, also after a resume.

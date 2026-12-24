@@ -158,7 +158,8 @@ _AUTO_TOKEN = (
     r"(?:sweep|operator|single|dyn|before|after|po|incond|fuzzy|pso|scan"
     r"|b\d{1,3}|d\d{3}|r\d{1,3}|l\d{3})"
 )
-AUTO_LABEL = re.compile(rf"\d{{8}}-\d{{4}}-[12]p(?:-{_AUTO_TOKEN}){{1,8}}")
+# The library adds "-2" and so on when a retried or redone measurement reuses a name.
+AUTO_LABEL = re.compile(rf"\d{{8}}-\d{{4}}-[12]p(?:-{_AUTO_TOKEN}){{1,8}}(?:-\d{{1,2}})?")
 
 
 _AUTO_PREFIX = re.compile(r"\d{8}-\d{4}-[12]p-")
