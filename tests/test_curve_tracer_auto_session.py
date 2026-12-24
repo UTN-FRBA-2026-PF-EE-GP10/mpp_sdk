@@ -53,6 +53,7 @@ class Rig:
         self.partial_sweep = False
         self.empty_sweeps = 0  # the next N sweeps return no points
         self.link_lost_sweeps = 0  # the next N sweeps lose the Pico link
+        self.off_pressed = False  # the operator presses lamp OFF during a sweep
         app = create_app(
             self.cache,
             self.commands,
@@ -86,6 +87,8 @@ class Rig:
                 self.cache._sweep_pending_since = None
             elif self.empty_sweeps:
                 self.empty_sweeps -= 1
+                if self.off_pressed:
+                    self.client.post("/api/dimmer/off")
                 self.cache.set(SweepPoints([], partial=True), "ok")
             elif self.fail_sweep:
                 self.cache.set_command_error("no light")
@@ -301,6 +304,14 @@ def test_a_transient_sweep_failure_is_retried_with_the_lamp_off(rig, fault, erro
     assert rig.wait(sid, ("done", "paused"))["state"] == "done"
     assert rig.sweeps == 2 and rig.source.alpha is None
     assert error in _retries(rig, sid)[0]
+
+
+def test_an_operator_lamp_off_stops_the_automatic_retry(rig):
+    sid = small_plan(rig, keep=1)
+    rig.empty_sweeps, rig.off_pressed = 1, True
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "done"))
+    assert s["state"] == "paused" and "lamp off" in s["last_error"] and rig.sweeps == 1
 
 
 def test_sweep_failure_pauses_then_skip_and_retry(rig):

@@ -325,6 +325,11 @@ def _poll_loop(
         # corrupted progress poll is reported as None, not an error.
         cache.set_progress(src.poll_sweep_progress())
         sweeping = cache.snapshot().active
+        # "No sweep has run" in the middle of one: the Pico restarted.
+        if sweeping and getattr(src, "no_sweep_reported", False):
+            cache.drop_sweep("the sweep was lost: the Pico restarted")
+            sync.observe(src, False)  # the next good poll sends the ranges again
+            sweeping = False
 
         # A link lost in the middle of a sweep leaves it "active" for ever,
         # so no fetch below would report it.
