@@ -27,7 +27,7 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
 
 - One block for each panel B angle. Default 90, 60 and 45. Type 1 to 6 different whole numbers from 0 to 90.
   Type the measured angle, for example 88 or 47.
-- Angle 90 uses scenario S1 (30 s runs). Every other angle uses S2 (40 s), also a measured 88.
+- Angle 90 is scenario S1 (single peak). Every other angle is S2, also a measured 88. All runs take 40 s.
 - Passes: default 10, from 1 to 20. Use 1 pass for a rehearsal.
 - Each pass runs P&O, InCond, Fuzzy, Scan&Track and PSO once, in random order, from start duty 0.5.
 - One sweep before the first pass and one after each pass.
@@ -36,7 +36,7 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
   The value is fixed for the whole plan. You can type up to the server cap.
 - Warning: above 59 percent the lamp takes more than the 1000 W board rating. The cap (about 1470 W and
   6.8 A) is also above the 6.3 A fuse. The thermal soak was not run. See `hardware/dimmer/README.md`.
-- Planned time for 3 angles and 10 passes: about 3.75 h, of which 1.6 h is lamp cooling. Not measured.
+- Planned time for 3 angles and 10 passes: about 4.1 h, of which 1.8 h is lamp cooling. Not measured.
 
 ## Operator alerts
 
