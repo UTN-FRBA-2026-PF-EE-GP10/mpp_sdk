@@ -130,7 +130,10 @@ python scripts/notify_operator.py http://<host>:8000
 - A transient failure is tried again up to 2 times, with the lamp off in between.
   - Examples: empty sweep, sweep read lost, timeout, Pico link lost.
   - Each retry is logged in the session file (`retries`).
-- No automatic retry for: lamp or dimmer problems, manual lamp OFF, dimmer trip,
+- One automatic retry when the lamp was dark during the item, for example when
+  the dimmer lost the mains lock for a moment. Only while the dimmer link is ok
+  and not tripped. It is logged in `retries`.
+- No automatic retry for: other lamp or dimmer problems, manual lamp OFF, dimmer trip,
   safety cutoff, abort or Stop.
 - Then a failed sweep or run pauses the session. The operator chooses retry, skip
   or abort.

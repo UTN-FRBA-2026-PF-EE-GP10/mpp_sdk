@@ -118,6 +118,22 @@ def test_lost_sweep(capsys, after, text):
     assert text in out and out.count("\n") == 1
 
 
+def test_stale_error_is_ignored_during_the_lamp_warm_up(capsys, monkeypatch):
+    monkeypatch.setattr(bench, "_STALE_ERROR_S", 0.0)
+    old = {**DATA, "command_error": "lamp step: old"}
+    fake = Fake(
+        {
+            "GET /api/data": [
+                old,
+                {**old, "lamp_phase": "warming"},
+                {**DATA, "seq": 4, "points": [{"x": 18, "y": 400}]},
+            ],
+            "POST /api/start-sweep": (204, None),
+        }
+    )
+    assert run(fake, "sweep", "--lamp", "0.59") == 0
+
+
 @pytest.mark.parametrize(
     "state, code, text",
     [

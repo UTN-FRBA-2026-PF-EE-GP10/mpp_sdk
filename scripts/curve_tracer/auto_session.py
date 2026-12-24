@@ -36,6 +36,9 @@ _COOL_HEADROOM_S = COOL_HEADROOM_S
 _HEAT_LIMIT_S = HEAT_LIMIT_S
 _MAX_COOL_S = 300.0  # a longer wait is a fault, not a pause
 _AUTO_RETRIES = 2  # per item, for transient failures only
+# The dimmer drops the lamp for a moment when it loses the mains zero-cross lock.
+_DARK_RETRIES = 1  # per item
+_DARK_MARK = "the lamp was dark"  # in every dark-lamp message
 _RETRY_DELAY_S = 3.0  # lamp off, before the next attempt
 _OFF_CONFIRM_S = 10.0  # keep sending an OFF that the board did not confirm
 _LAMP_WORDS = ("lamp", "dimmer", "dark", "firing", "limiter")
@@ -392,7 +395,7 @@ class AutoSessionRunner:
                 self._check_abort()
                 if self._results.get(item.id, {}).get("status") in ("done", "skipped"):
                     continue
-                retries = 0
+                retries = dark_retries = 0
                 while True:
                     with self._lock:
                         self._current, self._state = item, "running"
@@ -405,13 +408,19 @@ class AutoSessionRunner:
                         self._stop_run_if_any()
                         self._lamp_off()
                         error = str(exc)
-                        retry = exc.transient and retries < _AUTO_RETRIES
+                        dark = _DARK_MARK in error and self._lamp_healthy()
+                        retry = (exc.transient and retries < _AUTO_RETRIES) or (
+                            dark and dark_retries < _DARK_RETRIES
+                        )
                         if retry and self._operator_offs() == self._offs:
                             self._log_retry(item, error)
                             self._sleep(_RETRY_DELAY_S * self._time_scale)
                         # Read again: OFF can arrive during the delay.
                         if retry and self._operator_offs() == self._offs:
-                            retries += 1
+                            if dark:
+                                dark_retries += 1
+                            else:
+                                retries += 1
                             continue
                         if retry:
                             error += " (not retried: the operator switched the lamp off)"
@@ -421,7 +430,7 @@ class AutoSessionRunner:
                         if choice == "skip":
                             self._mark(item, "skipped", error=error, finished_at=_now())
                             break
-                        retries = 0
+                        retries = dark_retries = 0
             with self._lock:
                 self._current = None
             self._set("done")
@@ -442,6 +451,14 @@ class AutoSessionRunner:
 
     def _operator_offs(self) -> int:
         return getattr(self._io.lamp, "operator_offs", 0)
+
+    def _lamp_healthy(self) -> bool:
+        """A dimmer trip or a lost link needs the operator, not a second attempt."""
+        lamp = None if self._io is None else self._io.lamp
+        if lamp is None:
+            return False
+        status = lamp.snapshot()
+        return bool(status.get("link_ok")) and not status.get("tripped")
 
     def _pause(self, reason: str) -> str:
         """Wait for retry or skip. No lamp is on here. Abort ends the wait."""
