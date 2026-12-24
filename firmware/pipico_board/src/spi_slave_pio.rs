@@ -568,6 +568,13 @@ enum BulkState {
     SendDimmer(StatusReply),
 }
 
+/// A host frame has a valid CRC and zeros in bytes 4-11. A frame that slipped by
+/// a few bits can pass the CRC, but then the padding is rarely still zero.
+fn host_frame_ok(rx: &[u32]) -> bool {
+    crc8(&[rx[0] as u8, rx[1] as u8, rx[3] as u8]) == rx[2] as u8
+        && rx[4..12].iter().all(|&w| w as u8 == 0)
+}
+
 /// Applies one `FRAME_LEN` exchange's RX as a normal duty-update frame -
 /// shared by the `Idle` and `SendAck` cases (both are steady-shaped
 /// frames from the Pi's own duty-control perspective; only `DoBulk`'s RX
@@ -586,10 +593,9 @@ fn apply_duty_frame(
     // RX autopush puts byte in bits 7-0 (shift_in = Left).
     let duty_h = rx[0] as u8;
     let duty_l = rx[1] as u8;
-    let received_checksum = rx[2] as u8;
     let cmd = rx[3] as u8;
 
-    if crc8(&[duty_h, duty_l, cmd]) == received_checksum {
+    if host_frame_ok(rx) {
         let duty = ((duty_h as u16) << 8) | duty_l as u16;
         PACKET_COUNT.fetch_add(1, Ordering::Relaxed);
         health.last_valid = Instant::now();
@@ -868,9 +874,7 @@ pub async fn spi_pio_task(
         // does not heal while the host keeps sending. The PIO program waits
         // for CS idle after a resync, so the next frame starts aligned. A
         // bulk frame carries no checksum from the host.
-        if !matches!(bulk_state, BulkState::DoBulk(_))
-            && crc8(&[rx[0] as u8, rx[1] as u8, rx[3] as u8]) != rx[2] as u8
-        {
+        if !matches!(bulk_state, BulkState::DoBulk(_)) && !host_frame_ok(&rx) {
             resync(&mut sm, origin);
         }
 

@@ -688,7 +688,8 @@ def test_the_doubled_frame_is_sent_under_the_lock(spi_mcu_source, monkeypatch): 
 
     monkeypatch.setattr(spi_mcu.time, "sleep", gap)
     src._send_dimmer_cmd(0xD1, 18000)
-    assert free == [False]
+    # The pause between the two frames, plus the minimum frame gap if it applies.
+    assert free and not any(free)
     monkeypatch.undo()
     src.close()
 
