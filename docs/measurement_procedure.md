@@ -39,7 +39,7 @@ Load choice:
 
 ## Capture one curve
 
-1. Open port 8000. Use the **Measure** page (sidebar, Advanced).
+1. Open port 8000. Open **Tools**, **Manual measure**.
 2. Check the connection pill: **PICO connected**, **Replay on the board** or **Demo**.
 3. Choose the **Baseline** or **Tilted** tab.
 4. Press **Start Measurement**. The sweep has 40 points.
@@ -87,7 +87,7 @@ uv run mpp-sdk plot-run
 
 ## Bench sessions
 
-- Sidebar **Sessions > New session** (Advanced group).
+- **Tools > New checklist**. Saved checklists are in **Results** (type **Sessions**).
 - Templates: `single-panel-characterization`, `full-setup-characterization`, `dimmer-bench`.
 - Step statuses: todo, done, failed, skipped.
 - Step kinds: check, number or text, curve or run (an automatic session links them). Add notes per step.

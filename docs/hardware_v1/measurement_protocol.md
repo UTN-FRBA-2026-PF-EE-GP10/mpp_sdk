@@ -188,7 +188,7 @@ and the plan. Nobody types a name.
   which starts with the capture stamp.
 - If the same item is saved twice (retry, or skip then run again), the second
   file gets `-2` after the name. The label stays the same. Nothing is lost.
-- A curve saved by hand on the Measure page is named `manual-YYYYMMDD-HHMM`
+- A curve saved by hand in **Tools**, **Manual measure**, is named `manual-YYYYMMDD-HHMM`
   (local time) unless the operator types another name.
 - All records of one session share the prefix, so they sort together in any
   list and in the folders. The label is at most 40 characters and uses only

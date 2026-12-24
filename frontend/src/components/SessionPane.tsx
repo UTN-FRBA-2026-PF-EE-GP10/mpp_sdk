@@ -18,7 +18,7 @@ export function SessionPane({
   id: string
   sandbox: boolean
   /** A field, step, or open-question edit was saved - refresh the
-   * sidebar's progress counts. */
+   * progress counts in Results. */
   onChanged: () => void
   /** The session itself was deleted - the caller should navigate away. */
   onDeleted: () => void
