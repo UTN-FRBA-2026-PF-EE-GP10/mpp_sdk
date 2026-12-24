@@ -461,9 +461,11 @@ class SpiMcuSource(SignalSource):
         # first exchange makes it build a fresh one, the second reads it.
         with self._lock:
             time.sleep(_STATE_APPLY_S)
-            self._xfer_checked(self._duty, _CMD_SET_DUTY)
+            # A read, never SET_DUTY: a duty frame would re-command the last
+            # duty after the Pico had forced it to 0.
+            self._xfer_checked(0.0, _CMD_READ_MEASUREMENT)
             time.sleep(_STATE_APPLY_S)
-            valid = self._xfer_checked(self._duty, _CMD_SET_DUTY) is not None
+            valid = self._xfer_checked(0.0, _CMD_READ_MEASUREMENT) is not None
             status = self._status
         if not valid or not status & _STATUS_STATE_VALID:
             return None

@@ -1170,8 +1170,11 @@ def test_status_and_ack_bits_match_the_firmware(spi_mcu_source):
 def test_output_state_needs_the_validity_marker(spi_mcu_source, status, corrupt, expected):
     src = spi_mcu_source()
     frame = _miso_frame(0, 0, 0, 0, settled=status, corrupt=corrupt)
-    src._spi.xfer2 = lambda tx: list(frame)
+    sent = []
+    src._spi.xfer2 = lambda tx: sent.append(list(tx)) or list(frame)
 
     state = src.output_state()
 
+    # Two reads and no duty command.
+    assert [tx[3] for tx in sent] == [0x02, 0x02]  # read measurement
     assert (state and (state.gate_off, state.relay_released)) == expected
