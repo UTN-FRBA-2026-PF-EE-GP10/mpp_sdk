@@ -1617,6 +1617,7 @@ for details.</p>
    water. Let them dry.</li>
 <li>Put the panels, wiring, load resistor and ADC range as the session checklist says
    (see <a href="../hardware_v1/panel_wiring/">panel wiring</a>).</li>
+<li>Plug in the mains of the lamp dimmer. The lamp stays off until a measurement needs it.</li>
 <li>Start the server (<a href="../pi_setup/">Raspberry Pi setup</a>) and open the workbench on port 8000.</li>
 <li>For desktop notifications (macOS or Linux), open the page through an SSH tunnel: run
    <code>ssh -L 8000:localhost:8000 &lt;user&gt;@&lt;host&gt;</code> and open <code>http://localhost:8000</code>. Allow notifications when the
@@ -1674,6 +1675,10 @@ for details.</p>
 <tr>
 <td>You must switch off only the lamp</td>
 <td><strong>Advanced</strong>, <strong>Measure</strong>, Lamp card, <strong>Off</strong>. A measurement in progress does not count and the session pauses. Then <strong>Go to Measurement</strong>.</td>
+</tr>
+<tr>
+<td>"The dimmer did not fire the lamp"</td>
+<td>Check the mains plug of the dimmer and the lamp. Then <strong>Try again</strong>.</td>
 </tr>
 <tr>
 <td>"PICO not connected" during a session</td>
