@@ -12,6 +12,7 @@ import threading
 import time
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,6 +24,10 @@ from mpp_sdk.io.sweep_source import SweepPoints
 from mpp_sdk.reports import load_from_directory
 from mpp_sdk.reports.campaign import csv_files
 from mpp_sdk.runs import load_all as load_all_runs  # noqa: E402
+from mpp_sdk.sessions import get_protocol, plan_session
+from mpp_sdk.sessions.heat import COOL_HEADROOM_S, HEAT_LIMIT_S
+from scripts.curve_tracer import auto_session
+from scripts.curve_tracer.auto_session import AutoIO, AutoSessionRunner
 from scripts.curve_tracer.lamp import _LampController, _LampHolder  # noqa: E402
 from scripts.curve_tracer_server import _LiveRunCache, _SweepCache, create_app  # noqa: E402
 from tests.test_curve_tracer_lamp import FakeLampSource  # noqa: E402
@@ -838,34 +843,44 @@ def test_eta_includes_cooling_for_lamp_items(rig):
     rig.post(sid, "abort")
 
 
+class VirtualClock:
+    """Stands in for the `time` module: it advances only when the code sleeps, so
+    machine load and scheduler stalls add no lamp heat."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
 class HeatSource(FakeLampSource):
     """Fake dimmer with the heat counter: +1 s per s on, -1 s per s off, trip at the limit."""
 
-    def __init__(self):
-        super().__init__()
-        self.limit = 120.0
+    def __init__(self, clock):
+        self.clock, self._t = clock, clock.now
         self.heat, self.max_heat, self.trips = 0.0, 0.0, 0
-        self._t = time.monotonic()
-        self._lock = threading.Lock()
+        super().__init__()
 
     @property
     def budget_s(self):
         self._tick()
-        return self.limit - self.heat
+        return HEAT_LIMIT_S - self.heat
 
     @budget_s.setter
     def budget_s(self, value):
         pass
 
     def _tick(self):
-        with self._lock:
-            now = time.monotonic()
-            dt, self._t = (now - self._t) / SCALE, now  # virtual real-time seconds
-            self.heat = self.heat + dt if self.alpha is not None else max(0.0, self.heat - dt)
-            self.max_heat = max(self.max_heat, self.heat)
-            if self.heat >= self.limit and self.alpha is not None:
-                self.trips += 1
-                self.alpha = self.window = None
+        dt, self._t = self.clock.now - self._t, self.clock.now
+        self.heat = self.heat + dt if self.alpha is not None else max(0.0, self.heat - dt)
+        self.max_heat = max(self.max_heat, self.heat)
+        if self.heat >= HEAT_LIMIT_S and self.alpha is not None:
+            self.trips += 1
+            self.alpha = self.window = None
 
     def set_dimmer_alpha(self, alpha, *, max_on_s):
         self._tick()
@@ -876,29 +891,77 @@ class HeatSource(FakeLampSource):
         super().dimmer_off()
 
 
-def test_dynamic_plan_keeps_heat_headroom(tmp_path, monkeypatch):
-    r = Rig(tmp_path, monkeypatch, source=HeatSource())
-    r.client.__enter__()
-    r.thread.start()
-    try:
-        sid = r.create("two-panel-dynamic", lamp={"alpha_deg": 90, "warmup_s": 3}).json()["id"]
-        r.post(sid, "start")
-        end = time.monotonic() + 240
-        while time.monotonic() < end:
-            s = r.status(sid)
-            if s["state"] == "waiting_operator":
-                r.post(sid, "continue")
-            elif s["state"] in ("done", "paused", "failed"):
-                break
-            time.sleep(0.02)
-        assert s["state"] == "done", s.get("last_error")
-        assert s["counts"]["failed"] == 0 and s["counts"]["pending"] == 0
-        assert r.source.alpha is None
-        assert r.source.trips == 0
-        assert r.source.max_heat < 115.0  # never near the 120 s trip
-    finally:
-        r.stop.set()
-        r.client.__exit__(None, None, None)
+def test_dynamic_plan_keeps_heat_headroom(monkeypatch):
+    """The whole plan at real durations, run by the real runner and lamp controller
+    on a virtual clock. The sweeps and runs are fakes that only take time."""
+    clock = VirtualClock()
+    monkeypatch.setattr(auto_session, "time", clock)
+    source = HeatSource(clock)
+    holder = _LampHolder()
+    holder.set(source)
+    lamp = _LampController(holder, max_power=1.0, clock=clock.monotonic)
+    lamp.refresh_once()  # the server does this in its refresh thread
+    plan = plan_session(
+        get_protocol("two-panel-dynamic"), seed=7, lamp={"alpha_deg": 90, "warmup_s": 3}
+    )
+    runner = AutoSessionRunner(poll_s=0.5)
+    sweep = {"seq": 0, "end": None}
+    run = {"end": 0.0}
+    results = {}
+
+    def start_sweep(lamp_opt):
+        # As the server's lamp step: the lamp is on for the warm-up and the sweep.
+        seconds = runner._current.est_seconds
+        if lamp_opt:
+            lamp.on_tracked(power=None, alpha_deg=lamp_opt["alpha_deg"], max_on_s=seconds)
+        sweep["end"] = clock.now + seconds
+
+    def sweep_state():
+        if sweep["end"] is not None and clock.now >= sweep["end"]:
+            sweep.update(seq=sweep["seq"] + 1, end=None)
+            lamp.off()
+        busy = sweep["end"] is not None
+        return {"seq": sweep["seq"], "pending": busy, "active": False, "n_points": len(POINTS)}
+
+    def start_run(item, curve_id, session_id, use_lamp):
+        if use_lamp and item.lamp:
+            window = item.duration_s + 5.0
+            lamp.on_tracked(power=None, alpha_deg=item.lamp["alpha_deg"], max_on_s=window)
+        run["end"] = clock.now + item.duration_s
+
+    def run_state():
+        if clock.now < run["end"]:
+            return {"status": "running"}
+        return {"status": "done", "saved_run_id": "run"}
+
+    runner.bind(
+        AutoIO(
+            busy=lambda: None,
+            start_sweep=start_sweep,
+            sweep_state=sweep_state,
+            save_curve=lambda item, seq, sid: item.id,
+            start_run=start_run,
+            run_state=run_state,
+            stop_run=lambda: None,
+            lamp=lamp,
+            load_session=lambda sid: SimpleNamespace(plan=plan.to_dict(), results={}),
+            save_results=lambda sid, res: results.update(res),
+        )
+    )
+    runner.start("heat")
+    end = time.monotonic() + 60  # real time, only against a hang
+    while runner.active() and time.monotonic() < end:
+        state = runner.snapshot()["state"]
+        assert state != "paused", runner.snapshot()["last_error"]
+        if state == "waiting_operator":
+            runner.continue_()
+        time.sleep(0.001)
+    assert runner.snapshot()["state"] == "done", runner.snapshot()["last_error"]
+    assert [results[i.id]["status"] for i in plan.items] == ["done"] * len(plan.items)
+    assert source.alpha is None
+    assert source.trips == 0
+    assert runner._cooled  # the plan is hot enough that the cooling wait has to act
+    assert source.max_heat <= HEAT_LIMIT_S - COOL_HEADROOM_S
 
 
 def test_auto_current_follows_the_session(rig):
