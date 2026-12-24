@@ -14,7 +14,7 @@ Read also:
 
 - `docs/rationale.md`: design reasons.
 - `docs/general_information.md`: system overview and PV theory.
-- The [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/128): open work.
+- The [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/304): open work.
   Add new work there, as a box or a linked issue. Do not add plan files to the repo.
 
 ## Architectural pillars

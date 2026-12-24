@@ -10,7 +10,7 @@ A Python SDK to design, compare and deploy **Maximum Power Point Tracking** (MPP
 photovoltaic systems. The same controller code runs in simulation and on a real SEPIC converter.
 
 - Rules for contributors: [`AGENTS.md`](./AGENTS.md).
-- Open work: [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/128).
+- Open work: [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/304).
 - Overview and theory: [`docs/general_information.md`](docs/general_information.md).
 - Design reasons: [`docs/rationale.md`](docs/rationale.md).
 
