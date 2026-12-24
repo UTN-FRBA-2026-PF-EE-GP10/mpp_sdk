@@ -147,6 +147,26 @@ The PDF report has a section for the dynamic runs. It uses `reacquisition_time`,
 | Probe and board | powered and linked | `link` |
 | Dimmer safety | read the dimmer README | none |
 | Lamp | connected, off | `lamp_link` |
+| Light calibration | two panels only: one power peak at 90 degrees | none |
+
+### Light calibration
+
+Do this after the panels are clean and before the first run. Both panels are in
+series and at 90 degrees.
+
+1. Open Tools, Manual measure, Capture a curve. Take a sweep with the lamp and look
+   at the curve on the screen.
+2. Two peaks, or a step in the I-V curve, mean that one panel gets less light.
+3. Move or aim the lamp. Sweep again. If the step gets smaller, continue in that
+   direction. If it gets larger, go back.
+4. Stop when there is one peak. Mark the place of the lamp on the floor and
+   write down the distance.
+5. Unplug the lamp from the mains before you touch it.
+
+As a guide from one bench day (Solartec and Luxen): the lower current step was
+about 11 to 16 % below the upper one with one peak, and 17 % or more with two.
+If the lamp position does not change the step, swap the panels to see if one
+panel is weaker.
 
 Full scale values: Low 27.3 V, Mid 51.5 V, Full 75.6 V. One panel gives about
 23.5 V open circuit, so Low is enough. Two panels in series give 34 to 45 V
