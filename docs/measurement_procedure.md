@@ -41,7 +41,8 @@ Load choice:
 
 1. Open port 8000. Open **Tools**, **Manual measure**.
 2. Check the connection pill: **PICO connected**, **Replay on the board** or **Demo**.
-3. Choose the tab: **Baseline**, **Tilted** or **Dimmed**.
+3. Choose **Type**: **Baseline**, **Tilted** or **Dimmed**. For Tilted and Dimmed, choose the panel B
+   angle from the list, or choose **Other angle...** and type it. Baseline saves 90.
 4. Press **Start Measurement**. The sweep has 40 points.
 5. Fill the save form: a label (for example `2026-09-08 baseline lamp 30cm`), lamp distance in cm, notes.
 6. Press **Save curve**. The curve is under **Curves > Baseline**.

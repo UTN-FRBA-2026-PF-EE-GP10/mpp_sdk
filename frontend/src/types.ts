@@ -15,6 +15,9 @@ export interface PanelSetup {
 // Bench convention: 90 degrees faces the light. Panel A stays there; panel B
 // takes any angle, because each mount has its own positions.
 export const PANEL_A_TILT_DEG = 90
+export const OLD_MOUNT_ANGLES_DEG: number[] = [90, 70, 60, 45, 30]
+/** Fill in when the new mount is measured; the picker hides the group while empty. */
+export const NEW_MOUNT_ANGLES_DEG: number[] = []
 
 export interface CurvePoint {
   v: number

@@ -95,6 +95,7 @@ def _known_setup(session: SessionRecord) -> dict[str, str]:
     if powers:
         percent = ", ".join(f"{100 * p:.0f} %" for p in powers)
         known["light_source"] = (
+            f"{'Dimmed. ' if session.dimmed else ''}"
             f"Halogen lamp on the dimmer, power setting {percent} "
             "(share for a resistive load; the real lamp power is higher)"
         )

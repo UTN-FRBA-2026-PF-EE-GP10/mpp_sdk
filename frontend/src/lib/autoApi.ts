@@ -59,6 +59,8 @@ export interface ProtocolSessionInput {
   /** Panel B angle of each block, in order. */
   b_angles?: number[]
   passes?: number
+  /** Less light than normal; only for a protocol that is `by_angle`. */
+  dimmed?: boolean
   title?: string
 }
 

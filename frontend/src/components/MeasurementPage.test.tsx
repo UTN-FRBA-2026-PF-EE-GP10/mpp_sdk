@@ -241,7 +241,12 @@ describe('MeasurementPage angle campaign', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     fireEvent.change(screen.getByLabelText(/Lamp power/), { target: { value: '97' } })
     expect(screen.getByRole('alert').textContent).toContain('above the board and')
-    fireEvent.change(screen.getByLabelText(/Panel B angles/), { target: { value: '88, 47' } })
+    for (const a of ['90', '60', '45']) fireEvent.click(screen.getByLabelText(`Remove ${a} degrees`))
+    for (const a of ['88', '47']) {
+      fireEvent.change(screen.getByLabelText('Add panel B angle'), { target: { value: 'other' } })
+      fireEvent.change(screen.getByLabelText(/other angle/), { target: { value: a } })
+      fireEvent.click(screen.getByText('Add'))
+    }
     fireEvent.change(screen.getByLabelText('Passes'), { target: { value: '1' } })
     expect(await screen.findByText(/10 measurements and\s+4 reference curves/)).toBeTruthy()
     fireEvent.click(screen.getByText('Next: check the bench'))
@@ -250,6 +255,32 @@ describe('MeasurementPage angle campaign', () => {
       b_angles: [88, 47],
       passes: 1,
       lamp: { power: 0.97 },
+    })
+  })
+
+  it('asks for the lamp power of a dimmed campaign, and fixes the angle of a baseline one', async () => {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([campaign])
+    vi.mocked(api.fetchLamp).mockResolvedValue({ max_power: 0.97116 } as never)
+    vi.mocked(autoApi.fetchPlanEstimate).mockResolvedValue({ run_count: 10, sweep_count: 4, estimated_s: 900 })
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
+    render(<MeasurementPage connected />)
+    const type = await screen.findByLabelText(/^Type/)
+    fireEvent.change(type, { target: { value: 'baseline' } })
+    expect(screen.queryByLabelText('Add panel B angle')).toBeNull()
+    await waitFor(() =>
+      expect(vi.mocked(autoApi.fetchPlanEstimate).mock.lastCall?.[1].b_angles).toEqual([90]),
+    )
+    fireEvent.change(type, { target: { value: 'dimmed' } })
+    const power = screen.getByLabelText(/Lamp power/) as HTMLInputElement
+    expect(power.value).toBe('')
+    expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(power, { target: { value: '30' } })
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    await screen.findByText('Place panel')
+    expect(vi.mocked(autoApi.createProtocolSession).mock.lastCall?.[0]).toMatchObject({
+      dimmed: true,
+      b_angles: [90, 60, 45],
+      lamp: { power: 0.3 },
     })
   })
 })
