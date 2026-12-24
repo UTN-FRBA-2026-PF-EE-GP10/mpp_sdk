@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePolling } from '@/hooks/usePolling'
+import { unlockAlerts } from '@/lib/alerts'
 import { fetchLamp, fetchSession, type LampStatus } from '@/lib/api'
 import { ApiError } from '@/lib/apiError'
 import {
@@ -1006,6 +1007,7 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
   }
 
   async function act(action: AutoAction, id = sessionId) {
+    unlockAlerts() // first, while the click still counts as a user action
     if (!id || inFlight.current) return
     inFlight.current = true
     setBusy(true)

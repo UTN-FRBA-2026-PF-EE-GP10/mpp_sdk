@@ -35,6 +35,27 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
 - The lamp is required, at the server cap.
 - Planned time for 3 angles and 10 passes: about 3.75 h, of which 1.6 h is lamp cooling. Not measured.
 
+## Operator alerts
+
+The page calls you when the session waits for you, pauses, ends or fails.
+
+- Sound: the click on Start turns it on. It repeats every 20 s while the session waits. There is a mute button.
+- After a page reload the sound starts again at your next click on Continue, Retry or Skip.
+- The tab title flashes. The alerts also work when the tab is in the background.
+- Desktop notifications need permission and a secure page. Browsers block them on plain `http://<host>:8000`.
+  Run `ssh -L 8000:localhost:8000 <user>@<host>`, then open `http://localhost:8000`.
+
+On another computer on the network, without a browser:
+
+```sh
+python scripts/notify_operator.py http://<host>:8000
+```
+
+- Python standard library only. It only reads the session state.
+- It shows a notification (`notify-send` on Linux, `osascript` on macOS) with the session message.
+- It always prints the message and rings the terminal bell.
+- It keeps running through server restarts and network errors.
+
 ## API
 
 | Route | What it does |
