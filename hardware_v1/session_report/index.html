@@ -1735,7 +1735,9 @@ a template change.</p>
 <li>Runs with different start duties of one algorithm are counted together.</li>
 <li>Runs above 100 % of the reference are kept, not clipped, and marked (<code>above_reference</code>).
   Causes: coarse sweep points, lamp drift, bad readings.</li>
-<li><code>metrics.csv</code>: one line for each run, with <code>algorithm</code>, <code>b_angle</code> and the algorithm settings.</li>
+<li><code>metrics.csv</code>: one line for each run, with <code>algorithm</code>, <code>b_angle</code>, the algorithm settings and the
+  link counters (<code>bad_frames</code>, <code>suspect_readings</code>, <code>settle_failures</code>, <code>step_period_max_ms</code>).</li>
+<li>Each angle of the PDF gives the totals of the link counters. Check them before you use the results.</li>
 <li><code>stats.csv</code>: summaries and tests. Only the primary metric uses the exact Friedman test.
   The tests of the other metrics are exploratory.</li>
 <li>The exact tests take some seconds for each angle.</li>
