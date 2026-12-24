@@ -1672,8 +1672,9 @@
 <div class="highlight"><pre><span></span><code>Pi --SPI--&gt; Pico --I2C--&gt; dimmer ESP32-C3 --&gt; TRIAC --&gt; lamp
 </code></pre></div>
 <blockquote>
-<p><strong>Status: untested on the bench.</strong> The procedure and the script were written without hardware.
-The script was tested only with a fake source. Expect to correct limits and timings after the first run.
+<p><strong>Status: only the automatic part of Test 0 ran on the bench</strong> (2026-12-24, all checks passed, see
+<code>data/bench/no_light_checks_20261224/</code>). The other tests are not run.
+Expect to correct limits and timings in them.
 Write down every difference. The protocol is in <a href="../dimmer_link/">dimmer_link.md</a>.</p>
 </blockquote>
 <p>The order is a safety order. Each test adds one hazard. Do not start a test before the one before it passed.</p>
