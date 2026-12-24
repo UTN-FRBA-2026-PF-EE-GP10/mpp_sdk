@@ -25,8 +25,8 @@ for details.
 1. Open **Measurement** in the sidebar.
 2. In **What do you want to measure?**, pick a session card. For the static campaign, pick the card with all
    panel B angles ([angle campaign](hardware_v1/automated_session.md#angle-campaign)).
-3. Optional: your name, the lamp to panel distance, the lamp power. Leave
-   **Use the lamp around each measurement** on to let the server control the lamp.
+3. Optional: your name, the lamp to panel distance, the lamp power. The angle campaign card always uses
+   the lamp. On a card with **Use the lamp around each measurement**, leave it on.
 4. Press **Next: check the bench**.
 5. Tick every item. Check that the chips show **Pico connected** and **Lamp dimmer ready**.
 6. Press **Start measuring**.
@@ -48,6 +48,8 @@ Card: **Two panels in series, all panel B angles, by passes**.
 - If the server or the Pi restarts, open the page again and press **Resume**.
 - If the page shows **Lost the link to the workbench**, wait. Do not press Stop.
 - Keep the page open and the sound on. The page beeps when it needs you.
+- After a reload or in a new tab, click once on the page. The browser plays no sound before that.
+  If the page shows **A session is running**, press **Open it**.
 
 ## If something goes wrong
 
@@ -55,6 +57,7 @@ Card: **Two panels in series, all panel B angles, by passes**.
 | --- | --- |
 | A measurement stopped | Read the red box. Fix the cause, then **Try again** or **Skip it**. |
 | You must stop | **Stop**, then **Yes, stop now**. |
+| You must switch off only the lamp | **Advanced**, **Measure**, Lamp card, **Off**. A measurement in progress does not count and the session pauses. Then **Go to Measurement**. |
 | "PICO not connected" during a session | Check the Pico and its cable. Then **Try again**. |
 | Stopped or failed | **Resume**, **Get the report** or **New session**. |
 | "The board is not connected" | Power the board and plug in the probe. |

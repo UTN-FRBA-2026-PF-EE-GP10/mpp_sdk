@@ -23,8 +23,8 @@ export function AutoRunBanner({ onOpen }: { onOpen: () => void }) {
       className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/40 bg-amber-500/10 px-4 py-1.5 text-xs font-medium text-amber-900 dark:text-amber-200 print:hidden"
     >
       <span>
-        A measurement session is running. Manual measuring, lamp and board settings are off until it
-        ends.
+        A measurement session is running. Manual measuring, Lamp on and board settings are off until
+        it ends. Lamp Off still works and pauses the session.
       </span>
       <button
         type="button"

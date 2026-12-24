@@ -1007,6 +1007,7 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
 
   function openRunning() {
     if (!running?.session_id) return
+    unlockAlerts() // a fresh tab has no sound until a click turns it on
     writeStored(running.session_id)
     setSession(null)
     setStatus(null)
