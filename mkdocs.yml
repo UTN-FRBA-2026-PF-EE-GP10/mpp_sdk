@@ -42,6 +42,7 @@ nav:
       - Bench Session Metrics: hardware_v1/bench_session_metrics.md
       - Hardware vs Simulation: hardware_v1/hardware_vs_simulation.md
       - Session Report (PDF): hardware_v1/session_report.md
+      - Test Rig: hardware_v1/test_rig.md
       - Panel Wiring: hardware_v1/panel_wiring.md
       - Measurement Protocol: hardware_v1/measurement_protocol.md
       - Automated Session: hardware_v1/automated_session.md
@@ -62,6 +63,7 @@ nav:
       - Restart policy: algorithms/restart_policy.md
 
 markdown_extensions:
+  - attr_list
   - admonition
   - footnotes
   - toc:
