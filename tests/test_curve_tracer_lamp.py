@@ -269,6 +269,21 @@ def test_on_when_the_command_fails_is_503_and_switches_off(source):
     assert ("off",) in source.calls
 
 
+def test_a_manual_off_refuses_the_guarded_on():
+    source = FakeLampSource()
+    holder = _LampHolder()
+    holder.set(source)
+    lamp = _LampController(holder, max_power=1.0, refresh_s=3600.0)
+    lamp.refresh_once()
+    with lamp.only_without_operator_off(lamp.operator_offs):
+        lamp.operator_off()  # pressed while the ON is being prepared
+        with pytest.raises(LampError):
+            lamp.on_tracked(power=None, alpha_deg=90, max_on_s=5)
+    assert not [c for c in source.calls if c[0] == "alpha"]
+    lamp.on_tracked(power=None, alpha_deg=90, max_on_s=5)  # unguarded ON still works
+    lamp.off()
+
+
 def test_off_never_fails_with_no_board():
     client, _, _ = make_client()
     with client:
