@@ -1331,7 +1331,7 @@ def test_a_refusing_dimmer_fails_the_dynamic_run(rig, monkeypatch):
 def test_angles_preset_and_estimate(rig):
     listed = rig.client.get("/api/protocols").json()
     p = next(x for x in listed if x["id"] == "two-panel-angles-passes")
-    assert p["by_angle"] and p["lamp_power"] == 0.59 and p["block_angles"] == [90, 60, 45]
+    assert p["by_angle"] and p["lamp_power"] == 0.59 and p["block_angles"] == [90, 75, 57]
     assert p["passes"] == 10 and p["run_count"] == 150
 
     url = "/api/protocols/two-panel-angles-passes/estimate"

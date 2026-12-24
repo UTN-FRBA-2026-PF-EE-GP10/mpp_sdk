@@ -381,7 +381,7 @@ SCENARIO_S3 = Scenario(
 )
 
 # All panel B angles in one session, by passes. One start duty, no rotation.
-ANGLES_DEFAULT = (90, 60, 45)
+ANGLES_DEFAULT = (90, 75, 57)
 ANGLES_MAX = 6
 ANGLE_PASSES_DEFAULT = 10
 ANGLE_PASSES_MAX = 20

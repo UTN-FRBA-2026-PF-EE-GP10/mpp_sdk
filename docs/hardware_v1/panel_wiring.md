@@ -53,5 +53,6 @@ The values are label values at STC. A series string adds the voltages, and the c
 ## Panel B angle
 
 - Use a stand that does not melt near the lamp: metal or wood, not plastic.
-- Mark the angles you use (90, 60 and 45 degrees) with an angle gauge or a phone inclinometer.
+- The book holder positions are 90, 81, 75, 69, 63 and 57 degrees. 90 is the reference position.
+- To measure a position, set the phone level to zero at 90. The angle is 90 minus the reading.
 - Fix the base with tape and keep the lamp at the same distance for every run.

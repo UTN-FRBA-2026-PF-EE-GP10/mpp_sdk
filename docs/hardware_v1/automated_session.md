@@ -25,7 +25,7 @@ real board or the lamp.
 
 Preset `two-panel-angles-passes` runs the static campaign in one session.
 
-- One block for each panel B angle. Default 90, 60 and 45. Type 1 to 6 different whole numbers from 0 to 90.
+- One block for each panel B angle. Default 90, 75 and 57. Type 1 to 6 different whole numbers from 0 to 90.
   Type the measured angle, for example 88 or 47.
 - Angle 90 is scenario S1 (single peak). Every other angle is S2, also a measured 88. All runs take 40 s.
 - Passes: default 10, from 1 to 20. Use 1 pass for a rehearsal.

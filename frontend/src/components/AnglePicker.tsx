@@ -49,8 +49,8 @@ export function AnglePicker({
         <option value="" disabled>
           Choose angle
         </option>
-        {group('Old mount', OLD_MOUNT_ANGLES_DEG)}
         {group('New mount', NEW_MOUNT_ANGLES_DEG)}
+        {group('Old mount', OLD_MOUNT_ANGLES_DEG)}
         <option value={OTHER}>Other angle...</option>
       </select>
       {other && (
