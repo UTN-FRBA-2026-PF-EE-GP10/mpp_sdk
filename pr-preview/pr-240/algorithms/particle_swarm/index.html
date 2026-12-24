@@ -645,6 +645,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../hardware_v1/dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../hardware_v1/dimmer_bench/" class="md-nav__link">
         
   
@@ -1706,7 +1734,8 @@ rig. Each particle's fitness is measured one control period after
 commanding it, while the input capacitor is still slewing, so the first
 (coarse-scan) iteration sees lag-corrupted powers. On the 2-panel Hissuma
 rig at a 1 kHz loop, 6 particles locate the global basin for only ~60 %
-of seeds after a shading change. 8 particles are reliable.</p>
+of seeds after a shading change. 8 particles are reliable. The class default is
+<code>n_particles=5</code>, so set 8 for this rig.</p>
 <p>Because the swarm's convergence depends on the RNG stream, stochastic
 algorithms are reported as mean +/- std over 30 seeds, never a single seed
 (<code>harness/compare_seeds.py</code>). See <code>restart_policy.md</code> for the measured eta

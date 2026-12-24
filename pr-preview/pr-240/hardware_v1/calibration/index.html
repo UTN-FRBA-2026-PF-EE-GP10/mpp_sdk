@@ -799,6 +799,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../dimmer_bench/" class="md-nav__link">
         
   
@@ -1720,6 +1748,12 @@ describe the RP2040's own ADC, not the divider ahead of it. See "Changing
 the ADC range" below for what a range change does need.</p>
 <h2 id="how-to-redo-it-about-15-minutes">How to redo it (about 15 minutes)<a class="headerlink" href="#how-to-redo-it-about-15-minutes" title="Permanent link">&para;</a></h2>
 <p>You need a bench power supply and a multimeter.</p>
+<div class="admonition warning">
+<p class="admonition-title">The log line is missing</p>
+<p>The current firmware does not print the <code>ADC cal:</code> line, so you cannot
+read <code>raw</code>. Restore that log in <code>onchip_adc_task</code> (<code>main.rs</code>) before a
+redo. It was removed in PR #130. The checks below read the same log.</p>
+</div>
 <ol>
 <li><strong>Keep the duty at 0.</strong> Leave the workbench server idle. Do not press
    <strong>Start Measurement</strong> or <strong>Start run</strong>.</li>

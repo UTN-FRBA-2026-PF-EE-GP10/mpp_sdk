@@ -647,6 +647,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../dimmer_bench/" class="md-nav__link">
         
   
@@ -1615,7 +1643,7 @@
 </table>
 <h2 id="voltage-check">Voltage check<a class="headerlink" href="#voltage-check" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The SEPIC board is designed for at most 40 V at the input. The software input limit is 45 V, above that design limit, by user decision. The switch is a 60 V MOSFET and, in a SEPIC, it sees the input voltage plus the output voltage.</li>
+<li>The SEPIC board is designed for at most 40 V at the input. The software input limit is 45 V, above that design limit, by user decision. The switches (Q2, Q3) are IPP200N25N3, a 250 V MOSFET. The KiCad symbol name IPP060N06N is only the reused symbol. In a SEPIC, a switch sees the input voltage plus the output voltage.</li>
 <li>The Solartec + Luxen string is above 40 V when cold and open. Use the 10 Ohm load, which keeps the output voltage low.</li>
 <li>Start the lamp at 300 W. Put a scope on the switch node and check the peak before you raise the power. Stop if the peak is above about 50 V.</li>
 <li>Set the Vin ADC range to Mid (51.5 V full scale). See <a href="../calibration/">ADC Calibration</a>.</li>

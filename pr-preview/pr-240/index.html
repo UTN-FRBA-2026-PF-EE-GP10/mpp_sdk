@@ -723,6 +723,34 @@
   
   
     <li class="md-nav__item">
+      <a href="hardware_v1/dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="hardware_v1/dimmer_bench/" class="md-nav__link">
         
   
@@ -1537,14 +1565,15 @@ Tracking</strong> (MPPT) algorithms for photovoltaic systems.</p>
 <p>One page each, with the equations and references:</p>
 <ul>
 <li><a href="algorithms/perturb_observe/">Perturb &amp; Observe</a> - classical hill-climbing baseline</li>
+<li><a href="algorithms/adaptive_perturb_observe/">Adaptive Perturb &amp; Observe</a> - variable-step P&amp;O</li>
 <li><a href="algorithms/incremental_conductance/">Incremental Conductance</a> - explicit at-the-MPP test</li>
 <li><a href="algorithms/fuzzy_logic/">Fuzzy Logic</a> - graduated-step local tracker</li>
 <li><a href="algorithms/scan_and_track/">Scan-and-Track</a> - global MPPT (scan + local refine)</li>
 <li><a href="algorithms/particle_swarm/">Particle Swarm</a> - global MPPT (population search)</li>
 <li><a href="algorithms/restart_policy/">Restart Policy</a> - when a global tracker re-searches</li>
 </ul>
-<p>The first three are <strong>local</strong> trackers (they get trapped on local maxima under
-partial shading); the last two are <strong>global</strong> methods that escape the trap.</p>
+<p>Scan-and-Track and Particle Swarm are <strong>global</strong> methods. The other trackers are
+<strong>local</strong>: they can stay on a local maximum under partial shading.</p>
 <hr />
 <p>Source and full roadmap: <a href="https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk">github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk</a>.</p>
 

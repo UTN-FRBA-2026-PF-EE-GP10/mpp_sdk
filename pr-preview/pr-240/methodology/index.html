@@ -414,10 +414,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#five-harnesses-five-questions" class="md-nav__link">
+  <a href="#the-harnesses-and-their-questions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Five harnesses, five questions
+        The harnesses and their questions
       
     </span>
   </a>
@@ -771,6 +771,34 @@
     
   
     Dimmer Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
   
 
     
@@ -1531,10 +1559,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#five-harnesses-five-questions" class="md-nav__link">
+  <a href="#the-harnesses-and-their-questions" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Five harnesses, five questions
+        The harnesses and their questions
       
     </span>
   </a>
@@ -1650,7 +1678,7 @@ temperature. Every metric compares what the controller actually captured
 against that ideal. The reference comes from the same panel model the
 simulation runs on (<code>TabulatedPanel.mpp()</code>). So the simulated world and
 the grading curve are identical, by construction.</p>
-<h2 id="five-harnesses-five-questions">Five harnesses, five questions<a class="headerlink" href="#five-harnesses-five-questions" title="Permanent link">&para;</a></h2>
+<h2 id="the-harnesses-and-their-questions">The harnesses and their questions<a class="headerlink" href="#the-harnesses-and-their-questions" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
 <tr>
@@ -1684,6 +1712,11 @@ the grading curve are identical, by construction.</p>
 <td><code>compare_seeds.py</code></td>
 <td>How seed-sensitive is the stochastic tracker?</td>
 <td>No (sim-only)</td>
+</tr>
+<tr>
+<td><code>compare_bench_like.py</code></td>
+<td>What happens when decisions are faster than the converter settles?</td>
+<td>No (sim-only model of the bench)</td>
 </tr>
 </tbody>
 </table>
