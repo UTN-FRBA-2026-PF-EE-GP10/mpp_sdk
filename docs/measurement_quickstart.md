@@ -28,8 +28,9 @@ for details.
 ## Run
 
 1. Open **Measure** (the first page).
-2. In **What do you want to measure?**, pick a session card. For the static campaign, pick the card with all
-   panel B angles ([angle campaign](hardware_v1/automated_session.md#angle-campaign)).
+2. In **What do you want to measure?**, the card with all panel B angles is already selected
+   ([angle campaign](hardware_v1/automated_session.md#angle-campaign)). Other cards are under
+   **Other measurements**.
 3. Optional: your name, the lamp to panel distance, the lamp power. The angle campaign card always uses
    the lamp. On a card with **Use the lamp around each measurement**, leave it on.
 4. Press **Next: check the bench**.
@@ -49,7 +50,7 @@ Card: **Two panels in series, all panel B angles, by passes**.
 - At each **Your turn** screen: set panel B to the angle on the screen. Then press **Continue**.
   The measurement screen always shows the angle and the pass.
 - **Lamp cooling down** is normal. Do not press anything. Do not move the panels.
-- The progress counts steps: reference curves, runs and angle changes.
+- The progress counts measurements (runs). Reference curves and angle changes are not counted.
 - There is no pause button. To take a break, press **Stop**, then **Yes, stop now**. Press **Resume**
   to go on. The page asks for the angle again. The measurement in progress is done again.
 - If the server or the Pi restarts, open the page again and press **Resume**.

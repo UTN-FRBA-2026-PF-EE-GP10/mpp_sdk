@@ -89,7 +89,7 @@ describe('MeasurementPage recovery', () => {
       { id: 's1', title: 'Half campaign', created_at: '2026-01-01T00:00:00Z', auto: { done: 1, total: 4, complete: false } },
     ] as never)
     render(<MeasurementPage connected />)
-    expect(await screen.findByText(/Half campaign.*1 of 4 done/)).toBeTruthy()
+    expect(await screen.findByText(/Half campaign.*1 of 4 steps done/)).toBeTruthy()
     expect(screen.queryByText(/Finished,/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Open' }))
     expect(await screen.findByRole('button', { name: 'Resume' })).toBeTruthy()
@@ -120,7 +120,7 @@ describe('MeasurementPage recovery', () => {
     resume({ state: 'running', eta_s: null as never, current: null as never, counts: null as never })
     render(<MeasurementPage connected />)
     expect(await screen.findByText('Measuring')).toBeTruthy()
-    expect(screen.getByText(/0 of 4 steps done/)).toBeTruthy()
+    expect(screen.getByText(/of 4 steps done/).textContent).toMatch(/^0 of 4/)
   })
 
   it.each(['paused', 'cooling', 'waiting_operator'] as const)('keeps polling in %s', async (state) => {

@@ -43,7 +43,6 @@ import {
   usableText,
   KNOWN_STATES,
   plainSetupItems,
-  progressFraction,
   stateTitle,
   stepFor,
   upperFirst,
@@ -52,6 +51,8 @@ import { cn } from '@/lib/utils'
 
 const POLL_MS = 1000
 const RETRY_MS = 3000
+/** The angle campaign: the protocol the start screen recommends. */
+const RECOMMENDED_ID = 'two-panel-angles-passes'
 
 function readStored(): string | null {
   try {
@@ -135,7 +136,9 @@ function ProtocolCard({
   selected,
   useLamp,
   onSelect,
+  recommended = false,
 }: {
+  recommended?: boolean
   useLamp: boolean
   protocol: ProtocolSummary
   selected: boolean
@@ -150,10 +153,21 @@ function ProtocolCard({
       className={cn(
         'flex flex-col items-start gap-1 rounded-xl border p-4 text-left transition-colors hover:bg-muted/50',
         selected && 'border-primary bg-primary/5 ring-2 ring-primary/30',
+        recommended && 'gap-2 p-5',
       )}
     >
-      <span className="font-medium">{protocol.title}</span>
-      <span className="text-sm text-muted-foreground">
+      {recommended && (
+        <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
+          Recommended
+        </span>
+      )}
+      <span className={cn('font-medium', recommended && 'text-lg')}>{protocol.title}</span>
+      {recommended && (
+        <span className="text-sm">
+          You set panel B to each angle when the screen asks. The bench does the rest.
+        </span>
+      )}
+      <span className={cn(recommended ? 'text-xl font-semibold' : 'text-sm text-muted-foreground')}>
         {protocol.run_count} measurements,{' '}
         {formatEstimate(lit ? (protocol.estimated_s_with_lamp ?? protocol.estimated_s) : protocol.estimated_s)}
         {lit && ' with the lamp'}
@@ -194,8 +208,9 @@ function SetupForm({
       .then((list) => {
         if (!current) return
         setProtocols(list)
-        // One choice needs no click.
-        if (list.length === 1) setSelectedId(list[0].id)
+        // The recommended card, or the only choice, needs no click.
+        const first = list.find((p) => p.id === RECOMMENDED_ID) ?? (list.length === 1 ? list[0] : null)
+        if (first) setSelectedId(first.id)
       })
       .catch((e) => current && setLoadError(errorText(e)))
     return () => {
@@ -303,28 +318,46 @@ function SetupForm({
     }
   }
 
+  const recommended = protocols?.find((p) => p.id === RECOMMENDED_ID)
+  const others = protocols?.filter((p) => p !== recommended) ?? []
+  const card = (p: ProtocolSummary) => (
+    <ProtocolCard
+      key={p.id}
+      protocol={p}
+      selected={p.id === selectedId}
+      recommended={p === recommended}
+      useLamp={useLamp}
+      onSelect={() => select(p.id)}
+    />
+  )
+  const otherCards = <div className="grid gap-3 sm:grid-cols-2">{others.map(card)}</div>
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>What do you want to measure?</CardTitle>
-        <CardDescription>Pick one. The time is an estimate.</CardDescription>
+        <CardDescription>Times are estimates.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <ErrorLine text={loadError} />
         {protocols === null && !loadError && (
           <p className="text-sm text-muted-foreground">Loading...</p>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
-          {protocols?.map((p) => (
-            <ProtocolCard
-              key={p.id}
-              protocol={p}
-              selected={p.id === selectedId}
-              useLamp={useLamp}
-              onSelect={() => select(p.id)}
-            />
-          ))}
-        </div>
+        {recommended ? (
+          <>
+            {card(recommended)}
+            {others.length > 0 && (
+              <details>
+                <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">
+                  Other measurements
+                </summary>
+                <div className="pt-2">{otherCards}</div>
+              </details>
+            )}
+          </>
+        ) : (
+          otherCards
+        )}
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <label className="flex flex-1 flex-col gap-1 text-sm">
@@ -525,7 +558,7 @@ function Checklist({
     <Card>
       <CardHeader>
         <CardTitle>Check the bench</CardTitle>
-        <CardDescription>Do each item, then tick it. The start button opens when all are ticked.</CardDescription>
+        <CardDescription>Do each item, then tick it.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <ul className="flex flex-col gap-2">
@@ -567,7 +600,7 @@ function Checklist({
           {blocker && <span className="text-sm text-muted-foreground">{blocker}</span>}
           <Button
             size="lg" className="min-h-11"
-            variant="outline"
+            variant="ghost"
             onClick={() => setTicked(new Set(all ? [] : items.map((i) => i.id)))}
           >
             {all ? 'Clear all' : 'Tick all'}
@@ -615,8 +648,26 @@ function Hint({ children }: { children: string }) {
   return <p className="text-xs text-muted-foreground">{children}</p>
 }
 
+/** Ids of the measurement runs in the plan, without reference curves and angle changes. */
+function runIdsOf(record: unknown): string[] {
+  const items = (record as { plan?: { items?: { id: string; kind?: string }[] } }).plan?.items
+  return items?.filter((i) => i.kind === 'run').map((i) => i.id) ?? []
+}
+
+/** Finished and total count. Measurements when the plan is known, else plan steps. */
+function progressCount(status: AutoStatus, runIds: string[]) {
+  const results = status.results
+  if (results && runIds.length > 0) {
+    const finished = runIds.filter((id) => results[id] === 'done' || results[id] === 'skipped').length
+    return { finished, total: runIds.length, unit: 'measurements' }
+  }
+  const finished = (status.counts?.done ?? 0) + (status.counts?.skipped ?? 0)
+  return { finished, total: status.item_count ?? 0, unit: 'steps done' }
+}
+
 function MeasureView({
   status,
+  runIds,
   sessionId,
   busy,
   offline,
@@ -625,6 +676,7 @@ function MeasureView({
   onNew,
 }: {
   status: AutoStatus
+  runIds: string[]
   sessionId: string
   busy: boolean
   offline: boolean
@@ -635,9 +687,9 @@ function MeasureView({
   const [confirmAbort, setConfirmAbort] = useState(false)
   const headRef = useRef<HTMLDivElement>(null)
   const report = useReportDownload(sessionId)
-  const frac = progressFraction(status)
-  const count = status.item_count ?? 0
-  const finished = (status.counts?.done ?? 0) + (status.counts?.skipped ?? 0)
+  const { finished, total, unit } = progressCount(status, runIds)
+  // The bar follows the same count as the number under it.
+  const frac = total > 0 ? Math.min(1, finished / total) : 0
   const state = status.state
   const active = state === 'running'
   const known = KNOWN_STATES.includes(state)
@@ -645,6 +697,9 @@ function MeasureView({
     state === 'running' || state === 'cooling' || state === 'paused' || state === 'waiting_operator' || !known
   const eta = formatEta(status.eta_s)
   const off = busy || offline
+  const waiting = state === 'waiting_operator'
+  // The server counts plan steps here, which differs from the measurement count below.
+  const line = currentLine(status).replace(/\s*\(step \d+ of \d+\)/, '')
 
   // The operator must notice a card that waits for them.
   useEffect(() => {
@@ -657,7 +712,10 @@ function MeasureView({
         <div ref={headRef} tabIndex={-1} className="outline-none">
           <CardTitle>{stateTitle(state)}</CardTitle>
         </div>
-        <CardDescription>{currentLine(status)}</CardDescription>
+        {/* What the operator must do is the biggest text of the screen. */}
+        <CardDescription className={cn(waiting && 'text-2xl font-semibold text-foreground')}>
+          {line}
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
@@ -670,12 +728,13 @@ function MeasureView({
           >
             <div className="h-full bg-primary transition-all" style={{ width: `${frac * 100}%` }} />
           </div>
-          <div className="flex flex-wrap justify-between gap-x-4 text-sm text-muted-foreground">
-            <span>
-              {finished} of {count} steps done
-            </span>
-            {(active || state === 'cooling') && eta && <span>{eta}</span>}
-          </div>
+          <p className="text-muted-foreground">
+            <span className={cn('font-semibold text-foreground', waiting ? 'text-base' : 'text-3xl')}>
+              {finished}
+            </span>{' '}
+            of {total} {unit}
+            {(active || state === 'cooling') && eta && `, ${eta.charAt(0).toLowerCase()}${eta.slice(1)}`}
+          </p>
         </div>
 
         {active && status.current?.lamp_phase === 'warming' && (
@@ -684,7 +743,7 @@ function MeasureView({
 
         {state === 'cooling' && (
           <p className="rounded-lg border bg-muted/50 p-3 text-sm">
-            The lamp is off while it cools down. The next step starts by itself.
+            The lamp is off. Wait. It starts again by itself.
           </p>
         )}
 
@@ -772,24 +831,27 @@ function MeasureView({
 
 function ReportView({
   sessionId,
+  runIds,
   status,
   onNew,
 }: {
   sessionId: string
+  runIds: string[]
   status: AutoStatus
   onNew: () => void
 }) {
   const report = useReportDownload(sessionId)
   const bundle = useReportDownload(sessionId, 'bundle')
   const skipped = status.counts?.skipped ?? 0
+  const { finished, total, unit } = progressCount(status, runIds)
 
   return (
     <Card aria-live="polite">
       <CardHeader>
         <CardTitle>All measurements are done</CardTitle>
         <CardDescription>
-          {status.counts?.done ?? 0} of {status.item_count ?? 0} steps done
-          {skipped > 0 ? `, ${skipped} skipped` : ''}. The report has the curves and the results.
+          <span className="text-3xl font-semibold text-foreground">{finished}</span> of {total} {unit}
+          {skipped > 0 ? `, ${skipped} skipped` : ''}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -805,7 +867,7 @@ function ReportView({
             {bundle.busy ? <Loader2 className="animate-spin" /> : <Download />}
             {bundle.busy ? 'Preparing the data...' : 'Download the data (scrubbed)'}
           </Button>
-          <Button size="lg" className="min-h-11" variant="outline" onClick={onNew}>
+          <Button size="lg" className="min-h-11" variant="ghost" onClick={onNew}>
             New session
           </Button>
         </div>
@@ -849,7 +911,7 @@ function Unfinished({ onOpen }: { onOpen: (id: string) => void }) {
         {list.map((s) => (
           <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm">
-              {s.title}, {formatCapturedAt(s.created_at)}, {s.auto?.done} of {s.auto?.total} done
+              {s.title}, {formatCapturedAt(s.created_at)}, {s.auto?.done} of {s.auto?.total} steps done
             </span>
             <Button size="lg" className="min-h-11" variant="outline" onClick={() => onOpen(s.id)}>
               Open
@@ -1122,11 +1184,12 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
       />
     )
   } else if (state === 'done') {
-    body = <ReportView sessionId={session.id} status={status} onNew={reset} />
+    body = <ReportView sessionId={session.id} runIds={runIdsOf(session)} status={status} onNew={reset} />
   } else {
     body = (
       <MeasureView
         status={status}
+        runIds={runIdsOf(session)}
         sessionId={session.id}
         busy={busy}
         offline={pollError !== null}
