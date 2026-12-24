@@ -26,7 +26,9 @@ def fast_friedman(monkeypatch):
 
 
 def _sources(tmp_path, session, curves, runs):
-    write_report_sources(session, curves, runs, tmp_path)
+    with pytest.MonkeyPatch.context() as m:  # these tests read the tables, not the figures
+        m.setattr("mpp_sdk.reports.figures._save", lambda fig, path: path.write_bytes(b""))
+        write_report_sources(session, curves, runs, tmp_path)
     rows = (tmp_path / "rows.tex").read_text()
     return rows, (tmp_path / "frag" / "curves.tex").read_text()
 
