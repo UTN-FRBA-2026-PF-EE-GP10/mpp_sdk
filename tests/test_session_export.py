@@ -698,6 +698,7 @@ def test_known_settings_keys_survive(tmp_path):
         "load": "50 Ohm",
         "firmware_commit": "3129c01 (Python side 1fa6bfc)",
         "control_period_ms": 100.0,
+        "lamp": {"power": 0.59, "warmup_s": 3.0},
     }
     runs = {k: replace(r, settings=dict(keep)) for k, r in runs.items()}
     out = export_session_bundle(session, curves, runs, tmp_path / "b")
