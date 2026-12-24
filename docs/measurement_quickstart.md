@@ -77,6 +77,10 @@ Card: **Two panels in series, all panel B angles, by passes**.
 
 ## Finish
 
+The same screen shows the results for each angle of panel B: efficiency, settling time and
+power of each method. It names a best method only if the difference is larger than the spread
+of the runs.
+
 1. On **All measurements are done**, press **Download the report (PDF)**.
 2. Press **Download the data (scrubbed)**. Read every file before you commit it: a program can miss private data.
    See `data/README.md`.

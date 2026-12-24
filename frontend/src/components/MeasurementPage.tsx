@@ -1,5 +1,6 @@
 import { Check, Download, Lightbulb, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ResultsSummary } from '@/components/ResultsSummary'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePolling } from '@/hooks/usePolling'
@@ -856,6 +857,7 @@ function ReportView({
       <CardContent className="flex flex-col gap-4">
         <ErrorLine text={report.error} />
         <ErrorLine text={bundle.error} />
+        <ResultsSummary sessionId={sessionId} />
         <div className="flex flex-wrap gap-2">
           <Button size="lg" className="min-h-11" disabled={report.busy} onClick={report.download}>
             {report.busy ? <Loader2 className="animate-spin" /> : <Download />}
