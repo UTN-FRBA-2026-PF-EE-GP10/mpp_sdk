@@ -23,7 +23,8 @@ for details.
 ## Run
 
 1. Open **Measurement** in the sidebar.
-2. In **What do you want to measure?**, pick a session card.
+2. In **What do you want to measure?**, pick a session card. For the static campaign, pick the card with all
+   panel B angles ([angle campaign](hardware_v1/automated_session.md#angle-campaign)).
 3. Optional: your name, the lamp to panel distance, the lamp power. Leave
    **Use the lamp around each measurement** on to let the server control the lamp.
 4. Press **Next: check the bench**.
