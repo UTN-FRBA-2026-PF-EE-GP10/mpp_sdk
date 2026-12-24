@@ -187,6 +187,8 @@ export default function App() {
   function goTo(next: Page) {
     setPage(next)
     setDetail(null)
+    // A campaign saves runs while the person is on Measure.
+    if (next === 'results') reload()
   }
 
   // The Measurement page follows the session id in this key. It is the only
