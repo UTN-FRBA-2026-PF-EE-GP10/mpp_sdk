@@ -347,6 +347,21 @@ def test_an_operator_lamp_off_just_before_an_on_pauses_without_relighting(rig):
     assert rig.wait(sid, ("done", "paused"))["state"] == "done"
 
 
+def test_an_operator_lamp_off_during_a_static_run_does_not_count_it(rig):
+    sid = small_plan(rig, keep=2, lamp={"alpha_deg": 90, "warmup_s": 3})
+    rig.post(sid, "start")
+    end = time.monotonic() + 20
+    while time.monotonic() < end:
+        if rig.client.get("/api/runs/live").json().get("lamp_phase") == "measuring":
+            break
+        time.sleep(0.005)
+    rig.client.post("/api/dimmer/off")
+    s = rig.wait(sid, ("paused", "done"))
+    assert s["state"] == "paused" and "lamp off" in s["last_error"]
+    assert s["current"]["kind"] == "run" and s["results"][s["current"]["id"]] == "failed"
+    rig.post(sid, "abort")
+
+
 def _alphas(rig) -> list:
     return [c for c in rig.source.calls if c[0] == "alpha" and c[1] is not None]
 
