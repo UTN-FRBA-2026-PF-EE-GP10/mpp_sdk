@@ -118,7 +118,7 @@ export const KNOWN_STATES: readonly string[] = [
 /** Setup items the operator sees. The lamp items only matter for a lamp protocol. */
 export function plainSetupItems(items: SetupItem[], needsLamp: boolean): SetupItem[] {
   return items
-    .filter((i) => needsLamp || (i.id !== 'dimmer-safety' && i.id !== 'lamp'))
+    .filter((i) => needsLamp || !['dimmer-safety', 'lamp', 'light-calibration'].includes(i.id))
     .map((i) => ({
       ...i,
       title: i.title === 'ADC range' ? 'Voltage range' : i.title,

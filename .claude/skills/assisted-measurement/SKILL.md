@@ -166,7 +166,13 @@ Then:
    auto session runs.
 2. `config mid mid`, if the jumpers are Mid. A server restart sets the ranges
    back to `low`.
-3. `sweep --lamp 0.59` (ask first): check Voc, Isc, Pmax and the local maxima.
+3. Light calibration (two panels, both at 90 degrees). Run `sweep --lamp 0.59`
+   (ask first) and check Voc, Isc, Pmax and the peaks. With two peaks, ask the
+   operator to move or aim the lamp toward one panel and sweep again, until
+   there is one peak. A smaller current step means the direction is right. The
+   operator can watch the curve in Tools, Manual measure, Capture a curve. See
+   `docs/hardware_v1/measurement_protocol.md`. Check `lamp: mains yes` before
+   each sweep: the operator unplugs the lamp to move it.
 4. `campaign start` (ask first). Defaults: panel B at 90 and 57, 10 passes,
    lamp 0.59. Options: `--angles`, `--passes`, `--title`, `--operator`,
    `--distance-cm`. It sets the ranges to mid/mid and prints the session id

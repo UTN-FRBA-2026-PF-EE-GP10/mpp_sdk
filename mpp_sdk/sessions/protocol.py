@@ -292,6 +292,17 @@ TWO_PANEL_SETUP = (
         "adc_range",
     ),
     *_COMMON,
+    # Last, because it needs the board, the load, the range and the lamp ready.
+    SetupItem(
+        "light-calibration",
+        "Light calibration",
+        "Set panel B to 90 degrees. Open Tools, Manual measure, Capture a curve. Take a "
+        "sweep with the lamp and look at the curve. If it has two power peaks, move or aim "
+        "the lamp toward the weaker panel and sweep again. Then mark the place of the lamp "
+        "and do not move it.",
+        "one peak at 90 degrees",
+        "The curve with both panels at 90 degrees has one power peak.",
+    ),
 )
 
 # Dynamic scenario S3: lamp power 100, 60, 30 and 100 percent of the base
