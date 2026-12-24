@@ -89,13 +89,19 @@ def main() -> None:
             # (docs/general_information.md); flag readings outside that.
             ok = "✓" if (0 <= v_raw <= 45_000 and 0 <= i_raw <= 1_000) else "✗"
             crc = "✓" if checksum_ok else "✗"
+            # Bit 3 of byte 10 says the gate and relay bits are valid.
+            state = "n/a"
+            if checksum_ok and rx[10] & 0x08:
+                gate = "off" if rx[10] & 0x10 else "on"
+                relay = "released" if rx[10] & 0x20 else "engaged"
+                state = f"gate {gate}, relay {relay}"
             v_str = f"{v_raw * V_SCALE:>7.3f}"
             i_str = f"{i_raw * I_SCALE:>7.3f}"
             vout_str = f"{vout_raw * V_SCALE:>8.3f}"
             temp_str = "  n/a  " if temp_raw == TEMP_NOT_AVAILABLE_CC else f"{temp_raw / 100:>7.2f}"
             print(
                 f"{n:>5}  {v_raw:>6}  {i_raw:>6}  {vout_raw:>8}  {temp_str:>7}  "
-                f"{v_str}  {i_str}  {vout_str}  {ok}    {crc}"
+                f"{v_str}  {i_str}  {vout_str}  {ok}    {crc}  {state}"
             )
             n += 1
             if args.once:

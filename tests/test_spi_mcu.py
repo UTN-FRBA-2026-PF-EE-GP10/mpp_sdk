@@ -1146,8 +1146,32 @@ def test_status_and_ack_bits_match_the_firmware(spi_mcu_source):
         "STATUS_SETTLED",
         "STATUS_CONFIG_ACK",
         "STATUS_SWEEP_ABORTED",
+        "STATUS_STATE_VALID",
+        "STATUS_GATE_OFF",
+        "STATUS_RELAY_RELEASED",
         "CONFIG_ACK",
         "CONFIG_ACK_REFUSED",
     ):
         value = re.search(rf"const {name}: u8 = (0x[0-9A-Fa-f]+);", rs).group(1)
         assert int(value, 16) == getattr(spi_mcu, f"_{name}")
+
+
+@pytest.mark.parametrize(
+    ("status", "corrupt", "expected"),
+    [
+        (0x3B, False, (True, True)),
+        (0x2B, False, (False, True)),
+        (0x1B, False, (True, False)),
+        # Old firmware sends no validity marker.
+        (0x33, False, None),
+        (0x3B, True, None),
+    ],
+)
+def test_output_state_needs_the_validity_marker(spi_mcu_source, status, corrupt, expected):
+    src = spi_mcu_source()
+    frame = _miso_frame(0, 0, 0, 0, settled=status, corrupt=corrupt)
+    src._spi.xfer2 = lambda tx: list(frame)
+
+    state = src.output_state()
+
+    assert (state and (state.gate_off, state.relay_released)) == expected

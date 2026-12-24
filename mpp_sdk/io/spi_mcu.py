@@ -69,6 +69,11 @@ _CMD_RESET_CUTOFF = 0xC9
 _STATUS_SETTLED = 0x01
 _STATUS_CONFIG_ACK = 0x02
 _STATUS_SWEEP_ABORTED = 0x04
+_STATUS_STATE_VALID = 0x08
+_STATUS_GATE_OFF = 0x10
+_STATUS_RELAY_RELEASED = 0x20
+# Longer than the firmware gate loop (about 1 ms).
+_STATE_APPLY_S = 0.005
 # ACK byte that answers a config command (matching spi_slave_pio.rs).
 _CONFIG_ACK = 0x40
 _CONFIG_ACK_REFUSED = 0x20
@@ -187,6 +192,14 @@ class SweepProgress:
     current: float
     active: bool
     final_point: bool
+
+
+@dataclass(frozen=True)
+class OutputState:
+    """What the Pico reports about its own outputs."""
+
+    gate_off: bool
+    relay_released: bool
 
 
 class SpiMcuSource(SignalSource):
@@ -435,6 +448,29 @@ class SpiMcuSource(SignalSource):
             self._exchange(payload_u16, cmd)
             time.sleep(_SPI_GAP_S)
             self._exchange(payload_u16, cmd)
+
+    def output_state(self) -> OutputState | None:
+        """Ask the Pico whether the gate is at 0 duty and the relay is released.
+
+        Use it after ``write(0)`` or ``release_relay()``. The relay needs about
+        20 ms to release, so ask again while ``relay_released`` is False.
+        Returns ``None`` when there is no valid answer: old firmware, or a
+        corrupted frame. ``None`` confirms nothing.
+        """
+        # The Pico builds each reply at the end of the previous exchange. The
+        # first exchange makes it build a fresh one, the second reads it.
+        with self._lock:
+            time.sleep(_STATE_APPLY_S)
+            self._xfer_checked(self._duty, _CMD_SET_DUTY)
+            time.sleep(_STATE_APPLY_S)
+            valid = self._xfer_checked(self._duty, _CMD_SET_DUTY) is not None
+            status = self._status
+        if not valid or not status & _STATUS_STATE_VALID:
+            return None
+        return OutputState(
+            gate_off=bool(status & _STATUS_GATE_OFF),
+            relay_released=bool(status & _STATUS_RELAY_RELEASED),
+        )
 
     def _transact(self, duty: float, cmd: int = 0) -> tuple[int, int, int, int, int]:
         """Send *duty* (and, if given, a curve-tracer bulk-read *cmd* byte).
