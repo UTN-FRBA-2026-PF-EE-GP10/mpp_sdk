@@ -219,3 +219,39 @@ def plot_dynamic_power(
     )  # fmt: skip
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     _save(fig, path)
+
+
+def plot_angle_efficiency(
+    algorithms: Sequence[str],
+    angles: Sequence[tuple[str, Sequence[Sequence[float]]]],
+    path: Path,
+) -> None:
+    """Efficiency of every run as a point, with the median as a bar.
+
+    `angles` is `(title, values)`, where `values[k]` holds the percentages of
+    `algorithms[k]`. An empty list draws nothing.
+    """
+    fig = _new_figure(6.4, 3.2)
+    ax = fig.subplots()
+    slot = 0.8 / len(angles)
+    for a, (title, values) in enumerate(angles):
+        color = PALETTE[a % len(PALETTE)]
+        marker = "osD^v"[a % 5]
+        label = _plain(title)
+        for k, ys in enumerate(values):
+            if not ys:
+                continue
+            x = k + (a - (len(angles) - 1) / 2) * slot
+            # Spread the points sideways so equal values stay visible.
+            spread = np.linspace(-0.3, 0.3, len(ys)) * slot if len(ys) > 1 else np.zeros(1)
+            ax.plot(x + spread, ys, marker, color=color, markersize=3, alpha=0.7, label=label)
+            label = None
+            ax.hlines(np.median(ys), x - 0.42 * slot, x + 0.42 * slot, color="#222222", zorder=3)
+    ax.set_xticks(range(len(algorithms)), [_plain(a) for a in algorithms])
+    ax.set_xlim(-0.5, len(algorithms) - 0.5)
+    ax.set_ylabel("Steady-state efficiency [%]", fontsize=9)
+    ax.set_ylim(bottom=0)
+    ax.legend(fontsize=7, frameon=False, ncol=3, loc="lower center", bbox_to_anchor=(0.5, 1.0))
+    _style(ax)
+    fig.tight_layout()
+    _save(fig, path)
