@@ -1662,7 +1662,7 @@ from the same panel model as the simulation (<code>TabulatedPanel.mpp()</code>).
 <tr>
 <td><code>compare_bank.py</code></td>
 <td>Does the simulation predict reality?</td>
-<td>Yes: five scenarios, one shade cloth</td>
+<td>Yes: simple scenarios and one shade cloth</td>
 </tr>
 <tr>
 <td><code>compare_noise.py</code></td>
@@ -1686,6 +1686,12 @@ from the same panel model as the simulation (<code>TabulatedPanel.mpp()</code>).
 </tr>
 </tbody>
 </table>
+<p><code>compare_bank.py</code> also has sim-only cases:</p>
+<ul>
+<li>Isolated irradiance ramps (down and up) and noise cases.</li>
+<li>3 panels at 1000, 600 and 300 W/m2 (3 P-V peaks). Its open-circuit voltage is above the board limit.</li>
+<li>A sample rate table: the same cases with control periods of 0.5, 2, 10 and 100 ms.</li>
+</ul>
 <p>A rich seeded schedule is good for ranking but cannot be reproduced with the sun. Bench scenarios must be
 simple. <code>compare_static.py</code>, <code>compare_dynamic.py</code> and <code>animate.py</code> are smoke tests and demos.</p>
 <h2 id="the-metrics">The metrics<a class="headerlink" href="#the-metrics" title="Permanent link">&para;</a></h2>
