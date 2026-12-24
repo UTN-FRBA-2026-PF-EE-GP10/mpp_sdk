@@ -33,13 +33,25 @@ def server():
 
 def test_one_alert_per_change_and_errors_are_survived(server):
     url, state = server
-    watcher = Watcher(url)
+    now = [0.0]
+    watcher = Watcher(url, clock=lambda: now[0])
     assert watcher.poll() is None
     state["current"] = "s1"
     state["status"] = {"state": "waiting_operator", "item_index": 0, "message": "Set B to 90"}
     assert watcher.poll() == ("The session needs you", "Set B to 90")
     assert watcher.poll() is None
+    now[0] = 20.0  # still waiting: remind
+    assert watcher.poll() == ("The session needs you", "Set B to 90")
     state["status"] = None  # server error, for example while it restarts
+    assert [watcher.poll() for _ in range(4)] == [None] * 4
+    assert watcher.poll()[0] == "Session lost"
+    state["status"] = []  # not an object
+    assert watcher.poll() is None
+    state["status"] = {"state": "running", "item_index": 1}
+    assert watcher.poll() is None
+    state["current"], state["status"] = None, {"state": "idle"}  # restarted server
+    assert watcher.poll()[0] == "Session lost"
+    state["current"], state["status"] = "s1", {"state": "running", "item_index": 1}
     assert watcher.poll() is None
     # The finished session is no longer current; the watcher still sees its end.
     state["current"] = None

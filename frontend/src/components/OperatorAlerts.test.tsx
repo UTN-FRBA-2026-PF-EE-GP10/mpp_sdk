@@ -20,6 +20,9 @@ describe('OperatorAlerts', () => {
     const status = vi
       .spyOn(api, 'fetchAutoStatus')
       .mockResolvedValue({ state: 'waiting_operator', session_id: 's1', item_index: 0 })
+    let ready = false
+    vi.spyOn(alerts, 'soundReady').mockImplementation(() => ready)
+    const unlock = vi.spyOn(alerts, 'unlockAlerts').mockImplementation(() => void (ready = true))
     render(<OperatorAlerts />)
 
     await advance(2000)
@@ -29,13 +32,20 @@ describe('OperatorAlerts', () => {
     await advance(20_000)
     expect(beep).toHaveBeenCalledTimes(2)
 
+    act(() => screen.getByRole('button', { name: 'Click to turn sound on' }).click())
+    expect(unlock).toHaveBeenCalled()
+    await advance(1000)
     act(() => screen.getByRole('button', { name: 'Sound is on' }).click())
     await advance(20_000)
     expect(beep).toHaveBeenCalledTimes(2)
 
+    current.mockRejectedValue(new Error('down'))
+    await advance(10_000)
+    expect(screen.getByRole('alert').textContent).toContain('Session lost')
+
     current.mockResolvedValue({ session_id: null } as never)
     status.mockResolvedValue({ state: 'done', session_id: 's1', item_index: 3 })
-    await advance(2000)
+    await advance(3000)
     expect(document.title).toContain('All measurements are done')
     act(() => void window.dispatchEvent(new Event('focus')))
     await advance(2000)

@@ -16,6 +16,10 @@ export function unlockAlerts(): void {
   }
 }
 
+export function soundReady(): boolean {
+  return audio?.state === 'running'
+}
+
 export function beep(): void {
   if (!audio) return
   for (const at of [0, 0.35]) {

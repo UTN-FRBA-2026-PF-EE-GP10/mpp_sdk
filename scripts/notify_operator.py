@@ -23,6 +23,11 @@ import urllib.request
 
 POLL_S = 2.0
 TIMEOUT_S = 5.0
+REPEAT_S = 20.0
+LOST_POLLS = 5  # unanswered polls in a row before the session counts as lost
+WAITING = ("waiting_operator", "paused")
+ACTIVE = ("running", "cooling", *WAITING)
+ENDED = ("done", "failed", "aborted")
 # A tuple, so that the script also parses on Python older than the SDK needs.
 SERVER_ERRORS = (OSError, ValueError, http.client.HTTPException)
 TITLES = {
@@ -41,37 +46,61 @@ def fetch_json(url: str) -> dict:
 class Watcher:
     """Remembers the watched session, so its end is seen after it leaves `current`."""
 
-    def __init__(self, base: str, fetch=fetch_json) -> None:
+    def __init__(self, base: str, fetch=fetch_json, clock=time.monotonic) -> None:
         self.base = base.rstrip("/")
         self.fetch = fetch
+        self.clock = clock
         self.session_id: str | None = None
         self.seen: tuple | None = None
+        self.active = False  # the last answer showed a session that was not over
+        self.misses = 0
+        self.alerted_at = 0.0
+
+    def _get(self, path: str) -> dict:
+        reply = self.fetch(self.base + path)
+        if not isinstance(reply, dict):
+            raise ValueError("the server did not answer with a JSON object")
+        return reply
+
+    def _lost(self, why: str) -> tuple[str, str]:
+        self.active = False
+        self.seen = None  # a session that comes back alerts again
+        return "Session lost", why
 
     def poll(self) -> tuple[str, str] | None:
-        """(title, message) when a new state needs the operator, else None.
-        Server and network errors give None; the next call tries again."""
+        """(title, message) when the operator must be told, else None."""
         try:
-            current = self.fetch(f"{self.base}/api/auto/current").get("session_id")
-            sid = current or self.session_id
-            if sid is None:
+            current = self._get("/api/auto/current").get("session_id")
+            sid = str(current or self.session_id or "")
+            if not sid:
                 return None
             quoted = urllib.parse.quote(sid, safe="")
-            status = self.fetch(f"{self.base}/api/sessions/{quoted}/auto")
+            status = self._get(f"/api/sessions/{quoted}/auto")
         except SERVER_ERRORS:
+            self.misses += 1
+            if self.active and self.misses >= LOST_POLLS:
+                return self._lost("The server does not answer. Go and check the bench.")
             return None
+        self.misses = 0
         self.session_id = sid
-        state = status.get("state")
+        state = str(status.get("state"))
+        if self.active and not current and state not in ENDED:
+            return self._lost("The server has no running session now. Go and check the bench.")
+        self.active = bool(current) and state in ACTIVE
         # The item index tells two waits in a row apart.
-        key = (sid, state, status.get("item_index"))
-        if key == self.seen:
+        key = (sid, state, str(status.get("item_index")))
+        repeat = state in WAITING and self.clock() - self.alerted_at >= REPEAT_S
+        if key == self.seen and not repeat:
             return None
         self.seen = key
         if state not in TITLES:
             return None
+        self.alerted_at = self.clock()
         return TITLES[state], str(status.get("message") or "")
 
 
 def notify(title: str, message: str) -> None:
+    message = message.replace("\0", "")  # not allowed in a program argument
     print(f"\a{time.strftime('%H:%M:%S')} {title}: {message}", flush=True)
     if sys.platform == "darwin" and shutil.which("osascript"):
         # The texts go in as arguments, never as script source.
