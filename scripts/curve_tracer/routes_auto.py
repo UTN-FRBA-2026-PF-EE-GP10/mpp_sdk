@@ -19,7 +19,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictInt
 
 from mpp_sdk.curves.record import MAX_DISTANCE_CM
-from mpp_sdk.io.dimmer import LAMP_MAX_POWER
 from mpp_sdk.sessions import (
     Plan,
     PlanItem,
@@ -249,7 +248,8 @@ def register_auto_routes(
                     "run_count": p.n_runs,
                     "estimated_s": plan.total_with_cooling_seconds,
                     "needs_lamp": p.needs_lamp,
-                    "full_power": p.lamp is not None,
+                    # Power fraction the preset uses when the request has no lamp.
+                    "lamp_power": p.lamp["power"] if p.lamp else None,
                     # Panel B angle of each block; None for a single panel.
                     "block_angles": None
                     if p.blocks[0].b_angle is None
@@ -296,8 +296,9 @@ def register_auto_routes(
         seed = body.seed if body.seed is not None else random.SystemRandom().randrange(1, 2**31)
         lamp_opt = body.lamp.model_dump(exclude_none=True) if body.lamp else None
         if lamp_opt is None and protocol.lamp is not None:
-            # A full power protocol: the server cap, also when it was lowered.
-            lamp_opt = {"power": lamp.max_power if lamp is not None else LAMP_MAX_POWER}
+            # The preset level, or the server cap when that one is lower.
+            power = protocol.lamp["power"]
+            lamp_opt = {"power": power if lamp is None else min(power, lamp.max_power)}
         # Refuse here, or every lamp item of the session pauses on the cap later.
         # Scenario fractions are at most 1, so the base level bounds them all.
         if lamp is not None and body.lamp is not None:

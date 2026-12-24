@@ -12,7 +12,7 @@ import random
 import re
 from dataclasses import dataclass, field, replace
 
-from mpp_sdk.io.dimmer import LAMP_MAX_POWER, alpha_for_power, lamp_power_fraction
+from mpp_sdk.io.dimmer import BOARD_LAMP_POWER, alpha_for_power, lamp_power_fraction
 
 from .heat import estimate_cooling
 
@@ -456,7 +456,7 @@ _PROTOCOLS = {
             1,
             TWO_PANEL_SETUP,
             angle_blocks(ANGLES_DEFAULT, ANGLE_PASSES_DEFAULT),
-            lamp={"power": LAMP_MAX_POWER},
+            lamp={"power": BOARD_LAMP_POWER},
             by_angle=True,
         ),
     )

@@ -175,20 +175,23 @@ describe('MeasurementPage angle campaign', () => {
     run_count: 150,
     estimated_s: 13000,
     needs_lamp: true,
-    full_power: true,
+    lamp_power: 0.59,
     block_angles: [90, 60, 45],
     by_angle: true,
     passes: 10,
   }
 
-  it('uses the server cap and sends the typed angles and passes', async () => {
+  it('defaults to the board level, warns above it and sends the typed angles and passes', async () => {
     vi.mocked(autoApi.fetchProtocols).mockResolvedValue([campaign])
     vi.mocked(api.fetchLamp).mockResolvedValue({ max_power: 0.97116 } as never)
     vi.mocked(autoApi.fetchPlanEstimate).mockResolvedValue({ run_count: 10, sweep_count: 4, estimated_s: 900 })
     vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('All angles'))
-    await waitFor(() => expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('97'))
+    await waitFor(() => expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('59'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    fireEvent.change(screen.getByLabelText(/Lamp power/), { target: { value: '97' } })
+    expect(screen.getByRole('alert').textContent).toContain('above the board and')
     fireEvent.change(screen.getByLabelText(/Panel B angles/), { target: { value: '88, 47' } })
     fireEvent.change(screen.getByLabelText('Passes'), { target: { value: '1' } })
     expect(await screen.findByText(/10 measurements and\s+4 reference curves/)).toBeTruthy()
@@ -197,7 +200,7 @@ describe('MeasurementPage angle campaign', () => {
     expect(vi.mocked(autoApi.createProtocolSession).mock.calls[0][0]).toMatchObject({
       b_angles: [88, 47],
       passes: 1,
-      lamp: { power: 0.97116 },
+      lamp: { power: 0.97 },
     })
   })
 })

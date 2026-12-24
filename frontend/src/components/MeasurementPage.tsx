@@ -25,6 +25,7 @@ import {
 import { ANGLES_MAX, PASSES_MAX, blockAngles, distinctAngles, parseAngles, parsePasses } from '@/lib/angles'
 import { MAX_DISTANCE_CM, parseDistanceCm } from '@/lib/distance'
 import {
+  LAMP_BOARD_MAX_PCT,
   LAMP_SESSION_DEFAULT_ALPHA_DEG,
   LAMP_SESSION_DYNAMIC_DEFAULT_PCT,
   LAMP_SESSION_MIN_ALPHA_DEG,
@@ -176,7 +177,6 @@ function SetupForm({
   // null keeps the default angle until the operator types a value.
   const [ownLampText, setLampText] = useState<string | null>(null)
   const [capPct, setCapPct] = useState<number | null>(null)
-  const [cap, setCap] = useState<number | null>(null)
   // null keeps the default of the protocol until the operator types.
   const [ownAnglesText, setAnglesText] = useState<string | null>(null)
   const [ownPassesText, setPassesText] = useState<string | null>(null)
@@ -204,7 +204,6 @@ function SetupForm({
     fetchLamp()
       .then((s) => {
         if (!current || !Number.isFinite(s.max_power)) return
-        setCap(s.max_power)
         setCapPct(Math.floor(s.max_power * 100 + 1e-6))
       })
       // Without the cap the operator types a value and the server checks it.
@@ -217,14 +216,18 @@ function SetupForm({
   const selected = protocols?.find((p) => p.id === selectedId) ?? null
   // Dynamic presets start higher than static ones: their low plateaus scale from
   // this level and would be too dim from a moderate one.
-  const fullPower = selected?.full_power === true
-  const dynamic = selected?.needs_lamp === true && !fullPower
+  // A preset with its own lamp level. The operator may still type up to the cap.
+  const presetPower = selected?.lamp_power ?? null
+  const dynamic = selected?.needs_lamp === true && presetPower === null
   const maxPct =
-    dynamic || fullPower ? (capPct ?? 100) : Math.min(capPct ?? 100, percentAt(LAMP_SESSION_MIN_ALPHA_DEG))
+    dynamic || presetPower !== null
+      ? (capPct ?? 100)
+      : Math.min(capPct ?? 100, percentAt(LAMP_SESSION_MIN_ALPHA_DEG))
   const defaultPct = percentAt(LAMP_SESSION_DEFAULT_ALPHA_DEG)
   const dynamicText = capPct === null ? '' : String(Math.min(capPct, LAMP_SESSION_DYNAMIC_DEFAULT_PCT))
   const staticText = String(Math.min(defaultPct, maxPct))
-  const defaultText = fullPower ? String(maxPct) : dynamic ? dynamicText : staticText
+  const presetText = String(Math.min(Math.round((presetPower ?? 0) * 100), maxPct))
+  const defaultText = presetPower !== null ? presetText : dynamic ? dynamicText : staticText
   const lampText = ownLampText ?? defaultText
   const lampPct = Number(lampText)
   const lampOn = selected !== null && (selected.needs_lamp || useLamp)
@@ -269,8 +272,8 @@ function SetupForm({
   }
 
   function lampLevel() {
-    // Untouched full power: the exact cap, or let the server fill it in.
-    if (fullPower && ownLampText === null) return cap === null ? undefined : { power: cap }
+    // Untouched preset level: let the server fill it in, under its cap.
+    if (presetPower !== null && ownLampText === null) return undefined
     if (!dynamic && ownLampText === null && defaultPct <= maxPct) return { alpha_deg: LAMP_SESSION_DEFAULT_ALPHA_DEG }
     return { power: lampPct / 100 }
   }
@@ -361,6 +364,12 @@ function SetupForm({
                 className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:w-32"
               />
               {lampBad && <span className="text-destructive">Lamp power: enter 1 to {maxPct} percent</span>}
+              {!lampBad && lampPct > LAMP_BOARD_MAX_PCT && (
+                <span role="alert" className="max-w-xs text-amber-800 dark:text-amber-300">
+                  Above {LAMP_BOARD_MAX_PCT} percent the lamp takes more than 1000 W: above the board and
+                  fuse rating (estimate).
+                </span>
+              )}
             </label>
           )}
         </div>

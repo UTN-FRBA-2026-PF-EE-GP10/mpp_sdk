@@ -65,6 +65,9 @@ def lamp_power_fraction(alpha_deg: float) -> float:
 # The server cap sits just under the angle's power (0.971166).
 LAMP_MIN_ALPHA_DEG = 30.0
 LAMP_MAX_POWER = 0.97116
+# Highest fraction that keeps that lamp at or below the 1000 W board rating:
+# 1500 W * 0.59 ** (1.55 / 2) = 997 W at 220 V (same estimate, not measured).
+BOARD_LAMP_POWER = 0.59
 
 
 def alpha_for_power(fraction: float) -> float:
