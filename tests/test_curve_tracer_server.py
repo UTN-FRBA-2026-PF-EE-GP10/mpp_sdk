@@ -3397,7 +3397,12 @@ def test_session_bundle_zip_is_scrubbed(client):
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         names = zf.namelist()
         text = "\n".join(zf.read(n).decode() for n in names)
-    assert sorted(n.split("/")[-1] for n in names) == ["README.md", "session.json"]
+    assert sorted(n.split("/")[-1] for n in names) == [
+        "README.md",
+        "metrics.csv",
+        "session.json",
+        "stats.csv",
+    ]
     for secret in ("Jane", "192.168", "/home/jane", sid):
         assert secret not in text
 
