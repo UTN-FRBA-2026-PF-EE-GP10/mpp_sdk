@@ -71,13 +71,13 @@ describe('RunReadouts MPP_th', () => {
       <RunReadouts sample={{ t: 1, v: 13, i: 0.5, d: 0.4 }} mppTh={{ v: 14, i: 0.5 }} />,
     )
     // 13 V x 0.5 A = 6.5 W against the 7 W peak.
-    expect(screen.getByText('P / MPP_th')).toBeTruthy()
+    expect(screen.getByText('Of curve peak')).toBeTruthy()
     expect(screen.getByText('92.9 %')).toBeTruthy()
-    expect(screen.getByText(/MPP_th \(peak of the reference curve\): 14\.00 V/)).toBeTruthy()
+    expect(screen.getByText(/Curve peak \(the best this panel can give\): 14\.00 V/)).toBeTruthy()
   })
 
   it('leaves MPP_th out when there is no reference curve', () => {
     renderInApp(<RunReadouts sample={{ t: 1, v: 13, i: 0.5, d: 0.4 }} />)
-    expect(screen.queryByText('P / MPP_th')).toBeNull()
+    expect(screen.queryByText('Of curve peak')).toBeNull()
   })
 })

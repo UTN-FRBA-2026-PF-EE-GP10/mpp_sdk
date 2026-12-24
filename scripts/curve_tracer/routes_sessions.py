@@ -51,6 +51,13 @@ def _session_summary(path: Path) -> dict:
         summary["auto"] = {
             "done": states.count("done"),
             "total": len(states),
+            # The count of the Measure page: measurements only.
+            "runs_done": sum(
+                s in ("done", "skipped")
+                for i, s in zip(items, states, strict=True)
+                if i.get("kind") == "run"
+            ),
+            "runs_total": sum(i.get("kind") == "run" for i in items),
             "complete": all(s in ("done", "skipped") for s in states),
         }
     return summary

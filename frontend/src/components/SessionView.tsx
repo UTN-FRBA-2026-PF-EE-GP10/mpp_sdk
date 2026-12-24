@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-// from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ResultsSummary } from '@/components/ResultsSummary'
 import { useDebouncedPatch } from '@/hooks/useDebouncedPatch'
 import { formatCapturedAt } from '@/lib/format'
 import { isPanelModelSnapshotField } from '@/lib/panels'
@@ -58,7 +58,7 @@ export function SessionView({ session, readOnly, onPatch, onDeleteSession }: Ses
             <div>
               <CardTitle className="text-xl">{session.title}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                {session.template_id} - setup: {session.setup}
+                {session.setup === 'full' ? 'Two panels' : 'One panel'}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -73,12 +73,17 @@ export function SessionView({ session, readOnly, onPatch, onDeleteSession }: Ses
           <ProgressBar session={session} />
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <FieldsTable
-            key={session.id}
-            fields={session.fields}
-            readOnly={readOnly}
-            onChange={(key, value) => schedule({ fields: { [key]: value } })}
-          />
+          <details>
+            <summary className="cursor-pointer text-sm font-medium">Setup details</summary>
+            <div className="pt-3">
+              <FieldsTable
+                key={session.id}
+                fields={session.fields}
+                readOnly={readOnly}
+                onChange={(key, value) => schedule({ fields: { [key]: value } })}
+              />
+            </div>
+          </details>
           {onDeleteSession && (
             <div>
               <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleting}>
@@ -89,6 +94,8 @@ export function SessionView({ session, readOnly, onPatch, onDeleteSession }: Ses
           {deleteError && <p className="text-sm text-destructive">Failed to delete: {deleteError}</p>}
         </CardContent>
       </Card>
+
+      {!readOnly && <ResultsSummary sessionId={session.id} quiet />}
 
       {sections.map((group) => (
         <Card key={group.section}>
@@ -143,17 +150,36 @@ function SaveIndicator({ state, error }: { state: string; error: string | null }
 }
 
 function ProgressBar({ session }: { session: SessionRecord }) {
-  const total = session.steps.length
-  const done = session.steps.filter((s) => s.status === 'done').length
-  const failed = session.steps.filter((s) => s.status === 'failed').length
+  const counts = {
+    n_steps: session.steps.length,
+    n_done: session.steps.filter((s) => s.status === 'done').length,
+  }
+  const items = session.plan?.items ?? []
+  const state = (id: string) => session.results?.[id]?.status
+  const finished = (s?: string) => s === 'done' || s === 'skipped'
+  const runs = items.filter((i) => i.kind === 'run')
+  const auto = items.some((i) => finished(state(i.id)) || state(i.id) === 'failed')
+    ? {
+        done: items.filter((i) => state(i.id) === 'done').length,
+        total: items.length,
+        complete: items.every((i) => finished(state(i.id))),
+        runs_done: runs.filter((i) => finished(state(i.id))).length,
+        runs_total: runs.length,
+      }
+    : undefined
+  const failed = auto
+    ? runs.filter((i) => state(i.id) === 'failed').length
+    : session.steps.filter((s) => s.status === 'failed').length
+  const done = auto?.runs_total ? auto.runs_done : counts.n_done
+  const total = auto?.runs_total || counts.n_steps
   const pct = total === 0 ? 0 : (done / total) * 100
   return (
-    <div className="flex items-center gap-2">
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-muted">
         <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
       </div>
-      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-        {progressLabel({ n_done: done, n_steps: total })}
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {progressLabel({ ...counts, auto })}
         {failed > 0 ? ` (${failed} failed)` : ''}
       </span>
     </div>
@@ -169,7 +195,8 @@ function FieldsTable({
   readOnly: boolean
   onChange: (key: string, value: string) => void
 }) {
-  const keys = Object.keys(fields)
+  // An empty panel-model number cannot be typed in, so it only adds noise.
+  const keys = Object.keys(fields).filter((k) => !isPanelModelSnapshotField(k) || fields[k] !== '')
   if (keys.length === 0) return null
   return (
     <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
@@ -253,14 +280,6 @@ function StatusControl({
     </select>
   )
 }
-
-function statusVariant(status: string): 'default' | 'destructive' | 'secondary' | 'outline' {
-  if (status === 'done') return 'default'
-  if (status === 'failed') return 'destructive'
-  if (status === 'skipped') return 'secondary'
-  return 'outline'
-}
-
 
 function StepValueInput({
   step,
@@ -393,7 +412,6 @@ function StepCard({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Badge variant={statusVariant(step.status)}>{step.status}</Badge>
           <StatusControl status={step.status} readOnly={readOnly} onChange={onStatusChange} />
         </div>
       </div>

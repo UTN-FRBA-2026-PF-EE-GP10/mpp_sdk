@@ -6,8 +6,9 @@ This is the procedure to test the lamp dimmer chain on the bench, step by step:
 Pi --SPI--> Pico --I2C--> dimmer ESP32-C3 --> TRIAC --> lamp
 ```
 
-> **Status: untested on the bench.** The procedure and the script were written without hardware.
-> The script was tested only with a fake source. Expect to correct limits and timings after the first run.
+> **Status: only the automatic part of Test 0 ran on the bench** (2026-12-24, all checks passed, see
+> `data/bench/no_light_checks_20261224/`). The other tests are not run.
+> Expect to correct limits and timings in them.
 > Write down every difference. The protocol is in [dimmer_link.md](dimmer_link.md).
 
 The order is a safety order. Each test adds one hazard. Do not start a test before the one before it passed.

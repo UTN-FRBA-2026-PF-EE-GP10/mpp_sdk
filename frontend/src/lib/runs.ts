@@ -13,6 +13,8 @@ import type { CurvePoint } from '@/types'
 type RunSource = 'hardware' | 'simulated' | 'unknown' | (string & {})
 
 export interface RunSummary {
+  /** Mean power of the last part of the run, W. Absent for demo fixtures. */
+  power_w?: number | null
   id: string
   path: string
   captured_at: string

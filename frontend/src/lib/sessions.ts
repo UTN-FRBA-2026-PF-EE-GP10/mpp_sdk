@@ -43,6 +43,9 @@ export interface SessionRecord {
   fields: Record<string, string>
   steps: SessionStep[]
   open_questions: OpenQuestion[]
+  /** Present on an automatic session: its plan and the result of each item. */
+  plan?: { items?: { id: string; kind?: string }[] } | null
+  results?: Record<string, { status?: string }>
 }
 
 /** GET /api/sessions's entry shape - summary only, no steps. */
@@ -57,7 +60,13 @@ export interface SessionSummary {
   n_done: number
   n_failed: number
   /** Only for an automatic session with at least one finished step. */
-  auto?: { done: number; total: number; complete: boolean }
+  auto?: {
+    runs_done?: number
+    runs_total?: number
+    done: number
+    total: number
+    complete: boolean
+  }
 }
 
 /** GET /api/session-templates's entry shape. */
@@ -183,14 +192,16 @@ export function groupStepsBySection(steps: SessionStep[]): SessionSection[] {
   return order.map((section) => ({ section, steps: bySection.get(section) ?? [] }))
 }
 
-/** "12 / 20" - the progress count shown in Results and the session
- * header. Shared so the two never disagree on what counts as "done". */
+/** "3 of 9 measurements done" - shared by Results and the session header. */
 export function progressLabel(
   session: Pick<SessionSummary, 'n_done' | 'n_steps' | 'auto'>,
 ): string {
-  // An automatic session does not tick the checklist: count its measurements.
-  if (session.auto) return `${session.auto.done} / ${session.auto.total}`
-  return `${session.n_done} / ${session.n_steps}`
+  // An automatic session does not tick the checklist: count its measurements,
+  // as the Measure page does.
+  const auto = session.auto
+  if (auto?.runs_total) return `${auto.runs_done} of ${auto.runs_total} measurements done`
+  if (auto) return `${auto.done} of ${auto.total} steps done`
+  return `${session.n_done} of ${session.n_steps} steps done`
 }
 
 /** A template/field key like "light_source" read as "Light source" - used
