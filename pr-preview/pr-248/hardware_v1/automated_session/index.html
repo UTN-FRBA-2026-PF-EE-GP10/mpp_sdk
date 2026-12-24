@@ -857,6 +857,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#angle-campaign" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Angle campaign
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#api" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1543,6 +1554,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#angle-campaign" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Angle campaign
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#api" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1676,11 +1698,27 @@ real board or the lamp.</p>
 <li>A saved curve holds the panels and their tilt: panel A at 90, panel B at the block angle. It is <code>baseline</code>
   only when B is at 90, else <code>tilted</code>. The optional <code>distance_cm</code> (lamp to panel, up to 1000) is stored too.</li>
 <li>The web UI lights the lamp for any preset by default, only around each measurement. A preset without a
-  dynamic scenario defaults to alpha 130 degrees and can run without it. A dynamic preset defaults to the
-  server cap.</li>
+  dynamic scenario defaults to alpha 130 degrees and can run without it. A dynamic preset defaults to 39
+  percent. The angle campaign preset defaults to 59 percent.</li>
 <li>It sends the lamp angle to the dimmer. The operator never does this.</li>
 <li>The operator only does the <code>operator</code> items (change the B panel angle),
   then presses Continue.</li>
+</ul>
+<h2 id="angle-campaign">Angle campaign<a class="headerlink" href="#angle-campaign" title="Permanent link">&para;</a></h2>
+<p>Preset <code>two-panel-angles-passes</code> runs the static campaign in one session.</p>
+<ul>
+<li>One block for each panel B angle. Default 90, 60 and 45. Type 1 to 6 different whole numbers from 0 to 90.
+  Type the measured angle, for example 88 or 47.</li>
+<li>Angle 90 uses scenario S1 (30 s runs). Every other angle uses S2 (40 s), also a measured 88.</li>
+<li>Passes: default 10, from 1 to 20. Use 1 pass for a rehearsal.</li>
+<li>Each pass runs P&amp;O, InCond, Fuzzy, Scan&amp;Track and PSO once, in random order, from start duty 0.5.</li>
+<li>One sweep before the first pass and one after each pass.</li>
+<li>Each block starts with a step that asks for its angle.</li>
+<li>The lamp is required, at 59 percent: about 1000 W, the board rating (estimate, not measured).
+  The value is fixed for the whole plan. You can type up to the server cap.</li>
+<li>Warning: above 59 percent the lamp takes more than the 1000 W board rating. The cap (about 1470 W and
+  6.8 A) is also above the 6.3 A fuse. The thermal soak was not run. See <code>hardware/dimmer/README.md</code>.</li>
+<li>Planned time for 3 angles and 10 passes: about 3.75 h, of which 1.6 h is lamp cooling. Not measured.</li>
 </ul>
 <h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h2>
 <table>
@@ -1700,8 +1738,12 @@ real board or the lamp.</p>
 <td>Presets: id, title, run count, estimated time, needs lamp. <code>estimated_s</code> is without a lamp unless the preset needs one; <code>estimated_s_with_lamp</code> is with it.</td>
 </tr>
 <tr>
+<td><code>GET /api/protocols/{id}/estimate</code></td>
+<td><code>run_count</code>, <code>sweep_count</code>, <code>estimated_s</code> for <code>b_angles</code>, <code>passes</code>, <code>use_lamp</code>.</td>
+</tr>
+<tr>
 <td><code>POST /api/sessions/from-protocol</code></td>
-<td>Plan a session and store it. Body: <code>protocol_id</code>, <code>seed</code>, <code>operator</code>, <code>fields</code>, <code>lamp</code>, <code>b_angles</code>, <code>title</code>, <code>distance_cm</code>. The answer has <code>setup_items</code> (the checklist to show; not stored).</td>
+<td>Plan a session and store it. Body: <code>protocol_id</code>, <code>seed</code>, <code>operator</code>, <code>fields</code>, <code>lamp</code>, <code>b_angles</code>, <code>passes</code>, <code>title</code>, <code>distance_cm</code>. The answer has <code>setup_items</code> (the checklist to show; not stored).</td>
 </tr>
 <tr>
 <td><code>GET /api/sessions/{id}/setup-items</code></td>
