@@ -98,7 +98,10 @@ const DAY_S = 24 * 3600
 export function formatEta(seconds: number | undefined | null): string | null {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return null
   if (seconds > DAY_S) return 'More than a day'
-  return `About ${formatClock(seconds)} left`
+  const s = Math.round(seconds)
+  if (s >= 3600) return `About ${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min left`
+  if (s >= 60) return `About ${Math.floor(s / 60)} min ${s % 60} s left`
+  return `About ${s} s left`
 }
 
 export const KNOWN_STATES: readonly string[] = [

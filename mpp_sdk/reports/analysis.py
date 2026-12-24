@@ -72,10 +72,15 @@ def sorted_points(curve: CurveRecord) -> np.ndarray:
     return pts[np.argsort(pts[:, 0], kind="stable")]
 
 
-def count_local_maxima(power: np.ndarray) -> int:
-    """Strict interior maxima of the sampled power, plateaus counted once.
+# Smaller bumps than this (fraction of the largest power) are sweep noise.
+PEAK_PROMINENCE = 0.01
 
-    The sweep is not smoothed, so noise on a flat top can add a maximum.
+
+def count_local_maxima(power: np.ndarray) -> int:
+    """Interior maxima of the sampled power, plateaus counted once.
+
+    A maximum counts only if it stands out from the dips beside it by
+    `PEAK_PROMINENCE` of the largest power, so noise on a flat top is not a peak.
     """
     p = np.asarray(power, dtype=float)
     if p.size < 3:
@@ -85,7 +90,15 @@ def count_local_maxima(power: np.ndarray) -> int:
     q = p[keep]
     if q.size < 3:
         return 1
-    n = int(np.sum((q[1:-1] > q[:-2]) & (q[1:-1] > q[2:])))
+    floor = PEAK_PROMINENCE * float(q.max())
+    n = 0
+    for i in np.flatnonzero((q[1:-1] > q[:-2]) & (q[1:-1] > q[2:])) + 1:
+        # The lowest point on each side, up to the next higher sample.
+        higher = np.flatnonzero(q > q[i])
+        left = higher[higher < i].max(initial=0)
+        right = higher[higher > i].min(initial=q.size - 1)
+        dip = max(q[left : i + 1].min(), q[i : right + 1].min())
+        n += bool(q[i] - dip >= floor)
     return max(n, 1)
 
 

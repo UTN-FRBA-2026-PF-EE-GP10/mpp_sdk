@@ -188,7 +188,7 @@ class AutoSessionRunner:
         elif it.kind == "sweep":
             text = f"{where}measuring a reference curve"
         else:
-            d0 = f" at D0 {it.initial_duty:g}" if it.initial_duty is not None else ""
+            d0 = f" from start duty {it.initial_duty:g}" if it.initial_duty is not None else ""
             text = f"{where}measuring {it.algorithm}{d0} (step {index + 1} of {n})"
         return text[0].upper() + text[1:]
 
