@@ -16,8 +16,9 @@ export interface PanelSetup {
 // takes any angle, because each mount has its own positions.
 export const PANEL_A_TILT_DEG = 90
 export const OLD_MOUNT_ANGLES_DEG: number[] = [90, 70, 60, 45, 30]
-/** Fill in when the new mount is measured; the picker hides the group while empty. */
-export const NEW_MOUNT_ANGLES_DEG: number[] = []
+/** Positions of the book holder mount, read with a phone level from the
+ * reference position (90). */
+export const NEW_MOUNT_ANGLES_DEG: number[] = [81, 75, 69, 63, 57]
 
 export interface CurvePoint {
   v: number

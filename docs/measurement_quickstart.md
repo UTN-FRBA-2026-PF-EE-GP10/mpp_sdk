@@ -45,7 +45,7 @@ Card: **Two panels in series, all panel B angles, by passes**.
 
 - Choose **Type**. **Tilted** is the default. **Baseline** measures only the angle 90. For **Dimmed**,
   type the lamp power: the field starts empty. The reference curves are saved as dimmed.
-- Keep the default angles 90, 60 and 45, or remove them and add the angles that you measured (1 to 6).
+- Keep the default angles 90, 75 and 57, or remove them and add the angles that you measured (1 to 6).
   **Passes** is 1 to 20.
   Use 1 for a rehearsal. The card shows the default size. The line **With these values** shows yours.
 - Use whole degrees on the bench scale, where panel A is 90. When panel B is at the same angle as A,
