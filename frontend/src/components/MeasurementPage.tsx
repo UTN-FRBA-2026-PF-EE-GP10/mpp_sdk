@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePolling } from '@/hooks/usePolling'
 import { unlockAlerts } from '@/lib/alerts'
-import { fetchLamp, fetchSession, type LampStatus } from '@/lib/api'
+import { fetchLamp, fetchSession, fetchSessions, type LampStatus } from '@/lib/api'
 import { ApiError } from '@/lib/apiError'
 import {
   createProtocolSession,
@@ -23,6 +23,8 @@ import {
   type ProtocolSummary,
   type RunningSession,
 } from '@/lib/autoApi'
+import { formatCapturedAt } from '@/lib/format'
+import type { SessionSummary } from '@/lib/sessions'
 import { ANGLES_MAX, PASSES_MAX, blockAngles, distinctAngles, parseAngles, parsePasses } from '@/lib/angles'
 import { MAX_DISTANCE_CM, parseDistanceCm } from '@/lib/distance'
 import {
@@ -807,6 +809,52 @@ function ReportView({
   )
 }
 
+/**
+ * The stored id lives in one browser only. This finds started sessions on the
+ * server, so another browser or computer can resume them.
+ */
+function Unfinished({ onOpen }: { onOpen: (id: string) => void }) {
+  const [list, setList] = useState<SessionSummary[]>([])
+
+  useEffect(() => {
+    let current = true
+    Promise.resolve()
+      .then(() => fetchSessions())
+      .then((all) => {
+        // The server lists the newest first.
+        const open = (all ?? []).filter((s) => s.auto && !s.auto.complete)
+        if (current) setList(open.slice(0, 3))
+      })
+      // The start cards still work without this list.
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [])
+
+  if (list.length === 0) return null
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Not finished</CardTitle>
+        <CardDescription>Open a session to resume it.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        {list.map((s) => (
+          <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm">
+              {s.title}, {formatCapturedAt(s.created_at)}, {s.auto?.done} of {s.auto?.total} done
+            </span>
+            <Button size="lg" className="min-h-11" variant="outline" onClick={() => onOpen(s.id)}>
+              Open
+            </Button>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
 /** Another session holds the runner: offer to open it or to stop it. */
 function RunningElsewhere({
   busy,
@@ -1005,10 +1053,9 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
     setAttempt((n) => n + 1)
   }
 
-  function openRunning() {
-    if (!running?.session_id) return
+  function openSession(id: string) {
     unlockAlerts() // a fresh tab has no sound until a click turns it on
-    writeStored(running.session_id)
+    writeStored(id)
     setSession(null)
     setStatus(null)
     setRunning(null)
@@ -1045,12 +1092,17 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
       <RunningElsewhere
         busy={busy}
         error={actionError}
-        onOpen={openRunning}
+        onOpen={() => openSession(running.session_id as string)}
         onStop={() => void act('abort', running.session_id as string)}
       />
     )
   } else if (session === null || status === null) {
-    body = <SetupForm onCreated={created} />
+    body = (
+      <>
+        <Unfinished onOpen={openSession} />
+        <SetupForm onCreated={created} />
+      </>
+    )
   } else if (state === 'idle') {
     body = (
       <Checklist

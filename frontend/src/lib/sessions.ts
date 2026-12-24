@@ -56,6 +56,8 @@ export interface SessionSummary {
   n_steps: number
   n_done: number
   n_failed: number
+  /** Only for an automatic session with at least one finished step. */
+  auto?: { done: number; total: number; complete: boolean }
 }
 
 /** GET /api/session-templates's entry shape. */
