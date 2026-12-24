@@ -1618,14 +1618,17 @@ for details.</p>
 <li>Put the panels, wiring, load resistor and ADC range as the session checklist says
    (see <a href="../hardware_v1/panel_wiring/">panel wiring</a>).</li>
 <li>Start the server (<a href="../pi_setup/">Raspberry Pi setup</a>) and open the workbench on port 8000.</li>
+<li>For desktop notifications (macOS or Linux), open the page through an SSH tunnel: run
+   <code>ssh -L 8000:localhost:8000 &lt;user&gt;@&lt;host&gt;</code> and open <code>http://localhost:8000</code>. Allow notifications when the
+   browser asks. Without the tunnel you get only the beep and the tab title.</li>
 </ol>
 <h2 id="run">Run<a class="headerlink" href="#run" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Open <strong>Measurement</strong> in the sidebar.</li>
 <li>In <strong>What do you want to measure?</strong>, pick a session card. For the static campaign, pick the card with all
    panel B angles (<a href="../hardware_v1/automated_session/#angle-campaign">angle campaign</a>).</li>
-<li>Optional: your name, the lamp to panel distance, the lamp power. Leave
-   <strong>Use the lamp around each measurement</strong> on to let the server control the lamp.</li>
+<li>Optional: your name, the lamp to panel distance, the lamp power. The angle campaign card always uses
+   the lamp. On a card with <strong>Use the lamp around each measurement</strong>, leave it on.</li>
 <li>Press <strong>Next: check the bench</strong>.</li>
 <li>Tick every item. Check that the chips show <strong>Pico connected</strong> and <strong>Lamp dimmer ready</strong>.</li>
 <li>Press <strong>Start measuring</strong>.</li>
@@ -1646,6 +1649,8 @@ for details.</p>
 <li>If the server or the Pi restarts, open the page again and press <strong>Resume</strong>.</li>
 <li>If the page shows <strong>Lost the link to the workbench</strong>, wait. Do not press Stop.</li>
 <li>Keep the page open and the sound on. The page beeps when it needs you.</li>
+<li>After a reload or in a new tab, click once on the page. The browser plays no sound before that.
+  If the page shows <strong>A session is running</strong>, press <strong>Open it</strong>.</li>
 </ul>
 <h2 id="if-something-goes-wrong">If something goes wrong<a class="headerlink" href="#if-something-goes-wrong" title="Permanent link">&para;</a></h2>
 <table>
@@ -1663,6 +1668,10 @@ for details.</p>
 <tr>
 <td>You must stop</td>
 <td><strong>Stop</strong>, then <strong>Yes, stop now</strong>.</td>
+</tr>
+<tr>
+<td>You must switch off only the lamp</td>
+<td><strong>Advanced</strong>, <strong>Measure</strong>, Lamp card, <strong>Off</strong>. A measurement in progress does not count and the session pauses. Then <strong>Go to Measurement</strong>.</td>
 </tr>
 <tr>
 <td>"PICO not connected" during a session</td>
