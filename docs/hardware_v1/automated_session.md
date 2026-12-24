@@ -115,6 +115,7 @@ python scripts/notify_operator.py http://<host>:8000
 
 - If somebody switches the lamp off by hand during an item, the runner sends no new ON.
 - It stops the run and pauses the session (retry, skip or abort).
+- The same applies between items, also during cooling: the session pauses before the next lamp ON.
 
 ## Failure handling
 
