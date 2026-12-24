@@ -729,7 +729,7 @@ class AutoSessionRunner:
             )
             hint = (
                 ". The board kept the gate off (safety cutoff or current sensor): press Stop, "
-                "reset the safety cutoff in the Pico settings, then press Resume."
+                "open Pico Config, press Reset Tripped Cutoff, then press Resume."
                 if reason == "gate-off"
                 else ""
             )
