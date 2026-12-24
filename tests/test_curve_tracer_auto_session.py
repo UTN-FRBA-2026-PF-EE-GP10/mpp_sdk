@@ -597,8 +597,12 @@ def test_cooling_state_waits_for_budget(rig):
     s = rig.wait(sid, ("cooling",))
     assert "cooling down" in s["message"] and s["current"]["cooling_s_left"] is not None
     assert not any(c[0] == "alpha" for c in rig.source.calls)
+    rig.client.post("/api/dimmer/off")  # an OFF during cooling holds the next ON
+    assert "lamp off" in rig.wait(sid, ("paused",))["last_error"]
     rig.source.budget_s = 120
-    assert rig.wait(sid, ("done", "paused", "failed"))["state"] == "done"
+    assert not any(c[0] == "alpha" for c in rig.source.calls)
+    rig.post(sid, "retry")
+    assert rig.wait(sid, ("done", "failed"))["state"] == "done"
 
 
 def test_abort_while_cooling(rig):

@@ -275,6 +275,7 @@ class AutoSessionRunner:
         """Start a session, or resume it: items that are done or skipped stay so."""
         io = self._io
         assert io is not None
+        offs = self._operator_offs()
         with self._lock:
             if self._state in ACTIVE_STATES and self._alive():
                 raise AutoError(409, "an automatic session is already running")
@@ -319,6 +320,7 @@ class AutoSessionRunner:
             if self._state in ACTIVE_STATES and self._alive():
                 raise AutoError(409, "an automatic session is already running")
             self._cooling_left, self._cooled, self._gens = 0.0, [], None
+            self._offs = offs
             self._plan, self._session_id, self._results = plan, session_id, results
             self._resumed = bool(results)
             self._current, self._error, self._lamp_phase = None, None, None
@@ -373,7 +375,6 @@ class AutoSessionRunner:
         plan = self._plan
         assert plan is not None
         try:
-            self._offs = self._operator_offs()
             for item in plan.items:
                 self._check_abort()
                 if self._results.get(item.id, {}).get("status") in ("done", "skipped"):
@@ -497,7 +498,6 @@ class AutoSessionRunner:
         self._lamp_off()
         scale = self._time_scale
         need += _COOL_HEADROOM_S * scale
-        self._check_operator_off()
         tick = max(self._poll_s, 1.0 * scale)
         t0, waited = time.monotonic(), False
         try:
@@ -602,11 +602,14 @@ class AutoSessionRunner:
         self._set("running")
         self._mark(item, "done", finished_at=_now())
 
-    @staticmethod
-    def _call(fn: Callable[[], Any]) -> Any:
+    def _call(self, fn: Callable[[], Any]) -> Any:
         """A refusal of a route handler is a failure of the item, not a crash."""
+        lamp = self._io.lamp if self._io else None
+        # The lamp itself checks the OFF presses, at the moment it sends the ON.
+        guard = lamp.only_without_operator_off(self._offs) if lamp else contextlib.nullcontext()
         try:
-            return fn()
+            with guard:
+                return fn()
         except AutoError as exc:
             raise ItemFailed(exc.detail) from exc
         except Exception as exc:

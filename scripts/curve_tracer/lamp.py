@@ -15,10 +15,11 @@ to confirm it: usually under 1 s, at most about 4 s. No lock is held while it wa
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from mpp_sdk.io.dimmer import (
@@ -123,6 +124,7 @@ class _LampController:
         # it cannot light the lamp after it.
         self._gen_lock = threading.Lock()
         self.operator_offs = 0  # OFF presses, not the server's own OFFs
+        self._guard = threading.local()
         self._cmd_lock = threading.Lock()
         self._off_gen = 0
         # Bumped only when the dimmer accepted an ON. A refused or failed ON never takes
@@ -346,6 +348,15 @@ class _LampController:
         with self._gen_lock:
             return self._off_gen, self._took_gen
 
+    @contextlib.contextmanager
+    def only_without_operator_off(self, seen: int) -> Iterator[None]:
+        """Refuse ONs from this thread once OFF was pressed more than `seen` times."""
+        self._guard.offs = seen
+        try:
+            yield
+        finally:
+            del self._guard.offs
+
     def operator_off(self) -> dict:
         """OFF asked for by the operator, so an automated retry must not relight."""
         with self._gen_lock:
@@ -465,6 +476,8 @@ class _LampController:
                         raise cancelled
                     if expect is not None and (self._off_gen, self._took_gen) != expect:
                         raise LampError(409, "the lamp was switched off by hand")
+                    if getattr(self._guard, "offs", self.operator_offs) != self.operator_offs:
+                        raise LampError(409, "the operator switched the lamp off")
                     prior_took = self._took_gen
                 want_off = power == 0 if power is not None else alpha_deg >= 180.0
                 with self._lock:
