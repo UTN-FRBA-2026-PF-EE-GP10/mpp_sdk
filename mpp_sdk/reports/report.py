@@ -94,7 +94,10 @@ def _known_setup(session: SessionRecord) -> dict[str, str]:
     powers = sorted(p for p in lamps if p is not None)
     if powers:
         percent = ", ".join(f"{100 * p:.0f} %" for p in powers)
-        known["light_source"] = f"Halogen lamp on the dimmer, {percent} of its maximum power"
+        known["light_source"] = (
+            f"Halogen lamp on the dimmer, power setting {percent} "
+            "(share for a resistive load; the real lamp power is higher)"
+        )
     return known
 
 
