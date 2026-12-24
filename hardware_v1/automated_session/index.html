@@ -1965,7 +1965,10 @@ real board or the lamp.</p>
 </li>
 <li>Examples: empty sweep, sweep read lost, timeout, Pico link lost.</li>
 <li>Each retry is logged in the session file (<code>retries</code>).</li>
-<li>No automatic retry for: lamp or dimmer problems, manual lamp OFF, dimmer trip,
+<li>One automatic retry when the lamp was dark during the item, for example when
+  the dimmer lost the mains lock for a moment. Only while the dimmer link is ok
+  and not tripped. It is logged in <code>retries</code>.</li>
+<li>No automatic retry for: other lamp or dimmer problems, manual lamp OFF, dimmer trip,
   safety cutoff, abort or Stop.</li>
 <li>Then a failed sweep or run pauses the session. The operator chooses retry, skip
   or abort.</li>
