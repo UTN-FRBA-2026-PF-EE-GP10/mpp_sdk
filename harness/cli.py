@@ -24,6 +24,8 @@ _COMMANDS: dict[str, tuple[str, bool]] = {
     "compare-bank": ("harness.compare_bank", False),
     "compare-seeds": ("harness.compare_seeds", False),
     "compare-measured": ("harness.compare_measured", False),
+    "compare-anova": ("harness.compare_anova", True),
+    "thesis-results": ("scripts.make_thesis_results", True),
     "animate": ("harness.animate", True),
     "snapshot": ("harness.snapshot", False),
     "pvlib-demo": ("examples.pvlib_demo", False),

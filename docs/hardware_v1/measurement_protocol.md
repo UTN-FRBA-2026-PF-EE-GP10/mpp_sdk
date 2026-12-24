@@ -15,6 +15,7 @@ executes the plan step by step.
 | `two-panel-full` | two in series | S1 at 90, S3 at 90, S2 at 45 degrees; needs a lamp |
 | `two-panel-static-passes` | two in series | B at 90 degrees (S1), B at 45 degrees (S2), planned by passes |
 | `two-panel-pilot-passes` | two in series | B at 90 degrees, P&O only, planned by passes |
+| `two-panel-angles-passes` | two in series | every panel B angle, by passes ([details](automated_session.md#angle-campaign)) |
 
 Get one with `get_protocol(id)`. List them with `list_protocols()`.
 

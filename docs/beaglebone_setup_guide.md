@@ -1,10 +1,9 @@
 # BeagleBone Black setup
 
-How to use a BeagleBone Black (BBB, Rev C) as the bench host instead of a
-Raspberry Pi. Only the BBB-specific steps are here. The shared steps are in
-the [Raspberry Pi setup](pi_setup.md): install `uv`, clone the repository,
-`uv sync --extra hardware --extra web`, start the workbench, install the
-boot service.
+Use a BeagleBone Black (BBB, Rev C) as the bench host instead of a Raspberry Pi. Only BBB steps are here.
+For the shared steps (`uv`, clone, `uv sync --extra hardware --extra web`, workbench, boot service) see the
+[Raspberry Pi setup](pi_setup.md). The project needs Python 3.14; `uv` installs it (Debian ships 3.13).
+The firmware is the same for both hosts.
 
 ## Prepare the board
 

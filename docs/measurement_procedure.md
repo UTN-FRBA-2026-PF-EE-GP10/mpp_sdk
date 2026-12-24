@@ -1,205 +1,93 @@
 # Measurement procedure
 
-A checklist for running a bench measurement session: capturing one curve,
-running a tilted series, and a closed-loop run. See `README.md`'s
-Quickstart to install the `web` extra first.
+How to capture curves and run algorithms by hand. For an automated session, see the
+[measurement quickstart](measurement_quickstart.md).
 
 ## Safety
 
-- **Never expose the server to the internet or an untrusted network.** It
-  has no login and no access control. Anyone who can reach it can drive
-  the SEPIC converter. Keep it on the bench network only, or reachable
-  through a VPN.
-- The curve tracer's bleed path dissipates power in Q3 (a linear
-  MOSFET). Give it a heatsink and watch its temperature if you run sweeps
-  back-to-back - see `firmware/pipico_board/README.md`'s "Curve tracer"
-  section.
-- A closed-loop run has few on-target cutoffs. The firmware sets duty to
-  0 when:
-  - the Pi sends no frame for about 500 ms,
-  - the Pi sends only frames that fail their CRC for 500 ms,
-  - the INA229 gives no new reading for 50 ms,
-  - the panel current or a voltage goes above the hardware cutoff (default
-    1.0 A, 45 V at the input and 40 V at the output). 45 V is above the
-    board's 40 V design limit, by user decision. The cutoff latches; clear it with "Reset Tripped
-    Cutoff" in the workbench. A host can only lower these limits.
+- The server has no login. **Never expose it to the internet.**
+- Q3 (the tracer current sink) needs its heatsink.
+- Keep a load on the output at all times.
 
-  The Pi side aborts the run when readings stay above v_max/i_max, when
-  the converter output stays above v_out_max, or when the SPI link drops.
-  This protection works only while the controlling process (the workbench
-  server, or `run-algorithm`) runs.
-- **Always put a load on the converter output before a run.** With a
-  light or missing load the SEPIC output climbs far above the panel
-  voltage.
-- Choose the load from the panel curve:
-  - The panel looks like `R_in = Vmp / Imp` at its MPP. A load near that
-    value puts the MPP near duty 0.5. Two Hissuma panels in series are
-    about 80 Ohm.
-  - Output voltage is about `sqrt(P x R_load)`. Keep it below v_out_max
-    (25 V), or the run aborts. At 80 Ohm that means less than about 7 W.
-  - Keep the panel power below 80 % of the resistor rating.
+Firmware cutoffs set the duty to 0 during a run:
+
+| Cause | Limit |
+| --- | --- |
+| Pi silent | about 500 ms |
+| Only bad CRC | 500 ms |
+| INA229 gives no reading | 50 ms |
+| Over current | default 1.0 A |
+| Over voltage | 45 V input, 40 V output |
+
+- Current and voltage cutoffs latch. Use **Reset Tripped Cutoff**. The host can only lower the limits.
+- The Pi also aborts on `v_max`, `i_max`, `v_out_max` and SPI link loss. This works only while the
+  controlling process runs.
+
+Load choice:
+
+- Use a resistance near `R_in = Vmp / Imp`. For two Hissuma panels, about 80 Ω.
+- Keep `Vout ≈ sqrt(P · R)` below `v_out_max` (25 V). At 80 Ω that means less than about 7 W.
+- Keep the panel power below 80% of the resistor rating.
 
 ## Before you start
 
-- [ ] Board wired and powered. See `firmware/pipico_board/README.md`'s
-  "GPIO Assignments" section for the pinout.
-- [ ] Firmware in `MppTracker` mode. This is the mode after boot. The mode is
-  set in the Pico Config page.
-- [ ] Panel(s) connected and getting light. A sweep on a dark panel
-  aborts - see `firmware/pipico_board/README.md`'s "Curve tracer" section,
-  "Auto-range", for why.
-- [ ] `mpp-sdk curve-tracer-web` running (real board), or
-  `mpp-sdk curve-tracer-web --demo` (practice run, any machine, no board -
-  useful for rehearsing this checklist first).
-
-## Start the workbench at boot (optional)
-
-See [Start the server at boot](pi_setup.md#start-the-server-at-boot).
+- [ ] Wiring as in [Wire the Pico](pi_setup.md#wire-the-pico).
+- [ ] Firmware in `MppTracker` mode.
+- [ ] Panels lit. A dark sweep aborts.
+- [ ] Server started: `uv run mpp-sdk curve-tracer-web` (or with `--demo`).
+  See [Start the server at boot](pi_setup.md#start-the-server-at-boot).
 
 ## Capture one curve
 
-1. Open `http://<host-ip>:8000/` (or `http://localhost:8000/` for
-   `--demo`). The workbench opens on **Measure**.
-2. Check the connection pill, top right. It also doubles as the capture
-   mode menu:
-   - **PICO connected**: a real board, live sweeps. Use this for an
-     actual measurement.
-   - **Replay on the board**: a real board, but the "Replay curve" buttons
-     replay a curve already stored in the firmware instead of measuring
-     one. Only selectable while a board is linked.
-   - **Demo**: no board at all, bundled sample data, nothing saved.
-   Leave it on **PICO connected** for a real capture.
-3. Under "Capturing under:", select the tab that matches this capture:
-   **Baseline** here (or **Tilted** - see "The tilted-panel procedure"
-   below).
-4. Click **Start Measurement**. Wait for the curve to finish plotting - a
-   few seconds, since the sweep auto-ranges and takes the default 20 points.
-5. Fill in the save form: a **label** (a short description - suggest a
-   convention like `"<date> <condition>"`, e.g.
-   `"2026-09-08 baseline lamp 30cm"`), the
-   **lamp distance** in cm, if you measured it, and optional **notes**
-   (ambient light, anything unusual). Panel A is fixed at 90
-   degrees and is not editable in the form. Leave panel B's tilt at 90
-   degrees for a baseline capture (both panels matching).
-6. Click **Save curve**. Confirm it appears in the "Saved curves" table
-   below, and under **Curves > Baseline** in the sidebar.
+1. Open port 8000. Use the **Measure** page (sidebar, Advanced).
+2. Check the connection pill: **PICO connected**, **Replay on the board** or **Demo**.
+3. Choose the **Baseline** or **Tilted** tab.
+4. Press **Start Measurement**. The sweep has 20 points.
+5. Fill the save form: a label (for example `2026-09-08 baseline lamp 30cm`), lamp distance in cm, notes.
+6. Press **Save curve**. The curve is under **Curves > Baseline**.
 
-## The tilted-panel procedure
+## Tilted series
 
-Setup facts:
+- Lamp angle: light from 180 toward 0 degrees. 90 degrees faces the light.
+- Panel A stays at 90. Panel B takes the detents 90, 70, 60, 45 and 30. The form accepts 0 to 90.
+- Use a label prefix plus the angle.
+- Compare with `uv run mpp-sdk compare-measured`.
 
-- The array is two panels and a lamp. Light travels from 180 degrees
-  toward 0 degrees. 90 degrees is vertical and faces the light, so 90 is
-  the untilted reference, not zero.
-- Panel A is fixed at 90 degrees. It is the unshaded reference.
-- Panel B moves on a mount with five detents: 90, 70, 60, 45, 30 degrees.
-  A lower number tilts B further from the light, so it gets less light.
-- One tilted capture and a full sweep of angles are the same setup. Both
-  use one measurement kind, `tilted`. `mpp-sdk compare-measured` (see
-  `docs/methodology.md`, "Measured curves") then grades an algorithm on a
-  real partial-shading curve.
+## Files
 
-For a sweep of angles, repeat "Capture one curve" for each angle:
+- Curves: `data/curves/`. Runs: `data/runs/`.
+- Change them with `MPP_SDK_CURVE_DIR` and `MPP_SDK_RUN_DIR`.
 
-1. Set panel B to the next detent by hand.
-2. Select the **Tilted** tab, not **Baseline**.
-3. Click **Start Measurement**.
-4. In the save form, set the same angle for panel B. The form suggests the
-   five detents and also accepts any angle from 0 to 90.
-5. Use one label prefix for the series, with the angle added, for example
-   `"2026-09-08 tilted 45deg"`.
-6. Keep the lighting and panel A the same for the whole series.
-7. Sweeps run back-to-back. See the Safety section about the Q3 heatsink.
+## Run an algorithm from the workbench
 
-After the series, run `mpp-sdk compare-measured`. It groups saved curves
-by measurement kind, so the series shows up together.
+On the **Run an algorithm** tab set:
 
-## Where the files land
+| Field | Default |
+| --- | --- |
+| Algorithm | |
+| Reference curve | or None |
+| Duration | 10 s (max 600 s) |
+| Starting duty | |
+| `v_max` / `i_max` / `v_out_max` | 45 V / 0.9 A / 25 V |
 
-Captured curves live under `data/curves/`, one JSON file per sweep
-(git-ignored - see `data/README.md`). Closed-loop runs (below) live under
-`data/runs/`. Both directories can be overridden per-process
-(`MPP_SDK_CURVE_DIR`, `MPP_SDK_RUN_DIR`) - see `data/README.md` if you
-need that.
+- Abort happens after 5 bad readings in a row and at least 50 ms.
+- Press **Start run** and confirm. Press **Stop run** to end.
+- After it, **Open in player** or **Start another run**.
+- Demo mode gives simulated data.
 
-## Closed-loop runs
+## Run from the command line
 
-A run drives the SEPIC continuously with a live algorithm, unlike the
-curve tracer's separate, bounded bleed path. See the Safety section above
-for what protects it.
+```bash
+uv run mpp-sdk run-algorithm --algorithm "P&O" --duration-s 10 --label bench-check
+uv run mpp-sdk plot-run
+```
 
-### From the workbench
-
-1. In **Measure**, click the **Run an algorithm** tab.
-2. Pick an **Algorithm**, and optionally a saved curve as **Reference
-   curve** (grades the run against it; leave it as "None" to run
-   ungraded).
-3. Leave **Duration** blank for the default (10 s), or set your own, up
-   to the server's safety backstop (600 s). **Starting duty cycle** picks
-   which maximum a local tracker hill-climbs to on a multi-peak curve.
-   **v_max**/**i_max**/**v_out_max** default to 45 V / 0.9 A / 25 V and set
-   the abort limits. A limit aborts the run only when readings stay above
-   it for 5 readings in a row and at least 50 ms; a shorter streak is
-   treated as a bad reading and skipped.
-4. Click **Start run** and confirm. This drives the real converter.
-5. Watch the live V/I/duty readouts and the operating point move on the
-   reference curve. Click **Stop run** to end it early.
-6. When it finishes, click **Open in player** to review the saved run, or
-   **Start another run**.
-
-In `--demo` mode, or with **Demo** capture mode selected, the form starts
-a *simulated* run instead (against a demo curve or a built-in reference
-panel). No board is touched, and the workbench marks the result
-"simulated" throughout so it is never mistaken for a measurement.
-
-### From the command line
-
-Useful for scripted or headless captures:
-
-1. `uv run mpp-sdk run-algorithm --algorithm "P&O" --duration-s 10 --label bench-check`.
-   By default this also sweeps and saves a ground-truth curve first
-   (skip that with `--no-sweep --curve <path>` to reuse an existing
-   capture). Prints a summary (steps captured, whether it aborted, the
-   final V/I/D) and saves a run under `data/runs/`.
-2. `uv run mpp-sdk plot-run` (with no argument, plots the most recent
-   run). Produces a figure with the P-V curve and the run's trajectory
-   overlaid (colored by time), plus V/I/P time series.
-
-Other flags: `--v-max`/`--i-max`/`--v-out-max` (narrow the 45 V / 0.9 A /
-25 V default limits),
-`--bus`/`--device`/`--speed-hz` (SPI settings, same defaults as the other
-hardware scripts). Run `mpp-sdk run-algorithm --help` /
-`mpp-sdk plot-run --help` for the full list.
+- It sweeps first. To reuse a curve: `--no-sweep --curve <path>`.
+- Limits: `--v-max`, `--i-max`, `--v-out-max`. SPI: `--bus`, `--device`, `--speed-hz`.
 
 ## Bench sessions
 
-A session is a checklist for one bench session: setup fields, a list of
-steps with a status, and curves and runs linked to those steps. A curve
-or run links into a step - it is never copied - so a session always shows
-the current state of your saved library.
-
-### Start a session
-
-1. In the sidebar, open **Sessions** and click **New session**.
-2. Pick a template. The workbench suggests the one that matches your
-   current setup mode (Single or Full). The templates are
-   `single-panel-characterization`, `full-setup-characterization` and
-   `dimmer-bench`.
-3. Type a title, e.g. "Panel A alone under the lamp". Fill in the setup
-   fields - panel model, light source, load, ADC range - where they
-   differ from the defaults.
-4. Click **Create session**. The workbench opens the new session.
-
-### Fill in steps
-
-Each step has a status: **todo**, **done**, **failed**, or **skipped**.
-Set it from the dropdown next to the step. Steps come in four kinds:
-
-- **Check**: mark it done once you have verified something, e.g. firmware
-  configuration.
-- **Number** or **text**: type a value, e.g. Voc read off the panel label.
-- **Curve** and **Run**: the automatic session links what it saves. The
-  step shows how many records it holds.
-
-Notes are free text under each step, for anything the checklist itself
-does not capture.
+- Sidebar **Sessions > New session** (Advanced group).
+- Templates: `single-panel-characterization`, `full-setup-characterization`, `dimmer-bench`.
+- Step statuses: todo, done, failed, skipped.
+- Step kinds: check, number or text, curve or run (an automatic session links them). Add notes per step.

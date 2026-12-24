@@ -10,7 +10,12 @@ from typing import NamedTuple
 import numpy as np
 
 import mpp_sdk
-from harness.panel_config import make_dynamic_source, make_static_source, shaded_string
+from harness.panel_config import (
+    CONTROL_PERIOD_MS,
+    make_dynamic_source,
+    make_static_source,
+    shaded_string,
+)
 
 
 class AlgorithmSpec(NamedTuple):
@@ -24,6 +29,7 @@ class AlgorithmSpec(NamedTuple):
 def algorithm_specs(
     rescan_period: int | None = None,
     pso_particles: int = 5,
+    pso_seed: int = 0,
 ) -> list[AlgorithmSpec]:
     """The registered MPPT algorithms, configured for one call site.
 
@@ -48,6 +54,7 @@ def algorithm_specs(
             initial_duty=d,
             track_step=0.002,
             n_particles=pso_particles,
+            seed=pso_seed,
             min_duty=0.1,
             max_duty=0.9,
             **rescan,
@@ -191,11 +198,12 @@ def run_schedule(
     noise_v_std: float = 0.0,
     noise_i_std: float = 0.0,
     noise_seed: int = 0,
+    control_period_ms: float = CONTROL_PERIOD_MS,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Run one controller through a schedule; returns the TRUE ``(v, i, d)`` traces.
 
     Builds a fresh ``DynamicSimulatedSource`` from the first schedule entry's
-    panel (``load_resistance=10.0``, control-period ``dt``), swaps the panel
+    panel (``load_resistance=10.0``, ``dt`` of ``control_period_ms``), swaps the panel
     at every schedule step (``irr, n_steps, _``) via ``set_panel``, and steps
     the controller for ``n_steps``. ``initial_duty`` seeds both the source and
     the controller - callers vary it per scenario (e.g. ``compare_bank``'s
@@ -214,6 +222,7 @@ def run_schedule(
         load_resistance=10.0,
         initial_duty=initial_duty,
         tabulate=False,
+        control_period_ms=control_period_ms,
     )
     noisy = None
     if noise_v_std or noise_i_std:

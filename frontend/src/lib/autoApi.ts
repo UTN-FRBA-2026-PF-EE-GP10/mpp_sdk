@@ -13,8 +13,8 @@ export interface ProtocolSummary {
   /** Time when the lamp is used, with the cool-down waits. Null when the lamp cannot be planned. */
   estimated_s_with_lamp?: number | null
   needs_lamp: boolean
-  /** The lamp default and limit is the server cap. */
-  full_power?: boolean
+  /** Power fraction of a preset with its own lamp level, else null. */
+  lamp_power?: number | null
   /** Panel B angle of each block; null for a single panel. */
   block_angles?: number[] | null
   /** The list of angles is free: one block for each. */

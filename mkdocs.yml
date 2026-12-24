@@ -29,14 +29,13 @@ nav:
   - General Information: general_information.md
   - Rationale: rationale.md
   - Methodology: methodology.md
+  - Measurement Quickstart: measurement_quickstart.md
   - Measurement Procedure: measurement_procedure.md
   - Hardware & Boards:
       - Raspberry Pi Setup: pi_setup.md
-      - Dual-Board Compatibility: board_compatibility.md
       - BeagleBone Black Setup: beaglebone_setup_guide.md
       - ADC Calibration: hardware_v1/calibration.md
-      - Settling Time Optimization: hardware_v1/settling_time_optimization.md
-      - Measurement & Telemetry Protocol: hardware_v1/mppt_measurement_protocol.md
+      - Measurement Timing: hardware_v1/measurement_timing.md
       - Dimmer Link: hardware_v1/dimmer_link.md
       - Dimmer OTA: hardware_v1/dimmer_ota.md
       - Dimmer Bench Tests: hardware_v1/dimmer_bench.md

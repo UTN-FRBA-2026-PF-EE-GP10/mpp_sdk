@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from mpp_sdk.io.dimmer import LAMP_MAX_POWER
+from mpp_sdk.io.dimmer import BOARD_LAMP_POWER
 from mpp_sdk.sessions import get_protocol, plan_session
 
 ANGLES = get_protocol("two-panel-angles-passes")
@@ -25,7 +25,7 @@ def test_default_plan_has_three_angles_and_ten_passes():
         ("b60", 40.0),
         ("b45", 40.0),
     }
-    assert all(r.lamp["power"] == LAMP_MAX_POWER for r in _runs(plan))
+    assert all(r.lamp["power"] == BOARD_LAMP_POWER for r in _runs(plan))
     assert all(r.curve_ref and r.curve_ref_after for r in _runs(plan))
     assert plan.lamp_problems() == []
 

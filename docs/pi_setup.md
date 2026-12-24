@@ -1,8 +1,7 @@
 # Raspberry Pi setup
 
-How to prepare a Raspberry Pi as the host of the bench. It runs the
-workbench server and talks to the Pico over SPI. For a BeagleBone Black,
-see the [BeagleBone Black setup](beaglebone_setup_guide.md).
+The Pi is the bench host. It runs the workbench server and talks to the Pico over SPI.
+For a BeagleBone Black, see the [BeagleBone Black setup](beaglebone_setup_guide.md).
 
 ## Set up the Pi
 
@@ -42,8 +41,7 @@ see the [BeagleBone Black setup](beaglebone_setup_guide.md).
    | CE0 (GPIO8)   | 24     | to Pico   | SPI1_CS            | GPIO13    | 17       |
    | GND           | 25     | -         | GND                | -         | 18       |
 
-3. Keep the wires short. The default SPI clock is 200 kHz, because faster
-   clocks gave torn frames on jumper wires.
+3. Keep the wires short. The default SPI clock is 200 kHz. Faster clocks gave torn frames on jumper wires.
 4. Power the Pico from its own USB cable or from the board.
 
 The full wiring, the frame protocol and the flashing steps are in
@@ -71,82 +69,79 @@ Flash the firmware from a PC with a debug probe, not from the Pi.
 2. Open `http://<pi-host>:8000/` from any device on the bench network.
 3. The server does not need the Pico at start. The connection pill shows
    an error until the board answers, then it shows **PICO connected**.
-4. The server returns 403 if the browser uses a host name it does not know.
-   IP addresses, `localhost`, the Pi's own name and `<name>.local` always
-   work. For any other name, start the server with
-   `--allowed-host <name>` (repeat the option for more names).
+4. The server returns 403 for an unknown host name. IP addresses, `localhost`, the Pi name and `<name>.local`
+   work. For others use `--allowed-host <name>` (repeat it for more names).
 5. The server picks SPI bus 0 on a Raspberry Pi. Use `--spi-bus` to
    change it.
 6. To try the workbench with no board, add `--demo`.
 
 ## Lamp
 
-The server switches the lamp dimmer through the Pico. The board switches
-mains: read `hardware/dimmer/README.md` before bench work.
+The server switches the lamp dimmer through the Pico.
+**The board switches mains: read `hardware/dimmer/README.md` before bench work.**
 
-- `GET /api/dimmer` returns the status: state (`off`, `on`, `tripped`,
-  `unavailable`), power, window left, budget, and the dimmer flags.
-- `POST /api/dimmer` takes `power` (fraction 0 to 1) or `alpha_deg` (0 to
-  180), plus `max_on_s` (default 30, at most 120). It returns the status.
-- `POST /api/dimmer/off` switches the lamp off. It works in every state.
-- `--lamp-max-power X` caps the power the API accepts (0 < X <= 1, default
-  0.97116, the same cap as the dimmer firmware: 30 degrees, about 1470 W and
-  6.8 A at 220 V for the 1500 W halogen lamp, estimated, above the 1000 W
-  board and 6.3 A fuse ratings). A higher request gets 422. An angle is capped by
-  the power it gives.
+| Request | Effect |
+| --- | --- |
+| `GET /api/dimmer` | State (`off`, `on`, `tripped`, `unavailable`), power, window left, budget, flags. |
+| `POST /api/dimmer` | `power` (0 to 1) or `alpha_deg` (0 to 180), and `max_on_s` (default 30, max 120). |
+| `POST /api/dimmer/off` | Lamp off. Works in every state. |
 
-Safety model:
+### Power cap
+
+- `--lamp-max-power X` (0 < X <= 1) caps the accepted power. Default 0.97116, the same as the firmware
+  (30 degrees).
+- At the cap the 1500 W halogen lamp takes about 1470 W and 6.8 A at 220 V (estimate).
+  **This is above the 1000 W board rating and the 6.3 A fuse.**
+- A higher request gets 422. An angle is capped by the power it gives.
+
+### Safety model
 
 - The lamp is off at idle and after boot.
-- Every "on" is a window: the host switches the lamp off when it ends.
-- A window is at most 120 s. The dimmer also counts on time: at 120 s it
-  trips and forces the lamp off. It cools 1 s per 1 s.
-- While tripped, every "on" gets 409. It clears when the dimmer has cooled
-  to 60 s and the host has sent an OFF after the trip.
-- Lamp commands do not wait for runs or sweeps, so Off works during a run.
-- The lamp is switched off when the server stops. With `--demo` a simulated
-  dimmer with the same rules is used.
+- Every "on" is a window. The host switches the lamp off when it ends.
+- A window is at most 120 s. The dimmer also counts on time. At 120 s it trips and forces the lamp off.
+  It cools 1 s per 1 s.
+- While tripped, every "on" gets 409. It clears when the dimmer has cooled to 60 s and the host has sent an
+  OFF after the trip.
+- Lamp commands do not wait for runs or sweeps. Off works during a run.
+- The lamp is switched off when the server stops.
+- `--demo` uses a simulated dimmer with the same rules.
 
-Lamp only around a measurement:
+### Lamp only around a measurement
 
-- `POST /api/start-sweep` and `POST /api/runs/start` take an optional
-  `lamp` object: `{"power": 0.3, "warmup_s": 3}`. Use `alpha_deg` instead
-  of `power` (exactly one). `warmup_s` is 0 to 30 s, default 3. The same
-  power rules and `--lamp-max-power` cap as `POST /api/dimmer` apply.
-- The server switches the lamp on, waits `warmup_s`, starts the
-  measurement, and switches the lamp off when it ends. It also switches
-  off on Stop, on an abort, on an error, on a sweep that never reports,
-  and when the server stops.
-- The lamp is on for `warmup_s` + duration + 5 s margin. That total must
-  be at most 110 s, because the dimmer trips at 120 s. For a sweep the
-  duration is taken as 15 s, the time the server waits for a sweep to
-  report. A longer total gets 422 and the message gives the numbers.
-- Refusals, all before anything is switched on or started: 409 when the
-  dimmer is tripped or its budget is smaller than the total (the message
-  gives the seconds to wait), 503 when the dimmer link is not confirmed.
-- `lamp_phase` in `GET /api/runs/live` and `GET /api/data` is `null` (no
-  lamp option), `warming`, `measuring` or `off`. `lamp_warmup_left_s`
-  counts down while warming.
-- If a status read during the measurement has `link_ok` false, the lamp may have been dark.
-  A run stops and is saved as aborted. A sweep reports an error. A failed status read alone does nothing.
-  The same applies 1.5 s after an on-command when the dimmer is tripped, off or timed out,
-  or has lost mains that it had. The server refuses to save a dark sweep.
-- Stop during the warm-up cancels the run and switches the lamp off. The
-  measurement never starts.
-- A manual `POST /api/dimmer/off` ends the lamp phase (`off`). During the
-  warm-up the measurement is cancelled. During the measurement it goes on,
-  but in the dark. A newer manual window is never switched off by the
-  step. A manual "on" that the dimmer refused or that failed never takes
-  over the lamp: the step still switches its own window off.
-- The lamp option for a simulated run is refused (422) unless the server
-  runs with `--demo`.
-- If the sweep start command fails, the step ends at once and the lamp
-  goes off.
-- A run that used the lamp keeps `lamp` (power or `alpha_deg`, and
-  `warmup_s`) in its record settings.
+`POST /api/start-sweep` and `POST /api/runs/start` take an optional `lamp` object:
+`{"power": 0.3, "warmup_s": 3}`.
 
-The server has no login. Keep it on the bench network. See the safety
-notes in the [measurement procedure](measurement_procedure.md).
+- Use `power` or `alpha_deg`, not both. `warmup_s` is 0 to 30 s, default 3. The same power cap applies.
+- The server switches the lamp on, waits `warmup_s`, measures, and switches it off.
+- It also switches it off on Stop, abort, error, a sweep that never reports, and server stop.
+- The lamp time is `warmup_s` + duration + 5 s. It must be at most 110 s (the dimmer trips at 120 s).
+  A sweep counts as 15 s. A longer total gets 422 with the numbers.
+- If the sweep start command fails, the step ends and the lamp goes off.
+- Refused before anything starts:
+  - 409: dimmer tripped, or its budget is smaller than the total (the message gives the wait time).
+  - 503: dimmer link not confirmed.
+  - 422: lamp option on a simulated run without `--demo`.
+- `lamp_phase` in `GET /api/runs/live` and `GET /api/data` is `null`, `warming`, `measuring` or `off`.
+  `lamp_warmup_left_s` counts down.
+- The run record keeps `lamp` (power or `alpha_deg`, and `warmup_s`).
+
+### Failures during a measurement
+
+- A status read with `link_ok` false means the lamp may have been dark. A run stops and is saved as aborted.
+  A sweep reports an error. A failed status read alone does nothing.
+- The same applies, from 1.5 s after the on-command, if the dimmer is tripped, off or timed out, or has lost
+  mains that it had.
+- The server does not save a dark sweep.
+
+### Manual control
+
+- Stop during warm-up cancels the run and switches the lamp off. The measurement does not start.
+- `POST /api/dimmer/off` ends the lamp phase. In warm-up the measurement is cancelled.
+  In measurement it continues in the dark.
+- The step never switches off a newer manual window.
+  A manual "on" that was refused or failed never takes over the lamp.
+
+The server has no login. Keep it on the bench network. See [Safety](measurement_procedure.md#safety).
 
 ## Start the server at boot
 
@@ -156,9 +151,8 @@ notes in the [measurement procedure](measurement_procedure.md).
    scripts/install_workbench_service.sh
    ```
 
-2. The script asks for `sudo` once. It writes and starts the
-   `mpp-workbench` systemd service. No path or user name is stored in the
-   repository.
+2. It asks for `sudo` once, then writes and starts the `mpp-workbench` systemd service.
+   No path or user name is stored in the repository.
 3. Stop any server you started by hand first. Both use port 8000 and the
    SPI link.
 
@@ -181,10 +175,9 @@ notes in the [measurement procedure](measurement_procedure.md).
    `pgrep -f "[m]pp-sdk curve-tracer-web"` and stop it with `kill`. Do
    not run `pkill -f "mpp-sdk curve-tracer-web"` in an ssh command
    string. It matches its own shell.
-4. Do not keep a debug probe attached during sweeps or runs. It can make
-   the Pico reject Pi frames. Attach it only between runs.
+4. Do not keep a debug probe attached during sweeps or runs. It can make the Pico reject Pi frames.
 
 ## Next step
 
-Follow the [measurement procedure](measurement_procedure.md) to capture
-curves and run algorithms.
+Run a session with the [measurement quickstart](measurement_quickstart.md), or capture curves by hand with the
+[measurement procedure](measurement_procedure.md).
