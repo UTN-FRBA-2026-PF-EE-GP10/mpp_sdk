@@ -75,7 +75,7 @@ def test_converges_on_ideal_panel(initial_duty):
 def test_converges_on_pvlib_panel():
     pytest.importorskip("pvlib")
     panel = mpp_sdk.PvlibPanelModel.hissuma_psf10mono()
-    src = _source(panel, 0.1)
+    src = _source(mpp_sdk.TabulatedPanel(panel, n=2000), 0.1)
     ctl = AdaptivePerturbAndObserve(initial_duty=0.1)
     _run(ctl, src, 1500)
     assert _efficiency(src, panel) > 0.98
@@ -122,10 +122,11 @@ def test_smaller_ripple_than_fixed_step_at_equal_max_step():
 def test_tracks_after_irradiance_step():
     pytest.importorskip("pvlib")
     panel = mpp_sdk.PvlibPanelModel.hissuma_psf10mono()
-    src = _source(panel, 0.3)
+    src = _source(mpp_sdk.TabulatedPanel(panel, n=2000), 0.3)
     ctl = AdaptivePerturbAndObserve(initial_duty=0.3)
     _run(ctl, src, 1000)
     panel.irradiance = 400.0
+    src = _source(mpp_sdk.TabulatedPanel(panel, n=2000), ctl.duty)
     _run(ctl, src, 1500)
     assert _efficiency(src, panel) > 0.97
 

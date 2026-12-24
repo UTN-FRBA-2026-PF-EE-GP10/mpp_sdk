@@ -93,6 +93,7 @@ All implement `MPPTAlgorithm.step(V, I) -> D` and own their state.
 - Comments explain *why*, only when the reason is not obvious. Public classes get a docstring.
 - Tests use `pytest` in `tests/`, one file per module, on the public API.
   pvlib tests call `importorskip` first.
+- Run all tests with `uv run pytest` (4 workers). Run them in one process with `uv run pytest -n 0`.
 
 ## Hardware target
 

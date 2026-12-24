@@ -556,6 +556,7 @@ def fast_poll(monkeypatch):
 
     monkeypatch.setattr(spi_mcu, "_LINK_POLL_S", 0.001)
     monkeypatch.setattr(spi_mcu, "_LINK_CONFIRM_S", 0.05)
+    monkeypatch.setattr(spi_mcu, "_OFF_CONFIRM_S", 0.05)
 
 
 def _refused(src, **kw):
@@ -800,7 +801,7 @@ def test_version_mismatch_is_not_the_same_as_no_link():
     assert not parse_status_frame(_status_frame(flags=0x02)).version_mismatch
 
 
-def test_lamp_window_names_a_version_mismatch(spi_mcu_source):  # noqa: F811
+def test_lamp_window_names_a_version_mismatch(spi_mcu_source, fast_poll):  # noqa: F811
     src = spi_mcu_source()
     src.dimmer_status = lambda: parse_status_frame(_status_frame(flags=0x20))
     with pytest.raises(DimmerRefused, match="version mismatch"), src.lamp_window(power=0.3):

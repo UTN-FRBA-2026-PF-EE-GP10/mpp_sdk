@@ -31,6 +31,7 @@ mpp-sdk = "harness.cli:main"
 # Development-only deps installed via `uv sync --group dev`.
 dev = [
     "pytest>=8",
+    "pytest-xdist>=3",
     "ruff>=0.6",
     "pre-commit>=4",
     "httpx2",  # fastapi.testclient.TestClient's transport, for testing scripts/curve_tracer_server.py
@@ -67,7 +68,7 @@ indent-style = "space"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q -n 4 --dist worksteal"
 
 [build-system]
 requires = ["hatchling"]

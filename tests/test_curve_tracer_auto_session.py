@@ -324,6 +324,8 @@ def test_sweep_failure_pauses_then_skip_and_retry(rig):
     rig.fail_sweep = False
     rig.cache.set_command_error(None)
     assert rig.post(sid, "retry").status_code == 200
+    # decide() leaves the state at paused until the runner thread wakes.
+    rig.wait(sid, ("running", "cooling", "done"))
     assert rig.wait(sid, ("done", "paused"))["state"] == "done"
 
 
@@ -668,7 +670,6 @@ def test_abort_stops_active_run(rig):
 @pytest.mark.parametrize(
     "protocol",
     [
-        "two-panel-dynamic",
         pytest.param("two-panel-full", marks=SLOW),
         pytest.param("two-panel-static", marks=SLOW),
     ],
@@ -885,6 +886,8 @@ def test_dynamic_plan_keeps_heat_headroom(tmp_path, monkeypatch):
                 break
             time.sleep(0.02)
         assert s["state"] == "done", s.get("last_error")
+        assert s["counts"]["failed"] == 0 and s["counts"]["pending"] == 0
+        assert r.source.alpha is None
         assert r.source.trips == 0
         assert r.source.max_heat < 115.0  # never near the 120 s trip
     finally:

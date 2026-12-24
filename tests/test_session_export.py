@@ -21,6 +21,21 @@ from mpp_sdk.sessions.export import (
     find_private,
     select_session_records,
 )
+from mpp_sdk.sessions.scan import _scan as REAL_SCAN
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _cached_scan():
+    """Most tests export the same bench files: scan each distinct text once."""
+    from functools import lru_cache
+
+    from mpp_sdk.sessions import scan
+
+    cached = lru_cache(maxsize=None)(scan._scan)
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(scan, "_scan", lambda text: list(cached(text)))
+        yield
+
 
 BENCH = Path(__file__).resolve().parent.parent / "data" / "bench" / "two_panels_50R_20261017"
 
@@ -521,15 +536,24 @@ def test_find_private_passes_real_data(text):
 @pytest.mark.parametrize(
     "unit", ["a", "-", "0123456789", "a.", "a.a.a.", "a@", "1.", "::", "/", "\\", "~", "D:", "x-"]
 )
-def test_scanner_is_fast_on_hostile_input(unit):
+def test_scanner_is_fast_on_hostile_input(unit, monkeypatch):
+    from mpp_sdk.sessions import scan
+
+    monkeypatch.setattr(scan, "_scan", REAL_SCAN)
     import time
 
-    size = 200_000
-    text = (unit * (size // len(unit) + 1))[:size]
-    for t in (text, text + ".local"):
-        t0 = time.perf_counter()
-        find_private(t)
-        assert time.perf_counter() - t0 < 2.0, repr(unit)
+    def cost(size: int) -> float:
+        text = (unit * (size // len(unit) + 1))[:size]
+        best = float("inf")
+        for _ in range(2):
+            t0 = time.process_time()
+            find_private(text)
+            find_private(text + ".local")
+            best = min(best, time.process_time() - t0)
+        return best
+
+    # Linear cost gives a ratio of 4, quadratic 16. A ratio does not depend on machine load.
+    assert cost(160_000) < 8 * cost(40_000) + 0.02, repr(unit)
 
 
 def test_lookalike_letters_are_reported():
