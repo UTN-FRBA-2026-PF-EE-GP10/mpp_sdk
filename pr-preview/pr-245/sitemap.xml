@@ -9,15 +9,15 @@
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
-         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/board_compatibility/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/general_information/</loc>
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/measurement_procedure/</loc>
+         <lastmod>2026-12-24</lastmod>
+    </url>
+    <url>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/measurement_quickstart/</loc>
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
@@ -89,7 +89,7 @@
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
-         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/hardware_v1/mppt_measurement_protocol/</loc>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/hardware_v1/measurement_timing/</loc>
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>
@@ -98,10 +98,6 @@
     </url>
     <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/hardware_v1/session_report/</loc>
-         <lastmod>2026-12-24</lastmod>
-    </url>
-    <url>
-         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/hardware_v1/settling_time_optimization/</loc>
          <lastmod>2026-12-24</lastmod>
     </url>
     <url>

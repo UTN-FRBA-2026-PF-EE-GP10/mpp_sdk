@@ -10,10 +10,10 @@
       
       
       
-        <link rel="canonical" href="https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/hardware_v1/mppt_measurement_protocol/">
+        <link rel="canonical" href="https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/hardware_v1/measurement_timing/">
       
       
-        <link rel="prev" href="../settling_time_optimization/">
+        <link rel="prev" href="../calibration/">
       
       
         <link rel="next" href="../dimmer_link/">
@@ -27,7 +27,7 @@
     
     
       
-        <title>Measurement & Telemetry Protocol - mpp-sdk docs</title>
+        <title>Measurement Timing - mpp-sdk docs</title>
       
     
     
@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#mppt-measurement-protocol" class="md-skip">
+        <a href="#measurement-timing" class="md-skip">
           Skip to content
         </a>
       
@@ -114,7 +114,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Measurement & Telemetry Protocol
+              Measurement Timing
             
           </span>
         </div>
@@ -370,6 +370,33 @@
   
   
     <li class="md-nav__item">
+      <a href="../../measurement_quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measurement Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../measurement_procedure/" class="md-nav__link">
         
   
@@ -412,10 +439,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
             
   
   
@@ -433,8 +460,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -459,34 +486,6 @@
     
   
     Raspberry Pi Setup
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../board_compatibility/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Dual-Board Compatibility
   
 
     
@@ -560,34 +559,6 @@
                 
   
   
-  
-  
-    <li class="md-nav__item">
-      <a href="../settling_time_optimization/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Settling Time Optimization
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
     
   
   
@@ -607,7 +578,7 @@
   <span class="md-ellipsis">
     
   
-    Measurement & Telemetry Protocol
+    Measurement Timing
   
 
     
@@ -625,7 +596,7 @@
   <span class="md-ellipsis">
     
   
-    Measurement & Telemetry Protocol
+    Measurement Timing
   
 
     
@@ -651,10 +622,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#why-stale-telemetry-makes-the-voltage-drift-up" class="md-nav__link">
+  <a href="#the-problem" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Why: stale telemetry makes the voltage drift up
+        The problem
       
     </span>
   </a>
@@ -662,30 +633,46 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sequence" class="md-nav__link">
+  <a href="#handshake" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sequence
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Sequence">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#steps" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Steps
+        Handshake
       
     </span>
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
+      
+        <li class="md-nav__item">
+  <a href="#why-20-ms-of-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why 20 ms of samples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settling-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settling time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adc-range-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ADC range comparison
+      
+    </span>
+  </a>
   
 </li>
       
@@ -949,10 +936,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
             
   
   
@@ -970,8 +957,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1036,10 +1023,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
         
           
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
             
   
   
@@ -1057,8 +1044,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1207,10 +1194,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
         
           
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="">
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
             
   
   
@@ -1228,8 +1215,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1490,10 +1477,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#why-stale-telemetry-makes-the-voltage-drift-up" class="md-nav__link">
+  <a href="#the-problem" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Why: stale telemetry makes the voltage drift up
+        The problem
       
     </span>
   </a>
@@ -1501,30 +1488,46 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sequence" class="md-nav__link">
+  <a href="#handshake" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sequence
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Sequence">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#steps" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Steps
+        Handshake
       
     </span>
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
+      
+        <li class="md-nav__item">
+  <a href="#why-20-ms-of-samples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why 20 ms of samples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#settling-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settling time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#adc-range-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ADC range comparison
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1548,83 +1551,101 @@
   
 
 
-<h1 id="mppt-measurement-protocol">MPPT measurement protocol<a class="headerlink" href="#mppt-measurement-protocol" title="Permanent link">&para;</a></h1>
-<p>How one closed-loop measurement works, and why it works this way.</p>
-<h2 id="why-stale-telemetry-makes-the-voltage-drift-up">Why: stale telemetry makes the voltage drift up<a class="headerlink" href="#why-stale-telemetry-makes-the-voltage-drift-up" title="Permanent link">&para;</a></h2>
-<p>Early bench runs of P&amp;O, Incremental Conductance and Fuzzy Logic drifted to
-voltages above <span class="arithmatex">\(V_\text{mpp}\)</span>, up to <span class="arithmatex">\(V_\text{oc}\)</span>. The cause:</p>
-<ol>
-<li>The SPI bus is full-duplex. The Pico loads the 12-byte MISO frame into
-   its TX FIFO before the transaction. So the telemetry that comes back
-   with <code>write(D_k)</code> shows the state under <span class="arithmatex">\(D_{k-1}\)</span> or earlier.</li>
-<li>On a SEPIC, a higher duty <span class="arithmatex">\(D\)</span> lowers the panel voltage
-   (<span class="arithmatex">\(R_\text{in} = R_\text{load}((1-D)/D)^2\)</span>). A lower <span class="arithmatex">\(D\)</span> raises it toward
-   <span class="arithmatex">\(V_\text{oc}\)</span>.</li>
-<li>The algorithm raises <span class="arithmatex">\(D\)</span> and reads stale data where the voltage has not
-   dropped yet. It sees the wrong slope <span class="arithmatex">\(\mathrm{d}P/\mathrm{d}V\)</span> (or the
-   wrong conductance increment) and flips to lower <span class="arithmatex">\(D\)</span>. Repeated flips push
-   the voltage up to <span class="arithmatex">\(V_\text{oc}\)</span>.</li>
-</ol>
-<p>The fix is a strict request-response sequence with one settled measurement
-per duty.</p>
-<h2 id="sequence">Sequence<a class="headerlink" href="#sequence" title="Permanent link">&para;</a></h2>
+<h1 id="measurement-timing">Measurement timing<a class="headerlink" href="#measurement-timing" title="Permanent link">&para;</a></h1>
+<p>How a duty command becomes one settled reading, and why the timing is what it is.</p>
+<h2 id="the-problem">The problem<a class="headerlink" href="#the-problem" title="Permanent link">&para;</a></h2>
+<p>The SPI reply is loaded before the transaction. Without care, the host reads data that belongs to the previous
+duty <span class="arithmatex">\(D_{k-1}\)</span>. The panel voltage then drifts toward <span class="arithmatex">\(V_\text{oc}\)</span> and the tracker fails.</p>
+<h2 id="handshake">Handshake<a class="headerlink" href="#handshake" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>sequenceDiagram
-    autonumber
-    participant Host as Host/sbc (MPPT Controller)
-    participant Pico as RP2040 Pico (SEPIC Controller)
-    participant HW as Hardware (SEPIC &amp; Sensors)
-
-    Host-&gt;&gt;Pico: 1. Send commanded duty D over SPI
-    Note over Pico: Erase all measurement buffers
-    Pico-&gt;&gt;HW: 2. Apply duty D to PWM gate driver
-    Note over Host: 3. Wait 15 ms before the first poll
-    Note over Pico,HW: 4. Wait hardware reaction delay (2 ms)
-    loop Settle Detection
-        Pico-&gt;&gt;HW: 5. Monitor Vin until settled (drift &lt; 50 mV, max 20 ms)
-    end
-    Note over Pico,HW: 6. Capture 25 raw samples of Vin, Vout, I
-    Note over Pico: 7. Filter: Drop 4 min &amp; 4 max, average middle 17
-    Note over Pico: 8. Hold single measurement (NO continuous streaming)
-    Host-&gt;&gt;Pico: 9. Ask for measurement (CMD_READ_MEASUREMENT)
-    Pico--&gt;&gt;Host: 10. Send the ONE settled measurement (is_settled = 1)
-    Note over Pico: Clear settled flag (stops streaming)
-    Note over Host: 11. Execute MPPT step on clean values (no host filtering)
+    participant Pi
+    participant Pico
+    Pi-&gt;&gt;Pico: set duty D
+    Note over Pico: clear MEAS_*, clear DUTY_SETTLED, update PWM
+    Note over Pi: wait 15 ms
+    Note over Pico: wait 2 ms, watch Vin, sample 20 ms
+    Pi-&gt;&gt;Pico: CMD_READ_MEASUREMENT (0x02)
+    Pico--&gt;&gt;Pi: is_settled = 1, V, I, Vout
 </code></pre></div>
-<h3 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h3>
 <ol>
-<li>The Host/sbc sends the duty <span class="arithmatex">\(D\)</span> over SPI (<code>write(D)</code>).</li>
-<li>The Pico zeroes all measurement registers (<code>MEAS_V_MV</code>, <code>MEAS_I_MA</code>,
-   <code>MEAS_ADC_VOUT_MV</code>, ...), clears <code>DUTY_SETTLED</code> and updates the PWM
-   compare register.</li>
-<li>The Host/sbc waits <span class="arithmatex">\(15\,\text{ms}\)</span>, then asks for the result every
-   <span class="arithmatex">\(4\,\text{ms}\)</span>, for at most <span class="arithmatex">\(150\,\text{ms}\)</span>. If no result comes, it sends
-   the duty once more. If that also fails, <code>read()</code> returns NaN.</li>
-<li>The Pico waits <span class="arithmatex">\(2\,\text{ms}\)</span> for the SEPIC inductors and coupling
-   capacitors to start the transition.</li>
-<li>The Pico watches <span class="arithmatex">\(V_\text{in}\)</span> in an 8-sample rolling window until the
-   drift is below <span class="arithmatex">\(50\,\text{mV}\)</span> (ceiling <span class="arithmatex">\(20\,\text{ms}\)</span>).</li>
-<li>The Pico takes 25 readings, <span class="arithmatex">\(800\,\mu\text{s}\)</span> apart, of <span class="arithmatex">\(V_\text{in}\)</span>,
-   <span class="arithmatex">\(V_\text{out}\)</span> and <span class="arithmatex">\(I\)</span> (see <a href="../settling_time_optimization/">settling time</a>).
-   For each channel it sorts them, drops the 4 lowest and the 4 highest, and
-   averages the middle 17.</li>
-<li>The Pico stores the result in <code>MEAS_*</code>, sets <code>DUTY_SETTLED = true</code> and
-   parks. It runs no background sampling and does not overwrite the result
-   with raw 1 ms readings.</li>
-<li>The Host/sbc sends <code>_CMD_READ_MEASUREMENT</code> (<code>0x02</code>).</li>
-<li>The Pico returns the one settled frame with <code>is_settled = 1</code> and clears
-   <code>DUTY_SETTLED</code>.</li>
-<li>The algorithm uses the values as they are. The host does no filtering
-    or averaging.</li>
+<li>The Pi sends <span class="arithmatex">\(D\)</span>. The Pico clears its results and updates the PWM.</li>
+<li>The Pi waits 15 ms, then polls every 4 ms, at most 150 ms. It resends once. Then <code>read()</code> returns NaN.</li>
+<li>The Pico waits 2 ms. It watches Vin in an 8-sample window until the drift is below 50 mV (at most 20 ms).</li>
+<li>It takes 25 samples, 800 µs apart. It drops the 4 lowest and 4 highest and averages the other 17.</li>
+<li>It holds one result and sets <code>DUTY_SETTLED</code>. The Pi reads it with <code>0x02</code>. The flag then clears.</li>
 </ol>
-<p>Implementation notes:</p>
+<p>The host does no filtering. In <code>MppTracker</code> mode the sensor tasks run only on a trigger.</p>
+<h2 id="why-20-ms-of-samples">Why 20 ms of samples<a class="headerlink" href="#why-20-ms-of-samples" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The 2 ms delay is <code>Timer::after_millis(2).await</code> in <code>onchip_adc_task</code>,
-  started by <code>MEAS_TRIGGER_COUNT</code>.</li>
-<li>The settle check ends by asserting <code>SETTLED_TRIGGER</code>.</li>
-<li>The filter averages <code>samples[4..21]</code> on the INA229 and ADC channels.</li>
-<li><code>sensors_task</code> and <code>onchip_adc_task</code> run only on a trigger in MPPT mode.
-  The raw 1 kHz loop is off.</li>
+<li>A lamp on 50 Hz mains gives 100 Hz light ripple, about ±30 to 50 mV on the panel.</li>
+<li>25 samples × 800 µs = 20 ms covers two ripple periods, so the ripple cancels.</li>
+<li>The trimmed mean removes switching spikes.</li>
 </ul>
+<h2 id="settling-time">Settling time<a class="headerlink" href="#settling-time" title="Permanent link">&para;</a></h2>
+<ul>
+<li>A 1000 µF input capacitor made the settling take about 100 ms.</li>
+<li>The fix: a 22 µF low-ESR input capacitor (22 to 100 µF is enough).</li>
+<li><code>settling_time_s</code> (default 0.03) above 0 waits for the settled flag. <code>0.0</code> is raw mode, used by
+  <code>scripts/sepic_step_response.py</code> (every 3 ms).</li>
+<li>With <span class="arithmatex">\(\Delta D = 0.002\)</span>, P&amp;O holds <span class="arithmatex">\(V_\text{mpp} \approx 14.30\)</span> V with less than 0.6% error,
+  a swing of about 1.0 V.</li>
+</ul>
+<p>Measured settling times with the notch, 10 Ω load:</p>
+<table>
+<thead>
+<tr>
+<th>Duty</th>
+<th>0.40</th>
+<th>0.45</th>
+<th>0.50</th>
+<th>0.55</th>
+<th>0.60</th>
+<th>0.70</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Time (ms)</td>
+<td>41.1</td>
+<td>45.6</td>
+<td>42.0</td>
+<td>44.5</td>
+<td>42.1</td>
+<td>42.0</td>
+</tr>
+</tbody>
+</table>
+<p>Mean 42.9 ms: 22.9 ms power stage plus 20 ms window.
+At <span class="arithmatex">\(D = 0.50\)</span> and Vin 13.74 V the output peaks at 14.53 V, about 21.1 W.</p>
+<h2 id="adc-range-comparison">ADC range comparison<a class="headerlink" href="#adc-range-comparison" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Range</th>
+<th>Divider</th>
+<th>Full scale</th>
+<th>LSB</th>
+<th>Ripple (mV pp, three points)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Full</td>
+<td>23.5×</td>
+<td>75.6 V</td>
+<td>23.5 mV</td>
+<td>94 / 212 / 517</td>
+</tr>
+<tr>
+<td>Low</td>
+<td>8.5×</td>
+<td>27.3 V</td>
+<td>8.5 mV</td>
+<td>43 / 51 / 77</td>
+</tr>
+</tbody>
+</table>
+<p>See <a href="../calibration/">ADC calibration</a> to change the range.</p>
 
 
 
