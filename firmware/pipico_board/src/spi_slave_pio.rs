@@ -26,6 +26,7 @@
 //! turned out to corrupt the PIO's own IRQ-driven RX wakeup on target
 //! hardware.
 
+use core::pin::pin;
 use embassy_futures::join::join;
 use embassy_rp::dma;
 use embassy_rp::peripherals::{PIN_10, PIN_11, PIN_12, PIN_13, PIO0};
@@ -464,6 +465,16 @@ const FRAME_TIMEOUT: Duration = Duration::from_millis(100);
 /// problem, matches that symptom.
 const BULK_FRAME_TIMEOUT: Duration = Duration::from_millis(500);
 
+/// Extra time for a frame that is on the wire when the timeout expires. A
+/// resync then would tear it: with an idle host this happens whenever its
+/// poll period is close to a multiple of `FRAME_TIMEOUT`.
+const IN_FLIGHT_GRACE: Duration = Duration::from_millis(5);
+
+/// CS (GPIO13, active low) is asserted.
+fn cs_asserted() -> bool {
+    embassy_rp::pac::SIO.gpio_in(0).read() & (1 << 13) == 0
+}
+
 /// Consecutive frame timeouts (~100 ms each for a steady frame,
 /// `BULK_FRAME_TIMEOUT` if one happens to be the rare bulk-read exchange)
 /// after which the SPI master is considered gone, not just briefly
@@ -770,19 +781,28 @@ pub async fn spi_pio_task(
         let mut rx = [0u32; MAX_FRAME_LEN];
 
         // TX (DMA) and RX (wait_pull) run concurrently via split borrows.
-        let exchange = {
+        // The block drops the future, and its borrow of `sm`, before any
+        // resync.
+        let timed_out = {
             let (rx_half, tx_half) = sm.rx_tx();
-            join(
+            let mut exchange = pin!(join(
                 tx_half.dma_push(&mut dma, &tx_buf[..this_frame_len], false),
                 async {
                     for slot in &mut rx[..this_frame_len] {
                         *slot = rx_half.wait_pull().await;
                     }
                 },
-            )
+            ));
+            let mut done = with_timeout(frame_timeout, exchange.as_mut()).await.is_ok();
+            if !done && cs_asserted() {
+                done = with_timeout(IN_FLIGHT_GRACE, exchange.as_mut())
+                    .await
+                    .is_ok();
+            }
+            !done
         };
 
-        if with_timeout(frame_timeout, exchange).await.is_err() {
+        if timed_out {
             // No Pi attached is expected/normal in PowerSupply mode
             // (mode_power_supply.rs) - suppress the WARN spam there.
             let log_link_state = FirmwareMode::from_u8(FIRMWARE_MODE.load(Ordering::Relaxed))
@@ -843,6 +863,16 @@ pub async fn spi_pio_task(
             continue;
         }
         consecutive_timeouts = 0;
+
+        // A bad checksum can mean the byte framing has slipped, and a slip
+        // does not heal while the host keeps sending. The PIO program waits
+        // for CS idle after a resync, so the next frame starts aligned. A
+        // bulk frame carries no checksum from the host.
+        if !matches!(bulk_state, BulkState::DoBulk(_))
+            && crc8(&[rx[0] as u8, rx[1] as u8, rx[3] as u8]) != rx[2] as u8
+        {
+            resync(&mut sm, origin);
+        }
 
         bulk_state = match bulk_state {
             BulkState::DoBulk(_) => {
