@@ -198,6 +198,10 @@ def run_control_loop(
                 suspect = "overcurrent"
             elif v_out_max is not None and v_out is not None and v_out > v_out_max:
                 suspect = "output-overvoltage"
+            elif duty > 0 and getattr(source, "gate_off", False):
+                # A latched Pico cutoff: the panel reads open circuit, which
+                # looks like a normal but useless run.
+                suspect = "gate-off"
             over_limit = over_limit + 1 if suspect else 0
             if suspect:
                 suspect_total += 1

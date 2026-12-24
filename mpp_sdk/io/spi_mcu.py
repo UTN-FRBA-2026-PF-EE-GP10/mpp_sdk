@@ -1152,6 +1152,13 @@ class SpiMcuSource(SignalSource):
         return self._bad_frames
 
     @property
+    def gate_off(self) -> bool:
+        """True when the last valid frame said that the Pico holds the gate at
+        0 duty. Always False with firmware that does not report it."""
+        valid = self._status & _STATUS_STATE_VALID
+        return bool(valid and self._status & _STATUS_GATE_OFF)
+
+    @property
     def settle_failures(self) -> int:
         """Total ``read()`` calls that got no settled measurement (timeout or
         exhausted polls) and returned NaN since this source was opened."""

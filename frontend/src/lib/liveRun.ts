@@ -12,6 +12,8 @@ const ABORT_REASON_MESSAGES: Record<string, string> = {
   'output-overvoltage':
     'the safety cutoff fired - converter output voltage exceeded the v_out_max limit. Check the load on the output.',
   'link-down': 'the link to the board was lost mid-run.',
+  'gate-off':
+    'the board kept the gate off (safety cutoff or current sensor). Reset the cutoff in the Pico settings.',
   stopped: 'stopped by the operator.',
 }
 

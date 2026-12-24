@@ -68,6 +68,8 @@ Card: **Two panels in series, all panel B angles, by passes**.
 | You must stop | **Stop**, then **Yes, stop now**. |
 | You must switch off only the lamp | **Advanced**, **Measure**, Lamp card, **Off**. A measurement in progress does not count and the session pauses. Then **Go to Measurement**. |
 | "The dimmer did not fire the lamp" | Check the mains plug of the dimmer and the lamp. Then **Try again**. |
+| "run aborted: gate-off" | The board cut its gate drive. Find the cause. **Stop**, reset the safety cutoff in the Pico settings, then **Resume**. |
+| "OFF failed ... unplug the lamp" | Unplug the lamp. Restore the link to the Pico, plug the lamp in, then **Try again**. |
 | "PICO not connected" during a session | Check the Pico and its cable. Then **Try again**. |
 | Stopped or failed | **Resume**, **Get the report** or **New session**. |
 | "The board is not connected" | Power the board and plug in the probe. |

@@ -1178,3 +1178,4 @@ def test_output_state_needs_the_validity_marker(spi_mcu_source, status, corrupt,
     # Two reads and no duty command.
     assert [tx[3] for tx in sent] == [0x02, 0x02]  # read measurement
     assert (state and (state.gate_off, state.relay_released)) == expected
+    assert src.gate_off is bool(expected and expected[0])
