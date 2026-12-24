@@ -360,6 +360,7 @@ class AutoSessionRunner:
                 if self._results.get(item.id, {}).get("status") in ("done", "skipped"):
                     continue
                 retries = 0
+                offs = self._operator_offs()
                 while True:
                     with self._lock:
                         self._current, self._state = item, "running"
@@ -371,16 +372,23 @@ class AutoSessionRunner:
                     except ItemFailed as exc:
                         self._stop_run_if_any()
                         self._lamp_off()
-                        if exc.transient and retries < _AUTO_RETRIES:
-                            retries += 1
-                            self._log_retry(item, str(exc))
+                        error = str(exc)
+                        retry = exc.transient and retries < _AUTO_RETRIES
+                        if retry and self._operator_offs() == offs:
+                            self._log_retry(item, error)
                             self._sleep(_RETRY_DELAY_S * self._time_scale)
+                        # Read again: OFF can arrive during the delay.
+                        if retry and self._operator_offs() == offs:
+                            retries += 1
                             continue
-                        self._mark(item, "failed", error=str(exc), finished_at=_now())
-                        if self._pause(str(exc)) == "skip":
-                            self._mark(item, "skipped", error=str(exc), finished_at=_now())
+                        if retry:
+                            error += " (not retried: the operator switched the lamp off)"
+                        self._mark(item, "failed", error=error, finished_at=_now())
+                        if self._pause(error) == "skip":
+                            self._mark(item, "skipped", error=error, finished_at=_now())
                             break
                         retries = 0
+                        offs = self._operator_offs()
             with self._lock:
                 self._current = None
             self._set("done")
@@ -398,6 +406,9 @@ class AutoSessionRunner:
                 if self._state in ACTIVE_STATES:
                     self._state = "failed"
                     self._error = self._error or "the session runner stopped unexpectedly"
+
+    def _operator_offs(self) -> int:
+        return getattr(self._io.lamp, "operator_offs", 0)
 
     def _pause(self, reason: str) -> str:
         """Wait for retry or skip. No lamp is on here. Abort ends the wait."""

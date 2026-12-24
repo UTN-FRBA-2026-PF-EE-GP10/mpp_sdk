@@ -23,7 +23,7 @@ def register_lamp_routes(app: FastAPI, lamp: _LampController) -> None:
         except LampError as exc:
             raise HTTPException(exc.status_code, exc.detail) from exc
         if req.power == 0.0 or req.alpha_deg == 180.0:
-            return lamp.off()
+            return lamp.operator_off()
         try:
             return lamp.on(power=req.power, alpha_deg=req.alpha_deg, max_on_s=req.max_on_s)
         except LampError as exc:
@@ -31,4 +31,4 @@ def register_lamp_routes(app: FastAPI, lamp: _LampController) -> None:
 
     @app.post("/api/dimmer/off")
     def post_dimmer_off() -> dict:
-        return lamp.off()
+        return lamp.operator_off()

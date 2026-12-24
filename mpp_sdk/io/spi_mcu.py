@@ -643,6 +643,8 @@ class SpiMcuSource(SignalSource):
         final state (``active=False``) until the next sweep starts, since
         the firmware peeks rather than consumes.
         """
+        # True when the firmware says no sweep has run since boot.
+        self.no_sweep_reported = False
         with self._lock:
             self._send_cmd(cmd=_CMD_STREAM_POLL)
             result = self._xfer_checked(self._duty, cmd=0)
@@ -663,6 +665,7 @@ class SpiMcuSource(SignalSource):
             # state never gets the memo that the sweep ended. `final_point`
             # is what tells the two apart on the wire.
             if not final_point:
+                self.no_sweep_reported = True
                 return None
         elif index >= _TRACER_SWEEP_POINTS:
             # Not a valid point index, and not the no-sweep-yet sentinel

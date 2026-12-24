@@ -154,6 +154,15 @@ class _SweepCache:
         with self._lock:
             self._command_error = error
 
+    def drop_sweep(self, error: str) -> None:
+        """End a sweep that will never report, and keep the reason visible."""
+        with self._lock:
+            self._active = False
+            self._partial = {}
+            self._sweep_pending_since = None
+            self._pending_seen_active = False
+            self._command_error = error
+
     def set_progress(self, progress: SweepProgress | None) -> None:
         """Update the in-progress-sweep view from one
         `SpiMcuSource.poll_sweep_progress()` result. `None` (a lossy poll

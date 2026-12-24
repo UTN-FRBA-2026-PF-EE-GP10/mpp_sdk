@@ -122,6 +122,7 @@ class _LampController:
         # source's own SPI lock. OFF bumps `_off_gen`, so an ON that arrived before
         # it cannot light the lamp after it.
         self._gen_lock = threading.Lock()
+        self.operator_offs = 0  # OFF presses, not the server's own OFFs
         self._cmd_lock = threading.Lock()
         self._off_gen = 0
         # Bumped only when the dimmer accepted an ON. A refused or failed ON never takes
@@ -344,6 +345,12 @@ class _LampController:
         dimmer accepted, came since. A refused or failed ON changes nothing."""
         with self._gen_lock:
             return self._off_gen, self._took_gen
+
+    def operator_off(self) -> dict:
+        """OFF asked for by the operator, so an automated retry must not relight."""
+        with self._gen_lock:
+            self.operator_offs += 1
+        return self.off()
 
     def off(self, *, only_if_on_gen: int | None = None) -> dict | None:
         """Switch the lamp off and return the status. Never raises: OFF is the safe command.

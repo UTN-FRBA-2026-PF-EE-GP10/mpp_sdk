@@ -6,58 +6,44 @@
 
 </div>
 
-A Python SDK for designing, comparing, and deploying **Maximum Power Point
-Tracking** (MPPT) algorithms for photovoltaic systems. Built around a clean
-hardware-abstraction seam so the same controller code drives a simulation
-today and a real SEPIC converter on a Host/sbc tomorrow.
+A Python SDK to design, compare and deploy **Maximum Power Point Tracking** (MPPT) algorithms for
+photovoltaic systems. The same controller code runs in simulation and on a real SEPIC converter.
 
-See [`AGENTS.md`](./AGENTS.md) for architectural pillars and contribution
-guidelines. Open work is tracked in the
-[project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/128).
+- Rules for contributors: [`AGENTS.md`](./AGENTS.md).
+- Open work: [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/128).
+- Overview and theory: [`docs/general_information.md`](docs/general_information.md).
+- Design reasons: [`docs/rationale.md`](docs/rationale.md).
 
 ## Why
 
-pvlib gives panel physics but no shared **control** library. Most MPPT
-comparison work uses MATLAB or Simulink code that is rarely released
-[Subudhi & Pradhan 2013]. `mpp-sdk` adds:
+pvlib gives panel physics but no shared **control** library. Most MPPT comparisons use MATLAB or Simulink code
+that is rarely released [Subudhi & Pradhan 2013]. `mpp-sdk` adds:
 
-1. **One interface.** `MPPTAlgorithm.step(V, I) -> D`. A new controller is
-   a one-file PR.
-2. **A hardware seam.** `SignalSource` lets the same algorithm run on a
-   `SimulatedSource` or on a real board, with no branches.
-3. **An MCU deployment target.** A Raspberry Pi Pico (RP2040) drives the
-   power stage and talks to the Host/sbc over SPI. A validated algorithm is
-   ported to the Pico and re-run on the same rig.
-4. **A reproducible harness.** Dynamic irradiance profiles, shared metrics
-   and figures regenerated from code.
+1. **One interface.** `MPPTAlgorithm.step(V, I) -> D`. A new controller is a one-file PR.
+2. **A hardware seam.** `SignalSource` runs the same algorithm on a `SimulatedSource` or on a real board.
+3. **An MCU target.** A Pi Pico (RP2040) drives the power stage and talks to the host over SPI.
+4. **A reproducible harness.** Dynamic irradiance profiles, shared metrics and figures made from code.
 
-The thesis deliverable is an MCU-deployable algorithm that fits a Pico-class
-chip and competes with classical methods. That limit favors fixed-step,
-minimal-state methods. See [`docs/rationale.md`](docs/rationale.md) and
-[`docs/general_information.md`](docs/general_information.md).
+The thesis deliverable is an algorithm that fits a Pico-class chip. This favours fixed-step, small-state methods.
+
+`mpp-sdk` complements [`pvlib-python`](https://pvlib-python.readthedocs.io/):
+
+- pvlib owns solar resource, irradiance and panel physics, including the `bishop88` partial-shading solver
+  [Anderson et al. 2023]. It returns the MPP. It has no closed-loop controllers.
+- `mpp-sdk` owns the controllers, the SEPIC model, the `SignalSource` seam and the harness.
+- `PvlibPanelModel` puts any pvlib model in the same pipeline.
 
 ## Installation
 
 Once published to PyPI, install with `uv` (recommended) or `pip`:
 
 ```bash
-# Core library - panel models, SEPIC converter, P&O, SimulatedSource
-uv add mpp-sdk
-
-# With high-fidelity pvlib panel models (PvlibPanelModel adapter)
-uv add "mpp-sdk[pvlib]"
-
-# With SPI hardware dependencies (SpiMcuSource)
-uv add "mpp-sdk[hardware]"
-
-# With the curve-tracer FastAPI web backend (mpp-sdk curve-tracer-web)
-uv add "mpp-sdk[web]"
-
-# Everything at once
-uv add "mpp-sdk[all]"
+uv add mpp-sdk               # panel models, SEPIC, algorithms, SimulatedSource
+uv add "mpp-sdk[pvlib]"      # PvlibPanelModel
+uv add "mpp-sdk[hardware]"   # SpiMcuSource (SPI)
+uv add "mpp-sdk[web]"        # curve-tracer web backend
+uv add "mpp-sdk[all]"        # everything
 ```
-
-Then import from your project:
 
 ```python
 import mpp_sdk
@@ -74,8 +60,6 @@ for _ in range(500):
 
 ## Quickstart (development)
 
-Clone the repo and run the live demo directly:
-
 ```bash
 git clone https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk.git
 cd mpp_sdk
@@ -83,30 +67,22 @@ uv sync
 uv run main.py
 ```
 
-This runs Perturb & Observe MPPT against the ideal single-diode panel model
-and plots the I-V / P-V curves with the calculated MPP and the algorithm's
-operating-point trajectory.
+This runs P&O on the ideal panel model and plots the I-V and P-V curves, the MPP and the trajectory.
 
-Every other runnable script under `harness/`, `examples/`, and `scripts/`
-is also reachable through one dispatcher, `mpp-sdk`
-(`examples/pno_demo.py` is a thin shim to this same `main.py` quickstart,
-so it is not a separate entry):
+One dispatcher reaches every script in `harness/`, `examples/` and `scripts/`:
 
 ```bash
-uv run mpp-sdk --help              # list every runnable script
-uv run mpp-sdk compare-dynamic     # run harness/compare_dynamic.py
-uv run mpp-sdk animate --shade     # forwards extra flags to the target script
+uv run mpp-sdk --help              # list every script
+uv run mpp-sdk compare-dynamic     # harness/compare_dynamic.py
+uv run mpp-sdk animate --shade     # extra flags go to the script
 ```
 
-Each script also stays directly runnable on its own (e.g.
-`uv run harness/compare_dynamic.py`) - `mpp-sdk` is just a single place to
-discover them all.
+Each script also runs directly, for example `uv run harness/compare_dynamic.py`.
 
-### Curve-tracer web workbench
+### Web workbench
 
-A React frontend + FastAPI backend for capturing, browsing, and replaying
-real panel I-V curves - see [`frontend/README.md`](frontend/README.md) for
-the full picture. Try it with no hardware at all:
+A React frontend and a FastAPI backend to capture, browse and replay real I-V curves.
+See [`frontend/README.md`](frontend/README.md). Try it without hardware:
 
 ```bash
 uv sync --extra web
@@ -114,29 +90,31 @@ uv run mpp-sdk curve-tracer-web --demo
 # open http://localhost:8000/
 ```
 
-Drop `--demo` (and add `--extra hardware`) once a Raspberry Pi + RP2040
-board is wired up per
-[`firmware/pipico_board/README.md`](firmware/pipico_board/README.md).
+With a Raspberry Pi and RP2040 board, add `--extra hardware` and drop `--demo`.
+See [`docs/pi_setup.md`](docs/pi_setup.md) and [`docs/measurement_quickstart.md`](docs/measurement_quickstart.md).
 
 ### Closed-loop runs
 
-`mpp-sdk run-algorithm --algorithm "P&O" --duration-s 10 --label bench-check`
-sweeps a ground-truth I-V curve, then runs a registered algorithm against
-the live board for a while, recording `(t, V, I, D)`. Plot it with
-`mpp-sdk plot-run`. Needs real hardware (`--extra hardware`).
+This needs real hardware (`--extra hardware`). It sweeps a reference curve, runs the algorithm on the board
+and records `(t, V, I, D)`:
+
+```bash
+uv run mpp-sdk run-algorithm --algorithm "P&O" --duration-s 10 --label bench-check
+uv run mpp-sdk plot-run
+```
 
 ## Layout
 
 ```text
 mpp_sdk/
-├── models/         # Solar panel I-V models  (PanelModel ABC; ideal, pvlib, string, tabulated, measured)
-├── converters/     # Power-stage models      (SEPICConverter)
-├── algorithms/     # MPPT controllers        (MPPTAlgorithm ABC; P&O, adaptive P&O, InCond, fuzzy, scan, PSO)
-├── io/             # Hardware-abstraction    (SignalSource ABC; simulated, dynamic, noisy, bench-like, SPI to the Pico)
-├── curves/         # Captured I-V curve library (CurveRecord, feeds MeasuredPanel)
+├── models/         # Panel I-V models (ideal, pvlib, string, tabulated, measured)
+├── converters/     # Power-stage models (SEPICConverter)
+├── algorithms/     # MPPT controllers (P&O, adaptive P&O, InCond, fuzzy, scan, PSO)
+├── io/             # SignalSource: simulated, dynamic, noisy, bench-like, SPI to the Pico
+├── curves/         # Captured I-V curves (CurveRecord, feeds MeasuredPanel)
 ├── runs/           # Captured closed-loop runs (RunRecord)
 ├── reports/        # PDF session report (LaTeX)
-├── sessions/       # Bench session checklists and their templates
+├── sessions/       # Bench session checklists and templates
 ├── panels/         # Panel model library (label values)
 ├── metrics.py      # Comparison metrics
 ├── nonparametric.py # Paired rank tests (Friedman, Wilcoxon, Holm)
@@ -146,52 +124,31 @@ harness/            # Comparison scripts (static, dynamic, live, cyclic ranking,
 scripts/            # Bench tools and the workbench server (FastAPI)
 frontend/           # Workbench UI (React); its build is committed to scripts/curve_tracer_web/
 firmware/           # RP2040 firmware (Rust) and its host-tested safety-checks crate
-hardware/           # KiCad board
-  dimmer/           # Lamp dimmer board (see hardware/dimmer/README.md)
+hardware/           # KiCad board; hardware/dimmer/ is the lamp dimmer board
 data/               # Bench data (see data/README.md)
-docs/               # Algorithm references, rationale, procedures
+docs/               # Documentation
 ```
 
-The control variable is always the SEPIC **duty cycle**. The measured
-quantities are always panel terminal **voltage** and **current**. Richer
-panel models may depend on temperature, irradiance, or a measured curve,
-but those inputs live on the *model* - the controller never sees them.
-
-## Where mpp-sdk sits relative to pvlib
-
-`mpp-sdk` is complementary to [`pvlib-python`](https://pvlib-python.readthedocs.io/),
-not a replacement:
-
-- pvlib owns solar resource, irradiance and panel I-V physics, including
-  the `bishop88` partial-shading solver [Anderson et al. 2023]. It returns
-  the MPP. It has no closed-loop controllers.
-- `mpp-sdk` owns the MPPT controllers, the SEPIC model, the `SignalSource`
-  seam and the comparison harness.
-- `PvlibPanelModel` puts any pvlib model behind the same pipeline.
+The control variable is the SEPIC **duty cycle**. The measured values are panel **voltage** and **current**.
+Panel models may use temperature, irradiance or a measured curve. The controller never sees them.
 
 ## Status
 
-- **Shipped:** panel models (ideal, pvlib, string, measured), six
-  algorithms, the comparison harness, the curve tracer, the web
-  workbench, and the Pi + Pico firmware.
-- **On hardware:** curves are good. Closed-loop runs work for P&O. The
-  other algorithms need a slower, settled control loop first.
-- **Open:** a valid hardware comparison, the algorithm port to the Pico,
-  and the thesis figures.
-
-Open work is tracked in the [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/128).
+- **Shipped:** panel models (ideal, pvlib, string, measured), six algorithms, the harness, the curve tracer,
+  the web workbench, and the Pi + Pico firmware.
+- **On hardware:** curves are good. Closed-loop runs work for P&O.
+  The other algorithms need a slower, settled control loop first.
+- **Open:** a valid hardware comparison, the algorithm port to the Pico, and the thesis figures.
 
 ## Context
 
-This SDK supports an **Electronics Engineering thesis** on MPPT algorithm
-comparison. One hard rule applies: **each part of the SDK must work and be
-verified in isolation** before it is integrated (see
-[`AGENTS.md`](./AGENTS.md), "Definition of done").
+This SDK supports an Electronics Engineering thesis on MPPT algorithm comparison.
+**Each part must work and be verified in isolation** before integration
+(see [`AGENTS.md`](./AGENTS.md), "Definition of done").
 
-The MIT license (see [`LICENSE`](./LICENSE)) covers redistribution. It is
-not a warranty: whoever wires this code to real hardware is responsible
-for electrical safety and for checking the code against their own
-measurements.
+The MIT licence (see [`LICENSE`](./LICENSE)) covers redistribution. It is not a warranty.
+If you connect this code to real hardware, you are responsible for electrical safety and for checking
+the code against your own measurements.
 
 ## On the use of AI
 
