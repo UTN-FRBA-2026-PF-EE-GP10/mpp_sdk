@@ -89,6 +89,8 @@ For a session by passes, the PDF and the CSV files give the same numbers.
 - `stats.csv`: summaries and tests. Only the primary metric uses the exact Friedman test.
   The tests of the other metrics are exploratory.
 - The exact tests take some seconds for each angle.
+- For `mpp-sdk compare-anova`, use `--csv metrics.csv --scenario-col b_angle --metric eta_ss_pct`.
+  Remove the lines with `status` other than `ok` first.
 
 Rebuild the two CSV files from the library or from a downloaded folder:
 
