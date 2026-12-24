@@ -50,10 +50,10 @@ def series_string(
 
 
 def shaded_string(
-    irradiances: tuple[float, float] = (1000.0, 400.0),
+    irradiances: tuple[float, ...] = (1000.0, 400.0),
     temperature: float = STC_TEMPERATURE,
 ) -> PvString:
-    """Two Hissuma panels in series with per-panel irradiance (partial shading).
+    """Hissuma panels in series, one per irradiance value (partial shading).
 
     With ``irradiances=(1000, 400)`` one panel is shaded: its bypass diode
     conducts over part of the curve, producing a two-peak P-V curve where
@@ -71,6 +71,7 @@ def make_dynamic_source(
     load_resistance: float = 41.0,
     initial_duty: float = 0.5,
     tabulate: bool = True,
+    control_period_ms: float = CONTROL_PERIOD_MS,
 ) -> DynamicSimulatedSource:
     """Return a ``DynamicSimulatedSource`` for the given panel.
 
@@ -87,7 +88,7 @@ def make_dynamic_source(
         converter=SEPICConverter(),
         load_resistance=load_resistance,
         initial_duty=initial_duty,
-        dt=CONTROL_PERIOD_MS * 1e-3,
+        dt=control_period_ms * 1e-3,
     )
 
 
