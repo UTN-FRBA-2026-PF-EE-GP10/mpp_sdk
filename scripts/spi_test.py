@@ -85,9 +85,9 @@ def main() -> None:
         while True:
             rx = spi.xfer2(list(tx))
             v_raw, i_raw, vout_raw, temp_raw, checksum_ok = parse_response(rx)
-            # Board is designed for <= 40 V / <= 1 A on the panel input
+            # Board is designed for <= 45 V / <= 1 A on the panel input
             # (docs/general_information.md); flag readings outside that.
-            ok = "✓" if (0 <= v_raw <= 40_000 and 0 <= i_raw <= 1_000) else "✗"
+            ok = "✓" if (0 <= v_raw <= 45_000 and 0 <= i_raw <= 1_000) else "✗"
             crc = "✓" if checksum_ok else "✗"
             v_str = f"{v_raw * V_SCALE:>7.3f}"
             i_str = f"{i_raw * I_SCALE:>7.3f}"

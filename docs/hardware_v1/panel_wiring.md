@@ -21,7 +21,7 @@ The values are label values at STC. A series string adds the voltages, and the c
 
 ## Voltage check
 
-- The SEPIC board is designed for at most 40 V at the input. The switches (Q2, Q3) are IPP200N25N3, a 250 V MOSFET. The KiCad symbol name IPP060N06N is only the reused symbol. In a SEPIC, a switch sees the input voltage plus the output voltage.
+- The SEPIC board is designed for at most 40 V at the input. The software input limit is 45 V, above that design limit, by user decision. The switches (Q2, Q3) are IPP200N25N3, a 250 V MOSFET. The KiCad symbol name IPP060N06N is only the reused symbol. In a SEPIC, a switch sees the input voltage plus the output voltage.
 - The Solartec + Luxen string is above 40 V when cold and open. Use the 10 Ohm load, which keeps the output voltage low.
 - Start the lamp at 300 W. Put a scope on the switch node and check the peak before you raise the power. Stop if the peak is above about 50 V.
 - Set the Vin ADC range to Mid (51.5 V full scale). See [ADC Calibration](calibration.md).

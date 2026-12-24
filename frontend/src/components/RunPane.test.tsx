@@ -134,7 +134,7 @@ describe('RunPane', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -154,7 +154,7 @@ describe('RunPane', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -184,7 +184,7 @@ describe('RunPane', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -218,7 +218,7 @@ describe('RunPane', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -248,7 +248,7 @@ describe('RunPane', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -276,7 +276,7 @@ describe('RunPane', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -307,7 +307,7 @@ describe('RunPane', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -355,7 +355,7 @@ describe('RunPane', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -393,7 +393,7 @@ describe('RunPane', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -413,7 +413,7 @@ describe('RunPane in demo (sandbox) mode', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -447,7 +447,7 @@ describe('RunPane in demo (sandbox) mode', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -509,7 +509,7 @@ describe('RunPane in demo (sandbox) mode', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -579,7 +579,7 @@ describe('RunPane in demo (sandbox) mode', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })
@@ -643,7 +643,7 @@ describe('RunPane in demo (sandbox) mode', () => {
       maxDurationS: 600,
       defaultDurationS: 10,
       defaultInitialDuty: 0.5,
-      defaultVMax: 40,
+      defaultVMax: 45,
       defaultIMax: 1,
       defaultVOutMax: 25,
     })

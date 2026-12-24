@@ -777,7 +777,7 @@ def test_default_dynamic_config_properties(spi_mcu_source):
     assert src.ron_mohm == 6
     assert src.max31865_enabled is False
     assert src.cutoff_i_max_ma == 1000
-    assert src.cutoff_v_max_mv == 40000
+    assert src.cutoff_v_max_mv == 45000
     assert src.psu_enabled is False
     assert src.psu_open_loop is False
     assert src.psu_vout_target_mv == 5000
@@ -894,7 +894,7 @@ def test_set_cutoffs_and_reset(spi_mcu_source):
     with pytest.raises(ValueError):
         src.set_cutoffs(i_max_ma=1001)
     with pytest.raises(ValueError):
-        src.set_cutoffs(v_max_mv=40001)
+        src.set_cutoffs(v_max_mv=45001)
 
 
 def test_power_supply_mode(spi_mcu_source):

@@ -45,7 +45,7 @@ _LIMIT_DEBOUNCE_S = 0.05
 #
 # Output voltage: the on-chip ADC's `Low` divider range reads up to about
 # 27 V; above that the reading saturates and a higher limit never trips.
-BOARD_V_MAX = 40.0
+BOARD_V_MAX = 45.0
 BOARD_I_MAX = 0.9
 BOARD_V_OUT_MAX = 25.0
 

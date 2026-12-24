@@ -87,7 +87,11 @@ pub static RON_MOHM: AtomicU16 = AtomicU16::new(6); // Default 6 mOhm is the IPP
 // Hard ceilings for the SPI-configurable limits; mpp_sdk/io/board.py has
 // the same values. A host can make a cutoff tighter, never turn it off.
 pub const CUTOFF_I_MAX_CEILING_MA: u16 = 1000;
-pub const CUTOFF_V_MAX_CEILING_MV: u16 = 40000;
+// Input side only. 45 V is above the board's 40 V design limit, by user
+// decision, for two series panels.
+pub const CUTOFF_V_MAX_CEILING_MV: u16 = 45000;
+// The output stays at the design limit when the input limit is higher.
+pub const VOUT_CUTOFF_CEILING_MV: u16 = 40000;
 pub const PSU_VOUT_TARGET_CEILING_MV: u16 = 25000;
 pub static CUTOFF_IMAX_MA: AtomicU16 = AtomicU16::new(CUTOFF_I_MAX_CEILING_MA);
 pub static CUTOFF_VMAX_MV: AtomicU16 = AtomicU16::new(CUTOFF_V_MAX_CEILING_MV);
@@ -728,7 +732,7 @@ async fn main(spawner: Spawner) {
         // Hardware cutoffs. They read the live values, not MEAS_*: those
         // hold one settled measurement per duty step and are zeroed on a
         // duty change. Vin comes from the INA229 too, because the on-chip
-        // ADC's Low divider range ends near 28 V, below the 40 V limit.
+        // ADC's Low divider range ends near 28 V, below the input limit.
         // Not checked while the tracer holds the panel: the gate is already
         // 0 then, and a sweep transient must not latch the cutoff.
         if !tracer_holds_panel && !CUTOFF_TRIPPED.load(Ordering::Relaxed) {
@@ -738,16 +742,18 @@ async fn main(spawner: Spawner) {
             let v_out = ADC_LIVE_VOUT_MV.load(Ordering::Relaxed);
             let imax = CUTOFF_IMAX_MA.load(Ordering::Relaxed);
             let vmax = CUTOFF_VMAX_MV.load(Ordering::Relaxed);
-            if i_meas > imax || v_ina > vmax || v_in > vmax || v_out > vmax {
+            let vout_max = vmax.min(VOUT_CUTOFF_CEILING_MV);
+            if i_meas > imax || v_ina > vmax || v_in > vmax || v_out > vout_max {
                 CUTOFF_TRIPPED.store(true, Ordering::Relaxed);
                 defmt::error!(
-                    "Hardware cutoff tripped: I={} mA (max {}), Vin={} mV (INA) {} mV (ADC), Vout={} mV (max {})",
+                    "Hardware cutoff tripped: I={} mA (max {}), Vin={} mV (INA) {} mV (ADC) (max {}), Vout={} mV (max {})",
                     i_meas,
                     imax,
                     v_ina,
                     v_in,
+                    vmax,
                     v_out,
-                    vmax
+                    vout_max
                 );
             }
         }

@@ -331,7 +331,7 @@ class SpiMcuSource(SignalSource):
         self._ron_mohm: int = 6
         self._max31865_enabled: bool = False
         self._cutoff_i_max_ma: int = 1000
-        self._cutoff_v_max_mv: int = 40000
+        self._cutoff_v_max_mv: int = 45000
         self._psu_enabled: bool = False
         self._psu_open_loop: bool = False
         self._psu_vout_target_mv: int = 5000
@@ -785,7 +785,7 @@ class SpiMcuSource(SignalSource):
     def set_cutoffs(
         self,
         i_max_ma: int | None = 1000,
-        v_max_mv: int | None = 40000,
+        v_max_mv: int | None = 45000,
     ) -> bool:
         """Configure hardware safety cutoff limits dynamically.
 
@@ -795,8 +795,10 @@ class SpiMcuSource(SignalSource):
             Maximum panel current in mA, 1..``CUTOFF_I_MAX_CEILING_MA``.
             Default: 1000 mA (1.0 A). If None, it is left unchanged.
         v_max_mv:
-            Maximum panel or output voltage in mV, 1..``CUTOFF_V_MAX_CEILING_MV``.
-            Default: 40000 mV (40 V). If None, it is left unchanged.
+            Maximum input voltage in mV, 1..``CUTOFF_V_MAX_CEILING_MV``. The
+            firmware also uses it for the output, but never above 40 V there.
+            Default: 45000 mV (45 V), above the 40 V board design limit.
+            If None, it is left unchanged.
 
         The firmware applies the same ceilings, so a host can only make the
         cutoffs tighter, never turn them off.

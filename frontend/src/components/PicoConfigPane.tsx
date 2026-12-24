@@ -203,7 +203,7 @@ export function PicoConfigPane({
   const [ronMohm, setRonMohm] = useState<number>(6)
   const [max31865, setMax31865] = useState<boolean>(false)
   const [iMaxMa, setIMaxMa] = useState<number>(1000)
-  const [vMaxMv, setVMaxMv] = useState<number>(40000)
+  const [vMaxMv, setVMaxMv] = useState<number>(45000)
   const [psuEnabled, setPsuEnabled] = useState<boolean>(false)
   const [psuOpenLoop, setPsuOpenLoop] = useState<boolean>(false)
   const [psuVoutTargetMv, setPsuVoutTargetMv] = useState<number>(5000)
@@ -269,7 +269,7 @@ export function PicoConfigPane({
     setRonMohm(defaults.ron_mohm ?? 6)
     setMax31865(defaults.max31865 ?? false)
     setIMaxMa(defaults.i_max_ma ?? 1000)
-    setVMaxMv(defaults.v_max_mv ?? 40000)
+    setVMaxMv(defaults.v_max_mv ?? 45000)
     setPsuEnabled(defaults.psu_enabled ?? false)
     setPsuOpenLoop(defaults.psu_open_loop ?? false)
     setPsuVoutTargetMv(defaults.psu_vout_target_mv ?? 5000)
@@ -672,8 +672,8 @@ export function PicoConfigPane({
             <FieldRow {...rowProps('i_max_ma', 'Current Limit')} label="Max Current Limit (I_max)" hint="Default: 1000 mA (1.0 A)">
               <NumberInput min={100} max={1000} step={50} value={iMaxMa} unit="mA" suffix={`(${(iMaxMa / 1000).toFixed(2)} A)`} onChange={(v) => edit('i_max_ma', () => setIMaxMa(v))} />
             </FieldRow>
-            <FieldRow {...rowProps('v_max_mv', 'Voltage Limit')} label="Max Voltage Limit (V_max)" hint="Default: 40000 mV (40.0 V)">
-              <NumberInput min={1000} max={40000} step={500} value={vMaxMv} unit="mV" suffix={`(${(vMaxMv / 1000).toFixed(1)} V)`} onChange={(v) => edit('v_max_mv', () => setVMaxMv(v))} />
+            <FieldRow {...rowProps('v_max_mv', 'Voltage Limit')} label="Max Voltage Limit (V_max)" hint="Default: 45000 mV (45.0 V)">
+              <NumberInput min={1000} max={45000} step={500} value={vMaxMv} unit="mV" suffix={`(${(vMaxMv / 1000).toFixed(1)} V)`} onChange={(v) => edit('v_max_mv', () => setVMaxMv(v))} />
             </FieldRow>
           </CardContent>
         </Card>

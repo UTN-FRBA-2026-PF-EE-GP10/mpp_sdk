@@ -131,7 +131,7 @@ class DemoSweepSource:
     def set_max31865(self, enabled: bool = False) -> None:
         self._max31865_enabled = bool(enabled)
 
-    def set_cutoffs(self, i_max_ma: int | None = 1000, v_max_mv: int | None = 40000) -> None:
+    def set_cutoffs(self, i_max_ma: int | None = 1000, v_max_mv: int | None = 45000) -> None:
         if i_max_ma is not None:
             self._cutoff_i_max_ma = i_max_ma
         if v_max_mv is not None:

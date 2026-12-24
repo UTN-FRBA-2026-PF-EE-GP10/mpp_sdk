@@ -1264,7 +1264,7 @@ def test_start_run_rejects_a_non_positive_i_max(client):
 
 def test_start_run_clamps_an_excessive_v_max_and_i_max_to_the_board_limit(client):
     """An operator may narrow the safety limits, never widen them past the
-    board's documented 40 V / 1 A - those are the only overvoltage/
+    board's 45 V / 1 A limits - those are the only overvoltage/
     overcurrent protection a continuous drive has (run_algorithm.py's own
     module docstring)."""
     r = client.post("/api/runs/start", json={"algorithm": "P&O", "v_max": 999999, "i_max": 999999})
@@ -2793,7 +2793,7 @@ def test_get_pico_config_returns_defaults(client):
     assert data["config"]["ron_mohm"] == 6
     assert data["config"]["max31865"] is False
     assert data["config"]["i_max_ma"] == 1000
-    assert data["config"]["v_max_mv"] == 40000
+    assert data["config"]["v_max_mv"] == 45000
     assert data["config"]["psu_enabled"] is False
     assert data["config"]["psu_open_loop"] is False
     assert data["config"]["psu_vout_target_mv"] == 5000

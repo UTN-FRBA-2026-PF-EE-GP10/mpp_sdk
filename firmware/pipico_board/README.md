@@ -279,7 +279,7 @@ value starts at a bench-safe default at boot and changes when its SPI command ar
 | **Divider Jumpers** | `0xC1` (`CMD_SET_CONFIG_JUMPERS`) | `rx[0]`: Vin range (u8)<br>`rx[1]`: Vout range (u8) | `Low` (`2`) for Vin<br>`Low` (`2`) for Vout | `0` = Full (~75.6 V max)<br>`1` = Mid (~51.5 V max)<br>`2` = Low (~27.3 V max) |
 | **MAX31865 RTD Sensor** | `0xC2` (`CMD_SET_CONFIG_MAX31865`) | `rx[1]`: enable flag (`u8 != 0`) | `false` (disabled) | Enables/disables PT100 RTD sensor polling dynamically |
 | **Current Cutoff ($I_{\max}$)** | `0xC3` (`CMD_SET_CONFIG_CUTOFF_I`) | `rx[0..2]`: $I_{\max}$ in mA (u16 big-endian) | `1000` mA ($1.0\text{ A}$) | Trips gate to 0 % if current exceeds limit |
-| **Voltage Cutoff ($V_{\max}$)** | `0xC4` (`CMD_SET_CONFIG_CUTOFF_V`) | `rx[0..2]`: $V_{\max}$ in mV (u16 big-endian) | `40000` mV ($40.0\text{ V}$) | Trips gate to 0 % if terminal voltage exceeds limit |
+| **Voltage Cutoff ($V_{\max}$)** | `0xC4` (`CMD_SET_CONFIG_CUTOFF_V`) | `rx[0..2]`: $V_{\max}$ in mV (u16 big-endian) | `45000` mV ($45.0\text{ V}$) | Trips gate to 0 % if input voltage exceeds limit, or output voltage exceeds the lower of the limit and 40 V |
 | **Power Supply Mode** | `0xC5` (`CMD_SET_CONFIG_PSU`) | `rx[0]`: firmware mode (u8)<br>`rx[1]`: loop mode (u8) | `MppTracker` (`0`)<br>`ClosedLoop` (`0`) | Mode: 0 = MPPT Tracker, 1 = Power Supply<br>Loop: 0 = ClosedLoop, 1 = OpenLoop |
 | **PSU Target Voltage** | `0xC6` (`CMD_SET_CONFIG_PSU_TARGET`) | `rx[0..2]`: $V_{\text{target}}$ in mV (u16 big-endian) | `5000` mV ($5.0\text{ V}$) | Setpoint for PSU closed-loop regulation |
 | **PSU Fixed Duty** | `0xC7` (`CMD_SET_CONFIG_FIXED_DUTY`) | `rx[0..2]`: raw duty (u16 big-endian) | `32768` ($50\,\%$) | Fixed duty for PSU open-loop mode |
@@ -292,8 +292,10 @@ value starts at a bench-safe default at boot and changes when its SPI command ar
   Vin and Vout every tick (not during a sweep).
 - Above a limit it sets `CUTOFF_TRIPPED` and holds the gate at 0 % duty until the
   host sends `CMD_RESET_CUTOFF` (`0xC9`). If the fault is still there, it trips again.
-- The limits have hard ceilings (1000 mA, 40000 mV; PSU target 25000 mV). A value of
+- The limits have hard ceilings (1000 mA, 45000 mV input; PSU target 25000 mV). A value of
   0 or above the ceiling sets the ceiling, so a host cannot turn a cutoff off.
+- The output voltage cutoff never goes above 40000 mV.
+- The 45 V input ceiling is above the board's 40 V design limit, by user decision.
 
 ### Entering PowerSupply mode
 

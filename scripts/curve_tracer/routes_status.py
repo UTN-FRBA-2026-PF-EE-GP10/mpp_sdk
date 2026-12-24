@@ -56,7 +56,7 @@ def register_status_routes(
 
         Served rather than left for the page to hardcode because all of it
         is enforced here. A duration silently clamped to a backstop the
-        operator was never shown, or limits displayed as 40 V / 1 A while
+        operator was never shown, or limits displayed as 45 V / 1 A while
         the server holds a run to something else, would be worse than not
         showing them at all - the numbers on screen have to be the numbers
         that bind."""

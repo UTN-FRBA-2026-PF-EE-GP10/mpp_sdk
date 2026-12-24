@@ -8,7 +8,7 @@ from pathlib import Path
 # The firmware clamps a larger value and refuses 0, which used to turn the
 # cutoff off, so a host can only make the cutoffs tighter.
 CUTOFF_I_MAX_CEILING_MA = 1000
-CUTOFF_V_MAX_CEILING_MV = 40000
+CUTOFF_V_MAX_CEILING_MV = 45000
 PSU_VOUT_TARGET_CEILING_MV = 25000
 
 

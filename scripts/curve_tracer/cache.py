@@ -218,7 +218,7 @@ _CONFIG_DEFAULTS: dict[str, object] = {
     "ron_mohm": 6,
     "max31865": False,
     "i_max_ma": 1000,
-    "v_max_mv": 40000,
+    "v_max_mv": 45000,
     "psu_enabled": False,
     "psu_open_loop": False,
     "psu_vout_target_mv": 5000,
