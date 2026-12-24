@@ -561,10 +561,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-hardware-wiring-reference" class="md-nav__link">
+  <a href="#3-wiring" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Hardware Wiring Reference
+        3. Wiring
       
     </span>
   </a>
@@ -729,6 +729,34 @@
     
   
     Dimmer Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
   
 
     
@@ -1500,10 +1528,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-hardware-wiring-reference" class="md-nav__link">
+  <a href="#3-wiring" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Hardware Wiring Reference
+        3. Wiring
       
     </span>
   </a>
@@ -1615,21 +1643,12 @@ without maintaining separate branches or modifying code when swapping hardware.<
   overrides it.</li>
 <li><strong>Python.</strong> Both boards run Python 3.14, installed by uv. The Debian 13
   system Python (3.13) is not supported.</li>
-<li><strong>204 routes.</strong> The server routes that return <code>204 No Content</code> return an
-  explicit empty <code>Response</code>. This works on all FastAPI versions.</li>
 <li><strong>Firmware.</strong> No change. The SPI protocol is the same on both boards.</li>
 </ul>
 <hr />
-<h2 id="3-hardware-wiring-reference">3. Hardware Wiring Reference<a class="headerlink" href="#3-hardware-wiring-reference" title="Permanent link">&para;</a></h2>
-<p>The host SPI pins connect to the RP2040 Pico (acting as SPI slave) using 3.3V logic on both boards:</p>
-<div class="highlight"><pre><span></span><code>Raspberry Pi 5 (GPIO Header)       RP2040 Pico (Slave)      BeagleBone Black (P9 Header)
-─────────────────────────────      ───────────────────      ────────────────────────────
-GPIO 11 (SPI0_SCLK)          ──►   GPIO 14 (SCK)       ◄──  P9.31 (SPI1_SCLK)
-GPIO 9  (SPI0_MISO)          ◄──   GPIO 11 (TX/MISO)   ──►  P9.29 (SPI1_D0 / MISO)
-GPIO 10 (SPI0_MOSI)          ──►   GPIO 12 (RX/MOSI)   ◄──  P9.30 (SPI1_D1 / MOSI)
-GPIO 8  (SPI0_CE0)           ──►   GPIO 13 (CSn)       ◄──  P9.28 (SPI1_CS0)
-GND                          ───   GND                 ───  P9.1 or P9.2 (GND)
-</code></pre></div>
+<h2 id="3-wiring">3. Wiring<a class="headerlink" href="#3-wiring" title="Permanent link">&para;</a></h2>
+<p>See the Pi table in <a href="../pi_setup/#wire-the-pico">Wire the Pico</a> and the BBB
+table in the <a href="../beaglebone_setup_guide/#wire-the-pico">BBB setup</a>.</p>
 <hr />
 <h2 id="4-verification">4. Verification<a class="headerlink" href="#4-verification" title="Permanent link">&para;</a></h2>
 <ul>
