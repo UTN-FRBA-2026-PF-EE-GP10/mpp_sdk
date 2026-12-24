@@ -103,7 +103,7 @@ Two panels in **series** share one current. When one is shaded, its bypass
 diode conducts over part of the curve. That produces a **multi-peak** P-V
 curve. Classical trackers (P&O, InCond, fuzzy) follow the local gradient
 and can get **stuck on a local maximum**, losing power. This is why a
-*global* MPPT method (scan-and-track) is needed, and the series string is
+*global* MPPT method (scan-and-track or PSO) is needed, and the series string is
 what lets us demonstrate it. Two panels in **parallel** would keep a
 single-peak curve and hide the effect.
 
@@ -123,10 +123,7 @@ uv run mpp-sdk compare-measured  # grade algorithms against a captured curve
 uv run pytest -q                 # run the test suite
 ```
 
-Every script above is also reachable through one dispatcher -
-`uv run mpp-sdk --help` lists all of them (`uv run mpp-sdk compare-static`,
-`uv run mpp-sdk animate --shade`, ...); each stays directly runnable on
-its own too, as shown here.
+`uv run mpp-sdk --help` lists every script under one command.
 
 Every `compare_*` script prints a "how to read the metrics" guide before
 its table. See `docs/methodology.md` for the full measurement methodology,

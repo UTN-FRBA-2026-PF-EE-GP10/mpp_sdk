@@ -47,6 +47,8 @@ class SimulatedDimmer:
         # What the host asked for (its keepalive state), and its deadline.
         self._host_alpha: float | None = None
         self._deadline: float | None = None
+        # Set to model a dimmer that takes the command but does not fire.
+        self.refusing = False
 
     # -- rules ---------------------------------------------------------------
 
@@ -160,7 +162,7 @@ class SimulatedDimmer:
             locked=True,
             timed_out=False,
             set_alpha_deg=alpha if on else ALPHA_OFF_DEG,
-            applied_alpha_deg=alpha if on else None,
+            applied_alpha_deg=alpha if on and not self.refusing else None,
             age_s=0.0,
             tripped=self._tripped,
             budget_s=min(_U8_MAX, budget),

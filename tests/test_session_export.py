@@ -613,7 +613,23 @@ def test_every_leak_is_removed_in_every_place(place, tmp_path):
         assert find_private(p.read_text(encoding="utf-8")) == []
 
 
-@pytest.mark.parametrize(("payload", "secret"), LEAKS)
+MORE_LEAKS = [
+    ("scp fd@bench-pc:/srv/x", "fd@bench"),
+    ("login fd@pi5", "fd@pi5"),
+    ("site -34.60, -58.38 ok", "34.60"),
+    ("site -34.6, -58.4 ok", "34.6,"),
+    ("site -34.6 -58.4 ok", "-34.6 -58"),
+    ("board SN: 123", "SN: 123"),
+    ("board S/N 123", "S/N 123"),
+    ("board S/N 12345", "S/N 12345"),
+    ("board serial 123", "serial 123"),
+    ("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkw.SflKxwRJSMeKKF2QT4fw", "eyJhbGci"),
+    ("jwt abcdefghij.klmnopqrst.uvwxyzABCD", "abcdefghij"),
+    ("blob ab-cd_efghijklmnopqrstuvwxyzABCDEFGH12", "ab-cd_efgh"),
+]
+
+
+@pytest.mark.parametrize(("payload", "secret"), LEAKS + MORE_LEAKS)
 def test_each_leak_alone_is_removed_from_a_step_note(payload, secret, tmp_path):
     out = export_session_bundle(*_inject("step notes", payload), tmp_path / "b")
     text = "\n".join(p.read_text(encoding="utf-8") for p in out.iterdir())
@@ -701,21 +717,6 @@ def test_old_style_session_selects_by_step_ids_only():
 
 # ---- second review round ---------------------------------------------------
 
-MORE_LEAKS = [
-    ("scp fd@bench-pc:/srv/x", "fd@bench"),
-    ("login fd@pi5", "fd@pi5"),
-    ("site -34.60, -58.38 ok", "34.60"),
-    ("site -34.6, -58.4 ok", "34.6,"),
-    ("site -34.6 -58.4 ok", "-34.6 -58"),
-    ("board SN: 123", "SN: 123"),
-    ("board S/N 123", "S/N 123"),
-    ("board S/N 12345", "S/N 12345"),
-    ("board serial 123", "serial 123"),
-    ("jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkw.SflKxwRJSMeKKF2QT4fw", "eyJhbGci"),
-    ("jwt abcdefghij.klmnopqrst.uvwxyzABCD", "abcdefghij"),
-    ("blob ab-cd_efghijklmnopqrstuvwxyzABCDEFGH12", "ab-cd_efgh"),
-]
-
 
 @pytest.mark.parametrize(("text", "_s"), MORE_LEAKS)
 def test_second_round_patterns_are_found(text, _s):
@@ -727,13 +728,6 @@ def test_second_round_patterns_are_found(text, _s):
 )
 def test_second_round_plain_text_passes(text):
     assert find_private(text) == []
-
-
-@pytest.mark.parametrize(("payload", "secret"), MORE_LEAKS)
-def test_second_round_leaks_are_removed_from_a_note(payload, secret, tmp_path):
-    out = export_session_bundle(*_inject("step notes", payload), tmp_path / "b")
-    text = "\n".join(p.read_text(encoding="utf-8") for p in out.iterdir())
-    assert secret not in text
 
 
 NAME_LEAKS = [

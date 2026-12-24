@@ -92,6 +92,12 @@ def register_curve_routes(app: FastAPI, cache: _SweepCache) -> None:
                 status_code=409,
                 detail="the lamp was dark during this sweep - nothing was saved, sweep again",
             )
+        if snap.incomplete:
+            raise HTTPException(
+                status_code=409,
+                detail="a safety abort cut this sweep short - nothing was saved, "
+                "check the cause and sweep again",
+            )
         _validate_active_session_id(body.session_id)
         if len(body.label) > _CURVE_LABEL_MAX_LEN:
             raise HTTPException(

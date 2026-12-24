@@ -59,12 +59,12 @@ def lamp_power_fraction(alpha_deg: float) -> float:
 
 
 # The dimmer firmware never fires earlier than this angle (dimmer-link
-# `ALPHA_MIN_APPLIED`), so the 1500 W halogen lamp stays under 800 W. LAMP_MAX_POWER
-# is a fraction of a resistive load. A halogen lamp takes more, about P ~ Vrms^1.55:
-# about 720 W at 220 V and 775 W at 230 V (estimate, not measured). The server cap
-# sits just under the angle, so it refuses first and the firmware is the backstop.
-LAMP_MIN_ALPHA_DEG = 100.0
-LAMP_MAX_POWER = 0.39
+# `ALPHA_MIN_APPLIED`). LAMP_MAX_POWER is a fraction of a resistive load. A halogen
+# lamp takes more, about P ~ Vrms^1.55: the 1500 W lamp takes about 1470 W and 6.8 A
+# at 220 V (estimate, not measured), ABOVE the 1000 W board and 6.3 A fuse ratings.
+# The server cap sits just under the angle's power (0.971166).
+LAMP_MIN_ALPHA_DEG = 30.0
+LAMP_MAX_POWER = 0.97116
 
 
 def alpha_for_power(fraction: float) -> float:

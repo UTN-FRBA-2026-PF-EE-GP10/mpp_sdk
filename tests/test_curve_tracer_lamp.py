@@ -753,8 +753,8 @@ def test_version_mismatch_has_its_own_error_text(source):
     assert source.calls[-1] == ("off",)
 
 
-def test_alpha_100_is_inside_the_default_cap(source):
+def test_alpha_30_is_inside_the_default_cap(source):
     client, _, _ = make_client(source, max_power=LAMP_MAX_POWER)
     with client:
-        assert client.post("/api/dimmer", json={"alpha_deg": 99.9}).status_code == 422
-        assert client.post("/api/dimmer", json={"alpha_deg": 100}).status_code == 200
+        assert client.post("/api/dimmer", json={"alpha_deg": 29.9}).status_code == 422
+        assert client.post("/api/dimmer", json={"alpha_deg": 30}).status_code == 200

@@ -3,4 +3,10 @@ name = "dimmer-link"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+# Firmware update framing. Only the dimmer needs the hashes.
+ota = ["dep:hmac", "dep:sha2"]
+
 [dependencies]
+hmac = { version = "0.12", optional = true, default-features = false }
+sha2 = { version = "0.10", optional = true, default-features = false }

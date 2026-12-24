@@ -56,6 +56,8 @@ export function useLiveSweep(enabled = true) {
   // command queue, so the polled `commandError` cannot report it.
   const [actionError, setActionError] = useState<string | null>(null)
   const [demoSource, setDemoSource] = useState(false)
+  const [incomplete, setIncomplete] = useState(false)
+  const [psuAlert, setPsuAlert] = useState<string | null>(null)
   const [lampPhase, setLampPhase] = useState<LampPhase | null>(null)
   const [lampWarmupLeftS, setLampWarmupLeftS] = useState<number | null>(null)
   const lastSeq = useRef(-1)
@@ -70,6 +72,8 @@ export function useLiveSweep(enabled = true) {
     setActive(data.active)
     setCommandError(data.commandError)
     setDemoSource(data.demoSource)
+    setIncomplete(Boolean(data.incomplete))
+    setPsuAlert(data.psuAlert ?? null)
     setLampPhase(data.lampPhase ?? null)
     setLampWarmupLeftS(data.lampWarmupLeftS ?? null)
     if (data.seq !== lastSeq.current) {
@@ -118,6 +122,8 @@ export function useLiveSweep(enabled = true) {
     active,
     commandError: actionError ?? commandError,
     demoSource,
+    incomplete,
+    psuAlert,
     lampPhase,
     lampWarmupLeftS,
     start,

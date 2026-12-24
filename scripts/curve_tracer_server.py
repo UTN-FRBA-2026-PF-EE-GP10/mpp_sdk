@@ -60,7 +60,7 @@ Usage::
     mpp-sdk curve-tracer-web --demo
 
     # Lamp: --lamp-max-power 0.3 caps the lamp power the API accepts (fraction
-    # 0 to 1, default 0.39, the dimmer firmware cap). Idle is off, every on has a
+    # 0 to 1, default 0.97116, the dimmer firmware cap). Idle is off, every on has a
     # window of at most 120 s, and the lamp is switched off when the server stops.
 """
 
@@ -328,7 +328,7 @@ def create_app(
             return JSONResponse(status_code=403, content={"detail": "cross-site request refused"})
         return await call_next(request)
 
-    register_status_routes(app, cache, lamp_steps)
+    register_status_routes(app, cache, lamp_steps, config_cache)
     register_curve_routes(app, cache)
     register_panel_routes(app, patch_lock)
     # Looked up per call, not bound here: tests replace this module's name
@@ -482,12 +482,8 @@ def main() -> None:
         # after ~500 ms of SPI silence. Setting stop_event and giving the
         # thread a short window to notice lets a live run exit through its
         # own zero-duty path before the process actually exits.
-        # Order matters: stop_event first, so a run in flight ends
-        # through run_control_loop's own zero-duty path rather than being
-        # abandoned at whatever duty it was driving; shutdown_event then
-        # ends the polling itself. Without this the daemon thread is just
-        # dropped wherever it stands, and the firmware only zeroes duty on
-        # its own after about 500 ms of SPI silence.
+        # Order matters: stop_event first, so a run in flight ends before
+        # shutdown_event ends the polling itself.
         stop_event.set()
         shutdown_event.set()
         poll_thread.join(timeout=3.0)

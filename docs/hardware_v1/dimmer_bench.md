@@ -20,9 +20,12 @@ The order is a safety order. Each test adds one hazard. Do not start a test befo
 | 2b | Same as Test 2, a 20 minute duty-cycle soak. No panels. | mains, fire, heat over time |
 | 3 | Mains and the 1500 W lamp, with the panels. | mains, fire, hot panels |
 
-The dimmer firmware never fires earlier than 100 deg. For the 1500 W halogen lamp that is about
-720 W at 220 V and 775 W at 230 V (estimate with P ~ Vrms^1.55, confirm with a meter). Full on and
-early angles fire at 100 deg. After off, boot or a new zero-cross lock the firmware ramps from
+The dimmer firmware never fires earlier than 30 deg. For the 1500 W halogen lamp that is about
+1470 W and 6.8 A at 220 V (estimate with P ~ Vrms^1.55, confirm with a meter). Full on and
+early angles fire at 30 deg.
+
+**Warning: this is above the 1000 W board rating and the 6.3 A fuse rating.**
+After off, boot or a new zero-cross lock the firmware ramps from
 150 deg to the target in about 0.8 s, so a cold filament gets no full inrush.
 
 ## Safety rules
@@ -40,7 +43,8 @@ Read these before every session.
 - Never leave a lamp on and walk away. Never leave a lamp on while you read the screen.
 - First energisation: if you have a 40-100 W incandescent lamp, use it first. If not, use the
   1500 W lamp with the TRIAC heatsink, the fuse and a meter. With the big lamp start at about
-  300 W (130 deg) and go up in steps. Never go above the firmware cap (100 deg).
+  300 W (130 deg) and go up in steps. The firmware cap (30 deg) is above the board
+  and fuse ratings. Angles below about 65 deg take more than 1000 W (estimate).
   Do not use the lamp with the panels (Test 3) before Test 2 passed.
 - If a check leaves the lamp on, or you do not know the lamp state: cut the mains first. Think after.
 - If the exposure limiter trips: the dimmer already switched the lamp off. Do not try to force it on.
@@ -243,14 +247,14 @@ Steps:
    Expect `mains` true and `locked` true. Read the mains frequency from the dimmer log: about 50 Hz.
 4. `--mains --only mains-range`. It sets 170, 150, 120, 90 and 10 deg, one at a time (lowest power first),
    each in a short window with OFF between them. Expect `applied_alpha_deg`
-   equal to the requested angle between 100 and about 153 deg.
-   Below 100 deg the firmware caps the power, so 90 and 10 deg must give about 100 deg (about 720 W).
+   equal to the requested angle between 30 and about 153 deg.
+   Below 30 deg the firmware caps the power, so 10 deg must give about 30 deg (about 1470 W, over the ratings).
    Above 153 deg the delay is limited too. Write down every pair.
    Watch the lamp and keep a hand near the plug. The 10 deg step is the cap check.
 5. Alpha sweep and lamp power. Use short windows (10 s or less), lowest power first, at 150, 120, 110 and 100 deg:
    `uv run python3 scripts/dimmer_set.py --alpha 120 --hold --max-on-s 10`.
    Expected power with the 1500 W lamp at 220 V (P ~ Vrms^1.55 estimate): about 100 W at 150 deg,
-   420 W at 120 deg, 570 W at 110 deg, 720 W at 100 deg.
+   420 W at 120 deg, 570 W at 110 deg, 720 W at 100 deg, 1470 W at 30 deg.
    - With a power meter: write down the power at each angle. Divide by the power at full on. Compare with
      `lamp_power_fraction(alpha)` from `mpp_sdk.io.dimmer`. Use the applied angle, not the requested one.
    - Without a power meter: use the panel short-circuit current as a light sensor. Capture a curve in the
@@ -262,8 +266,8 @@ Steps:
 Expected readings and pass criteria:
 
 - `mains` true, `locked` true, frequency about 50 Hz.
-- Applied angle equal to the requested angle inside 100 to about 153 deg, never below 99 deg.
-- A request below 100 deg (and full on) is applied at 100 deg.
+- Applied angle equal to the requested angle inside 30 to about 153 deg, never below 29 deg.
+- A request below 30 deg (and full on) is applied at 30 deg.
 - Lamp power falls as alpha rises and is near `lamp_power_fraction` (write down the difference).
 - Lamp dark at 180 deg, and dark after the keepalive stops.
 - No fuse blown, no heat or smell, `bad_frames` quiet on the dimmer log.
@@ -338,7 +342,8 @@ panels heat and cool, so that the limiter constants can be tuned.
 Preconditions:
 
 - Tests 2 and 2b passed.
-- The 1500 W lamp is on J3 (power capped under 800 W). The TRIAC heatsink is fitted. The lamp is a heat source:
+- The 1500 W lamp is on J3 (up to about 1470 W, over the board and fuse ratings).
+  The TRIAC heatsink is fitted. The lamp is a heat source:
   keep it away from anything that burns, with a stand that does not move.
 - The panels sit at the planned distance. A second person watches the lamp and the panels.
 - If you have a temperature probe: on the back of the panel, at the same place every time.
@@ -406,7 +411,7 @@ Use the session template `dimmer-bench` for the same list in the workbench.
 - The limiter counts commanded on time, not real power or real temperature. It does not tell how hot the
   panels or the lamp are.
 - The limiter does not cover a stalled dimmer main loop. A stalled loop stops the limiter and the
-  2 s deadman too. A task watchdog is a later item.
+  2 s deadman too. The task watchdog covers this case: it panics, and the board resets with the lamp off.
 - The script cannot read the mains frequency or the dimmer `BAD_FRAMES`: the SPI reply does not carry them.
 - The SPI-unplug check cannot tell a lost SPI link from a host timeout.
 - The power of the lamp against alpha is a model (`lamp_power_fraction`, resistive lamp). A real lamp is not a

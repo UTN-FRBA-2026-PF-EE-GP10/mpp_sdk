@@ -28,6 +28,7 @@ from mpp_sdk import IdealSingleDiode  # noqa: E402
 from mpp_sdk.curves import CurveRecord, PanelSetup, save  # noqa: E402
 from mpp_sdk.curves import library as curve_library  # noqa: E402
 from mpp_sdk.curves.record import now_utc  # noqa: E402
+from mpp_sdk.io.sweep_source import SweepPoints  # noqa: E402
 from mpp_sdk.runs import RunRecord, RunSample  # noqa: E402
 from mpp_sdk.runs import load as load_run  # noqa: E402
 from mpp_sdk.runs import save as save_run  # noqa: E402
@@ -184,6 +185,8 @@ def test_data_defaults_before_anything_is_cached(client):
         "seq": 0,
         "sweep_id": 0,
         "command_error": None,
+        "incomplete": False,
+        "psu_alert": None,
         "demo_source": False,
         "lamp_phase": None,
         "lamp_warmup_left_s": None,
@@ -2810,9 +2813,9 @@ def test_post_pico_config_enqueues_and_caches_only_after_apply(client):
     )
     assert r.status_code == 200
     body = r.json()
-    assert body["status"] == "ok"
-    assert body["applied"]["vin_range"] == "mid"
-    assert body["applied"]["ron_mohm"] == 12
+    assert body["status"] == "queued"
+    pending = client.get("/api/pico-config", params={"request_id": body["request_id"]})
+    assert pending.json()["request"] is None
 
     cmd = client.commands.get_nowait()
     assert isinstance(cmd, tuple)
@@ -2868,7 +2871,7 @@ def test_post_pico_config_refuses_psu_mode_without_confirm(client):
 def test_post_pico_config_passes_the_psu_confirm_to_the_board(client):
     r = client.post("/api/pico-config", json={"psu_enabled": True, "psu_confirm": True})
     assert r.status_code == 200
-    _, payload = client.commands.get_nowait()
+    _, payload, _ = client.commands.get_nowait()
     assert payload["psu_enabled"] is True
     assert payload["psu_confirm"] is True
 
@@ -2880,6 +2883,101 @@ def test_apply_pico_config_does_not_cache_the_confirm_flag():
     server_module._apply_pico_config(src, cache, config, {"psu_enabled": True, "psu_confirm": True})
     assert src.calls[0]["psu_confirm"] is True
     assert "psu_confirm" not in config.snapshot()["config"]
+
+
+def test_apply_pico_config_records_the_result_for_the_request():
+    cache = _SweepCache()
+    config = server_module._ConfigCache()
+    server_module._apply_pico_config(_ConfigSource(), cache, config, {"ron_mohm": 9}, 1)
+    assert config.result(1) == {"ok": True, "confirmed": True, "error": None}
+
+    failing = _ConfigSource(fail=RuntimeError("no ack"))
+    server_module._apply_pico_config(failing, cache, config, {"ron_mohm": 11}, 2)
+    assert config.result(2) == {"ok": False, "confirmed": True, "error": "no ack"}
+    assert config.snapshot()["config"]["ron_mohm"] == 9
+    assert config.snapshot()["last_error"] == "no ack"
+
+
+def test_apply_pico_config_old_firmware_is_not_shown_as_confirmed():
+    class _Unconfirmed(_ConfigSource):
+        def configure(self, **kwargs):
+            return False
+
+    config = server_module._ConfigCache()
+    server_module._apply_pico_config(_Unconfirmed(), _SweepCache(), config, {"ron_mohm": 9}, 1)
+    assert config.result(1)["confirmed"] is False
+    assert "NOT confirmed" in config.snapshot()["last_warning"]
+
+
+def test_apply_pico_config_lost_psu_off_stays_loud():
+    class _LostOff(_ConfigSource):
+        def configure(self, **kwargs):
+            if kwargs.get("psu_enabled") is False:
+                raise RuntimeError("PSU OFF NOT CONFIRMED")
+            self.calls.append(kwargs)
+
+    cache = _SweepCache()
+    config = server_module._ConfigCache()
+    server_module._apply_pico_config(
+        _ConfigSource(), cache, config, {"psu_enabled": True, "psu_confirm": True}
+    )
+    src = _LostOff()
+    server_module._apply_pico_config(src, cache, config, {"ron_mohm": 9, "psu_enabled": False})
+    assert config.snapshot()["config"]["psu_enabled"] is True
+    # Another command that works must not hide it, nor may a link restart.
+    server_module._apply_pico_config(src, cache, config, {"ron_mohm": 8})
+    config.reset_to_boot_defaults()
+    assert config.snapshot()["psu_alert"] == "PSU OFF NOT CONFIRMED"
+    assert config.snapshot()["config"]["psu_enabled"] is True
+
+    server_module._apply_pico_config(_ConfigSource(), cache, config, {"psu_enabled": False})
+    assert config.snapshot()["psu_alert"] is None
+    assert config.snapshot()["config"]["psu_enabled"] is False
+
+
+@pytest.mark.parametrize("may_be_on", [False, True])
+def test_apply_pico_config_failed_psu_on(may_be_on):
+    class _FailedOn(_ConfigSource):
+        def configure(self, **kwargs):
+            exc = RuntimeError("PSU not switched on")
+            exc.psu_enabled = may_be_on
+            raise exc
+
+    config = server_module._ConfigCache()
+    server_module._apply_pico_config(
+        _FailedOn(), _SweepCache(), config, {"psu_enabled": True, "psu_confirm": True}
+    )
+    assert config.snapshot()["config"]["psu_enabled"] is may_be_on
+    assert bool(config.snapshot()["psu_alert"]) is may_be_on
+
+
+def test_apply_pico_config_never_turns_the_psu_on_after_a_failed_target():
+    class _LostTarget(_ConfigSource):
+        def configure(self, **kwargs):
+            if "psu_vout_target_mv" in kwargs:
+                raise RuntimeError("lost")
+            self.calls.append(kwargs)
+
+    src = _LostTarget()
+    server_module._apply_pico_config(
+        src,
+        _SweepCache(),
+        server_module._ConfigCache(),
+        {"psu_vout_target_mv": 9000, "psu_enabled": True, "psu_confirm": True},
+    )
+    assert src.calls == []
+
+
+def test_partial_sweep_is_flagged_and_cannot_be_saved(client):
+    client.cache.set(SweepPoints([(20.0, 0.0), (10.0, 0.5)], partial=True), "ok")
+    assert client.get("/api/data").json()["incomplete"] is True
+    body = {"label": "x", "measurement": "baseline", "panels": [{"id": "A", "tilt_deg": 0}]}
+    r = client.post("/api/save-curve", json=body)
+    assert r.status_code == 409
+    assert "safety abort" in r.json()["detail"]
+
+    client.cache.set(SweepPoints([(20.0, 0.0), (10.0, 0.5)]), "ok")
+    assert client.get("/api/data").json()["incomplete"] is False
 
 
 @pytest.mark.parametrize(

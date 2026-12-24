@@ -1,3 +1,7 @@
 /.embuild
 /target
+# Wi-Fi and update secrets
+ota.env*
+# App images hold the secrets.
+*.bin
 /.vscode

@@ -64,7 +64,7 @@ class RunRecord:
     # simulated run started with inline curve_points (the curve tracker's
     # demo mode - no file in this server's library to name) may carry a
     # caller-supplied label here instead, for that same caller's own curve
-    # list to look up by id (scripts/curve_tracer_server.py's
+    # list to look up by id (scripts/curve_tracer/routes_runs.py's
     # reference_label) - never resolved to a path.
     curve_ref: str | None = None
     aborted: bool = False  # True if the safety abort fired before completion
@@ -72,7 +72,7 @@ class RunRecord:
     # Defaults to "unknown" rather than "hardware": a caller that forgets
     # to say what drove this run must not thereby claim it was the real
     # converter. See RUN_SOURCES. Stamped server-side only - never taken
-    # from a request body (scripts/curve_tracer_server.py).
+    # from a request body.
     source: str = field(default="unknown")
     # The bench session this run was captured in, if any - same stamping
     # and "not ownership" reasoning as CurveRecord.session_id in

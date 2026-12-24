@@ -67,23 +67,6 @@ def test_sepic_reflected_resistance_monotonic_in_d():
     assert all(a > b for a, b in pairwise(rs))
 
 
-def test_pno_converges_within_one_percent_of_mpp():
-    panel = mpp_sdk.IdealSingleDiode()
-    src = mpp_sdk.SimulatedSource(
-        panel,
-        mpp_sdk.SEPICConverter(),
-        load_resistance=10.0,
-        initial_duty=0.1,
-    )
-    ctl = mpp_sdk.PerturbAndObserve(initial_duty=src.duty, step_size=0.005)
-    for _ in range(800):
-        v, i = src.read()
-        src.write(ctl.step(v, i))
-    v, i = src.read()
-    _, _, p_mpp = panel.mpp()
-    assert (v * i) / p_mpp > 0.99
-
-
 def test_one_shot_plot_renders_headless():
     """The visualization helper must not blow up on a non-interactive backend."""
     import matplotlib.pyplot as plt

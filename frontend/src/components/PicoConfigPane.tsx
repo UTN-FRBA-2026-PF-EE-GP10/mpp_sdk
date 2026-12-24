@@ -52,6 +52,12 @@ const FIELD_KEYS: ConfigFieldKey[] = [
 const DEFAULT_SELECTED = new Set<ConfigFieldKey>(['vin_range', 'vout_range', 'i_max_ma', 'v_max_mv'])
 const RANGE_HINT = { low: '~27.3V', mid: '~51.5V', full: '~75.6V' }
 
+const APPLY_POLL_MS = 200
+// A sweep in progress can hold the queue for some seconds.
+const APPLY_TIMEOUT_MS = 10_000
+
+type Feedback = { type: 'success' | 'warning' | 'error'; message: string }
+
 const selectionOf = (pick: (k: ConfigFieldKey) => boolean) =>
   Object.fromEntries(FIELD_KEYS.map((k) => [k, pick(k)])) as Record<ConfigFieldKey, boolean>
 
@@ -180,13 +186,11 @@ export function PicoConfigPane({
   const [defaults, setDefaults] = useState<PicoConfig>(DEMO_PICO_CONFIG.defaults)
   const [loading, setLoading] = useState(false)
   const [boardNotice, setBoardNotice] = useState<string | null>(null)
+  const [psuAlert, setPsuAlert] = useState<string | null>(null)
   const [sendingBatch, setSendingBatch] = useState(false)
   const [sendingSingle, setSendingSingle] = useState<string | null>(null)
   const [resettingCutoff, setResettingCutoff] = useState(false)
-  const [feedback, setFeedback] = useState<{
-    type: 'success' | 'error'
-    message: string
-  } | null>(null)
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
 
   // Selection checkboxes for which configs to include in the batch send
   const [selectedFields, setSelectedFields] = useState<Record<ConfigFieldKey, boolean>>(() =>
@@ -217,7 +221,8 @@ export function PicoConfigPane({
       const res = await fetchPicoConfig()
       setActiveConfig(res.config)
       setDefaults(res.defaults)
-      setBoardNotice(res.last_error)
+      setBoardNotice(res.last_error ?? res.last_warning ?? null)
+      setPsuAlert(res.psu_alert ?? null)
 
       const normalizeRange = (val: string | number): 'low' | 'mid' | 'full' => {
         if (val === 0 || val === 'full') return 'full'
@@ -325,6 +330,35 @@ export function PicoConfigPane({
     return ok
   }
 
+  // The POST only queues the command. Wait until the server says what the
+  // board did with it, and show the values the server holds.
+  const applyOnBoard = async (
+    queued: { request_id?: number },
+    success: string,
+  ): Promise<Feedback> => {
+    if (queued.request_id === undefined) return { type: 'success', message: success }
+    const deadline = Date.now() + APPLY_TIMEOUT_MS
+    for (;;) {
+      const res = await fetchPicoConfig(queued.request_id)
+      if (res.request) {
+        setActiveConfig(res.config)
+        setBoardNotice(res.last_error ?? res.last_warning ?? null)
+        setPsuAlert(res.psu_alert ?? null)
+        if (!res.request.ok) {
+          return { type: 'error', message: `Not applied: ${res.request.error}` }
+        }
+        if (!res.request.confirmed) {
+          return { type: 'warning', message: res.last_warning ?? 'Sent but not confirmed.' }
+        }
+        return { type: 'success', message: success }
+      }
+      if (Date.now() > deadline) {
+        return { type: 'error', message: 'No result from the server: the change is not confirmed.' }
+      }
+      await new Promise((resolve) => setTimeout(resolve, APPLY_POLL_MS))
+    }
+  }
+
   // Send batch of selected parameters
   const handleSendSelected = async () => {
     const selectedKeys = (Object.keys(selectedFields) as ConfigFieldKey[]).filter(
@@ -343,17 +377,13 @@ export function PicoConfigPane({
     setSendingBatch(true)
     setFeedback(null)
     try {
-      if (!isDemo) {
-        await sendPicoConfig(payload)
+      const success = `Applied ${selectedKeys.length} parameter(s) on the RP2040 Pico.`
+      if (isDemo) {
+        setActiveConfig((prev) => ({ ...prev, ...payload }))
+        setFeedback({ type: 'success', message: success })
+      } else {
+        setFeedback(await applyOnBoard(await sendPicoConfig(payload), success))
       }
-      setActiveConfig((prev) => ({
-        ...prev,
-        ...payload,
-      }))
-      setFeedback({
-        type: 'success',
-        message: `Successfully transmitted ${selectedKeys.length} parameter(s) to RP2040 Pico.`,
-      })
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -371,17 +401,13 @@ export function PicoConfigPane({
     setSendingSingle(key)
     setFeedback(null)
     try {
-      if (!isDemo) {
-        await sendPicoConfig(payload)
+      const success = `Applied ${label} on the Pico.`
+      if (isDemo) {
+        setActiveConfig((prev) => ({ ...prev, ...payload }))
+        setFeedback({ type: 'success', message: success })
+      } else {
+        setFeedback(await applyOnBoard(await sendPicoConfig(payload), success))
       }
-      setActiveConfig((prev) => ({
-        ...prev,
-        ...payload,
-      }))
-      setFeedback({
-        type: 'success',
-        message: `Sent ${label} to Pico successfully.`,
-      })
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -397,13 +423,12 @@ export function PicoConfigPane({
     setResettingCutoff(true)
     setFeedback(null)
     try {
-      if (!isDemo) {
-        await resetPicoCutoff()
+      const success = 'Safety cutoff reset. It trips again if the fault is still there.'
+      if (isDemo) {
+        setFeedback({ type: 'success', message: success })
+      } else {
+        setFeedback(await applyOnBoard(await resetPicoCutoff(), success))
       }
-      setFeedback({
-        type: 'success',
-        message: 'Hardware cutoff reset signal dispatched. Normal PWM gate drive restored.',
-      })
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -476,13 +501,24 @@ export function PicoConfigPane({
       </div>
 
       {/* Alert banners */}
+      {psuAlert && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-lg border-2 border-destructive bg-destructive/20 p-4 text-sm font-semibold text-destructive"
+        >
+          <ShieldAlert className="size-5 shrink-0" />
+          <span>{psuAlert}</span>
+        </div>
+      )}
       {feedback && (
         <div
           className={cn(
             'flex items-center justify-between gap-3 rounded-lg border p-4 text-sm',
             feedback.type === 'success'
               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
-              : 'border-destructive/30 bg-destructive/10 text-destructive',
+              : feedback.type === 'warning'
+                ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                : 'border-destructive/30 bg-destructive/10 text-destructive',
           )}
         >
           <div className="flex items-center gap-2">

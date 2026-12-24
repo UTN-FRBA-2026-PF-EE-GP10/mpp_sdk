@@ -43,8 +43,8 @@ Quickstart to install the `web` extra first.
 
 - [ ] Board wired and powered. See `firmware/pipico_board/README.md`'s
   "GPIO Assignments" section for the pinout.
-- [ ] Firmware flashed with `FIRMWARE_MODE = MppTracker` (the default -
-  check `firmware/pipico_board/src/main.rs` if unsure).
+- [ ] Firmware in `MppTracker` mode. This is the mode after boot. The mode is
+  set in the Pico Config page.
 - [ ] Panel(s) connected and getting light. A sweep on a dark panel
   aborts - see `firmware/pipico_board/README.md`'s "Curve tracer" section,
   "Auto-range", for why.
@@ -54,29 +54,7 @@ Quickstart to install the `web` extra first.
 
 ## Start the workbench at boot (optional)
 
-Run this once on the host SBC, from the repo checkout:
-
-```bash
-scripts/install_workbench_service.sh
-```
-
-- It installs and starts the `mpp-workbench` systemd service. The server
-  then starts at every boot, with no PC and no ssh session.
-- Open `http://<host-ip>:8000/` from any device on the bench network, for
-  example a phone.
-- The server does not need the Pico at start. The connection pill shows
-  an error until the board answers, then changes to **PICO connected**.
-- Nothing drives the converter until you start a sweep or a run.
-- Stop the service before you start the server by hand. Both use port
-  8000 and the SPI link.
-
-| Task | Command |
-| --- | --- |
-| Status | `systemctl status mpp-workbench` |
-| Log | `journalctl -u mpp-workbench -f` |
-| Restart (after `git pull` and `uv sync`) | `sudo systemctl restart mpp-workbench` |
-| Stop until next boot | `sudo systemctl stop mpp-workbench` |
-| Remove | `scripts/install_workbench_service.sh --remove` |
+See [Start the server at boot](pi_setup.md#start-the-server-at-boot).
 
 ## Capture one curve
 

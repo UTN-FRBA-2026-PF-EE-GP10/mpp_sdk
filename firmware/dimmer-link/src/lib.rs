@@ -8,7 +8,10 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod exposure;
+pub mod interlock;
 pub mod master;
+#[cfg(feature = "ota")]
+pub mod ota;
 pub mod ramp;
 pub mod slave;
 
@@ -19,10 +22,11 @@ pub const I2C_ADDRESS: u8 = 0x2A;
 pub const ALPHA_FULL_ON: u16 = 0;
 /// Off: no firing pulse.
 pub const ALPHA_OFF: u16 = 18_000;
-/// Earliest firing angle the dimmer accepts (100 degrees). Full on and any earlier
-/// angle fire at this angle instead. A 1500 W halogen lamp then takes about 720 W at
-/// 220 V and 775 W at 230 V, estimated with P ~ Vrms^1.55 (not measured yet).
-pub const ALPHA_MIN_APPLIED: u16 = 10_000;
+/// Earliest firing angle the dimmer accepts (30 degrees). Full on and any earlier
+/// angle fire at this angle instead. A 1500 W halogen lamp then takes about 1470 W and
+/// 6.8 A at 220 V, estimated with P ~ Vrms^1.55 (not measured yet). That is ABOVE the
+/// 1000 W rating of the dimmer board and above its 6.3 A fuse.
+pub const ALPHA_MIN_APPLIED: u16 = 3_000;
 /// `Status::alpha_applied` while the dimmer does not fire.
 pub const APPLIED_NONE: u16 = u16::MAX;
 
@@ -248,16 +252,17 @@ mod tests {
     }
 
     #[test]
-    fn cap_is_100_degrees_and_under_800_watts_of_halogen() {
-        assert_eq!(FRACTION_MIN, 36_409);
+    fn cap_is_30_degrees_and_about_1470_watts_of_halogen() {
+        assert_eq!(FRACTION_MIN, 10_923);
         let a = ALPHA_MIN_APPLIED as f64 / ALPHA_OFF as f64 * core::f64::consts::PI;
         let power =
             1.0 - a / core::f64::consts::PI + (2.0 * a).sin() / (2.0 * core::f64::consts::PI);
         // `power` is the resistive fraction, that is (Vrms / Vmains)^2.
         let halogen = 1500.0 * power.powf(1.55 / 2.0);
-        assert!((halogen - 723.0).abs() < 2.0, "{halogen}");
-        let at_230 = halogen * (230.0_f64 / 220.0).powf(1.55);
-        assert!(at_230 < 800.0, "{at_230}");
+        assert!((halogen - 1466.0).abs() < 2.0, "{halogen}");
+        // Above the 1000 W board rating and the 6.3 A fuse: the docs must say so.
+        let current = halogen / (220.0 * power.sqrt());
+        assert!((current - 6.76).abs() < 0.02, "{current}");
     }
 
     #[test]

@@ -29,6 +29,8 @@ class _Snapshot(NamedTuple):
     source: str
     # The points on screen were measured with a dark lamp: not to be saved.
     dark: bool = False
+    # A safety abort cut the sweep short: not the whole curve.
+    incomplete: bool = False
 
 
 class _SweepCache:
@@ -45,6 +47,7 @@ class _SweepCache:
         self._seq = 0
         self._dark_seq = -1
         self._dark_next = False
+        self._incomplete = False
         # Keyed by point index rather than a plain list: poll_sweep_progress()
         # is lossy by design (a missed poll just means a gap, not a retry),
         # so points can arrive with holes - sorting by index at snapshot
@@ -116,6 +119,7 @@ class _SweepCache:
             if points is not None:
                 self._sweep_pending_since = None
                 self._points = points
+                self._incomplete = bool(getattr(points, "partial", False))
                 self._seq += 1
                 if self._dark_next:
                     self._dark_seq, self._dark_next = self._seq, False
@@ -196,6 +200,7 @@ class _SweepCache:
                 active=self._active,
                 command_error=self._command_error,
                 dark=self._dark_seq == self._seq,
+                incomplete=self._incomplete,
                 demo_source=self._data_demo_source,
                 source=(
                     "simulated"
@@ -229,13 +234,53 @@ class _ConfigCache:
         self._state: dict[str, object] = dict(_CONFIG_DEFAULTS)
         self._last_applied_at: str | None = None
         self._last_error: str | None = None
+        self._last_warning: str | None = None
+        # Set when a "PSU off" was not acknowledged. Stays until the board
+        # takes a PSU command, so nothing else can hide it.
+        self._psu_alert: str | None = None
+        self._request_id = 0
+        self._results: dict[int, dict[str, object]] = {}
+
+    def new_request_id(self) -> int:
+        with self._lock:
+            self._request_id += 1
+            return self._request_id
+
+    def record_result(self, request_id: int | None, confirmed: bool, error: str | None) -> None:
+        with self._lock:
+            self._last_error = error
+            self._last_warning = (
+                None
+                if confirmed or error
+                else "Sent but NOT confirmed: this Pico firmware cannot acknowledge "
+                "settings. Check the board, or update the firmware."
+            )
+            if request_id is None:
+                return
+            self._results[request_id] = {
+                "ok": error is None,
+                "confirmed": confirmed,
+                "error": error,
+            }
+            for old in [k for k in self._results if k <= request_id - 16]:
+                del self._results[old]
+
+    def result(self, request_id: int) -> dict[str, object] | None:
+        """How a queued request ended, or None while it is still queued."""
+        with self._lock:
+            return self._results.get(request_id)
+
+    def set_psu_alert(self, alert: str | None) -> None:
+        with self._lock:
+            self._psu_alert = alert
 
     def update(self, changes: dict[str, object], error: str | None = None) -> None:
         with self._lock:
             for k, v in changes.items():
                 if v is not None and k in self._state:
                     self._state[k] = v
-            self._last_applied_at = now_utc()
+            if changes:
+                self._last_applied_at = now_utc()
             self._last_error = error
 
     def reset_to_boot_defaults(self, keep: tuple[str, ...] = ()) -> None:
@@ -244,6 +289,10 @@ class _ConfigCache:
         keep showing the old ones."""
         with self._lock:
             for k, v in _CONFIG_DEFAULTS.items():
+                # A link loss is not proof of a restart: with an unconfirmed
+                # "PSU off", do not claim that the PSU is off.
+                if k == "psu_enabled" and self._psu_alert:
+                    continue
                 if k not in keep:
                     self._state[k] = v
 
@@ -258,4 +307,6 @@ class _ConfigCache:
                 "defaults": dict(_CONFIG_DEFAULTS),
                 "last_applied_at": self._last_applied_at,
                 "last_error": self._last_error,
+                "last_warning": self._last_warning,
+                "psu_alert": self._psu_alert,
             }

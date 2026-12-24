@@ -15,6 +15,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from mpp_sdk.io.sweep_source import SweepPoints
 from mpp_sdk.runs import load_all as load_all_runs  # noqa: E402
 from scripts.curve_tracer.lamp import _LampController, _LampHolder  # noqa: E402
 from scripts.curve_tracer_server import _LiveRunCache, _SweepCache, create_app  # noqa: E402
@@ -49,6 +50,7 @@ class Rig:
         self.alpha_at_sweep: list = []
         self.fail_sweep = False
         self.dark_sweep = False
+        self.partial_sweep = False
         app = create_app(
             self.cache,
             self.commands,
@@ -77,7 +79,7 @@ class Rig:
             if self.fail_sweep:
                 self.cache.set_command_error("no light")
             else:
-                self.cache.set(list(POINTS), "ok")
+                self.cache.set(SweepPoints(POINTS, partial=self.partial_sweep), "ok")
 
     def create(self, protocol="single-panel", **kw):
         body = {"protocol_id": protocol, "seed": 7, "operator": "tester", **kw}
@@ -292,6 +294,15 @@ def test_dark_lamp_sweep_fails_the_item_and_retry_works(rig):
     rig.dark_sweep, rig.source.link_ok = False, True
     assert rig.post(sid, "retry").status_code < 300
     rig.wait(sid, {"done"})
+
+
+def test_partial_sweep_fails_the_item_and_saves_nothing(rig):
+    sid = small_plan(rig, keep=1)
+    rig.partial_sweep = True
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "failed"))
+    assert "safety abort" in s["last_error"]
+    assert rig.client.get("/api/curves").json() == []
 
 
 def test_skip_marks_item(rig):
@@ -1116,3 +1127,26 @@ def test_two_panel_sweep_saves_both_tilts(rig, angle, measurement):
     (curve,) = load_all_curves()
     assert curve.measurement == measurement and curve.distance_cm is None
     assert [(p.id, p.tilt_deg) for p in curve.panels] == [("A", 90), ("B", angle)]
+
+
+def test_a_refusing_dimmer_fails_the_dynamic_run(rig, monkeypatch):
+    import scripts.curve_tracer.auto_session as mod
+
+    monkeypatch.setattr(mod, "LIT_WAIT_S", 0.2)
+    sid = _dyn_session(rig)
+    real = mod.AutoSessionRunner._dynamic_run
+
+    def refuse(self, *args):
+        status = rig.source.dimmer_status
+        monkeypatch.setattr(
+            rig.source, "dimmer_status", lambda: replace(status(), applied_alpha_deg=None)
+        )
+        return real(self, *args)
+
+    from dataclasses import replace
+
+    monkeypatch.setattr(mod.AutoSessionRunner, "_dynamic_run", refuse)
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "done", "failed"))
+    assert s["state"] != "done" and "did not fire" in s["last_error"], s
+    assert rig.source.alpha is None

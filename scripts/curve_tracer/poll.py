@@ -94,42 +94,84 @@ class _BoardSync:
         self._failed_logged = False
 
 
+# Keys that go to the board in one configure() call. Each group is cached on
+# its own, so the cache stays true when a later one fails.
+_CONFIG_GROUPS = (
+    ("vin_range", "vout_range"),
+    ("ron_mohm",),
+    ("max31865",),
+    ("i_max_ma",),
+    ("v_max_mv",),
+    ("psu_vout_target_mv",),
+    ("psu_fixed_duty",),
+    ("psu_enabled", "psu_open_loop"),
+)
+
+
 def _apply_pico_config(
-    src: object, cache: _SweepCache, config_cache: _ConfigCache | None, payload: dict
+    src: object,
+    cache: _SweepCache,
+    config_cache: _ConfigCache | None,
+    payload: dict,
+    request_id: int | None = None,
 ) -> None:
     """Send one queued Pico configuration to the board. The config cache
     changes only after the board took it, so GET /api/pico-config never
     shows a value the board does not have."""
-    try:
-        if payload.get("reset_cutoff"):
-            reset_fn = getattr(src, "reset_cutoff", None)
-            if reset_fn is not None:
-                reset_fn()
-        cfg_fn = getattr(src, "configure", None)
-        if cfg_fn is not None:
-            cfg_fn(
-                vin_range=payload.get("vin_range"),
-                vout_range=payload.get("vout_range"),
-                ron_mohm=payload.get("ron_mohm"),
-                max31865=payload.get("max31865"),
-                i_max_ma=payload.get("i_max_ma"),
-                v_max_mv=payload.get("v_max_mv"),
-                psu_enabled=payload.get("psu_enabled"),
-                psu_open_loop=payload.get("psu_open_loop"),
-                psu_vout_target_mv=payload.get("psu_vout_target_mv"),
-                psu_fixed_duty=payload.get("psu_fixed_duty"),
-                psu_confirm=bool(payload.get("psu_confirm")),
-            )
-    except (RuntimeError, ValueError, OSError) as exc:
-        if config_cache is not None:
-            config_cache.update({}, error=str(exc))
-        cache.set_command_error(f"config failed: {exc}")
-        return
+    errors: list[str] = []
+    confirmed = True
+    turning_off = payload.get("psu_enabled") is False
+    groups = sorted(_CONFIG_GROUPS, key=lambda g: not (turning_off and "psu_enabled" in g))
+
+    psu_after_failure: bool | None = None
+
+    def send(call, **kwargs) -> bool:
+        nonlocal confirmed, psu_after_failure
+        try:
+            # None means a source with nothing to confirm (demo).
+            confirmed = (call(**kwargs) is not False) and confirmed
+        except (RuntimeError, ValueError, OSError) as exc:
+            errors.append(str(exc))
+            psu_after_failure = getattr(exc, "psu_enabled", psu_after_failure)
+            return False
+        return True
+
+    reset_fn = getattr(src, "reset_cutoff", None)
+    if payload.get("reset_cutoff") and reset_fn is not None:
+        send(reset_fn)
+    cfg_fn = getattr(src, "configure", None)
+    for group in groups:
+        values = {k: payload[k] for k in group if payload.get(k) is not None}
+        if not values:
+            continue
+        kwargs = dict(values)
+        if "psu_enabled" in group:
+            # Never switch the PSU on after a failed setting: its target may
+            # be the wrong one.
+            if errors and payload.get("psu_enabled"):
+                errors.append("PowerSupply mode not sent because a setting failed")
+                continue
+            kwargs["psu_confirm"] = bool(payload.get("psu_confirm"))
+        applied = cfg_fn is None or send(cfg_fn, **kwargs)
+        if applied and config_cache is not None:
+            config_cache.update(values)
+        if config_cache is None or "psu_enabled" not in group:
+            continue
+        if applied:
+            if "psu_enabled" in values:
+                config_cache.set_psu_alert(None)
+            continue
+        if psu_after_failure is not None:
+            config_cache.update({"psu_enabled": psu_after_failure})
+        if psu_after_failure or values.get("psu_enabled") is False:
+            config_cache.set_psu_alert(errors[-1])
+        elif psu_after_failure is False:
+            config_cache.set_psu_alert(None)
+
+    error = "; ".join(errors) or None
     if config_cache is not None:
-        config_cache.update(
-            {k: v for k, v in payload.items() if k not in ("reset_cutoff", "psu_confirm")}
-        )
-    cache.set_command_error(None)
+        config_cache.record_result(request_id, confirmed, error)
+    cache.set_command_error(f"config failed: {error}" if error else None)
 
 
 def _poll_loop(
@@ -221,7 +263,7 @@ def _poll_loop(
         if not commands.empty():
             cmd = commands.get_nowait()
             if isinstance(cmd, tuple) and cmd[0] == "config":
-                _apply_pico_config(src, cache, config_cache, cmd[1])
+                _apply_pico_config(src, cache, config_cache, *cmd[1:])
                 cmd = None
             try:
                 if cmd is None:

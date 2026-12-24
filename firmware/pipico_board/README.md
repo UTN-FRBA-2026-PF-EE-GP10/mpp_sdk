@@ -88,8 +88,7 @@ the MAX31865 probe stays disabled (see "Panel temperature" below). See
 `0x07`, init `0xFF`) over the frame's data bytes in each direction -
 `DUTY_H`, `DUTY_L`, `CMD` for MOSI; `V_H`, `V_L`, `I_H`, `I_L`, `VOUT_H`,
 `VOUT_L`, `TEMP_H`, `TEMP_L`, `ACK`, `SETTLED` for MISO, in that order.
-`SETTLED` is 1 on the frame that carries the settled measurement for the
-last duty, so it is covered too. `CMD` and
+`CMD` and
 `ACK` are both covered because each is a *command to the other side*
 rather than a reading: a bit flip on `CMD` would spoof a bulk-dump
 request, and one setting `ACK`'s top bit would send the Pi off to clock
@@ -108,6 +107,16 @@ keep the last-good telemetry rather than propagate garbage, and report
 `ack=0` rather than replay a possibly-stale cached value. On the Pi side,
 construct `SpiMcuSource()` (defaults already match the firmware's
 calibrated units and this checksum).
+
+Bit 0 of `SETTLED` is 1 on the frame that carries the settled measurement
+for the last duty, so it is covered too. Bit 1 says that this firmware
+acknowledges configuration commands. Bit 2, on the frame that announces a
+sweep (`ACK` top bit), says that a safety abort cut that sweep short.
+
+A configuration command (`0xC1` to `0xC9`) is answered in the `ACK` byte of
+the next frame: `0x40 | (CMD & 0x0F)`, plus `0x20` if the Pico refused it. No
+answer means that the command did not arrive, and the Pi sends it again. Old
+firmware never sets bit 1, so the Pi reports the setting as not confirmed.
 
 `CMD`/`ACK` are both `0x00` in normal operation - the curve-tracer
 control/bulk-read commands (see "Curve tracer" below) and dynamic configuration
@@ -130,7 +139,8 @@ See "Dimmer" below.
 idle gap longer than its `FRAME_TIMEOUT` (100 ms, `spi_slave_pio.rs`). This
 defect is still open. At a 0.5-2 s poll interval, about half of the frames
 came back torn on the bench. Keep the Pi poll interval below 100 ms.
-`SpiMcuSource` and `spi_test.py` default to 0.05 s.
+The server polls every 0.05 s. `spi_test.py` defaults to `--interval 0.5`,
+so pass `--interval 0.05`.
 
 **Master clock speed**:
 
@@ -187,9 +197,9 @@ cargo build --release
 
 ## Operating Modes
 
-`FIRMWARE_MODE` selects between two compile-time modes in `main.rs`'s
-top-level match. `MppTracker` is small enough to inline directly;
-`PowerSupply`'s logic lives in its own module (`src/mode_power_supply.rs`).
+`FIRMWARE_MODE` selects one of two modes at run time. The boot mode is
+`MppTracker`. The Pi changes it with `CMD_SET_CONFIG_PSU` (`0xC5`).
+`PowerSupply` lives in `src/mode_power_supply.rs`.
 
 ### MppTracker (default)
 
@@ -204,7 +214,7 @@ lost and duty is forced to 0.
 
 Ignores the Pi's commanded `DUTY` for gate control (the SPI frame still
 exchanges normally, so `spi_test.py` keeps working for telemetry). A second
-const, `PowerSupplyLoop`, selects:
+setting, `PowerSupplyLoop`, selects:
 
 - **`OpenLoop`**: a fixed `POWER_SUPPLY_FIXED_DUTY`, no feedback - sanity
   check for the SEPIC transfer-ratio math and ADC/PWM wiring, run before
@@ -273,7 +283,7 @@ value starts at a bench-safe default at boot and changes when its SPI command ar
 | **Power Supply Mode** | `0xC5` (`CMD_SET_CONFIG_PSU`) | `rx[0]`: firmware mode (u8)<br>`rx[1]`: loop mode (u8) | `MppTracker` (`0`)<br>`ClosedLoop` (`0`) | Mode: 0 = MPPT Tracker, 1 = Power Supply<br>Loop: 0 = ClosedLoop, 1 = OpenLoop |
 | **PSU Target Voltage** | `0xC6` (`CMD_SET_CONFIG_PSU_TARGET`) | `rx[0..2]`: $V_{\text{target}}$ in mV (u16 big-endian) | `5000` mV ($5.0\text{ V}$) | Setpoint for PSU closed-loop regulation |
 | **PSU Fixed Duty** | `0xC7` (`CMD_SET_CONFIG_FIXED_DUTY`) | `rx[0..2]`: raw duty (u16 big-endian) | `32768` ($50\,\%$) | Fixed duty for PSU open-loop mode |
-| **Switch Resistance ($R_{\text{on}}$)** | `0xC8` (`CMD_SET_CONFIG_RON`) | `rx[0..2]`: $R_{\text{on}}$ in $\text{m}\Omega$ (u16 big-endian) | `6` $\text{m}\Omega$ | SEPIC MOSFET on-resistance (Infineon IPP060N06N) |
+| **Switch Resistance ($R_{\text{on}}$)** | `0xC8` (`CMD_SET_CONFIG_RON`) | `rx[0..2]`: $R_{\text{on}}$ in $\text{m}\Omega$ (u16 big-endian) | `6` $\text{m}\Omega$ | SEPIC MOSFET on-resistance (the fitted Q2/Q3 are IPP200N25N3) |
 | **Reset Cutoff** | `0xC9` (`CMD_RESET_CUTOFF`) | Payload 0 | - | Clears `CUTOFF_TRIPPED` flag and resumes normal PWM operation |
 
 ### Safety Cutoff Trip and Reset Behavior
@@ -297,15 +307,6 @@ PowerSupply mode drives the converter with no Pi watchdog, so it has three check
   1 s. `SpiMcuSource.set_power_supply_mode(enabled=True, confirm=True)` sends both.
 - The firmware refuses the switch while a sweep runs, the relay is engaged, or a
   cutoff is latched.
-
-## What it does
-
-`src/main.rs` drives the SEPIC gate PWM on GPIO15 (`PWM_Gate`) at 100 kHz.
-Depending on `FIRMWARE_MODE`, it either applies the SPI-commanded `DUTY`
-(`MppTracker`) or regulates output voltage to `POWER_SUPPLY_VOUT_MV`
-(`PowerSupply`). It also feeds that link real `(V, I)` measurements read from
-the on-board INA229 power monitor over SPI0 (see "Sensing" below). Default
-`#[embassy_executor::main]` also emits defmt log lines over RTT.
 
 ## Sensing
 
@@ -331,19 +332,22 @@ never floats onto the shared bus).
 ### Panel temperature (MAX31865, off by default)
 
 `firmware/pipico_board/src/max31865.rs` has a working PT100 driver. It is
-switched off with `MAX31865_ENABLED = false` in `main.rs`, because no PT100
+off at boot (`MAX31865_ENABLED`), because no PT100
 probe is fitted: the bench probe is a PT1000, incompatible with the board's
 fixed reference resistor, and with no probe every read logs a fault.
 
 When off, the firmware never initializes or reads the chip, and the SPI
 frame reports "no temperature" (`TEMP_NOT_AVAILABLE_CC`, read as `None` on
-the Pi). Set it to `true` once a PT100 is fitted. Check `THREE_WIRE` in
+the Pi). Enable it in the Pico Config page (`0xC2`) once a PT100 is fitted. Check `THREE_WIRE` in
 `max31865.rs` against the probe and the board's 2/3-wire jumper first.
 
 ### On-chip ADC
 
-`ADC_PWR`/`ADC_VOUT`/`ADC_Input_Curr` (GPIO26-28) are read every 100 ms and
-logged at ~1 Hz in millivolts.
+`ADC_PWR`/`ADC_VOUT`/`ADC_Input_Curr` (GPIO26-28) are read:
+
+- in `MppTracker` mode, after each duty change (logged as `settled ADC:`), and
+  every 10 ms while idle (for the cutoffs and LEDs);
+- in `PowerSupply` mode, continuously.
 
 #### Calibration (`adc_cal.rs`)
 
@@ -360,9 +364,7 @@ on the output. Checked against a meter with the converter switching: 7.00 V
 read as 7.006 V. The RP2040-E11 DNL steps (codes 512 and 1536) are not
 corrected and leave up to ~50 mV near 3.4 V and 10.2 V.
 
-The `ADC cal:` log line (1 Hz) prints each channel's raw code, averaged
-over the second, beside the INA229: one calibration point per line. See
-`docs/hardware_v1/calibration.md` for why it is needed and how to redo it.
+See `docs/hardware_v1/calibration.md` for why it is needed and how to redo it.
 
 - **`ADC_PWR`/`ADC_VOUT`**: Both go through a 3x 75k + 10k
   (1% tolerance) divider, ADC reading across the 10k: `V_actual = V_adc *

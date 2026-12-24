@@ -2,7 +2,7 @@
 
 <!-- markdownlint-disable MD013 -->
 
-Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. It has no Wi-Fi.
+Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. Wi-Fi is used only for [firmware updates](../../docs/hardware_v1/dimmer_ota.md).
 
 > **Mains voltage.** The dimmer is an uncertified prototype. Read the [design calculations](../../hardware/dimmer/docs/DESIGN_CALCULATIONS.md) and follow the bring-up order below. Never touch the board, the lamp terminals or any probe while it is connected to mains.
 
@@ -13,10 +13,10 @@ Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The 
 - **Lock:** firing starts only after 8 valid half-cycles in a row. Valid means 40–62.5 Hz and a pulse narrower than 5 ms. A single missed pulse (a gap of about two half-cycles) keeps the lock, because the crossing that ends it is real. Any other bad crossing stops firing at once; no edge for 30 ms counts as mains lost.
 - **Firing (FIRE, GPIO4):** a 150 µs pulse to the MOC3052 at the delay that gives the requested **power** (not phase angle), using P = 1 − α/π + sin(2α)/(2π). 50 % power fires 5.0 ms after the crossing, 10 % at 7.4 ms. The delay is limited to 1.4–8.5 ms, so 99 % becomes 98.3 % and 1 % becomes 2 %. 0 % never fires. The power cap below comes before this.
 - **Never late:** a pulse that would land less than 1 ms before the next crossing is skipped and counted, so a delayed pulse can never turn on the following half-cycle.
-- **Power cap:** the firing angle is never earlier than 100 degrees, also for full on (39 % of a resistive load). For the 1500 W halogen lamp that is about 720 W at 220 V and 775 W at 230 V (P ~ Vrms^1.55 estimate, confirm with a meter).
+- **Power cap:** the firing angle is never earlier than 30 degrees, also for full on (97 % of a resistive load). For the 1500 W halogen lamp that is about 1470 W and 6.8 A at 220 V (P ~ Vrms^1.55 estimate, confirm with a meter). This is above the 1000 W board rating and the 6.3 A fuse rating.
 - **Soft start:** after off, after boot and after a new lock the firing angle starts at 150 degrees and moves to the target in about 0.8 s, so a cold filament gets no full inrush. A command for more power ramps the same way. Less power and off apply at once.
 - **Exposure limit:** the time the lamp is commanded on fills a counter (`firmware/dimmer-link/src/exposure.rs`). After 120 s the lamp is forced off and every on-command is refused. The trip clears after the counter falls to 60 s and the host sends an explicit OFF. Details and how to change the numbers are in the [dimmer link](../../docs/hardware_v1/dimmer_link.md) document. A reset clears it. The Pico sends OFF only when the host asked for it, so a host that keeps sending its old angle never restarts the lamp. When the I2C link is down the Pico reports tripped clear and budget 0 to the Pi (unknown). Flash the Pico and this firmware together: an old and a new version fail the CRC. The limiter does not cover a stalled main loop (it stops the deadman too); a task watchdog is a later item.
-- **Off at boot:** the level is not stored. Nothing is written to flash at run time.
+- **Off at boot:** the level is not stored. Flash is written only by a firmware update.
 - **Logging:** status goes to the USB serial port through `log::info!`. Never use `println!` in this firmware: it panics when no USB host is attached (see [debugging notes](DEBUGGING_NOTES.md)).
 
 ## Build and flash
@@ -29,6 +29,10 @@ Prerequisites are the same as the [photodiode lab firmware](../esp32c3-bpw34/REA
 cd firmware/esp32c3-dimmer
 cargo run --release
 ```
+
+This writes our partition table (two app slots) and bootloader (rollback). Use `--release`: the
+runner in `.cargo/config.toml` takes the bootloader from the release folder.
+Later updates can go over [Wi-Fi](../../docs/hardware_v1/dimmer_ota.md).
 
 ## Control over I2C
 
@@ -85,7 +89,7 @@ Feed J2 from an isolated low-voltage AC transformer instead of mains. R7 + R8 (9
 - Power the ESP32 from a certified isolated 3.3 V supply on J1 with JP1 fitted, **not** from the laptop's USB.
 - `dimmer_set.py --status` must show `mains=True locked=True`. The log, if you can read it, shows about 50 Hz and, in `zc`, about 100 pulses, 0 invalid and a half-period near 10 000 µs.
 - **A load is required.** The TRIAC only stays on when the load draws its latching current (roughly 50–80 mA for the BTA16). With only a voltmeter, or an open lamp filament, partial levels show only leakage, around 13–60 V. A 47 kΩ resistor (4.7 mA) is far too little.
-- Step through `--power 0.1`, `0.2`, `0.3` and `0.39` (the cap), each with `--hold`. The lamp should brighten smoothly and *skipped* in the log should stay near 0.
+- Step through `--power 0.1`, `0.2`, `0.3` and `0.39` (the cap is 0.97, above the board and fuse ratings), each with `--hold`. The lamp should brighten smoothly and *skipped* in the log should stay near 0.
 - Above about 100 W the TRIAC needs its heatsink: a 1 kW load is about 4.4 A and 4 W in Q2, which a bare TO-220 cannot shed.
 
 ### 4. Measure the output voltage

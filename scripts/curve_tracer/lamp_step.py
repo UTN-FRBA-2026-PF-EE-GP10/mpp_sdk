@@ -25,7 +25,13 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from scripts.curve_tracer.lamp import LampError, _LampController, checked_power
+from scripts.curve_tracer.lamp import (
+    LIT_WAIT_S,
+    NOT_FIRING,
+    LampError,
+    _LampController,
+    checked_power,
+)
 from scripts.curve_tracer.limits import _LAMP_STEP_MARGIN_S, _LAMP_STEP_MAX_ON_S
 
 _log = logging.getLogger(__name__)
@@ -248,6 +254,16 @@ class _LampStepRunner:
                 cancel.wait(min(self._tick_s, left))
             if reason is None and cancel.is_set():
                 reason = "stopped during the lamp warm-up"
+            lit_by = time.monotonic() + LIT_WAIT_S
+            while reason is None and not self.lamp.lit():
+                if cancel.is_set() or self._shutdown.is_set():
+                    reason = "stopped while waiting for the lamp"
+                elif lost := self._lamp_lost(generations):
+                    reason = f"{lost} during the warm-up"
+                elif time.monotonic() > lit_by:
+                    reason = NOT_FIRING
+                else:
+                    cancel.wait(self._tick_s)
             if reason is not None:
                 on_abort(reason)
                 return

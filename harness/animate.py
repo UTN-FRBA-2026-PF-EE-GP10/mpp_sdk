@@ -79,15 +79,8 @@ class Runner:
     def __init__(self, make_ctl, panel, initial_duty):
         self._make_ctl = make_ctl
         self._duty0 = initial_duty
-        self.ctl = make_ctl(initial_duty)
-        self.src = DynamicSimulatedSource(
-            panel=panel,
-            converter=SEPICConverter(),
-            load_resistance=10.0,
-            initial_duty=initial_duty,
-            dt=CONTROL_PERIOD_MS * 1e-3,
-        )
         self.trail: list[tuple[float, float]] = []
+        self.reset(panel)
 
     def set_panel(self, panel):
         self.src.set_panel(panel)

@@ -18,9 +18,9 @@ class IdealSingleDiode(PanelModel):
     where ``V_t = k_B T / q`` is the cell thermal voltage. Because there is
     no series resistance, ``I(V)`` is explicit — no root-finding needed.
 
-    This is the entry-level model. Later variants will add R_s / R_sh,
-    explicit temperature and irradiance dependence, and finally
-    interpolation over measured curves.
+    This is the entry-level model. See ``SingleDiodeWithLosses`` (R_s / R_sh),
+    ``PvlibPanelModel`` (temperature and irradiance) and ``MeasuredPanel``
+    (captured curves).
     """
 
     def __init__(

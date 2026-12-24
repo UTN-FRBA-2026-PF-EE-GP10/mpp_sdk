@@ -784,13 +784,18 @@ def test_default_dynamic_config_properties(spi_mcu_source):
     assert src.psu_fixed_duty == 0.5
 
 
+def _commands(src) -> list[list[int]]:
+    """The frames sent, without the ones that only read the answer."""
+    return [tx for tx in src._spi.sent if tx[3] != 0x02]
+
+
 def test_set_divider_ranges(spi_mcu_source):
     from mpp_sdk.io.spi_mcu import crc8
 
     src = spi_mcu_source()
     src._spi.next_rx = _miso_frame(1000, 100, 0, 0)
     src.set_divider_ranges("full", "mid")
-    tx = src._spi.sent[-1]
+    tx = _commands(src)[-1]
     assert tx[3] == 0xC1
     assert tx[0] == 0  # Full
     assert tx[1] == 1  # Mid
@@ -801,7 +806,7 @@ def test_set_divider_ranges(spi_mcu_source):
     # Numeric integers
     src._spi.next_rx = _miso_frame(1000, 100, 0, 0)
     src.set_divider_ranges(2, 0)
-    tx = src._spi.sent[-1]
+    tx = _commands(src)[-1]
     assert tx[0] == 2
     assert tx[1] == 0
 
@@ -818,7 +823,7 @@ def test_set_ron(spi_mcu_source):
     src = spi_mcu_source()
     src._spi.next_rx = _miso_frame(1000, 100, 0, 0)
     src.set_ron(15)
-    tx = src._spi.sent[-1]
+    tx = _commands(src)[-1]
     assert tx[3] == 0xC8
     assert ((tx[0] << 8) | tx[1]) == 15
     assert tx[2] == crc8([tx[0], tx[1], 0xC8])
@@ -836,7 +841,7 @@ def test_set_max31865(spi_mcu_source):
     src = spi_mcu_source()
     src._spi.next_rx = _miso_frame(1000, 100, 0, 0)
     src.set_max31865(True)
-    tx = src._spi.sent[-1]
+    tx = _commands(src)[-1]
     assert tx[3] == 0xC2
     assert tx[0] == 0
     assert tx[1] == 1
@@ -845,7 +850,7 @@ def test_set_max31865(spi_mcu_source):
 
     src._spi.next_rx = _miso_frame(1000, 100, 0, 0)
     src.set_max31865(False)
-    tx = src._spi.sent[-1]
+    tx = _commands(src)[-1]
     assert tx[1] == 0
     assert src.max31865_enabled is False
 
@@ -858,8 +863,8 @@ def test_set_cutoffs_and_reset(spi_mcu_source):
     src.set_cutoffs(i_max_ma=900, v_max_mv=35000)
 
     # Two frames sent: CMD_SET_CONFIG_CUTOFF_I and CMD_SET_CONFIG_CUTOFF_V
-    tx_i = src._spi.sent[-2]
-    tx_v = src._spi.sent[-1]
+    tx_i = _commands(src)[-2]
+    tx_v = _commands(src)[-1]
 
     assert tx_i[3] == 0xC3
     assert ((tx_i[0] << 8) | tx_i[1]) == 900
@@ -873,7 +878,7 @@ def test_set_cutoffs_and_reset(spi_mcu_source):
 
     src._spi.next_rx = _miso_frame(1000, 100, 0, 0)
     src.reset_cutoff()
-    tx_rst = src._spi.sent[-1]
+    tx_rst = _commands(src)[-1]
     assert tx_rst[3] == 0xC9
     assert tx_rst[0] == 0
     assert tx_rst[1] == 0
@@ -903,10 +908,10 @@ def test_power_supply_mode(spi_mcu_source):
 
     # 4 frames: target, fixed_duty, then the mode frame twice (the firmware
     # arms on the first and switches on the second)
-    tx_mode = src._spi.sent[-1]
-    assert src._spi.sent[-2] == tx_mode
-    tx_duty = src._spi.sent[-3]
-    tx_target = src._spi.sent[-4]
+    tx_mode = _commands(src)[-1]
+    assert _commands(src)[-2] == tx_mode
+    tx_duty = _commands(src)[-3]
+    tx_target = _commands(src)[-4]
 
     assert tx_target[3] == 0xC6
     assert ((tx_target[0] << 8) | tx_target[1]) == 12000
@@ -940,16 +945,16 @@ def test_leaving_power_supply_mode_needs_no_confirm_and_one_frame(spi_mcu_source
     src = spi_mcu_source()
     src._spi.next_rx = _miso_frame(1000, 100, 0, 0)
     src.set_power_supply_mode(enabled=False, vout_target_mv=None, fixed_duty=None)
-    assert len(src._spi.sent) == 1
-    assert src._spi.sent[0][3] == 0xC5
-    assert src._spi.sent[0][0] == 0
+    assert len(_commands(src)) == 1
+    assert _commands(src)[0][3] == 0xC5
+    assert _commands(src)[0][0] == 0
 
 
 def test_configure_psu_target_alone_sends_no_mode_frame(spi_mcu_source):
     src = spi_mcu_source()
     src._spi.next_rx = _miso_frame(1000, 100, 0, 0)
     src.configure(psu_vout_target_mv=12000)
-    assert [tx[3] for tx in src._spi.sent] == [0xC6]
+    assert [tx[3] for tx in _commands(src)] == [0xC6]
 
 
 def test_batch_configure(spi_mcu_source):
@@ -989,3 +994,160 @@ def test_settle_failures_is_a_read_only_counter(spi_mcu_source):
     assert src.settle_failures == 0
     with pytest.raises(AttributeError):
         src.settle_failures = 1
+
+
+class _FakePico(_FakeSpiDev):
+    """Answers a config command in the next exchange, as the firmware does.
+    `lose` is how many config frames never arrive."""
+
+    def __init__(self, lose: int = 0, refuse: bool = False) -> None:
+        super().__init__()
+        self.lose = lose
+        self.refuse = refuse
+        self._ack = 0
+
+    def xfer2(self, tx: list[int]) -> list[int]:
+        self.sent.append(list(tx))
+        rx = _miso_frame(1000, 100, 0, 0, ack=self._ack, settled=0x03)
+        cmd = tx[3]
+        self._ack = 0
+        if cmd >= 0xC1 and cmd <= 0xC9:
+            if self.lose:
+                self.lose -= 1
+            else:
+                # Like the firmware, never refuse "PSU off".
+                refused = self.refuse and not (cmd == 0xC5 and tx[0] == 0)
+                self._ack = 0x40 | (cmd & 0x0F) | (0x20 if refused else 0)
+        return rx
+
+
+class _PsuOnRepliesLost(_FakePico):
+    """Takes "PSU on" but every reply is lost. "PSU off" is answered unless
+    `off_lost` is set."""
+
+    def __init__(self, off_lost: bool = False) -> None:
+        super().__init__()
+        self.off_lost = off_lost
+        self.psu_on = False
+        self._reply_lost = False
+
+    def xfer2(self, tx: list[int]) -> list[int]:
+        rx = super().xfer2(tx)
+        lost, self._reply_lost = self._reply_lost, False
+        if tx[3] == 0xC5:
+            if tx[0]:
+                self.psu_on = True
+                self._reply_lost = True
+            elif self.off_lost:
+                self._reply_lost = True
+            else:
+                self.psu_on = False
+        return _miso_frame(1000, 100, 0, 0, corrupt=True) if lost else rx
+
+
+@pytest.mark.parametrize("off_lost", [False, True])
+def test_unconfirmed_psu_on_sends_psu_off(spi_mcu_source, off_lost):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    src = spi_mcu_source()
+    src._spi = _PsuOnRepliesLost(off_lost)
+    match = "PSU OFF NOT CONFIRMED" if off_lost else "sent OFF"
+    with pytest.raises(ConfigNotApplied, match=match) as info:
+        src.set_power_supply_mode(enabled=True, vout_target_mv=None, fixed_duty=None, confirm=True)
+    assert info.value.psu_enabled is off_lost
+    assert src.psu_enabled is off_lost
+    assert any(tx[3] == 0xC5 and tx[0] == 0 for tx in src._spi.sent)
+
+
+def test_psu_off_is_sent_before_a_lost_cutoff(spi_mcu_source):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    src = spi_mcu_source()
+    src._spi = _FakePico(lose=99)
+    with pytest.raises(ConfigNotApplied):
+        src.configure(psu_enabled=False, i_max_ma=500)
+    assert src._spi.sent[0][3] == 0xC5
+
+
+def test_config_command_is_retried_until_acked(spi_mcu_source):
+    src = spi_mcu_source()
+    src._spi = _FakePico(lose=2)
+    assert src.set_ron(15) is True
+    assert [tx[3] for tx in src._spi.sent].count(0xC8) == 3
+    assert src.ron_mohm == 15
+
+
+def test_lost_config_command_raises_and_keeps_the_old_value(spi_mcu_source):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    src = spi_mcu_source()
+    src._spi = _FakePico(lose=99)
+    with pytest.raises(ConfigNotApplied, match="did not acknowledge"):
+        src.set_ron(15)
+    assert src.ron_mohm == 6
+
+
+def test_config_command_on_a_dead_link_raises(spi_mcu_source):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    src = spi_mcu_source()
+    with pytest.raises(ConfigNotApplied, match="no valid reply"):
+        src.reset_cutoff()
+
+
+def test_config_command_old_firmware_is_unconfirmed(spi_mcu_source):
+    src = spi_mcu_source()
+    src._spi.next_rx = _miso_frame(1000, 100, 0, 0)
+    assert src.set_ron(15) is False
+
+
+def test_refused_psu_mode_raises(spi_mcu_source):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    src = spi_mcu_source()
+    src._spi = _FakePico(refuse=True)
+    with pytest.raises(ConfigNotApplied, match="refused"):
+        src.set_power_supply_mode(enabled=True, vout_target_mv=None, fixed_duty=None, confirm=True)
+    assert src.psu_enabled is False
+
+
+def test_lost_psu_off_is_loud(spi_mcu_source, caplog):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    src = spi_mcu_source()
+    src._spi = _FakePico(lose=99)
+    with pytest.raises(ConfigNotApplied, match="PSU OFF NOT CONFIRMED"):
+        src.configure(psu_enabled=False, psu_vout_target_mv=9000)
+    # The off goes first, so a lost target frame cannot hold it back.
+    assert {tx[3] for tx in src._spi.sent} == {0xC5, 0x02}
+    assert "PSU OFF NOT CONFIRMED" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("settled", "count", "partial"),
+    [(0x03, 20, False), (0x07, 19, True), (0x01, 19, True), (0x07, 20, True)],
+)
+def test_request_sweep_reports_a_partial_sweep(spi_mcu_source, settled, count, partial):
+    src = spi_mcu_source()
+    src._spi.responses = [
+        _miso_frame(0, 0, 0, 0, ack=0x80 | count, settled=settled),
+        _bulk_frame([(1000 * i, 100) for i in range(count)]),
+    ]
+    points = src.request_sweep()
+    assert len(points) == count
+    assert points.partial is partial
+
+
+def test_status_and_ack_bits_match_the_firmware(spi_mcu_source):
+    from mpp_sdk.io import spi_mcu
+
+    rs = (Path(__file__).parents[1] / "firmware/pipico_board/src/spi_slave_pio.rs").read_text()
+    for name in (
+        "STATUS_SETTLED",
+        "STATUS_CONFIG_ACK",
+        "STATUS_SWEEP_ABORTED",
+        "CONFIG_ACK",
+        "CONFIG_ACK_REFUSED",
+    ):
+        value = re.search(rf"const {name}: u8 = (0x[0-9A-Fa-f]+);", rs).group(1)
+        assert int(value, 16) == getattr(spi_mcu, f"_{name}")

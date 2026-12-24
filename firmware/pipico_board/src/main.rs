@@ -83,7 +83,7 @@ pub static ADC_VIN_DIVIDER_RANGE: AtomicU8 = AtomicU8::new(AdcDividerRange::Low 
 pub static ADC_VOUT_DIVIDER_RANGE: AtomicU8 = AtomicU8::new(AdcDividerRange::Low as u8);
 pub static MAX31865_ENABLED: AtomicBool = AtomicBool::new(false);
 pub static FIRMWARE_MODE: AtomicU8 = AtomicU8::new(FirmwareMode::MppTracker as u8);
-pub static RON_MOHM: AtomicU16 = AtomicU16::new(6); // Default 6 mOhm (Infineon IPP060N06N)
+pub static RON_MOHM: AtomicU16 = AtomicU16::new(6); // Default 6 mOhm is the IPP060N06N value; the fitted part is IPP200N25N3
 // Hard ceilings for the SPI-configurable limits; mpp_sdk/io/board.py has
 // the same values. A host can make a cutoff tighter, never turn it off.
 pub const CUTOFF_I_MAX_CEILING_MA: u16 = 1000;

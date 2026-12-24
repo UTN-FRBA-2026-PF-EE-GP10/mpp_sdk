@@ -6,17 +6,10 @@ React + TypeScript curve-tracer UI, scaffolded with
 dependency - only the pieces actually used live under
 `src/components/ui/`).
 
-**Current status**: wired to a real backend -
-`scripts/curve_tracer_server.py`'s FastAPI app (`mpp-sdk[web]`). `src/lib/api.ts`
-is the one place that talks to it (curve routes: `GET /api/data`/`/api/curves`/
-`/api/measurement-kinds`, `POST /api/save-curve`/`/api/start-sweep`/
-`/api/release-relay`; run routes: `GET /api/run-config`/`/api/runs`/
-`/api/runs/live`, `POST /api/runs/start`/`/api/runs/stop`; pico-config routes:
-`GET /api/pico-config`, `POST /api/pico-config`, `POST /api/pico-config/reset-cutoff`)
-and the one place the mA/A unit boundary is crossed.
-This replaced the earlier mock-data prototype and the vanilla-JS page
-under `scripts/curve_tracer_web/` (now the build output directory below,
-not source).
+The UI talks to the FastAPI app in `scripts/curve_tracer_server.py`
+(`mpp-sdk[web]`). `src/lib/api.ts` and `src/lib/autoApi.ts` (automatic session)
+hold the API calls. `api.ts` is the one place that crosses the mA/A unit
+boundary. `scripts/curve_tracer_web/` is the build output, not source.
 
 ## The Measurement page
 
@@ -132,7 +125,7 @@ recompiling firmware:
   automatic PWM shutdown, plus a "Reset Tripped Cutoff" trigger to resume gate drive.
 - **Power Stage Switch**: $R_{\text{on}}$ MOSFET on-resistance in $\text{m}\Omega$.
 - **Sensors**: MAX31865 RTD PT100 SPI sensor enable/disable toggle.
-- **Bench Power Supply Mode**: Autonomous Pico closed-loop PID or open-loop
+- **Bench Power Supply Mode**: Autonomous Pico closed-loop or open-loop
   fixed-duty PSU regulation setpoint ($V_{\text{out}}$ in mV and duty cycle).
 - **Batch & Single Transmission**: Checkboxes let operators select any subset of
   parameters to send in batch, with individual per-field send buttons for instant tweaks.
@@ -183,7 +176,9 @@ changes - nothing regenerates it automatically.
   `src/components/ui/`, not a runtime dependency; add more only as panes
   need them.
 - `lucide-react` - icons (nav, close buttons, theme toggle).
-- `chart.js`, `react-chartjs-2` - ports the existing vanilla page's dual-axis
-  I(V)/P(V) chart. Do not add a second charting library.
+- `chart.js`, `react-chartjs-2` - the dual-axis I(V)/P(V) chart. Do not add a
+  second charting library.
+- `class-variance-authority`, `clsx`, `tailwind-merge`, `tw-animate-css`,
+  `shadcn` - styling helpers for the shadcn/ui components.
 
 Keep this list short - "lightweight" is an explicit requirement.

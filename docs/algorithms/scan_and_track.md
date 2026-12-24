@@ -59,15 +59,15 @@ deployed `rescan_period`.
 
 - **$\Delta D_\text{scan}$:** finer ⇒ won't miss a narrow global peak, but a
   longer (lossier) scan.
-- **vs. local methods:** the only one of the four that reaches the global MPP
-  under partial shading; in full sun it matches them but pays the one-time scan
+- **vs. local methods:** it reaches the global MPP under partial shading, and
+  local trackers do not; in full sun it matches them but pays the one-time scan
   cost at startup.
 
 ## Implementation
 
 `mpp_sdk.ScanAndTrack(initial_duty, scan_step, track_step, min_duty, max_duty,
 rescan_period, restart_threshold, restart_samples)`. State is one power array
-of length $N{+}1$ plus the embedded P&O and the four-scalar restart detector,
+of length $N{+}1$ plus the embedded P&O and the three-scalar restart detector,
 small and bounded, suitable for the MCU port.
 
 ## References

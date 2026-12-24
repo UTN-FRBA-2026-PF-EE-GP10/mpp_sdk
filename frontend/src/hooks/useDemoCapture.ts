@@ -13,6 +13,8 @@ export interface DemoCaptureState {
   active: boolean
   commandError: string | null
   demoSource: boolean
+  incomplete: boolean
+  psuAlert: string | null
   start: () => void
   startDemo: (bright: boolean) => void
   releaseRelay: () => void
@@ -75,6 +77,8 @@ export function useDemoCapture(): DemoCaptureState {
     // measurement - see ProvenanceBadge/CurveWorkbench's "replayed from
     // firmware, not measured" caption, which reads this flag.
     demoSource: true,
+    incomplete: false,
+    psuAlert: null,
     start: () => {},
     startDemo,
     releaseRelay: () => {},

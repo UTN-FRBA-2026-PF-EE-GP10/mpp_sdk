@@ -48,6 +48,11 @@ the ADC range" below for what a range change does need.
 
 You need a bench power supply and a multimeter.
 
+!!! warning "The log line is missing"
+    The current firmware does not print the `ADC cal:` line, so you cannot
+    read `raw`. Restore that log in `onchip_adc_task` (`main.rs`) before a
+    redo. It was removed in PR #130. The checks below read the same log.
+
 1. **Keep the duty at 0.** Leave the workbench server idle. Do not press
    **Start Measurement** or **Start run**.
 2. **Connect the supply to the input**, J3: + on pin 1 or 2, − on pin 3 or

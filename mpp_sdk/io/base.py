@@ -7,12 +7,12 @@ class SignalSource(ABC):
     """V/I sensing and duty-cycle drive abstraction.
 
     All MPPT algorithms in this SDK interact with the world exclusively
-    through this interface. Two concrete implementations are expected:
+    through this interface. The main implementations are:
 
     - ``SimulatedSource`` — wraps a panel model + DC-DC converter + load and
       computes ``(V, I)`` from the requested duty cycle.
-    - A future hardware source — reads ADC channels for V and I and writes
-      a PWM duty cycle on a Host/sbc (or similar).
+    - ``SpiMcuSource`` — talks to the RP2040 board over SPI, which reads V
+      and I and drives the SEPIC switch.
 
     Algorithms must not branch on which one they are talking to.
     """
