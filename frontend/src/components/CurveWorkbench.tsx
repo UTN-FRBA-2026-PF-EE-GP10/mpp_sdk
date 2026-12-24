@@ -44,11 +44,13 @@ const SINGLE_PANELS: PanelSetup[] = [{ id: 'A', tilt_deg: PANEL_A_TILT_DEG }]
 function SaveCurveForm({
   kind,
   hasCapture,
+  sweepId,
   demo,
   onSaved,
 }: {
   kind: string
   hasCapture: boolean
+  sweepId?: number
   demo: boolean
   /** Called after a curve has been saved. */
   onSaved: () => void
@@ -100,6 +102,7 @@ function SaveCurveForm({
         panels,
         notes,
         distance_cm: distance ?? undefined,
+        sweep_id: sweepId,
       })
       setStatus(`saved: ${result.path}`)
       prefilled.current = manualLabel()
@@ -388,6 +391,7 @@ export function CurveWorkbench({
         <SaveCurveForm
           kind={kind}
           hasCapture={hasCapture}
+          sweepId={live.sweepId}
           demo={demo}
           onSaved={onSaved}
         />

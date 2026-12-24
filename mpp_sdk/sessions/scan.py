@@ -12,6 +12,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import unicodedata
+from bisect import bisect_left
 from dataclasses import dataclass
 
 _Q = r"[^\s\"']*"
@@ -134,6 +135,8 @@ class Finding:
 
 def _normalise(text: str) -> str:
     """NFKC, without zero-width and other format characters."""
+    if text.isascii():
+        return text
     folded = unicodedata.normalize("NFKC", text)
     return "".join(c for c in folded if unicodedata.category(c) != "Cf")
 
@@ -222,6 +225,8 @@ def _ok_pair(frag: str) -> bool:
 
 def _scan(text: str) -> list[Finding]:
     out: list[Finding] = []
+    # One pass over the newlines: a count per match is quadratic.
+    newlines = [m.start() for m in re.finditer("\n", text)]
     for name, rx in _PATTERNS:
         for m in rx.finditer(text):
             frag = m.group(0)
@@ -238,7 +243,7 @@ def _scan(text: str) -> list[Finding]:
                 if _is_label_like(frag):
                     continue
                 name_ = "token"
-            line = text.count("\n", 0, m.start()) + 1
+            line = bisect_left(newlines, m.start()) + 1
             out.append(Finding(name_, line, m.start(), m.end()))
     for m in _LOOKALIKE_TOKEN.finditer(text):
         tok = m.group(0)
@@ -247,7 +252,9 @@ def _scan(text: str) -> list[Finding]:
         has_ascii = any(c.isascii() and c.isalpha() for c in tok)
         has_other = any(not c.isascii() and c.isalpha() for c in tok)
         if has_ascii and has_other:
-            out.append(Finding("lookalike", text.count("\n", 0, m.start()) + 1, m.start(), m.end()))
+            out.append(
+                Finding("lookalike", bisect_left(newlines, m.start()) + 1, m.start(), m.end())
+            )
     return out
 
 

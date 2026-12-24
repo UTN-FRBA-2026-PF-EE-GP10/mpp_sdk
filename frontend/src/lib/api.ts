@@ -164,6 +164,8 @@ export interface SaveCurveInput {
   session_id?: string | null
   /** Lamp-to-panel distance, when measured. */
   distance_cm?: number
+  /** `seq` of the sweep on screen: the server refuses the save if a newer one landed. */
+  sweep_id?: number
 }
 
 export async function saveCurve(input: SaveCurveInput): Promise<{ path: string; id: string }> {

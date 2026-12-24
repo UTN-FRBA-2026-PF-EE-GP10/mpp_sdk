@@ -61,7 +61,7 @@ def test_memberships_peak_at_centre():
 def _source(initial_duty=0.5):
     panel = PvlibPanelModel.hissuma_psf10mono()
     return mpp_sdk.SimulatedSource(
-        panel,
+        mpp_sdk.TabulatedPanel(panel, n=2000),
         mpp_sdk.SEPICConverter(),
         load_resistance=10.0,
         initial_duty=initial_duty,

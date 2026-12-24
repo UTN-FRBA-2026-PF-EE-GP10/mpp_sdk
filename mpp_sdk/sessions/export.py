@@ -35,7 +35,9 @@ _RESERVED = frozenset(
     {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(10)), *(f"lpt{i}" for i in range(10))}
 )
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
-_OWNED_RE = re.compile(r"^(?:session|README|(?:curve|run)_[A-Za-z0-9_.-]+)\.(?:json|md)$")
+_OWNED_RE = re.compile(
+    r"^(?:(?:session|README|(?:curve|run)_[A-Za-z0-9_.-]+)\.(?:json|md)|(?:metrics|stats)\.csv)$"
+)
 
 # Free-form blocks keep only the keys listed here. A key that is not listed is
 # dropped, so a new field cannot leak until someone adds it on purpose.
@@ -575,6 +577,17 @@ def export_session_bundle(
     for stem, d in out_runs.items():
         files[f"{stem}.json"] = _dump(d)
     files["README.md"] = _readme(name, session_dict, out_curves, out_runs, sc)
+    # Built from the scrubbed records, so a rebuild from the folder gives the same files.
+    # Imported here: `reports` imports this module.
+    from ..reports.campaign import csv_files
+
+    files.update(
+        csv_files(
+            SessionRecord.from_dict(session_dict),
+            {k: CurveRecord.from_dict(v) for k, v in out_curves.items()},
+            {k: RunRecord.from_dict(v) for k, v in out_runs.items()},
+        )
+    )
 
     problems = []
     for fname in files:

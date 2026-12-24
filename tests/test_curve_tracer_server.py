@@ -502,6 +502,8 @@ def test_save_curve_with_the_current_sweep_id_saves_and_returns_it(client):
     r = client.post("/api/save-curve", json={"label": "x", "sweep_id": sweep_id})
     assert r.status_code == 200
     assert r.json()["sweep_id"] == sweep_id
+    r = client.post("/api/save-curve", json={"label": "x", "sweep_id": str(sweep_id)})
+    assert r.status_code == 422
 
 
 def test_save_curve_with_a_stale_sweep_id_returns_409_and_saves_nothing(client):
@@ -3397,7 +3399,12 @@ def test_session_bundle_zip_is_scrubbed(client):
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
         names = zf.namelist()
         text = "\n".join(zf.read(n).decode() for n in names)
-    assert sorted(n.split("/")[-1] for n in names) == ["README.md", "session.json"]
+    assert sorted(n.split("/")[-1] for n in names) == [
+        "README.md",
+        "metrics.csv",
+        "session.json",
+        "stats.csv",
+    ]
     for secret in ("Jane", "192.168", "/home/jane", sid):
         assert secret not in text
 

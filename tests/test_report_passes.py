@@ -11,6 +11,7 @@ from dataclasses import replace
 import pytest
 
 from mpp_sdk.reports import build_session_report, load_from_directory, write_report_sources
+from mpp_sdk.reports import campaign as camp
 from mpp_sdk.reports import passes as ps
 from tests.dynamic_session import BENCH
 from tests.passes_session import DRIFT_PER_PASS, build
@@ -18,8 +19,16 @@ from tests.passes_session import DRIFT_PER_PASS, build
 needs_tex = pytest.mark.skipif(shutil.which("pdflatex") is None, reason="no LaTeX installed")
 
 
+@pytest.fixture(autouse=True)
+def fast_friedman(monkeypatch):
+    """The exact test takes seconds per angle; it has its own tests."""
+    monkeypatch.setattr(camp, "PRIMARY_FRIEDMAN", "chi2")
+
+
 def _sources(tmp_path, session, curves, runs):
-    write_report_sources(session, curves, runs, tmp_path)
+    with pytest.MonkeyPatch.context() as m:  # these tests read the tables, not the figures
+        m.setattr("mpp_sdk.reports.figures._save", lambda fig, path: path.write_bytes(b""))
+        write_report_sources(session, curves, runs, tmp_path)
     rows = (tmp_path / "rows.tex").read_text()
     return rows, (tmp_path / "frag" / "curves.tex").read_text()
 

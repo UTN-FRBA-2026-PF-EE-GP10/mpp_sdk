@@ -23,6 +23,7 @@ use embassy_time::Timer;
 use ina229::Ina229;
 use max31865::Max31865;
 use portable_atomic::{AtomicBool, AtomicI16, AtomicU8, AtomicU16, AtomicU32, Ordering};
+use safety_checks::{detect_divider_range, vout_cutoff_mv, vout_trips};
 use smart_leds::RGB8;
 use {defmt_rtt as _, panic_probe as _};
 
@@ -90,8 +91,6 @@ pub const CUTOFF_I_MAX_CEILING_MA: u16 = 1000;
 // Input side only. 45 V is above the board's 40 V design limit, by user
 // decision, for two series panels.
 pub const CUTOFF_V_MAX_CEILING_MV: u16 = 45000;
-// The output stays at the design limit when the input limit is higher.
-pub const VOUT_CUTOFF_CEILING_MV: u16 = 40000;
 pub const PSU_VOUT_TARGET_CEILING_MV: u16 = 25000;
 pub static CUTOFF_IMAX_MA: AtomicU16 = AtomicU16::new(CUTOFF_I_MAX_CEILING_MA);
 pub static CUTOFF_VMAX_MV: AtomicU16 = AtomicU16::new(CUTOFF_V_MAX_CEILING_MV);
@@ -705,6 +704,7 @@ async fn main(spawner: Spawner) {
     let mut tracer_holding_panel = false;
     let mut last_ina_count = INA_LIVE_COUNT.load(Ordering::Relaxed);
     let mut ina_stale_ticks: u32 = 0;
+    let mut range_mismatches: u8 = 0;
 
     loop {
         // The gate must stay off both while a sweep is running
@@ -745,8 +745,8 @@ async fn main(spawner: Spawner) {
             let v_out = ADC_LIVE_VOUT_MV.load(Ordering::Relaxed);
             let imax = CUTOFF_IMAX_MA.load(Ordering::Relaxed);
             let vmax = CUTOFF_VMAX_MV.load(Ordering::Relaxed);
-            let vout_max = vmax.min(VOUT_CUTOFF_CEILING_MV);
-            if i_meas > imax || v_ina > vmax || v_in > vmax || v_out > vout_max {
+            let vout_max = vout_cutoff_mv(vmax);
+            if i_meas > imax || v_ina > vmax || v_in > vmax || vout_trips(v_out, vmax) {
                 CUTOFF_TRIPPED.store(true, Ordering::Relaxed);
                 defmt::error!(
                     "Hardware cutoff tripped: I={} mA (max {}), Vin={} mV (INA) {} mV (ADC) (max {}), Vout={} mV (max {})",
@@ -793,6 +793,38 @@ async fn main(spawner: Spawner) {
         if tick.is_multiple_of(500) {
             // 500 ms per half-period at the 1 ms loop cadence -> ~1 Hz blink.
             heartbeat.toggle();
+        }
+
+        // Once a second, check the Vin range setting against what the two
+        // sensors show. A warning only: the range is never changed. Three in a
+        // row, so one reading taken during a transient does not warn.
+        if tick.is_multiple_of(1000) {
+            let raw = ADC_RAW_PWR.load(Ordering::Relaxed);
+            let detected = detect_divider_range(
+                INA_LIVE_V_MV.load(Ordering::Relaxed),
+                raw,
+                adc_cal::raw_to_pin_mv(raw),
+                [
+                    adc_cal::RATIO_FULL_X100,
+                    adc_cal::RATIO_MID_X100,
+                    adc_cal::RATIO_LOW_X100,
+                ],
+            );
+            // Through `from_u8`, so an unknown byte compares as the `Low` it acts as.
+            let set = AdcDividerRange::from_u8(ADC_VIN_DIVIDER_RANGE.load(Ordering::Relaxed)) as u8;
+            match detected {
+                Some(found) if found != set && !tracer_holds_panel && !ina_stale => {
+                    range_mismatches = range_mismatches.saturating_add(1);
+                    if range_mismatches == 3 {
+                        defmt::warn!(
+                            "ADC Vin range is set to {} but the readings match {}: check the jumpers",
+                            AdcDividerRange::from_u8(set),
+                            AdcDividerRange::from_u8(found)
+                        );
+                    }
+                }
+                _ => range_mismatches = 0,
+            }
         }
 
         Timer::after_millis(1).await;

@@ -55,7 +55,10 @@ def _shaded_string():
 
 def _run(panel, ctl, steps):
     src = mpp_sdk.SimulatedSource(
-        panel, mpp_sdk.SEPICConverter(), load_resistance=10.0, initial_duty=ctl.duty
+        mpp_sdk.TabulatedPanel(panel, n=2000),
+        mpp_sdk.SEPICConverter(),
+        load_resistance=10.0,
+        initial_duty=ctl.duty,
     )
     v = i = 0.0
     for _ in range(steps):
