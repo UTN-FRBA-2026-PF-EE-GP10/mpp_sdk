@@ -10,31 +10,31 @@
       
       
       
-        <link rel="canonical" href="https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/hardware_v1/mppt_measurement_protocol/">
+        <link rel="canonical" href="https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/measurement_quickstart/">
       
       
-        <link rel="prev" href="../settling_time_optimization/">
+        <link rel="prev" href="../methodology/">
       
       
-        <link rel="next" href="../dimmer_link/">
+        <link rel="next" href="../measurement_procedure/">
       
       
         
       
       
-      <link rel="icon" href="../../assets/images/favicon.png">
+      <link rel="icon" href="../assets/images/favicon.png">
       <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
-        <title>Measurement & Telemetry Protocol - mpp-sdk docs</title>
+        <title>Measurement Quickstart - mpp-sdk docs</title>
       
     
     
-      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -53,7 +53,7 @@
       
     
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -78,7 +78,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#mppt-measurement-protocol" class="md-skip">
+        <a href="#measurement-quickstart" class="md-skip">
           Skip to content
         </a>
       
@@ -94,7 +94,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../.." title="mpp-sdk docs" class="md-header__button md-logo" aria-label="mpp-sdk docs" data-md-component="logo">
+    <a href=".." title="mpp-sdk docs" class="md-header__button md-logo" aria-label="mpp-sdk docs" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -114,7 +114,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Measurement & Telemetry Protocol
+              Measurement Quickstart
             
           </span>
         </div>
@@ -232,7 +232,7 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../.." title="mpp-sdk docs" class="md-nav__button md-logo" aria-label="mpp-sdk docs" data-md-component="logo">
+    <a href=".." title="mpp-sdk docs" class="md-nav__button md-logo" aria-label="mpp-sdk docs" data-md-component="logo">
       
   
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
@@ -262,7 +262,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../.." class="md-nav__link">
+      <a href=".." class="md-nav__link">
         
   
   
@@ -289,7 +289,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../general_information/" class="md-nav__link">
+      <a href="../general_information/" class="md-nav__link">
         
   
   
@@ -316,7 +316,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../rationale/" class="md-nav__link">
+      <a href="../rationale/" class="md-nav__link">
         
   
   
@@ -343,7 +343,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../methodology/" class="md-nav__link">
+      <a href="../methodology/" class="md-nav__link">
         
   
   
@@ -367,227 +367,6 @@
       
   
   
-  
-  
-    <li class="md-nav__item">
-      <a href="../../measurement_procedure/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Measurement Procedure
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-    
-    
-      
-        
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Hardware & Boards
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Hardware & Boards
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../pi_setup/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Raspberry Pi Setup
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../board_compatibility/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Dual-Board Compatibility
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../beaglebone_setup_guide/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    BeagleBone Black Setup
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../calibration/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ADC Calibration
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../settling_time_optimization/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Settling Time Optimization
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
     
   
   
@@ -607,7 +386,7 @@
   <span class="md-ellipsis">
     
   
-    Measurement & Telemetry Protocol
+    Measurement Quickstart
   
 
     
@@ -625,7 +404,7 @@
   <span class="md-ellipsis">
     
   
-    Measurement & Telemetry Protocol
+    Measurement Quickstart
   
 
     
@@ -651,10 +430,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#why-stale-telemetry-makes-the-voltage-drift-up" class="md-nav__link">
+  <a href="#safety" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Why: stale telemetry makes the voltage drift up
+        Safety
       
     </span>
   </a>
@@ -662,30 +441,46 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sequence" class="md-nav__link">
+  <a href="#prepare" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sequence
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Sequence">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#steps" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Steps
+        Prepare
       
     </span>
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
+      
+        <li class="md-nav__item">
+  <a href="#run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-something-goes-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If something goes wrong
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#finish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finish
+      
+    </span>
+  </a>
   
 </li>
       
@@ -696,235 +491,30 @@
     </li>
   
 
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../dimmer_link/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
     
-  
-    Dimmer Link
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../dimmer_ota/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Dimmer OTA
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../dimmer_bench/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Dimmer Bench Tests
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../bench_session_metrics/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Bench Session Metrics
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../session_report/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Session Report (PDF)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../panel_wiring/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Panel Wiring
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../measurement_protocol/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Measurement Protocol
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../automated_session/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Automated Session
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
       
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../measurement_procedure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measurement Procedure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -959,7 +549,7 @@
   <span class="md-ellipsis">
     
   
-    Results
+    Hardware & Boards
   
 
     
@@ -975,7 +565,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Results
+    Hardware & Boards
   
 
           </label>
@@ -988,14 +578,322 @@
   
   
     <li class="md-nav__item">
-      <a href="../../results/two_peak_compare/" class="md-nav__link">
+      <a href="../pi_setup/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Two-peak curve comparison
+    Raspberry Pi Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../beaglebone_setup_guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BeagleBone Black Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/calibration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADC Calibration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/measurement_timing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measurement Timing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/dimmer_link/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer Link
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/dimmer_ota/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer OTA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/dimmer_bench/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dimmer Bench Tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/bench_session_metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bench Session Metrics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/session_report/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Session Report (PDF)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/panel_wiring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Panel Wiring
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/measurement_protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Measurement Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/automated_session/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Automated Session
   
 
     
@@ -1046,7 +944,7 @@
   <span class="md-ellipsis">
     
   
-    Metrics
+    Results
   
 
     
@@ -1062,7 +960,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Metrics
+    Results
   
 
           </label>
@@ -1075,98 +973,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../metrics/metrics_summary/" class="md-nav__link">
+      <a href="../results/two_peak_compare/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Metrics Summary
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../metrics/metrics_analysis/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Metrics Analysis
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../metrics/anova_analysis/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Two-Way ANOVA
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../metrics/mppt_standards/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    MPPT Standards
+    Two-peak curve comparison
   
 
     
@@ -1217,7 +1031,7 @@
   <span class="md-ellipsis">
     
   
-    Algorithms
+    Metrics
   
 
     
@@ -1230,6 +1044,177 @@
         
         <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
           <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Metrics
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metrics/metrics_summary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics Summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metrics/metrics_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics Analysis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metrics/anova_analysis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Two-Way ANOVA
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metrics/mppt_standards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MPPT Standards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithms
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1246,7 +1231,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../algorithms/perturb_observe/" class="md-nav__link">
+      <a href="../algorithms/perturb_observe/" class="md-nav__link">
         
   
   
@@ -1277,7 +1262,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../algorithms/adaptive_perturb_observe/" class="md-nav__link">
+      <a href="../algorithms/adaptive_perturb_observe/" class="md-nav__link">
         
   
   
@@ -1308,7 +1293,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../algorithms/incremental_conductance/" class="md-nav__link">
+      <a href="../algorithms/incremental_conductance/" class="md-nav__link">
         
   
   
@@ -1339,7 +1324,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../algorithms/fuzzy_logic/" class="md-nav__link">
+      <a href="../algorithms/fuzzy_logic/" class="md-nav__link">
         
   
   
@@ -1370,7 +1355,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../algorithms/scan_and_track/" class="md-nav__link">
+      <a href="../algorithms/scan_and_track/" class="md-nav__link">
         
   
   
@@ -1401,7 +1386,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../algorithms/particle_swarm/" class="md-nav__link">
+      <a href="../algorithms/particle_swarm/" class="md-nav__link">
         
   
   
@@ -1432,7 +1417,7 @@
   
   
     <li class="md-nav__item">
-      <a href="../../algorithms/restart_policy/" class="md-nav__link">
+      <a href="../algorithms/restart_policy/" class="md-nav__link">
         
   
   
@@ -1490,10 +1475,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#why-stale-telemetry-makes-the-voltage-drift-up" class="md-nav__link">
+  <a href="#safety" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Why: stale telemetry makes the voltage drift up
+        Safety
       
     </span>
   </a>
@@ -1501,30 +1486,46 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#sequence" class="md-nav__link">
+  <a href="#prepare" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Sequence
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Sequence">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#steps" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Steps
+        Prepare
       
     </span>
   </a>
   
 </li>
-        
-      </ul>
-    </nav>
+      
+        <li class="md-nav__item">
+  <a href="#run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Run
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#if-something-goes-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        If something goes wrong
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#finish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finish
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1548,83 +1549,70 @@
   
 
 
-<h1 id="mppt-measurement-protocol">MPPT measurement protocol<a class="headerlink" href="#mppt-measurement-protocol" title="Permanent link">&para;</a></h1>
-<p>How one closed-loop measurement works, and why it works this way.</p>
-<h2 id="why-stale-telemetry-makes-the-voltage-drift-up">Why: stale telemetry makes the voltage drift up<a class="headerlink" href="#why-stale-telemetry-makes-the-voltage-drift-up" title="Permanent link">&para;</a></h2>
-<p>Early bench runs of P&amp;O, Incremental Conductance and Fuzzy Logic drifted to
-voltages above <span class="arithmatex">\(V_\text{mpp}\)</span>, up to <span class="arithmatex">\(V_\text{oc}\)</span>. The cause:</p>
-<ol>
-<li>The SPI bus is full-duplex. The Pico loads the 12-byte MISO frame into
-   its TX FIFO before the transaction. So the telemetry that comes back
-   with <code>write(D_k)</code> shows the state under <span class="arithmatex">\(D_{k-1}\)</span> or earlier.</li>
-<li>On a SEPIC, a higher duty <span class="arithmatex">\(D\)</span> lowers the panel voltage
-   (<span class="arithmatex">\(R_\text{in} = R_\text{load}((1-D)/D)^2\)</span>). A lower <span class="arithmatex">\(D\)</span> raises it toward
-   <span class="arithmatex">\(V_\text{oc}\)</span>.</li>
-<li>The algorithm raises <span class="arithmatex">\(D\)</span> and reads stale data where the voltage has not
-   dropped yet. It sees the wrong slope <span class="arithmatex">\(\mathrm{d}P/\mathrm{d}V\)</span> (or the
-   wrong conductance increment) and flips to lower <span class="arithmatex">\(D\)</span>. Repeated flips push
-   the voltage up to <span class="arithmatex">\(V_\text{oc}\)</span>.</li>
-</ol>
-<p>The fix is a strict request-response sequence with one settled measurement
-per duty.</p>
-<h2 id="sequence">Sequence<a class="headerlink" href="#sequence" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>sequenceDiagram
-    autonumber
-    participant Host as Host/sbc (MPPT Controller)
-    participant Pico as RP2040 Pico (SEPIC Controller)
-    participant HW as Hardware (SEPIC &amp; Sensors)
-
-    Host-&gt;&gt;Pico: 1. Send commanded duty D over SPI
-    Note over Pico: Erase all measurement buffers
-    Pico-&gt;&gt;HW: 2. Apply duty D to PWM gate driver
-    Note over Host: 3. Wait 15 ms before the first poll
-    Note over Pico,HW: 4. Wait hardware reaction delay (2 ms)
-    loop Settle Detection
-        Pico-&gt;&gt;HW: 5. Monitor Vin until settled (drift &lt; 50 mV, max 20 ms)
-    end
-    Note over Pico,HW: 6. Capture 25 raw samples of Vin, Vout, I
-    Note over Pico: 7. Filter: Drop 4 min &amp; 4 max, average middle 17
-    Note over Pico: 8. Hold single measurement (NO continuous streaming)
-    Host-&gt;&gt;Pico: 9. Ask for measurement (CMD_READ_MEASUREMENT)
-    Pico--&gt;&gt;Host: 10. Send the ONE settled measurement (is_settled = 1)
-    Note over Pico: Clear settled flag (stops streaming)
-    Note over Host: 11. Execute MPPT step on clean values (no host filtering)
-</code></pre></div>
-<h3 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h3>
-<ol>
-<li>The Host/sbc sends the duty <span class="arithmatex">\(D\)</span> over SPI (<code>write(D)</code>).</li>
-<li>The Pico zeroes all measurement registers (<code>MEAS_V_MV</code>, <code>MEAS_I_MA</code>,
-   <code>MEAS_ADC_VOUT_MV</code>, ...), clears <code>DUTY_SETTLED</code> and updates the PWM
-   compare register.</li>
-<li>The Host/sbc waits <span class="arithmatex">\(15\,\text{ms}\)</span>, then asks for the result every
-   <span class="arithmatex">\(4\,\text{ms}\)</span>, for at most <span class="arithmatex">\(150\,\text{ms}\)</span>. If no result comes, it sends
-   the duty once more. If that also fails, <code>read()</code> returns NaN.</li>
-<li>The Pico waits <span class="arithmatex">\(2\,\text{ms}\)</span> for the SEPIC inductors and coupling
-   capacitors to start the transition.</li>
-<li>The Pico watches <span class="arithmatex">\(V_\text{in}\)</span> in an 8-sample rolling window until the
-   drift is below <span class="arithmatex">\(50\,\text{mV}\)</span> (ceiling <span class="arithmatex">\(20\,\text{ms}\)</span>).</li>
-<li>The Pico takes 25 readings, <span class="arithmatex">\(800\,\mu\text{s}\)</span> apart, of <span class="arithmatex">\(V_\text{in}\)</span>,
-   <span class="arithmatex">\(V_\text{out}\)</span> and <span class="arithmatex">\(I\)</span> (see <a href="../settling_time_optimization/">settling time</a>).
-   For each channel it sorts them, drops the 4 lowest and the 4 highest, and
-   averages the middle 17.</li>
-<li>The Pico stores the result in <code>MEAS_*</code>, sets <code>DUTY_SETTLED = true</code> and
-   parks. It runs no background sampling and does not overwrite the result
-   with raw 1 ms readings.</li>
-<li>The Host/sbc sends <code>_CMD_READ_MEASUREMENT</code> (<code>0x02</code>).</li>
-<li>The Pico returns the one settled frame with <code>is_settled = 1</code> and clears
-   <code>DUTY_SETTLED</code>.</li>
-<li>The algorithm uses the values as they are. The host does no filtering
-    or averaging.</li>
-</ol>
-<p>Implementation notes:</p>
+<h1 id="measurement-quickstart">Measurement quickstart<a class="headerlink" href="#measurement-quickstart" title="Permanent link">&para;</a></h1>
+<p>These are the steps to run a session from the web UI. Read the <a href="../measurement_procedure/">measurement procedure</a>
+for details.</p>
+<h2 id="safety">Safety<a class="headerlink" href="#safety" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The 2 ms delay is <code>Timer::after_millis(2).await</code> in <code>onchip_adc_task</code>,
-  started by <code>MEAS_TRIGGER_COUNT</code>.</li>
-<li>The settle check ends by asserting <code>SETTLED_TRIGGER</code>.</li>
-<li>The filter averages <code>samples[4..21]</code> on the INA229 and ADC channels.</li>
-<li><code>sensors_task</code> and <code>onchip_adc_task</code> run only on a trigger in MPPT mode.
-  The raw 1 kHz loop is off.</li>
+<li><strong>The lamp is on mains.</strong> Do not plug, unplug or touch anything while mains is on. Keep your hands away
+  from the dimmer board. Read <code>hardware/dimmer/README.md</code> first.</li>
+<li>Keep the mains plug in reach. If the lamp state is unknown, unplug the lamp.</li>
+<li>Keep a resistive load on the output. Keep the panel voltage inside the design limit of 40 V.
+  The software cutoff is 45 V.</li>
+<li>Do not leave the bench while a session runs.</li>
 </ul>
+<h2 id="prepare">Prepare<a class="headerlink" href="#prepare" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Clean the panels, with the lamp off and the panels cool: soft tissue, isopropyl alcohol and a little tap
+   water. Let them dry.</li>
+<li>Put the panels, wiring, load resistor and ADC range as the session checklist says
+   (see <a href="../hardware_v1/panel_wiring/">panel wiring</a>).</li>
+<li>Start the server (<a href="../pi_setup/">Raspberry Pi setup</a>) and open the workbench on port 8000.</li>
+</ol>
+<h2 id="run">Run<a class="headerlink" href="#run" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Open <strong>Measurement</strong> in the sidebar.</li>
+<li>In <strong>What do you want to measure?</strong>, pick a session card.</li>
+<li>Optional: your name, the lamp to panel distance, the lamp power. Leave
+   <strong>Use the lamp around each measurement</strong> on to let the server control the lamp.</li>
+<li>Press <strong>Next: check the bench</strong>.</li>
+<li>Tick every item. Check that the chips show <strong>Pico connected</strong> and <strong>Lamp dimmer ready</strong>.</li>
+<li>Press <strong>Start measuring</strong>.</li>
+<li>Do what the screen asks, then press <strong>Continue</strong>. Move panels only when the screen asks, with the lamp off.</li>
+</ol>
+<h2 id="if-something-goes-wrong">If something goes wrong<a class="headerlink" href="#if-something-goes-wrong" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Screen</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Paused</td>
+<td>Fix the cause, then <strong>Try again</strong> or <strong>Skip it</strong>.</td>
+</tr>
+<tr>
+<td>You must stop</td>
+<td><strong>Stop</strong>, then <strong>Yes, stop now</strong>.</td>
+</tr>
+<tr>
+<td>Stopped or failed</td>
+<td><strong>Resume</strong>, <strong>Get the report</strong> or <strong>New session</strong>.</td>
+</tr>
+<tr>
+<td>"The board is not connected"</td>
+<td>Power the board and plug in the probe.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="finish">Finish<a class="headerlink" href="#finish" title="Permanent link">&para;</a></h2>
+<ol>
+<li>On <strong>All measurements are done</strong>, press <strong>Download the report (PDF)</strong>.</li>
+<li>Press <strong>Download the data (scrubbed)</strong>. Read every file before you commit it: a program can miss private data.
+   See <code>data/README.md</code>.</li>
+</ol>
 
 
 
@@ -1696,10 +1684,10 @@ per duty.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "search.suggest"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.sections", "navigation.top", "content.code.copy", "search.suggest"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
         <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
       
