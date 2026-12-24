@@ -1757,7 +1757,13 @@ real board or the lamp.</p>
 <h2 id="angle-campaign">Angle campaign<a class="headerlink" href="#angle-campaign" title="Permanent link">&para;</a></h2>
 <p>Preset <code>two-panel-angles-passes</code> runs the static campaign in one session.</p>
 <ul>
-<li>One block for each panel B angle. Default 90, 75 and 57. Type 1 to 6 different whole numbers from 0 to 90.
+<li>One block for each panel B angle: 1 to 6 different whole numbers from 0 to 90.</li>
+<li>The Measure page starts with the mount positions of the rig (<code>GET</code> and <code>PUT /api/positions</code>, stored in
+  <code>data/positions/</code>, or in <code>MPP_SDK_POSITIONS_DIR</code>). With more than 6 positions, and for an API request with
+  no <code>b_angles</code>, the angles are 90, 75 and 57.</li>
+<li>The session record keeps the position names it started with. The angle stays the data key.</li>
+<li>Positions are per rig and editable. Describe a condition with its measured I-V curve (current ratio,
+  number of peaks), not with the angle.
   Type the measured angle, for example 88 or 47.</li>
 <li>Angle 90 is scenario S1 (single peak). Every other angle is S2, also a measured 88. All runs take 40 s.</li>
 <li>Passes: default 10, from 1 to 20. Use 1 pass for a rehearsal.</li>
