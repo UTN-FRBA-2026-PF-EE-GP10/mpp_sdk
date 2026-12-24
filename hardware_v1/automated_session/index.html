@@ -1937,13 +1937,15 @@ real board or the lamp.</p>
 <li>A lost Pico link stops the run and switches the lamp off.</li>
 <li>The Pi reads a lost sweep again if the Pico still holds it.</li>
 <li>Impossible tail points near 0 V are removed. The curve notes say so.</li>
-<li>A skipped item stays skipped. A run whose reference curve is missing fails.</li>
+<li>A skipped item stays skipped. One exception: when a run needs a skipped reference sweep, the
+  runner measures that sweep first.</li>
 <li>Progress is saved in the session file (<code>results</code>) after each item.</li>
 </ul>
 <h2 id="resume">Resume<a class="headerlink" href="#resume" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Start on a session with saved results skips the items that are done or
   skipped. Failed items run again.</li>
+<li>A resume in the middle of an angle block asks for the panel B angle again.</li>
 <li>The plan and the seed do not change, so the order stays the same.</li>
 </ul>
 <h2 id="the-web-page">The web page<a class="headerlink" href="#the-web-page" title="Permanent link">&para;</a></h2>
