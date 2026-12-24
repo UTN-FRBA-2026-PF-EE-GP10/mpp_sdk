@@ -3460,3 +3460,51 @@ def test_curve_and_run_lists_carry_the_title(client):
     )
     assert client.get("/api/curves").json()[0]["title"] == "Reference curve before the runs"
     assert client.get("/api/runs").json()[0]["title"] == "Perturb & Observe, run 1 of 5"
+
+
+def test_a_failed_bulk_read_is_retried_and_a_lost_sweep_is_reported(monkeypatch):
+    from scripts.curve_tracer import poll
+
+    monkeypatch.setattr(poll, "_BULK_RETRY_DELAY_S", 0.0)
+
+    def fetch_from(*outcomes):
+        replies = iter(outcomes)
+
+        def fetch(_src):
+            reply = next(replies)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        return fetch
+
+    bad = RuntimeError("bulk-frame checksum mismatch")
+    assert poll._fetch_with_retry(fetch_from(bad, [(1.0, 2.0)]), None) == [(1.0, 2.0)]
+    # The firmware no longer holds it, or the read keeps failing.
+    for outcomes in ((bad, None), (bad, bad, bad)):
+        with pytest.raises(RuntimeError, match="checksum"):
+            poll._fetch_with_retry(fetch_from(*outcomes), None)
+
+
+def test_lost_sweep_error_survives_the_next_good_poll(monkeypatch):
+    import scripts.curve_tracer_demo_source as demo_source
+    from scripts.curve_tracer import poll
+
+    monkeypatch.setattr(poll, "_BULK_RETRY_DELAY_S", 0.0)
+    shutdown = threading.Event()
+    replies = [RuntimeError("bad bulk-frame magic"), None, None]
+
+    class Source(demo_source.DemoSweepSource):
+        def request_sweep(self):
+            reply = replies.pop(0)
+            if not replies:
+                shutdown.set()
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+    monkeypatch.setattr(demo_source, "DemoSweepSource", Source)
+    cache = _SweepCache()
+    poll._poll_loop(cache, queue.Queue(), 0, 0, 1, 0.0, demo=True, shutdown_event=shutdown)
+    assert cache.snapshot().link == "demo"
+    assert "bad bulk-frame magic" in cache.snapshot().command_error

@@ -182,6 +182,10 @@ def register_auto_routes(
             record = session_library.load(path)
             session_library.update(replace(record, results=results))
 
+    def link_lost() -> bool:
+        # The poll thread's text for a link that is down, not for one bad frame.
+        return cache.snapshot().link.startswith("error: no valid frames")
+
     runner.bind(
         AutoIO(
             busy=busy,
@@ -195,6 +199,7 @@ def register_auto_routes(
             load_session=load_session,
             save_results=save_results,
             set_lamp_check=run_cache.set_lamp_check,
+            link_lost=link_lost,
         )
     )
 

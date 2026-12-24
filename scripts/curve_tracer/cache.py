@@ -31,6 +31,8 @@ class _Snapshot(NamedTuple):
     dark: bool = False
     # A safety abort cut the sweep short: not the whole curve.
     incomplete: bool = False
+    # Impossible tail points removed from `points`.
+    trimmed: int = 0
 
 
 class _SweepCache:
@@ -48,6 +50,7 @@ class _SweepCache:
         self._dark_seq = -1
         self._dark_next = False
         self._incomplete = False
+        self._trimmed = 0
         # Keyed by point index rather than a plain list: poll_sweep_progress()
         # is lossy by design (a missed poll just means a gap, not a retry),
         # so points can arrive with holes - sorting by index at snapshot
@@ -120,6 +123,7 @@ class _SweepCache:
                 self._sweep_pending_since = None
                 self._points = points
                 self._incomplete = bool(getattr(points, "partial", False))
+                self._trimmed = getattr(points, "trimmed", 0)
                 self._seq += 1
                 if self._dark_next:
                     self._dark_seq, self._dark_next = self._seq, False
@@ -201,6 +205,7 @@ class _SweepCache:
                 command_error=self._command_error,
                 dark=self._dark_seq == self._seq,
                 incomplete=self._incomplete,
+                trimmed=self._trimmed,
                 demo_source=self._data_demo_source,
                 source=(
                     "simulated"

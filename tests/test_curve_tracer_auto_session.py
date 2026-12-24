@@ -51,6 +51,8 @@ class Rig:
         self.fail_sweep = False
         self.dark_sweep = False
         self.partial_sweep = False
+        self.empty_sweeps = 0  # the next N sweeps return no points
+        self.link_lost_sweeps = 0  # the next N sweeps lose the Pico link
         app = create_app(
             self.cache,
             self.commands,
@@ -76,8 +78,18 @@ class Rig:
             self.alpha_at_sweep.append(self.source.alpha)
             if self.dark_sweep:
                 self.source.link_ok = False  # the Pico blocks the request
-            if self.fail_sweep:
+            if self.link_lost_sweeps:
+                self.link_lost_sweeps -= 1
+                self.cache.set(None, "error: no valid frames from the board")
+                time.sleep(0.2)
+                self.cache.set(None, "demo")
+                self.cache._sweep_pending_since = None
+            elif self.empty_sweeps:
+                self.empty_sweeps -= 1
+                self.cache.set(SweepPoints([], partial=True), "ok")
+            elif self.fail_sweep:
                 self.cache.set_command_error("no light")
+                self.cache._sweep_pending_since = None  # do not wait the real 15 s window
             else:
                 self.cache.set(SweepPoints(POINTS, partial=self.partial_sweep), "ok")
 
@@ -274,12 +286,30 @@ def test_resume_after_failure_only_redoes_unfinished(rig):
     assert rig.wait(sid, ("aborted",))["state"] == "aborted"
 
 
+def _retries(rig, sid):
+    (entry, *_) = rig.session(sid)["results"].values()
+    return [r["error"] for r in entry.get("retries", [])]
+
+
+@pytest.mark.parametrize(
+    ("fault", "error"), [("empty_sweeps", "no points"), ("link_lost_sweeps", "link was lost")]
+)
+def test_a_transient_sweep_failure_is_retried_with_the_lamp_off(rig, fault, error):
+    sid = small_plan(rig, keep=1)
+    setattr(rig, fault, 1)
+    rig.post(sid, "start")
+    assert rig.wait(sid, ("done", "paused"))["state"] == "done"
+    assert rig.sweeps == 2 and rig.source.alpha is None
+    assert error in _retries(rig, sid)[0]
+
+
 def test_sweep_failure_pauses_then_skip_and_retry(rig):
     sid = small_plan(rig, keep=2)
     rig.fail_sweep = True
     rig.post(sid, "start")
     s = rig.wait(sid, ("paused",))
     assert "no light" in s["last_error"] and s["counts"]["failed"] == 1
+    assert rig.sweeps == 3 and len(_retries(rig, sid)) == 2  # two retries, then pause
     rig.fail_sweep = False
     rig.cache.set_command_error(None)
     assert rig.post(sid, "retry").status_code == 200
@@ -294,6 +324,7 @@ def test_dark_lamp_sweep_fails_the_item_and_retry_works(rig):
     rig.dark_sweep, rig.source.link_ok = False, True
     assert rig.post(sid, "retry").status_code < 300
     rig.wait(sid, {"done"})
+    assert rig.sweeps <= 2  # lamp failures are not retried
 
 
 def test_partial_sweep_fails_the_item_and_saves_nothing(rig):
@@ -301,7 +332,7 @@ def test_partial_sweep_fails_the_item_and_saves_nothing(rig):
     rig.partial_sweep = True
     rig.post(sid, "start")
     s = rig.wait(sid, ("paused", "failed"))
-    assert "safety abort" in s["last_error"]
+    assert "safety abort" in s["last_error"] and rig.sweeps == 1  # never retried
     assert rig.client.get("/api/curves").json() == []
 
 

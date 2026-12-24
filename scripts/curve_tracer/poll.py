@@ -14,6 +14,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
+from mpp_sdk.io.sweep_source import trim_impossible_tail
 from scripts.curve_tracer.cache import _CONFIG_DEFAULTS, _ConfigCache, _SweepCache
 from scripts.curve_tracer.lamp import _LampHolder
 from scripts.curve_tracer.live_run import _LiveRunCache, _RunRequest
@@ -31,6 +32,40 @@ if TYPE_CHECKING:
 _BAD_FRAMES_LINK_DOWN = 8
 
 _log = logging.getLogger(__name__)
+
+# The firmware puts a sweep back when its bulk frame times out (500 ms,
+# BULK_FRAME_TIMEOUT), so a new read must wait longer than that.
+_BULK_RETRY_DELAY_S = 0.6
+_BULK_RETRIES = 2
+
+
+def _fetch_with_retry(fetch, src):
+    """`fetch(src)`, reading a finished sweep again after a failed bulk read.
+
+    Raises the first error when the sweep cannot be recovered: the read keeps
+    failing, or the firmware no longer holds it.
+    """
+    try:
+        return fetch(src)
+    except RuntimeError as exc:
+        first = exc
+    _log.warning("sweep read failed, retrying: %s", first)
+    for _ in range(_BULK_RETRIES):
+        time.sleep(_BULK_RETRY_DELAY_S)
+        try:
+            result = fetch(src)
+        except RuntimeError as exc:
+            _log.warning("sweep read retry failed: %s", exc)
+            # The link is down, not one bad read: the caller must see it.
+            if getattr(src, "consecutive_bad_frames", 0) >= _BAD_FRAMES_LINK_DOWN:
+                raise
+            continue
+        if result is None:
+            break
+        _log.warning("sweep recovered after a failed read")
+        return result
+    raise first
+
 
 # The firmware boots with both dividers at Low and every other setting at
 # its default (checked against `_CONFIG_DEFAULTS`). The ranges describe the
@@ -291,6 +326,12 @@ def _poll_loop(
         cache.set_progress(src.poll_sweep_progress())
         sweeping = cache.snapshot().active
 
+        # A link lost in the middle of a sweep leaves it "active" for ever,
+        # so no fetch below would report it.
+        if not demo and sweeping and src.consecutive_bad_frames >= _BAD_FRAMES_LINK_DOWN:
+            cache.set(None, link_for(None, src))
+            sync.observe(src, False)
+
         # Mid-sweep there is no result to collect, and asking costs the
         # live draw: request_sweep() holds the link for up to 20 x 50 ms
         # per call, which starved progress polling down to about four
@@ -305,13 +346,21 @@ def _poll_loop(
         # (see --poll-period-s on why the gap has to stay that large).
         if not sweeping:
             try:
-                result = fetch_sweep(src)
+                result = _fetch_with_retry(fetch_sweep, src)
             except RuntimeError as exc:
                 cache.set(None, f"error: {exc}")
+                # The link text is replaced by the next good poll. This one
+                # stays until the next command, so the loss is visible.
+                cache.set_command_error(f"the sweep result was lost: {exc}")
                 # One corrupt frame raises here too and is not a link loss.
                 if not demo and src.consecutive_bad_frames >= _BAD_FRAMES_LINK_DOWN:
                     sync.observe(src, False)
             else:
+                if result:
+                    trimmed = trim_impossible_tail(result)
+                    if trimmed is not result:
+                        _log.warning("trimmed tail points: %s", result[len(trimmed) :])
+                        result = trimmed
                 link = link_for(result, src)
                 cache.set(result, link)
                 if not demo:

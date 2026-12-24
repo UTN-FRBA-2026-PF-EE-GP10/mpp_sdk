@@ -13,7 +13,12 @@ fake is injected into ``sys.modules`` before importing
 import sys
 import types
 
-from mpp_sdk.io.sweep_source import SweepProgressLike, SweepSource
+from mpp_sdk.io.sweep_source import (
+    SweepPoints,
+    SweepProgressLike,
+    SweepSource,
+    trim_impossible_tail,
+)
 
 
 class _FakeSpiDev:
@@ -64,3 +69,15 @@ def test_demo_progress_satisfies_sweep_progress_like():
 
     progress = _DemoProgress(index=0, voltage=1.0, current=0.1, active=True, final_point=False)
     assert isinstance(progress, SweepProgressLike)
+
+
+def test_trim_drops_the_impossible_tail_seen_on_the_bench():
+    curve = [(20.0, 0.0), (18.0, 0.24), (1.0, 0.252), (0.04, 0.251), (0.016, 0.081), (0.003, 0.016)]
+    trimmed = trim_impossible_tail(SweepPoints(curve, partial=False))
+    assert trimmed == curve[:4] and trimmed.trimmed == 2
+
+
+def test_trim_keeps_real_curves():
+    two_peaks = [(33.0, 0.0), (30.0, 0.2), (16.0, 0.21), (14.0, 0.5), (0.01, 0.51)]
+    for curve in (two_peaks, [], [(0.0, 0.0), (0.0, 0.0)]):
+        assert trim_impossible_tail(curve) is curve
