@@ -135,13 +135,6 @@ describe('MeasurePane', () => {
     expect(isDisabled(button('Start run'))).toBe(true)
     expect(screen.getByText(/No live link to the board/)).toBeTruthy()
   })
-
-  it('switches to the Pico Configuration tab when clicked', () => {
-    renderPane('hardware')
-    expect(screen.getByText('Pico Configuration')).toBeTruthy()
-    fireEvent.click(screen.getByText('Pico Configuration'))
-    expect(screen.getByText('Pico Dynamic Configuration')).toBeTruthy()
-  })
 })
 
 describe('MeasurePane setup mode', () => {

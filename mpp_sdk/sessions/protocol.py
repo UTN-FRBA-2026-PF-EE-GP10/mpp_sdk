@@ -206,7 +206,7 @@ _COMMON = (
     SetupItem(
         "lamp",
         "Lamp",
-        "Connect the lamp to the dimmer. Check the dimmer link.",
+        "Connect the lamp to the dimmer. Plug in the mains of the dimmer. Check the dimmer link.",
         None,
         "The dimmer link is OK. The lamp is off.",
         "lamp_link",
@@ -269,7 +269,7 @@ TWO_PANEL_SETUP = (
     SetupItem(
         "bypass-diodes",
         "Bypass diodes",
-        "Check that each panel has its bypass diode, in the right direction.",
+        "Check that each panel has its external bypass diode, in the right direction.",
         None,
         "Both diodes are present and correct.",
     ),
