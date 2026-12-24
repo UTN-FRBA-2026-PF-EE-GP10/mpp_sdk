@@ -17,13 +17,13 @@ def _runs(plan):
 def test_default_plan_has_three_angles_and_ten_passes():
     plan = plan_session(ANGLES, seed=1)
     assert plan.counts() == {"sweep": 33, "run": 150, "operator": 3}
-    assert [i.block for i in plan.items if i.kind == "operator"] == ["b90", "b60", "b45"]
+    assert [i.block for i in plan.items if i.kind == "operator"] == ["b90", "b75", "b57"]
     assert plan.items[0].text == "Set panel B to 90 degrees, then press Continue."
     assert {r.initial_duty for r in _runs(plan)} == {0.5}
     assert {(r.block, r.duration_s) for r in _runs(plan)} == {
         ("b90", 40.0),
-        ("b60", 40.0),
-        ("b45", 40.0),
+        ("b75", 40.0),
+        ("b57", 40.0),
     }
     assert all(r.lamp["power"] == BOARD_LAMP_POWER for r in _runs(plan))
     assert all(r.curve_ref and r.curve_ref_after for r in _runs(plan))
