@@ -98,7 +98,8 @@ export function ResultsSummary({ sessionId }: { sessionId: string }) {
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {x.power_w.toFixed(2)} W, {settling(x)}, {x.n} {x.n === 1 ? 'run' : 'runs'}
+                    {x.power_w.toFixed(2)} W, {settling(x)}
+                    {x.settling_s !== null && `, ${x.n} ${x.n === 1 ? 'run' : 'runs'}`}
                   </p>
                 </li>
               ))}
