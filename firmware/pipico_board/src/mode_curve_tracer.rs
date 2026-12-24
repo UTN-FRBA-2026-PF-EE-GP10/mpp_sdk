@@ -318,6 +318,8 @@ fn sweep_duty_for_step(step: usize, top: u16) -> u16 {
 pub struct SweepResult {
     pub points: [(u16, u16); TRACER_SWEEP_POINTS],
     pub count: usize,
+    /// A safety abort cut the sweep short.
+    pub aborted: bool,
 }
 
 /// Most recent sweep's result, if any and not yet fetched. Written once by
@@ -799,6 +801,7 @@ impl CurveTracer {
             *LAST_SWEEP.borrow(cs).borrow_mut() = Some(SweepResult {
                 points,
                 count: points_captured,
+                aborted,
             });
         });
     }
@@ -842,6 +845,7 @@ impl CurveTracer {
             *LAST_SWEEP.borrow(cs).borrow_mut() = Some(SweepResult {
                 points,
                 count: TRACER_SWEEP_POINTS,
+                aborted: false,
             });
         });
     }

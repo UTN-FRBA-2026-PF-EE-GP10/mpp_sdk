@@ -88,8 +88,7 @@ the MAX31865 probe stays disabled (see "Panel temperature" below). See
 `0x07`, init `0xFF`) over the frame's data bytes in each direction -
 `DUTY_H`, `DUTY_L`, `CMD` for MOSI; `V_H`, `V_L`, `I_H`, `I_L`, `VOUT_H`,
 `VOUT_L`, `TEMP_H`, `TEMP_L`, `ACK`, `SETTLED` for MISO, in that order.
-`SETTLED` is 1 on the frame that carries the settled measurement for the
-last duty, so it is covered too. `CMD` and
+`CMD` and
 `ACK` are both covered because each is a *command to the other side*
 rather than a reading: a bit flip on `CMD` would spoof a bulk-dump
 request, and one setting `ACK`'s top bit would send the Pi off to clock
@@ -108,6 +107,16 @@ keep the last-good telemetry rather than propagate garbage, and report
 `ack=0` rather than replay a possibly-stale cached value. On the Pi side,
 construct `SpiMcuSource()` (defaults already match the firmware's
 calibrated units and this checksum).
+
+Bit 0 of `SETTLED` is 1 on the frame that carries the settled measurement
+for the last duty, so it is covered too. Bit 1 says that this firmware
+acknowledges configuration commands. Bit 2, on the frame that announces a
+sweep (`ACK` top bit), says that a safety abort cut that sweep short.
+
+A configuration command (`0xC1` to `0xC9`) is answered in the `ACK` byte of
+the next frame: `0x40 | (CMD & 0x0F)`, plus `0x20` if the Pico refused it. No
+answer means that the command did not arrive, and the Pi sends it again. Old
+firmware never sets bit 1, so the Pi reports the setting as not confirmed.
 
 `CMD`/`ACK` are both `0x00` in normal operation - the curve-tracer
 control/bulk-read commands (see "Curve tracer" below) and dynamic configuration

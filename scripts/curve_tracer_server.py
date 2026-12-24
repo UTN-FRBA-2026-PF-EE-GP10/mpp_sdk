@@ -328,7 +328,7 @@ def create_app(
             return JSONResponse(status_code=403, content={"detail": "cross-site request refused"})
         return await call_next(request)
 
-    register_status_routes(app, cache, lamp_steps)
+    register_status_routes(app, cache, lamp_steps, config_cache)
     register_curve_routes(app, cache)
     register_panel_routes(app, patch_lock)
     # Looked up per call, not bound here: tests replace this module's name

@@ -30,6 +30,8 @@ interface DataResponse {
   seq: number
   command_error: string | null
   demo_source: boolean
+  incomplete?: boolean
+  psu_alert?: string | null
   // Only a lamp-assisted sweep carries these; an older server sends neither.
   lamp_phase?: unknown
   lamp_warmup_left_s?: unknown
@@ -47,6 +49,10 @@ export interface LiveSweepState {
   // True when the curve on screen was replayed from the firmware's
   // stored curves rather than measured off a panel.
   demoSource: boolean
+  // A safety abort cut the last sweep short: it cannot be saved.
+  incomplete?: boolean
+  // Set while a "PSU off" is not acknowledged by the board.
+  psuAlert?: string | null
   lampPhase?: LampPhase | null
   lampWarmupLeftS?: number | null
 }
@@ -93,6 +99,8 @@ export async function fetchLiveSweep(): Promise<LiveSweepState> {
     seq: Number.isFinite(payload.seq) ? payload.seq : 0,
     commandError: payload.command_error ?? null,
     demoSource: Boolean(payload.demo_source),
+    incomplete: Boolean(payload.incomplete),
+    psuAlert: payload.psu_alert ?? null,
     lampPhase: parseLampPhase(payload.lamp_phase),
     lampWarmupLeftS: parseWarmupLeft(payload.lamp_warmup_left_s),
   }
@@ -460,6 +468,10 @@ export interface PicoConfigResponse {
   defaults: PicoConfig
   last_applied_at: string | null
   last_error: string | null
+  last_warning?: string | null
+  psu_alert?: string | null
+  // Only with a request id: null while the request is still queued.
+  request?: { ok: boolean; confirmed: boolean; error: string | null } | null
 }
 
 export interface SendPicoConfigInput {
@@ -478,14 +490,15 @@ export interface SendPicoConfigInput {
   psu_confirm?: boolean
 }
 
-export async function fetchPicoConfig(): Promise<PicoConfigResponse> {
-  const r = await fetch('/api/pico-config')
+export async function fetchPicoConfig(requestId?: number): Promise<PicoConfigResponse> {
+  const query = requestId === undefined ? '' : `?request_id=${requestId}`
+  const r = await fetch(`/api/pico-config${query}`)
   return (await parseJsonOrThrow(r, 'GET /api/pico-config')) as PicoConfigResponse
 }
 
 export async function sendPicoConfig(
   input: SendPicoConfigInput,
-): Promise<{ status: string; applied?: unknown }> {
+): Promise<{ status: string; request_id?: number }> {
   const r = await fetch('/api/pico-config', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -493,13 +506,16 @@ export async function sendPicoConfig(
   })
   return (await parseJsonOrThrow(r, 'POST /api/pico-config')) as {
     status: string
-    applied?: unknown
+    request_id?: number
   }
 }
 
-export async function resetPicoCutoff(): Promise<void> {
+export async function resetPicoCutoff(): Promise<{ status: string; request_id?: number }> {
   const r = await fetch('/api/pico-config/reset-cutoff', { method: 'POST' })
-  await parseJsonOrThrow(r, 'POST /api/pico-config/reset-cutoff')
+  return (await parseJsonOrThrow(r, 'POST /api/pico-config/reset-cutoff')) as {
+    status: string
+    request_id?: number
+  }
 }
 
 // Lamp dimmer. The server owns the exposure window: a lamp-on request

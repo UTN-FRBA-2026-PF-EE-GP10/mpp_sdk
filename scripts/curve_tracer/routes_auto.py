@@ -120,6 +120,7 @@ def register_auto_routes(
             "active": s.active,
             "error": s.command_error,
             "n_points": len(s.points),
+            "incomplete": s.incomplete,
         }
 
     def start_sweep(lamp_opt: dict | None) -> None:

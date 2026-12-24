@@ -183,6 +183,26 @@ describe('CurveWorkbench setup mode', () => {
     return view
   }
 
+  it('blocks the save of a sweep that a safety abort cut short', async () => {
+    vi.mocked(fetchLiveSweep).mockResolvedValue({
+      points: [
+        { v: 20, i: 0 },
+        { v: 10, i: 0.5 },
+      ],
+      partial: [],
+      active: false,
+      link: 'ok',
+      seq: 1,
+      commandError: null,
+      demoSource: false,
+      incomplete: true,
+    })
+    renderWorkbench(false, {})
+    fireEvent.change(screen.getByPlaceholderText(/label, e.g/), { target: { value: 'capture' } })
+    await waitFor(() => expect(screen.getByText(/Partial sweep/)).toBeTruthy())
+    expect(isDisabled(button('Save curve'))).toBe(true)
+  })
+
   it('drops panel B from a save after switching from Full to Single with the form open', async () => {
     const view = await renderWithCapture({ setup: 'full' })
     view.setSetup('single')

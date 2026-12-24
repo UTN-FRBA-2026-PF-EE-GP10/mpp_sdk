@@ -100,8 +100,11 @@ def register_hardware_routes(
         return Response(status_code=204)
 
     @app.get("/api/pico-config")
-    def get_pico_config() -> dict:
-        return config_cache.snapshot()
+    def get_pico_config(request_id: int | None = None) -> dict:
+        snap = config_cache.snapshot()
+        if request_id is not None:
+            snap["request"] = config_cache.result(request_id)
+        return snap
 
     @app.post("/api/pico-config")
     def post_pico_config(req: _PicoConfigRequest) -> dict:
@@ -115,12 +118,15 @@ def register_hardware_routes(
         payload = {k: v for k, v in req.model_dump().items() if v is not None}
         if not payload:
             return {"status": "ok", "message": "No parameters provided"}
-        # The cache changes in the poll thread, once the board took it.
-        commands.put_nowait(("config", payload))
-        return {"status": "ok", "applied": payload}
+        # Queued is not applied: the poll thread records the result under
+        # this id, once the board took it or did not.
+        request_id = config_cache.new_request_id()
+        commands.put_nowait(("config", payload, request_id))
+        return {"status": "queued", "request_id": request_id}
 
     @app.post("/api/pico-config/reset-cutoff")
     def post_pico_reset_cutoff() -> dict:
         _refuse_if_hardware_run_in_progress()
-        commands.put_nowait(("config", {"reset_cutoff": True}))
-        return {"status": "ok", "message": "Cutoff reset command sent"}
+        request_id = config_cache.new_request_id()
+        commands.put_nowait(("config", {"reset_cutoff": True}, request_id))
+        return {"status": "queued", "request_id": request_id}

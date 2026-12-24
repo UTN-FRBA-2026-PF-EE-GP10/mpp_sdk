@@ -71,6 +71,20 @@ pub const CMD_SET_CONFIG_PSU_TARGET: u8 = 0xC6;
 pub const CMD_SET_CONFIG_FIXED_DUTY: u8 = 0xC7;
 pub const CMD_SET_CONFIG_RON: u8 = 0xC8;
 pub const CMD_RESET_CUTOFF: u8 = 0xC9;
+
+/// Bits of MISO byte 10, covered by the frame checksum. Old hosts read only
+/// bit 0, so the others are safe to add.
+const STATUS_SETTLED: u8 = 0x01;
+/// Tells the host that this firmware answers config commands. Without it a
+/// host cannot tell an old firmware from a lost command.
+const STATUS_CONFIG_ACK: u8 = 0x02;
+/// Set on the bulk-dump ack of a sweep that a safety abort cut short.
+const STATUS_SWEEP_ABORTED: u8 = 0x04;
+
+/// ACK byte for the config frame just received: `CONFIG_ACK | (cmd & 0x0F)`,
+/// plus `CONFIG_ACK_REFUSED`. Bit 7 stays clear: it means "bulk dump ready".
+const CONFIG_ACK: u8 = 0x40;
+const CONFIG_ACK_REFUSED: u8 = 0x20;
 /// Dimmer commands, see docs/hardware_v1/dimmer_link.md.
 const CMD_DIMMER_SET: u8 = 0xD1;
 const CMD_DIMMER_STATUS: u8 = 0xD2;
@@ -286,7 +300,14 @@ fn miso_checksum(bytes: &[u8; 8], ack: u8, settled: u8) -> u8 {
 /// the linear current sink switches on and the link is noisiest. It sits
 /// after `CHECKSUM` in the frame but that is only byte order; both sides
 /// fold it in at the same point.
-fn build_tx_frame(v: u16, i: u16, vout: u16, temp_cc: i16, ack: u8) -> [u32; FRAME_LEN] {
+fn build_tx_frame(
+    v: u16,
+    i: u16,
+    vout: u16,
+    temp_cc: i16,
+    ack: u8,
+    status: u8,
+) -> [u32; FRAME_LEN] {
     let data = [
         v.to_be_bytes(),
         i.to_be_bytes(),
@@ -294,19 +315,20 @@ fn build_tx_frame(v: u16, i: u16, vout: u16, temp_cc: i16, ack: u8) -> [u32; FRA
         (temp_cc as u16).to_be_bytes(),
     ];
     let bytes: [u8; 8] = core::array::from_fn(|idx| data[idx / 2][idx % 2]);
-    let is_settled = if crate::DUTY_SETTLED.load(Ordering::Relaxed) {
-        1u8
+    let settled = if crate::DUTY_SETTLED.load(Ordering::Relaxed) {
+        STATUS_SETTLED
     } else {
-        0u8
+        0
     };
-    let checksum = miso_checksum(&bytes, ack, is_settled);
+    let status_byte = settled | STATUS_CONFIG_ACK | status;
+    let checksum = miso_checksum(&bytes, ack, status_byte);
 
     let mut words = [0u32; FRAME_LEN];
     let all = bytes
         .iter()
         .chain(core::iter::once(&checksum))
         .chain(core::iter::once(&ack))
-        .chain(core::iter::once(&is_settled));
+        .chain(core::iter::once(&status_byte));
     for (word, byte) in words.iter_mut().zip(all) {
         *word = (*byte as u32) << 24;
     }
@@ -604,7 +626,7 @@ fn apply_duty_frame(
 /// same as before the bulk-read handshake existed), padded to
 /// `MAX_FRAME_LEN`; only the first `FRAME_LEN`/`BULK_FRAME_LEN` words are
 /// ever pushed to DMA (the caller slices by the same `state` match).
-fn build_tx_buf_for_state(state: &BulkState) -> [u32; MAX_FRAME_LEN] {
+fn build_tx_buf_for_state(state: &BulkState, config_ack: u8) -> [u32; MAX_FRAME_LEN] {
     let mut buf = [0u32; MAX_FRAME_LEN];
     match state {
         BulkState::DoBulk(sweep) => {
@@ -622,14 +644,19 @@ fn build_tx_buf_for_state(state: &BulkState) -> [u32; MAX_FRAME_LEN] {
             let vout = MEAS_ADC_VOUT_MV.load(Ordering::Relaxed);
             let temp = MEAS_T_CC.load(Ordering::Relaxed);
             let ack = 0x80 | (sweep.count as u8);
-            buf[..FRAME_LEN].copy_from_slice(&build_tx_frame(v, i, vout, temp, ack));
+            let status = if sweep.aborted {
+                STATUS_SWEEP_ABORTED
+            } else {
+                0
+            };
+            buf[..FRAME_LEN].copy_from_slice(&build_tx_frame(v, i, vout, temp, ack, status));
         }
         BulkState::Idle => {
             let v = MEAS_V_MV.load(Ordering::Relaxed);
             let i = MEAS_I_MA.load(Ordering::Relaxed);
             let vout = MEAS_ADC_VOUT_MV.load(Ordering::Relaxed);
             let temp = MEAS_T_CC.load(Ordering::Relaxed);
-            buf[..FRAME_LEN].copy_from_slice(&build_tx_frame(v, i, vout, temp, 0));
+            buf[..FRAME_LEN].copy_from_slice(&build_tx_frame(v, i, vout, temp, config_ack, 0));
         }
     }
     buf
@@ -664,7 +691,10 @@ fn build_tx_buf_for_state(state: &BulkState) -> [u32; MAX_FRAME_LEN] {
 ///
 /// MOSI (RPi→Pico): [ DUTY_H | DUTY_L | CHECKSUM | CMD | 0 x 8 ]
 /// MISO (Pico→RPi): [ V_H | V_L | I_H | I_L | VOUT_H | VOUT_L | TEMP_H
-///   | TEMP_L | CHECKSUM | ACK | 0 x 2 ]
+///   | TEMP_L | CHECKSUM | ACK | STATUS | 0 ]
+///
+/// After a config command, the next exchange's `ACK` says if it was
+/// applied or refused (`CONFIG_ACK`). No ack means the command was lost.
 ///
 /// `CHECKSUM` is `crc8` over the data bytes in each direction - it does
 /// not grow the frame, both directions still 12 bytes. A MOSI checksum mismatch is treated like a
@@ -695,7 +725,9 @@ pub async fn spi_pio_task(
     );
 
     let mut bulk_state = BulkState::Idle;
-    let mut tx_buf = build_tx_buf_for_state(&bulk_state);
+    // Answer to the last config frame, sent in the next exchange only.
+    let mut config_ack: u8 = 0;
+    let mut tx_buf = build_tx_buf_for_state(&bulk_state, config_ack);
     let mut consecutive_timeouts: u32 = 0;
     let mut last_logged_duty: Option<u16> = None;
     let mut mosi_health = MosiHealth::new();
@@ -705,7 +737,7 @@ pub async fn spi_pio_task(
 
     loop {
         if matches!(bulk_state, BulkState::Idle) {
-            tx_buf = build_tx_buf_for_state(&bulk_state);
+            tx_buf = build_tx_buf_for_state(&bulk_state, config_ack);
         }
 
         let (this_frame_len, frame_timeout) = match &bulk_state {
@@ -743,6 +775,8 @@ pub async fn spi_pio_task(
             // DUTY is left untouched by a single torn frame (see doc
             // comment above) but forced to 0 if the master appears gone.
             consecutive_timeouts += 1;
+            // A stale ack must not answer the host's retry.
+            config_ack = 0;
             // A torn frame may have been a new duty: same reason as the
             // checksum-failure path in apply_duty_frame.
             crate::DUTY_SETTLED.store(false, Ordering::Relaxed);
@@ -786,7 +820,7 @@ pub async fn spi_pio_task(
                 // poll re-reads the same (still-current) snapshot.
                 BulkState::Idle | BulkState::SendProgress(_) | BulkState::SendDimmer(_) => {}
             }
-            tx_buf = build_tx_buf_for_state(&bulk_state);
+            tx_buf = build_tx_buf_for_state(&bulk_state, config_ack);
             continue;
         }
         consecutive_timeouts = 0;
@@ -813,6 +847,21 @@ pub async fn spi_pio_task(
             }
             BulkState::Idle => {
                 let cmd = apply_duty_frame(&rx, &mut last_logged_duty, &mut mosi_health);
+                // These are applied below without conditions. The PSU
+                // command can be refused, so it sets its own answer.
+                config_ack = match cmd {
+                    Some(
+                        c @ (CMD_SET_CONFIG_JUMPERS
+                        | CMD_SET_CONFIG_MAX31865
+                        | CMD_SET_CONFIG_CUTOFF_I
+                        | CMD_SET_CONFIG_CUTOFF_V
+                        | CMD_SET_CONFIG_PSU_TARGET
+                        | CMD_SET_CONFIG_FIXED_DUTY
+                        | CMD_SET_CONFIG_RON
+                        | CMD_RESET_CUTOFF),
+                    ) => CONFIG_ACK | (c & 0x0F),
+                    _ => 0,
+                };
                 match cmd {
                     Some(CMD_REQUEST_BULK_DUMP) => match mode_curve_tracer::take_last_sweep() {
                         Some(sweep) => {
@@ -900,12 +949,26 @@ pub async fn spi_pio_task(
                         };
                         if to_psu && unsafe_now {
                             psu_armed = None;
+                            config_ack =
+                                CONFIG_ACK | CONFIG_ACK_REFUSED | (CMD_SET_CONFIG_PSU & 0x0F);
                             defmt::warn!("config: PowerSupply mode refused (tracer or cutoff)");
+                        } else if to_psu
+                            && FirmwareMode::from_u8(FIRMWARE_MODE.load(Ordering::Relaxed))
+                                == FirmwareMode::PowerSupply
+                            && crate::mode_power_supply::POWER_SUPPLY_LOOP.load(Ordering::Relaxed)
+                                == loop_mode
+                        {
+                            // A repeat of the running mode changes nothing. It
+                            // must be acked, or a host retry after a lost frame
+                            // would only arm again.
+                            psu_armed = None;
+                            config_ack = CONFIG_ACK | (CMD_SET_CONFIG_PSU & 0x0F);
                         } else if to_psu && !confirmed {
                             psu_armed = Some((loop_mode, Instant::now()));
                             defmt::info!("config: PowerSupply mode armed, send again to confirm");
                         } else {
                             psu_armed = None;
+                            config_ack = CONFIG_ACK | (CMD_SET_CONFIG_PSU & 0x0F);
                             crate::FIRMWARE_MODE.store(mode, Ordering::Relaxed);
                             crate::mode_power_supply::POWER_SUPPLY_LOOP
                                 .store(loop_mode, Ordering::Relaxed);
@@ -950,6 +1013,6 @@ pub async fn spi_pio_task(
             }
         };
 
-        tx_buf = build_tx_buf_for_state(&bulk_state);
+        tx_buf = build_tx_buf_for_state(&bulk_state, config_ack);
     }
 }
