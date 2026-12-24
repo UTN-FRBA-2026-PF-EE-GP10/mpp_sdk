@@ -1776,7 +1776,8 @@ Quickstart to install the <code>web</code> extra first.</p>
 <li>the Pi sends only frames that fail their CRC for 500 ms,</li>
 <li>the INA229 gives no new reading for 50 ms,</li>
 <li>the panel current or a voltage goes above the hardware cutoff (default
-    1.0 A and 40 V). The cutoff latches; clear it with "Reset Tripped
+    1.0 A, 45 V at the input and 40 V at the output). 45 V is above the
+    board's 40 V design limit, by user decision. The cutoff latches; clear it with "Reset Tripped
     Cutoff" in the workbench. A host can only lower these limits.</li>
 </ul>
 <p>The Pi side aborts the run when readings stay above v_max/i_max, when
@@ -1883,7 +1884,7 @@ for what protects it.</p>
 <li>Leave <strong>Duration</strong> blank for the default (10 s), or set your own, up
    to the server's safety backstop (600 s). <strong>Starting duty cycle</strong> picks
    which maximum a local tracker hill-climbs to on a multi-peak curve.
-   <strong>v_max</strong>/<strong>i_max</strong>/<strong>v_out_max</strong> default to 40 V / 0.9 A / 25 V and set
+   <strong>v_max</strong>/<strong>i_max</strong>/<strong>v_out_max</strong> default to 45 V / 0.9 A / 25 V and set
    the abort limits. A limit aborts the run only when readings stay above
    it for 5 readings in a row and at least 50 ms; a shorter streak is
    treated as a bad reading and skipped.</li>
@@ -1909,7 +1910,7 @@ panel). No board is touched, and the workbench marks the result
    run). Produces a figure with the P-V curve and the run's trajectory
    overlaid (colored by time), plus V/I/P time series.</li>
 </ol>
-<p>Other flags: <code>--v-max</code>/<code>--i-max</code>/<code>--v-out-max</code> (narrow the 40 V / 0.9 A /
+<p>Other flags: <code>--v-max</code>/<code>--i-max</code>/<code>--v-out-max</code> (narrow the 45 V / 0.9 A /
 25 V default limits),
 <code>--bus</code>/<code>--device</code>/<code>--speed-hz</code> (SPI settings, same defaults as the other
 hardware scripts). Run <code>mpp-sdk run-algorithm --help</code> /
