@@ -1,10 +1,9 @@
 """PSO seed statistics - reporting a distribution, not a lucky trace.
 
 PSO is stochastic: its particle updates draw on a random stream, so a single
-``seed=0`` run is one sample, not the algorithm's typical behaviour. The PLAN
-reproducibility rule asks for a distribution. This runs PSO over many seeds on
-the cyclic schedule (the same seeded profile as ``compare_cyclic``) and reports
-mean +/- std of the energy efficiency and the trap count, with the
+``seed=0`` run is one sample, not the algorithm's typical behaviour. This runs PSO over
+many seeds on the cyclic schedule (the same seeded profile as
+``compare_cyclic``) and reports mean +/- std of the energy efficiency and the trap count, with the
 deterministic Scan-and-Track as a fixed reference line.
 
 Saves a PNG to ``harness/output/compare_seeds.png``.

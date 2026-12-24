@@ -131,10 +131,11 @@ the live board for a while, recording `(t, V, I, D)`. Plot it with
 mpp_sdk/
 ├── models/         # Solar panel I-V models  (PanelModel ABC; ideal, pvlib, string, tabulated, measured)
 ├── converters/     # Power-stage models      (SEPICConverter)
-├── algorithms/     # MPPT controllers        (MPPTAlgorithm ABC; P&O, InCond, fuzzy, scan, PSO)
-├── io/             # Hardware-abstraction    (SignalSource ABC; simulated, dynamic, noisy, SPI to the Pico)
+├── algorithms/     # MPPT controllers        (MPPTAlgorithm ABC; P&O, adaptive P&O, InCond, fuzzy, scan, PSO)
+├── io/             # Hardware-abstraction    (SignalSource ABC; simulated, dynamic, noisy, bench-like, SPI to the Pico)
 ├── curves/         # Captured I-V curve library (CurveRecord, feeds MeasuredPanel)
 ├── runs/           # Captured closed-loop runs (RunRecord)
+├── reports/        # PDF session report (LaTeX)
 ├── sessions/       # Bench session checklists and their templates
 ├── panels/         # Panel model library (label values)
 ├── metrics.py      # Comparison metrics
@@ -170,7 +171,7 @@ not a replacement:
 
 ## Status
 
-- **Shipped:** panel models (ideal, pvlib, string, measured), five
+- **Shipped:** panel models (ideal, pvlib, string, measured), six
   algorithms, the comparison harness, the curve tracer, the web
   workbench, and the Pi + Pico firmware.
 - **On hardware:** curves are good. Closed-loop runs work for P&O. The

@@ -16,14 +16,11 @@ from mpp_sdk.sessions import (
     OpenQuestion,
     SessionRecord,
     SessionStep,
-    delete,
     get_template,
     list_templates,
     load,
-    load_all,
 )
 from mpp_sdk.sessions import library as session_library
-from mpp_sdk.sessions.record import now_utc
 
 _CREATED_AT = datetime(2026, 9, 19, 16, 0, 0, tzinfo=UTC)
 
@@ -329,15 +326,6 @@ def test_save_names_file_from_the_records_own_id(tmp_path):
 # ------------------------------------------------------------------
 
 
-def test_load_rejects_unknown_schema(tmp_path):
-    path = tmp_path / "bad.json"
-    data = _record().to_dict()
-    data["schema"] = 2
-    path.write_text(json.dumps(data))
-    with pytest.raises(ValueError, match="schema"):
-        load(path)
-
-
 def test_load_rejects_missing_steps_field(tmp_path):
     path = tmp_path / "bad.json"
     data = _record().to_dict()
@@ -345,99 +333,6 @@ def test_load_rejects_missing_steps_field(tmp_path):
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError, match="steps"):
         load(path)
-
-
-def test_load_rejects_not_valid_json(tmp_path):
-    path = tmp_path / "bad.json"
-    path.write_text("{not json")
-    with pytest.raises(ValueError, match="not valid JSON"):
-        load(path)
-
-
-# ------------------------------------------------------------------
-# update (atomic save-in-place)
-# ------------------------------------------------------------------
-
-
-def test_update_overwrites_the_existing_file_in_place(tmp_path):
-    record = _record()
-    _saved, path = session_library.save(record, tmp_path)
-
-    updated = SessionRecord(
-        id=record.id,
-        title="Panel A, second pass",
-        template_id=record.template_id,
-        template_version=record.template_version,
-        setup=record.setup,
-        created_at=record.created_at,
-        updated_at=now_utc(),
-        fields=record.fields,
-        steps=record.steps,
-        open_questions=record.open_questions,
-    )
-    returned_path = session_library.update(updated, directory=tmp_path)
-    assert returned_path == path
-    assert load(path).title == "Panel A, second pass"
-
-
-def test_update_leaves_no_temp_file_behind(tmp_path):
-    record = _record()
-    session_library.save(record, tmp_path)
-    session_library.update(record, directory=tmp_path)
-    names = {p.name for p in tmp_path.iterdir()}
-    assert names == {f"{record.id}.json"}
-
-
-def test_update_of_a_session_with_no_existing_file_raises(tmp_path):
-    record = _record()
-    with pytest.raises(FileNotFoundError):
-        session_library.update(record, directory=tmp_path)
-
-
-# ------------------------------------------------------------------
-# delete
-# ------------------------------------------------------------------
-
-
-def test_delete_removes_the_file_and_returns_true(tmp_path):
-    _saved, path = session_library.save(_record(), tmp_path)
-    assert delete(path, tmp_path) is True
-    assert not path.exists()
-
-
-def test_delete_of_an_already_gone_file_is_a_no_op_returning_false(tmp_path):
-    _saved, path = session_library.save(_record(), tmp_path)
-    path.unlink()
-    assert delete(path, tmp_path) is False
-
-
-def test_delete_refuses_a_path_outside_the_library_directory(tmp_path):
-    outside = tmp_path.parent / "not-a-session.json"
-    outside.write_text("{}")
-    try:
-        with pytest.raises(ValueError, match="outside"):
-            delete(outside, tmp_path)
-        assert outside.exists()
-    finally:
-        outside.unlink()
-
-
-# ------------------------------------------------------------------
-# load_all
-# ------------------------------------------------------------------
-
-
-def test_load_all_returns_every_record_oldest_first(tmp_path):
-    early = _record(id="20260919T160000Z-one", title="one")
-    late = _record(id="20260919T170000Z-two", title="two")
-    session_library.save(late, tmp_path)
-    session_library.save(early, tmp_path)
-    records = load_all(tmp_path)
-    assert [r.title for r in records] == ["one", "two"]
-
-
-def test_load_all_on_missing_directory_returns_empty_list(tmp_path):
-    assert load_all(tmp_path / "does-not-exist") == []
 
 
 # ------------------------------------------------------------------

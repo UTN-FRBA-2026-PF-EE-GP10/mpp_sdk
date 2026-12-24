@@ -2935,6 +2935,22 @@ def test_apply_pico_config_lost_psu_off_stays_loud():
     assert config.snapshot()["config"]["psu_enabled"] is False
 
 
+@pytest.mark.parametrize("may_be_on", [False, True])
+def test_apply_pico_config_failed_psu_on(may_be_on):
+    class _FailedOn(_ConfigSource):
+        def configure(self, **kwargs):
+            exc = RuntimeError("PSU not switched on")
+            exc.psu_enabled = may_be_on
+            raise exc
+
+    config = server_module._ConfigCache()
+    server_module._apply_pico_config(
+        _FailedOn(), _SweepCache(), config, {"psu_enabled": True, "psu_confirm": True}
+    )
+    assert config.snapshot()["config"]["psu_enabled"] is may_be_on
+    assert bool(config.snapshot()["psu_alert"]) is may_be_on
+
+
 def test_apply_pico_config_never_turns_the_psu_on_after_a_failed_target():
     class _LostTarget(_ConfigSource):
         def configure(self, **kwargs):

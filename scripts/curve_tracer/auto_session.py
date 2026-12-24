@@ -18,14 +18,13 @@ from typing import Any
 
 from mpp_sdk.sessions import Plan, PlanItem
 from mpp_sdk.sessions.heat import COOL_HEADROOM_S, HEAT_LIMIT_S, estimate_cooling
-from scripts.curve_tracer.lamp import checked_power
+from scripts.curve_tracer.lamp import LIT_WAIT_S, NOT_FIRING, checked_power
 from scripts.curve_tracer.limits import (
     _LAMP_STEP_MARGIN_S,
     _LAMP_STEP_MAX_ON_S,
     _SWEEP_PENDING_TIMEOUT_S,
 )
 
-STATES = ("idle", "running", "cooling", "waiting_operator", "paused", "done", "aborted", "failed")
 ACTIVE_STATES = ("running", "cooling", "waiting_operator", "paused")
 _POLL_S = 0.05
 _RUN_GRACE_S = 30.0
@@ -669,6 +668,12 @@ class AutoSessionRunner:
             while time.monotonic() < end:
                 self._check_lamp_kept()
                 self._sleep(min(self._poll_s, max(0.0, end - time.monotonic())))
+            lit_by = time.monotonic() + LIT_WAIT_S
+            while not io.lamp.lit():
+                self._check_lamp_kept()
+                if time.monotonic() > lit_by:
+                    raise ItemFailed(NOT_FIRING)
+                self._sleep(self._poll_s)
             self._check_lamp_kept()
             self._lamp_phase = "measuring"
             io.lamp.watch()

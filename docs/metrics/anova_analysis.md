@@ -3,7 +3,7 @@
 Design document for a planned two-factor analysis of variance for the
 comparison harness and experimental benchmark. It is not implemented: the repo has no
 `harness/compare_anova.py` and no `statsmodels` dependency yet. The goal is to determine whether
-the performance differences observed between the five MPPT algorithms are
+the performance differences observed between five MPPT algorithms (Adaptive P&O is not in this design) are
 **statistically significant**, and whether they depend on the operational scenario
 (algorithm × condition interaction).
 

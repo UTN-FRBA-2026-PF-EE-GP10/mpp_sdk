@@ -123,13 +123,16 @@ def _apply_pico_config(
     turning_off = payload.get("psu_enabled") is False
     groups = sorted(_CONFIG_GROUPS, key=lambda g: not (turning_off and "psu_enabled" in g))
 
+    psu_after_failure: bool | None = None
+
     def send(call, **kwargs) -> bool:
-        nonlocal confirmed
+        nonlocal confirmed, psu_after_failure
         try:
             # None means a source with nothing to confirm (demo).
             confirmed = (call(**kwargs) is not False) and confirmed
         except (RuntimeError, ValueError, OSError) as exc:
             errors.append(str(exc))
+            psu_after_failure = getattr(exc, "psu_enabled", psu_after_failure)
             return False
         return True
 
@@ -152,11 +155,18 @@ def _apply_pico_config(
         applied = cfg_fn is None or send(cfg_fn, **kwargs)
         if applied and config_cache is not None:
             config_cache.update(values)
-        if config_cache is not None and "psu_enabled" in values:
-            if applied:
+        if config_cache is None or "psu_enabled" not in group:
+            continue
+        if applied:
+            if "psu_enabled" in values:
                 config_cache.set_psu_alert(None)
-            elif not values["psu_enabled"]:
-                config_cache.set_psu_alert(errors[-1])
+            continue
+        if psu_after_failure is not None:
+            config_cache.update({"psu_enabled": psu_after_failure})
+        if psu_after_failure or values.get("psu_enabled") is False:
+            config_cache.set_psu_alert(errors[-1])
+        elif psu_after_failure is False:
+            config_cache.set_psu_alert(None)
 
     error = "; ".join(errors) or None
     if config_cache is not None:

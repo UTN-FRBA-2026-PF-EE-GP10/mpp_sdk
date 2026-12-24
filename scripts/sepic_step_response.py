@@ -38,7 +38,7 @@ from mpp_sdk.io.board import default_spi_bus
 DEFAULT_BUS = default_spi_bus()
 DEFAULT_DEVICE = 0
 
-# Maximum duty cycle cap allowed by the test script (allows up to 70% duty).
+# Highest duty step that the script accepts.
 MAX_DUTY = 0.80
 
 # Consecutive bad frames before the link counts as down:
@@ -225,7 +225,7 @@ class SimulatedSepicStepSource:
 
         # Ideal steady state target
         d = min(self.duty, 0.95)
-        target_vout = self.v_in * d / (1.0 - d) if d < 1.0 else 0.0
+        target_vout = self.v_in * d / (1.0 - d)
 
         # Numerical integration of 2nd order ODE: y'' + 2*zeta*wn*y' + wn^2*y = wn^2*target
         # Using a sub-stepped Euler integration for stability
@@ -264,8 +264,6 @@ def calculate_step_metrics(
     if window_s is not None:
         settle_s = window_s * 0.8 if (settle_s == 1.0 and ripple_s == 1.0) else settle_s
         ripple_s = window_s - settle_s
-    else:
-        window_s = settle_s + ripple_s
 
     post_samples = [s for s in samples if s.timestamp >= t_step]
     if not post_samples:

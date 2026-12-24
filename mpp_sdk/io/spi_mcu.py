@@ -148,7 +148,7 @@ _BULK_READ_ARM_DELAY_S = 0.002
 # little under 100 ms for margin.
 _MAX_POLL_INTERVAL_S = 0.08
 
-# read() after a duty change: the firmware waits 2 ms, then up to 80 ms for
+# read() after a duty change: the firmware waits 2 ms, then up to 20 ms for
 # Vin to settle, then takes 25 samples. So the first poll waits a little,
 # and the timeout covers the worst case with margin.
 _SETTLE_FIRST_POLL_S = 0.015
@@ -161,6 +161,10 @@ _SETTLE_ATTEMPTS = 2
 
 class ConfigNotApplied(RuntimeError):
     """The Pico did not acknowledge a configuration command, or refused it."""
+
+    psu_enabled: bool | None = None
+    """After a failed PSU mode change: False when OFF is confirmed, True when
+    the PSU may be on."""
 
 
 def _to_signed_i16(raw: int) -> int:
@@ -228,8 +232,6 @@ class SpiMcuSource(SignalSource):
                 v, i = src.read()
                 src.write(ctl.step(v, i))
     """
-
-    _FRAME_LEN = 12
 
     def __init__(
         self,
@@ -758,7 +760,8 @@ class SpiMcuSource(SignalSource):
         Parameters
         ----------
         ron_mohm:
-            Switch on-resistance in mOhm (0..65535). Default: 6 mOhm (IPP060N06N).
+            Switch on-resistance in mOhm (0..65535). Default: 6 mOhm, the
+            IPP060N06N value. The fitted part is IPP200N25N3.
         """
         if not (0 <= ron_mohm <= 65535):
             raise ValueError(f"ron_mohm={ron_mohm} out of range 0..65535")
@@ -896,20 +899,20 @@ class SpiMcuSource(SignalSource):
         loop_mode = 1 if open_loop else 0
         payload = (mode << 8) | loop_mode
         if enabled:
-            # The firmware arms on the first frame and switches on the second.
-            confirmed = self._send_config_cmd(_CMD_SET_CONFIG_PSU, payload, frames=2) and confirmed
-        else:
             try:
-                confirmed = self._send_config_cmd(
-                    _CMD_SET_CONFIG_PSU, payload, attempts=_PSU_OFF_ATTEMPTS
+                # The firmware arms on the first frame and switches on the second.
+                confirmed = (
+                    self._send_config_cmd(_CMD_SET_CONFIG_PSU, payload, frames=2) and confirmed
                 )
-            except ConfigNotApplied as exc:
-                message = (
-                    "PSU OFF NOT CONFIRMED: the converter may still be powered, "
-                    f"cut the input supply ({exc})"
-                )
-                _log.error(message)
-                raise ConfigNotApplied(message) from exc
+            except (ConfigNotApplied, OSError) as exc:
+                # A lost reply does not show that the PSU stayed off.
+                self._send_psu_off(loop_mode)
+                self._psu_enabled = False
+                failed = ConfigNotApplied(f"PSU not switched on, sent OFF ({exc})")
+                failed.psu_enabled = False
+                raise failed from exc
+        else:
+            confirmed = self._send_psu_off(payload)
         self._psu_enabled = bool(enabled)
         self._psu_open_loop = bool(open_loop)
 
@@ -919,6 +922,21 @@ class SpiMcuSource(SignalSource):
         if fixed_duty is not None and not enabled:
             confirmed = self.set_psu_fixed_duty(fixed_duty) and confirmed
         return confirmed
+
+    def _send_psu_off(self, payload: int) -> bool:
+        """Send "PSU off". Raises with ``psu_enabled`` True when it is not confirmed."""
+        try:
+            return self._send_config_cmd(_CMD_SET_CONFIG_PSU, payload, attempts=_PSU_OFF_ATTEMPTS)
+        except (ConfigNotApplied, OSError) as exc:
+            message = (
+                "PSU OFF NOT CONFIRMED: the converter may still be powered, "
+                f"cut the input supply ({exc})"
+            )
+            _log.error(message)
+            self._psu_enabled = True
+            failed = ConfigNotApplied(message)
+            failed.psu_enabled = True
+            raise failed from exc
 
     def configure(
         self,
@@ -941,6 +959,23 @@ class SpiMcuSource(SignalSource):
         Returns False when an old firmware could not acknowledge a command,
         and raises ``ConfigNotApplied`` at the first one that was not applied."""
         results: list[bool] = []
+
+        def set_mode() -> None:
+            if psu_enabled is not None or psu_open_loop is not None:
+                results.append(
+                    self.set_power_supply_mode(
+                        enabled=self._psu_enabled if psu_enabled is None else psu_enabled,
+                        open_loop=self._psu_open_loop if psu_open_loop is None else psu_open_loop,
+                        vout_target_mv=None,
+                        fixed_duty=None,
+                        confirm=psu_confirm,
+                    )
+                )
+
+        # Turning off goes first: a lost setting must not keep the PSU on.
+        turning_off = psu_enabled is False
+        if turning_off:
+            set_mode()
         if vin_range is not None or vout_range is not None:
             results.append(
                 self.set_divider_ranges(
@@ -955,30 +990,14 @@ class SpiMcuSource(SignalSource):
         if i_max_ma is not None or v_max_mv is not None:
             results.append(self.set_cutoffs(i_max_ma=i_max_ma, v_max_mv=v_max_mv))
 
+        if psu_vout_target_mv is not None:
+            results.append(self.set_psu_target(psu_vout_target_mv))
+        if psu_fixed_duty is not None:
+            results.append(self.set_psu_fixed_duty(psu_fixed_duty))
         # The mode frame goes out only when the mode is asked for, so a new
         # target or duty alone never needs the PowerSupply confirmation.
-        # Turning off goes first: a lost target must not keep the PSU on.
-        def set_targets() -> None:
-            if psu_vout_target_mv is not None:
-                results.append(self.set_psu_target(psu_vout_target_mv))
-            if psu_fixed_duty is not None:
-                results.append(self.set_psu_fixed_duty(psu_fixed_duty))
-
-        def set_mode() -> None:
-            if psu_enabled is not None or psu_open_loop is not None:
-                results.append(
-                    self.set_power_supply_mode(
-                        enabled=self._psu_enabled if psu_enabled is None else psu_enabled,
-                        open_loop=self._psu_open_loop if psu_open_loop is None else psu_open_loop,
-                        vout_target_mv=None,
-                        fixed_duty=None,
-                        confirm=psu_confirm,
-                    )
-                )
-
-        turning_off = psu_enabled is False
-        for step in (set_mode, set_targets) if turning_off else (set_targets, set_mode):
-            step()
+        if not turning_off:
+            set_mode()
         return all(results)
 
     def _send_cmd(self, cmd: int = 0) -> int:

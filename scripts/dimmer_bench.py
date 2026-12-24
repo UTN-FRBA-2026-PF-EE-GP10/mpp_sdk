@@ -16,7 +16,7 @@ status says mains is present.
 
 Soak (Test 2b): `--mains --only mains-soak` runs the lamp as a duty cycle (ON window, then
 OFF) for a total time. It is not 20 minutes continuous because the dimmer limiter (120 s on,
-60 s to resume) and the host window (120 s) forbid that. Options: `--soak-angle` (100 to 153 deg),
+60 s to resume) and the host window (120 s) forbid that. Options: `--soak-angle` (30 to 153 deg),
 `--soak-on-s` (at most 90), `--soak-off-s`, `--soak-minutes`.
 
 Exit code: 0 all checks passed (or skipped), 1 a check failed, 2 a check was
@@ -48,9 +48,10 @@ DIMMER_DEADMAN_S = 2.0
 # The Pico sends a cached dimmer status, up to about 1 s old, plus poll jitter.
 STATUS_LAG_S = 1.5
 OFF_DEG = 180.0
-# The firmware limits the firing delay: 100 (the power cap, under 800 W of the 1500 W lamp)
-# to about 153 degrees at 50 Hz. Full on and any earlier angle fire at 100 degrees.
-CAP_DEG = 100.0
+# The firmware limits the firing delay: 30 (the power cap, about 1470 W of the 1500 W lamp,
+# above the board and fuse ratings) to about 153 degrees at 50 Hz. Full on and any earlier
+# angle fire at 30 degrees.
+CAP_DEG = 30.0
 APPLIED_MIN_DEG = CAP_DEG - 1.0
 APPLIED_MAX_DEG = 154.0
 CONFIRM_TEXT = "mains on, lamp connected, supervised"
@@ -983,7 +984,7 @@ def main(argv: Sequence[str] | None = None, *, source_factory=None, ask=input, o
         "--mains", action="store_true", help="Test 2 checks (mains, big lamp at low power first)"
     )
     parser.add_argument(
-        "--soak-angle", type=float, default=SOAK_ANGLE_DEG, help="mains-soak angle, 100 to 153 deg"
+        "--soak-angle", type=float, default=SOAK_ANGLE_DEG, help="mains-soak angle, 30 to 153 deg"
     )
     parser.add_argument(
         "--soak-on-s", type=float, default=SOAK_ON_S, help="mains-soak ON window, at most 90 s"
@@ -1024,8 +1025,9 @@ def main(argv: Sequence[str] | None = None, *, source_factory=None, ask=input, o
             return SpiMcuSource(bus=args.bus, device=args.device)
 
     if args.mains:
-        out("MAINS MODE: the 1500 W lamp will light (firmware cap 100 deg, under 800 W). Isolation")
-        out("transformer or GFCI, fuse in line, someone ready to cut the plug.")
+        out("MAINS MODE: the 1500 W lamp will light. The firmware cap (30 deg, about 1470 W)")
+        out("is over the 1000 W board rating. Isolation transformer or GFCI, fuse in line,")
+        out("someone ready to cut the plug.")
         out("Read hardware/dimmer/README.md.")
         try:
             answer = ask(f"Type exactly '{CONFIRM_TEXT}' to continue: ")

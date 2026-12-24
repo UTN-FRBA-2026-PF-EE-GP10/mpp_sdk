@@ -31,11 +31,7 @@ _NOT_RECORDED = "not recorded"
 _NOTE_MAX = 200
 
 
-def _template_text() -> str:
-    return resources.files("mpp_sdk.reports").joinpath("templates/report.tex").read_text("utf-8")
-
-
-def _dyn_template(name: str) -> str:
+def _template(name: str) -> str:
     return resources.files("mpp_sdk.reports").joinpath("templates", name).read_text("utf-8")
 
 
@@ -343,7 +339,6 @@ def _dyn_step_row(pa: dyn.PlateauAggregate, down: set[int]) -> list[str]:
 
 def _write_dynamic(
     groups: list[dyn.DynGroup],
-    session: SessionRecord,
     colors: dict[str, str],
     store: dict[str, str],
     frag: Path,
@@ -413,8 +408,8 @@ def _write_dynamic(
             _write(frag / f"{key}_figs.tex", "".join(lines))
             store[f"{key}_figs"] = "\n"
     cal = f"\\newcommand{{\\rptCalPct}}{{{100 * dyn.CALIBRATION_TOLERANCE:.0f}}}\n"
-    _write(frag / "dynamic.tex", cal + _dyn_template("dynamic.tex") + "".join(calls))
-    _write(frag / "dynamic_notes.tex", _dyn_template("dynamic_notes.tex"))
+    _write(frag / "dynamic.tex", cal + _template("dynamic.tex") + "".join(calls))
+    _write(frag / "dynamic_notes.tex", _template("dynamic_notes.tex"))
 
 
 def _drift_row(d: ps.Drift) -> list[str]:
@@ -484,7 +479,7 @@ def write_report_sources(
     frag.mkdir(parents=True, exist_ok=True)
     store: dict[str, str] = {}
     fig.mkdir(parents=True, exist_ok=True)
-    _write(directory / "report.tex", _template_text())
+    _write(directory / "report.tex", _template("report.tex"))
 
     # ---- macros -------------------------------------------------------
     steps = session.steps
@@ -607,7 +602,7 @@ def write_report_sources(
     if info:
         _write_passes(info, curves, runs, store, frag)
     if dyn_groups:
-        _write_dynamic(dyn_groups, session, colors, store, frag, fig)
+        _write_dynamic(dyn_groups, colors, store, frag, fig)
     if bare_rows:
         store["barecurves"] = _rows(bare_rows)
     if noref:
@@ -632,11 +627,7 @@ def write_report_sources(
         qs.append(f"\\item {_esc(q.text)}\\\\\n\\textbf{{Answer:}} {ans}\n")
     if qs:
         _write(frag / "questions.tex", "".join(qs))
-    notes = [
-        f"\\item \\textbf{{{_esc(s.title)}:}} {latex_escape(s.notes.strip(), multiline=True)}\n"
-        for s in steps
-        if s.notes.strip()
-    ]
+    notes = [_note_item(s.title, s.notes) for s in steps if s.notes.strip()]
     for cid, curve in sorted(curves.items()):
         if curve.notes.strip():
             notes.append(_note_item("Curve " + cid, curve.notes))

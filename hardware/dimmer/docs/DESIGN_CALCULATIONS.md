@@ -18,6 +18,8 @@ Treating the hot halogen filament as resistive at its 220 V, 1000 W rating:
 
 The lamp's cold-filament resistance and turn-on surge are not specified. A typical halogen lamp can draw several times its hot current at turn-on, so the actual lamp must be measured before the fuse choice is considered final.
 
+**Out of rating.** The firmware allows a 1500 W lamp down to 30 degrees: about 1470 W and 6.8 A at 220 V (estimate). The calculations below cover 1000 W only and do not cover this load. It is above the 6.3 A fuse rating.
+
 ## TRIAC conduction loss and heatsink
 
 For the BTA16-800BW, the ST maximum-value conduction model at maximum junction temperature is:

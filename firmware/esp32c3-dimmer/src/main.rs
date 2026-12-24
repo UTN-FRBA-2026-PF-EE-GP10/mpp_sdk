@@ -18,8 +18,11 @@
 //!
 //! Control is over I2C from the Pico (slave at `I2C_ADDRESS`) only. If valid I2C
 //! commands stop, the lamp goes off (deadman).
+//!
+//! Wi-Fi only takes firmware updates (`ota`). It is never active while the lamp is on.
 
 mod i2c_slave;
+mod ota;
 
 use std::ffi::c_void;
 use std::ptr;
@@ -29,6 +32,7 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::Result;
+use dimmer_link::interlock::{Interlock, CONFIRM_DEADLINE_MS};
 use dimmer_link::ramp::ramp_step;
 use dimmer_link::slave::{applied_alpha, command_timed_out};
 use dimmer_link::{
@@ -64,9 +68,9 @@ const ZC_TIMEOUT_US: u32 = 30_000;
 const MIN_DELAY_US: u32 = 1_400;
 /// Latest firing, measured back from the next zero crossing (µs).
 const MIN_TAIL_US: u32 = 1_500;
-/// Lamp power in percent at the earliest accepted angle (`ALPHA_MIN_APPLIED`, 100 degrees).
+/// Lamp power in percent at the earliest accepted angle (`ALPHA_MIN_APPLIED`, 30 degrees).
 /// Percent of a resistive load; a halogen lamp takes more (see `ALPHA_MIN_APPLIED`).
-const CAP_PERCENT: u32 = 39;
+const CAP_PERCENT: u32 = 97;
 /// A pulse that would start later than this before the next crossing is dropped (µs).
 const LATE_LIMIT_US: u32 = 1_000;
 /// MOC3052 LED pulse length (µs).
@@ -81,6 +85,9 @@ static LEVEL: AtomicU32 = AtomicU32::new(0);
 /// Exposure limiter. The lock is only held for short non-blocking work, never across a
 /// blocking call.
 static EXPOSURE: Mutex<Exposure> = Mutex::new(Exposure::new());
+
+/// Lamp against radio. Lock it after `EXPOSURE`, never before.
+static RADIO: Mutex<Interlock> = Mutex::new(Interlock::new());
 
 /// Set by the first valid I2C `SetAlpha`; from then on the deadman is armed.
 static ARMED: AtomicBool = AtomicBool::new(false);
@@ -271,6 +278,17 @@ fn exposure() -> std::sync::MutexGuard<'static, Exposure> {
     EXPOSURE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+fn radio() -> std::sync::MutexGuard<'static, Interlock> {
+    RADIO.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// True when the output is off and an update may start. From then on the lamp stays off.
+fn begin_update() -> bool {
+    // The same lock as `set_fraction`, so an on-command cannot slip between check and state.
+    let _limiter = exposure();
+    radio().begin_update(FRACTION.load(Relaxed) == FRACTION_OFF)
+}
+
 /// The one place that changes the firing fraction, for the host and for the
 /// deadman and limiter. Returns false when an on-fraction was refused (the lamp is then off).
 ///
@@ -290,6 +308,12 @@ fn set_fraction(percent: u32, fraction: u32, explicit_off: bool) -> bool {
     // between them and leave the lamp on. `apply` first counts the time of the previous
     // state, so a short on-time between two loop ticks is not lost.
     let mut limiter = exposure();
+    // An on-command while the radio is up stays off, and closes the update window.
+    let (percent, fraction) = if fraction != FRACTION_OFF && !radio().lamp_request() {
+        (0, FRACTION_OFF)
+    } else {
+        (percent, fraction)
+    };
     let prev_on = FRACTION.load(Relaxed) != FRACTION_OFF;
     let applied = limiter.apply(now_ms(), prev_on, fraction != FRACTION_OFF, explicit_off);
     let (percent, fraction) = if applied {
@@ -504,11 +528,21 @@ fn main() -> Result<()> {
     // Boot state: lamp off. Not a host OFF in any way that matters: nothing is tripped yet.
     set_fraction(0, FRACTION_OFF, true);
 
+    // Both before the I2C task starts, so no on-command can get in ahead of them.
+    radio().set_unconfirmed(ota::on_trial());
+    let update_window = ota::wanted();
+    if update_window {
+        radio().open();
+    }
+
     let slave = I2cSlave::new()?;
     thread::Builder::new()
         .stack_size(4096)
         .spawn(move || i2c_task(slave))?;
     info!("I2C slave at 0x{I2C_ADDRESS:02X} on IO6 (SDA) and IO7 (SCL)");
+    if update_window {
+        ota::spawn()?;
+    }
 
     // Watchdog: losing the zero-cross signal stops firing within ZC_TIMEOUT_US.
     let mut last_print = 0u32;
@@ -520,6 +554,12 @@ fn main() -> Result<()> {
     loop {
         unsafe { sys::esp_task_wdt_reset() };
         let now = now_us();
+        // A new image that cannot take the next update is not kept.
+        if radio().unconfirmed() && now_ms() >= CONFIRM_DEADLINE_MS {
+            info!("new image not confirmed: rebooting into the old one");
+            // SAFETY: never returns. An on-trial image never lit the lamp.
+            unsafe { sys::esp_restart() };
+        }
         // Judged on real pulses: noise edges alone must not keep the lock alive.
         if locked() && now.wrapping_sub(LAST_PULSE_US.load(Relaxed)) > ZC_TIMEOUT_US {
             unlock();

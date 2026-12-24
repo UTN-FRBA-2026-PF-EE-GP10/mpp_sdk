@@ -42,8 +42,8 @@ P|/P$ restart condition used by PSO-MPPT schemes [Liu et al. 2012].
 - State is three scalars (`_ref`, `_count`, `_armed`), plus three fixed
   configuration values (`threshold`/`samples`/`smoothing`), and the
   update is branch-light -
-  MCU-portable by design. See the docstring at
-  `mpp_sdk/algorithms/restart.py:9-55` for the authoritative behavior; this
+  MCU-portable by design. See the `PowerChangeDetector` docstring in
+  `mpp_sdk/algorithms/restart.py` for the authoritative behavior; this
   page is explanatory.
 
 ## Periodic backstop

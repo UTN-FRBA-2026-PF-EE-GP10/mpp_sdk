@@ -1,4 +1,4 @@
-"""Noise robustness - eta vs measurement-noise level (PLAN Phase 4).
+"""Noise robustness - eta vs measurement-noise level.
 
 Reruns a shortened version of the cyclic-shading schedule with Gaussian
 measurement noise injected on (V, I) through ``NoisySource``, at several
@@ -21,7 +21,7 @@ What to look for:
 
 Algorithms run in the same deployed configuration as the cyclic harness
 (restart detector + rescan_period=1000, PSO with 8 particles). The noise
-seed is fixed per run (PLAN reproducibility).
+seed is fixed per run.
 
 Saves a PNG to ``harness/output/compare_noise.png``.
 

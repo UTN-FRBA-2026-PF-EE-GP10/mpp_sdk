@@ -29,6 +29,7 @@ Connect one of the Pico board I2C headers (J5 or J8) to the dimmer connector J1.
   Power the dimmer from its own supply and leave pin 1 open on the Pico side,
   unless you checked the spare current of the Pico board 3.3 V rail.
 - Connect the grounds. The dimmer ground is the isolated SELV side. The mains side stays behind the optocouplers.
+- Firmware updates of the dimmer go over Wi-Fi, not this link. See [dimmer_ota.md](dimmer_ota.md).
 - On the RP2040, GPIO5 is only I2C0 SCL and GPIO6 is only I2C1 SDA.
   No I2C block can drive this pair as SDA and SCL, so the Pico firmware drives the pair in software.
 
@@ -98,6 +99,8 @@ The bench tests are in [dimmer_bench.md](dimmer_bench.md).
 - No firmware can stop a shorted TRIAC. A physical switch or the mains plug must be in reach.
 
 - The dimmer is off after boot.
+- Wi-Fi, used only for [firmware updates](dimmer_ota.md), and the lamp are never on together.
+  After boot the first on-command waits about 1 to 2 s for the radio to stop.
 - The Pico repeats the last Set alpha every 500 ms.
   The dimmer turns the lamp off after 2 s without a valid Set alpha.
 - The dimmer checks this timeout in its own loop, not in the I2C code, so a stalled I2C driver cannot keep the lamp on.
@@ -114,9 +117,9 @@ The bench tests are in [dimmer_bench.md](dimmer_bench.md).
 - After every idle OFF the Pico stops sending, so `TIMED_OUT` shows 2 s later. This is normal.
 - A sweep or run with `lamp` fails when a decoded status during the measurement has bit 0 clear.
   The lamp may have been dark. A failed status read alone does not fail it.
-- The dimmer firmware limits the firing delay, so the real range is 100 to about 153 degrees at 50 Hz.
-  Full on (`0`) and any angle below 100 degrees fire at 100 degrees: this keeps the 1500 W halogen lamp
-  under 800 W. `18000` (off) is the exception.
+- The dimmer firmware limits the firing delay, so the real range is 30 to about 153 degrees at 50 Hz.
+  Full on (`0`) and any angle below 30 degrees fire at 30 degrees. With the 1500 W halogen lamp that
+  is above the board and fuse ratings (see [Lamp power](#lamp-power)). `18000` (off) is the exception.
   Read `ALPHA` in the status to see the real value.
 - A lamp that is on for no reason is a fire risk. Keep the lamp under watch while the link is new.
 
@@ -229,13 +232,16 @@ The cause in the Pico SPI slave is not known yet.
 
 For a resistive lamp the power fraction at angle `alpha` is `P = 1 - alpha/pi + sin(2 alpha)/(2 pi)`.
 
-The firmware caps the lamp at 100 degrees (`ALPHA_MIN_APPLIED`), 39 % of a resistive load. The server
-refuses power above 0.39 by default (`--lamp-max-power`, `LAMP_MAX_POWER`). The power values of the API are
+The firmware caps the lamp at 30 degrees (`ALPHA_MIN_APPLIED`), 97 % of a resistive load. The server
+refuses power above 0.97116 by default (`--lamp-max-power`, `LAMP_MAX_POWER`). The power values of the API are
 resistive-load fractions.
 
 A halogen filament changes its resistance, so its power is about P ~ Vrms^1.55, not Vrms^2. Estimate for
 the 1500 W lamp (not measured, confirm with a meter): 300 W is about 130 degrees, 500 W about 115 degrees,
-and the cap (100 degrees) gives about 720 W at 220 V and 775 W at 230 V.
+and the cap (30 degrees) gives about 1470 W and 6.8 A at 220 V, 1570 W and 6.9 A at 230 V.
+
+**Warning.** The cap is above the 1000 W board rating and the 6.3 A fuse rating. The exposure limiter counts
+time only, not power.
 
 **Soft start.** After off, after boot and after a new zero-cross lock the firmware starts at 150 degrees and
 moves to the target in equal steps of the firing delay (80 half-cycles to the cap, 0.8 s at 50 Hz). A command

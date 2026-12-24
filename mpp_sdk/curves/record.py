@@ -83,7 +83,7 @@ class CurveRecord:
     source: str = field(default="unknown")
     # The bench session this curve was captured in, if any - stamped by
     # the server from the client's "active session" at save time (see
-    # scripts/curve_tracer_server.py's post_save_curve), never inferred
+    # scripts/curve_tracer/routes_curves.py's post_save_curve), never inferred
     # here. A stamp is not ownership: curves stay a flat, shared library,
     # and a session step links to one by id rather than owning it - this
     # field only lets the workbench filter "captured in this session".

@@ -1127,3 +1127,26 @@ def test_two_panel_sweep_saves_both_tilts(rig, angle, measurement):
     (curve,) = load_all_curves()
     assert curve.measurement == measurement and curve.distance_cm is None
     assert [(p.id, p.tilt_deg) for p in curve.panels] == [("A", 90), ("B", angle)]
+
+
+def test_a_refusing_dimmer_fails_the_dynamic_run(rig, monkeypatch):
+    import scripts.curve_tracer.auto_session as mod
+
+    monkeypatch.setattr(mod, "LIT_WAIT_S", 0.2)
+    sid = _dyn_session(rig)
+    real = mod.AutoSessionRunner._dynamic_run
+
+    def refuse(self, *args):
+        status = rig.source.dimmer_status
+        monkeypatch.setattr(
+            rig.source, "dimmer_status", lambda: replace(status(), applied_alpha_deg=None)
+        )
+        return real(self, *args)
+
+    from dataclasses import replace
+
+    monkeypatch.setattr(mod.AutoSessionRunner, "_dynamic_run", refuse)
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "done", "failed"))
+    assert s["state"] != "done" and "did not fire" in s["last_error"], s
+    assert rig.source.alpha is None

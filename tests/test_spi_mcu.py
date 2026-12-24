@@ -1015,8 +1015,58 @@ class _FakePico(_FakeSpiDev):
             if self.lose:
                 self.lose -= 1
             else:
-                self._ack = 0x40 | (cmd & 0x0F) | (0x20 if self.refuse else 0)
+                # Like the firmware, never refuse "PSU off".
+                refused = self.refuse and not (cmd == 0xC5 and tx[0] == 0)
+                self._ack = 0x40 | (cmd & 0x0F) | (0x20 if refused else 0)
         return rx
+
+
+class _PsuOnRepliesLost(_FakePico):
+    """Takes "PSU on" but every reply is lost. "PSU off" is answered unless
+    `off_lost` is set."""
+
+    def __init__(self, off_lost: bool = False) -> None:
+        super().__init__()
+        self.off_lost = off_lost
+        self.psu_on = False
+        self._reply_lost = False
+
+    def xfer2(self, tx: list[int]) -> list[int]:
+        rx = super().xfer2(tx)
+        lost, self._reply_lost = self._reply_lost, False
+        if tx[3] == 0xC5:
+            if tx[0]:
+                self.psu_on = True
+                self._reply_lost = True
+            elif self.off_lost:
+                self._reply_lost = True
+            else:
+                self.psu_on = False
+        return _miso_frame(1000, 100, 0, 0, corrupt=True) if lost else rx
+
+
+@pytest.mark.parametrize("off_lost", [False, True])
+def test_unconfirmed_psu_on_sends_psu_off(spi_mcu_source, off_lost):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    src = spi_mcu_source()
+    src._spi = _PsuOnRepliesLost(off_lost)
+    match = "PSU OFF NOT CONFIRMED" if off_lost else "sent OFF"
+    with pytest.raises(ConfigNotApplied, match=match) as info:
+        src.set_power_supply_mode(enabled=True, vout_target_mv=None, fixed_duty=None, confirm=True)
+    assert info.value.psu_enabled is off_lost
+    assert src.psu_enabled is off_lost
+    assert any(tx[3] == 0xC5 and tx[0] == 0 for tx in src._spi.sent)
+
+
+def test_psu_off_is_sent_before_a_lost_cutoff(spi_mcu_source):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    src = spi_mcu_source()
+    src._spi = _FakePico(lose=99)
+    with pytest.raises(ConfigNotApplied):
+        src.configure(psu_enabled=False, i_max_ma=500)
+    assert src._spi.sent[0][3] == 0xC5
 
 
 def test_config_command_is_retried_until_acked(spi_mcu_source):

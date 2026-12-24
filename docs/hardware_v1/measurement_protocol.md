@@ -137,6 +137,7 @@ The PDF report has a section for the dynamic runs. It uses `reacquisition_time`,
 
 | Item | Expected (single / two panels) | Software check |
 |------|-------------------------------|----------------|
+| Clean the panels | isopropyl alcohol and a little tap water, then dry | none |
 | Panel placement | no angle / A at 90 degrees, B set per block | none |
 | Wiring | polarity checked / two panels in series | none |
 | Bypass diodes | two panels only: both present | none |

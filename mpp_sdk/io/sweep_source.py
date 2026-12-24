@@ -1,9 +1,9 @@
 """Shared curve-tracer sweep-control interface.
 
-`_poll_loop` (`scripts/curve_tracer_server.py`) drives either a real
+`_poll_loop` (`scripts/curve_tracer/poll.py`) drives either a real
 `SpiMcuSource` (`mpp_sdk.io.spi_mcu`, needs `spidev` + a board) or a
 `DemoSweepSource` (`scripts/curve_tracer_demo_source.py`, stdlib only)
-completely interchangeably - it only ever calls the four methods and the
+completely interchangeably - it only ever calls the methods and the
 context-manager protocol declared here. Neither class inherits from
 `SweepSource`; `Protocol` conformance is structural, so this module exists
 purely to make that already-relied-upon contract explicit and checkable,
@@ -48,7 +48,7 @@ class SweepPoints(list):
 @runtime_checkable
 class SweepSource(Protocol):
     """The exact subset of a curve-tracer source that `_poll_loop`
-    (`scripts/curve_tracer_server.py`) uses - satisfied structurally by both
+    (`scripts/curve_tracer/poll.py`) uses - satisfied structurally by both
     `mpp_sdk.io.spi_mcu.SpiMcuSource` and
     `scripts.curve_tracer_demo_source.DemoSweepSource`.
 
