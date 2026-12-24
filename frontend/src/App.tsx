@@ -6,6 +6,7 @@ import { MeasurePane } from '@/components/MeasurePane'
 import { NewSessionPane } from '@/components/NewSessionPane'
 import { AutoRunBanner } from '@/components/AutoRunBanner'
 import { MeasurementPage } from '@/components/MeasurementPage'
+import { OperatorAlerts } from '@/components/OperatorAlerts'
 import { PicoConfigPane } from '@/components/PicoConfigPane'
 import { RunDatePane } from '@/components/RunDatePane'
 import { SessionPane } from '@/components/SessionPane'
@@ -269,6 +270,7 @@ export default function App() {
         </div>
       </header>
 
+      <OperatorAlerts />
       {selection.root !== 'auto' && <AutoRunBanner onOpen={() => setSelection({ root: 'auto' })} />}
 
       {sandboxEnabled && (
