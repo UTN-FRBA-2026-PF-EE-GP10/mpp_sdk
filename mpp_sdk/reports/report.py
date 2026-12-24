@@ -195,6 +195,7 @@ _SETTINGS_KNOWN = {
     "load",
     "firmware_commit",
     "control_period_ms",
+    "seed",
 }
 
 
@@ -274,15 +275,14 @@ def _settings_rows(run: RunRecord) -> list[list[str]]:
 
 
 def _run_list(members: list[tuple[str, RunRecord]]) -> str:
-    """Run ids of one block, with the seed of each run if the seeds differ."""
-    seeds = []
-    for _, run in members:
-        params = (run.settings or {}).get("algorithm_params")
-        seeds.append(params.get("seed") if isinstance(params, dict) else None)
-    show_seed = len({repr(x) for x in seeds}) > 1
+    """Run ids of one block, each with its seed if it recorded one."""
     items = []
-    for (rid, _), seed in zip(members, seeds, strict=True):
-        extra = f" (seed {_esc(seed)})" if show_seed and seed is not None else ""
+    for rid, run in members:
+        s = run.settings or {}
+        params = s.get("algorithm_params")
+        found = [params.get("seed") if isinstance(params, dict) else None, s.get("seed")]
+        seeds = dict.fromkeys(_esc(x) for x in found if x is not None)
+        extra = f" (seed {', '.join(seeds)})" if seeds else ""
         items.append(f"{_id(rid)}{extra}")
     # A paragraph, not a boxed list, so a block of many runs can break across pages.
     return ",\\ ".join(items) + "\n"
