@@ -806,7 +806,8 @@ async fn main(spawner: Spawner) {
                     adc_cal::RATIO_LOW_X100,
                 ],
             );
-            let set = ADC_VIN_DIVIDER_RANGE.load(Ordering::Relaxed);
+            // Through `from_u8`, so an unknown byte compares as the `Low` it acts as.
+            let set = AdcDividerRange::from_u8(ADC_VIN_DIVIDER_RANGE.load(Ordering::Relaxed)) as u8;
             match detected {
                 Some(found) if found != set && !tracer_holds_panel && !ina_stale => {
                     range_mismatches = range_mismatches.saturating_add(1);
