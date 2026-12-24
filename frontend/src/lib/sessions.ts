@@ -185,7 +185,11 @@ export function groupStepsBySection(steps: SessionStep[]): SessionSection[] {
 
 /** "12 / 20" - the progress count shown in the sidebar and the session
  * header. Shared so the two never disagree on what counts as "done". */
-export function progressLabel(session: Pick<SessionSummary, 'n_done' | 'n_steps'>): string {
+export function progressLabel(
+  session: Pick<SessionSummary, 'n_done' | 'n_steps' | 'auto'>,
+): string {
+  // An automatic session does not tick the checklist: count its measurements.
+  if (session.auto) return `${session.auto.done} / ${session.auto.total}`
   return `${session.n_done} / ${session.n_steps}`
 }
 
