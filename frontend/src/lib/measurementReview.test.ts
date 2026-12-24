@@ -4,7 +4,7 @@ import type { AutoStatus } from './autoApi'
 
 describe('formatEta', () => {
   it('formats the time left and rejects bad values', () => {
-    expect(formatEta(90)).toBe('About 1:30 left')
+    expect(formatEta(90)).toBe('About 1 min 30 s left')
     expect(formatEta(86401)).toBe('More than a day')
     expect(formatEta(-1)).toBeNull()
     expect(formatEta(Number.NaN)).toBeNull()
