@@ -120,6 +120,10 @@ _DIMMER_STATUS_ATTEMPTS = 4
 # The Pico often loses the first SPI frame after an idle gap, and frames with no
 # pause between them. One extra frame and this pause fix that on the bench.
 _SPI_GAP_S = 0.005
+# Least time between two frames. The Pico needs it to arm the next reply: a
+# frame that starts earlier is clocked partly, and the frames after it stay
+# shifted until the Pico resyncs.
+_MIN_FRAME_GAP_S = 0.001
 _OFF_ATTEMPTS = 3
 # The Pico refreshes the dimmer status about once a second.
 _LINK_CONFIRM_S = 1.5
@@ -300,6 +304,7 @@ class SpiMcuSource(SignalSource):
         # One SPI exchange or exchange pair at a time: the keepalive thread
         # shares the bus with the caller.
         self._lock = threading.RLock()
+        self._last_frame_end = 0.0
         self._dimmer_wire = WIRE_ALPHA_OFF
         self._dimmer_deadline: float | None = None
         self._dimmer_keepalive_s = float(dimmer_keepalive_s)
@@ -357,8 +362,18 @@ class SpiMcuSource(SignalSource):
         val = max(0, min(65535, int(payload_u16)))
         byte_h, byte_l = val >> 8, val & 0xFF
         tx = [byte_h, byte_l, crc8([byte_h, byte_l, cmd]), cmd] + [0] * 8
+        return self._transfer(tx)
+
+    def _transfer(self, tx: list[int]) -> list[int]:
+        """One SPI transaction, at least ``_MIN_FRAME_GAP_S`` after the last one."""
         with self._lock:
-            return self._spi.xfer2(list(tx))
+            wait = self._last_frame_end + _MIN_FRAME_GAP_S - time.monotonic()
+            if wait > 0:
+                time.sleep(min(wait, _MIN_FRAME_GAP_S))
+            try:
+                return self._spi.xfer2(list(tx))
+            finally:
+                self._last_frame_end = time.monotonic()
 
     def _xfer_raw(self, payload_u16: int, cmd: int) -> tuple[list[int], int] | None:
         """Low-level full-duplex exchange sending raw 16-bit payload and command byte."""
@@ -1076,8 +1091,7 @@ class SpiMcuSource(SignalSource):
         # back as a corrupted leading byte. Found on-target: bad magic
         # bytes with the low bits shifted out.
         time.sleep(_BULK_READ_ARM_DELAY_S)
-        with self._lock:
-            rx = self._spi.xfer2([0] * _BULK_FRAME_LEN)
+        rx = self._transfer([0] * _BULK_FRAME_LEN)
 
         if rx[0] != _BULK_MAGIC:
             raise RuntimeError(

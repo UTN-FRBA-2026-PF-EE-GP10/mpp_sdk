@@ -194,6 +194,8 @@ cargo build --release
 - Drives the SEPIC gate PWM on GPIO15 (`PWM_Gate`) at 100 kHz from the Pi's `DUTY` (updated every 1 ms).
 - Boots at 0 % duty. Clamps at 95 % (`DUTY_MAX`) against a desynced master.
 - If the SPI master is silent for about 500 ms (5 frame timeouts), the duty goes to 0.
+- The host leaves at least 1 ms between two frames. The Pico needs it to arm the next reply.
+- A frame with a bad checksum, or a frame timeout, restarts the SPI state machine at the next CS idle.
 
 ### PowerSupply (`src/mode_power_supply.rs`)
 
