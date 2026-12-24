@@ -88,3 +88,5 @@ export function clampWindowS(value: number): number {
   if (!Number.isFinite(value)) return LAMP_DEFAULT_WINDOW_S
   return Math.min(LAMP_MAX_WINDOW_S, Math.max(LAMP_MIN_WINDOW_S, Math.round(value)))
 }
+/** Highest power that keeps the 1500 W lamp within the 1000 W board rating (BOARD_LAMP_POWER). */
+export const LAMP_BOARD_MAX_PCT = 59

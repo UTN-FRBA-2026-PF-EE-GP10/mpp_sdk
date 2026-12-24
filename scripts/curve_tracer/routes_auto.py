@@ -12,8 +12,9 @@ import re
 import threading
 from collections.abc import Callable
 from dataclasses import replace
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictInt
 
@@ -27,6 +28,7 @@ from mpp_sdk.sessions import (
 )
 from mpp_sdk.sessions import library as session_library
 from mpp_sdk.sessions.naming import readable_text, record_label, session_prefix
+from mpp_sdk.sessions.protocol import ANGLE_PASSES_DEFAULT, ANGLE_PASSES_MAX
 from scripts.curve_tracer.auto_session import AutoError, AutoIO, AutoSessionRunner
 from scripts.curve_tracer.lamp import LampError, checked_power
 from scripts.curve_tracer.library_paths import _session_path
@@ -60,6 +62,7 @@ class _FromProtocolRequest(BaseModel):
     fields: dict[str, str] = {}
     lamp: _LampOption | None = None
     b_angles: list[int | None] | None = None
+    passes: StrictInt | None = Field(default=None, ge=1, le=ANGLE_PASSES_MAX)
     title: str | None = None
     distance_cm: float | None = Field(default=None, gt=0, le=MAX_DISTANCE_CM)
 
@@ -250,9 +253,44 @@ def register_auto_routes(
                     "run_count": p.n_runs,
                     "estimated_s": plan.total_with_cooling_seconds,
                     "needs_lamp": p.needs_lamp,
+                    # Power fraction the preset uses when the request has no lamp.
+                    "lamp_power": p.lamp["power"] if p.lamp else None,
+                    # Panel B angle of each block; None for a single panel.
+                    "block_angles": None
+                    if p.blocks[0].b_angle is None
+                    else [b.b_angle for b in p.blocks],
+                    "by_angle": p.by_angle,
+                    "passes": ANGLE_PASSES_DEFAULT if p.by_angle else None,
                 }
             )
         return out
+
+    @app.get("/api/protocols/{protocol_id}/estimate")
+    def get_estimate(
+        protocol_id: str,
+        b_angles: Annotated[list[int] | None, Query()] = None,
+        passes: int | None = None,
+        use_lamp: bool = True,
+    ) -> dict:
+        """Size and time of a plan for the typed angles and passes."""
+        try:
+            protocol = get_protocol(protocol_id)
+            plan = plan_session(
+                protocol,
+                seed=0,
+                b_angles=None if b_angles is None else tuple(b_angles),
+                passes=passes,
+                lamp={"alpha_deg": 90} if use_lamp or protocol.needs_lamp else None,
+            )
+        except KeyError as exc:
+            raise HTTPException(400, str(exc.args[0])) from None
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {
+            "run_count": plan.counts()["run"],
+            "sweep_count": plan.counts()["sweep"],
+            "estimated_s": plan.total_with_cooling_seconds,
+        }
 
     @app.post("/api/sessions/from-protocol")
     def post_session_from_protocol(body: _FromProtocolRequest) -> dict:
@@ -262,6 +300,10 @@ def register_auto_routes(
             raise HTTPException(400, str(exc.args[0])) from None
         seed = body.seed if body.seed is not None else random.SystemRandom().randrange(1, 2**31)
         lamp_opt = body.lamp.model_dump(exclude_none=True) if body.lamp else None
+        if lamp_opt is None and protocol.lamp is not None:
+            # The preset level, or the server cap when that one is lower.
+            power = protocol.lamp["power"]
+            lamp_opt = {"power": power if lamp is None else min(power, lamp.max_power)}
         # Refuse here, or every lamp item of the session pauses on the cap later.
         # Scenario fractions are at most 1, so the base level bounds them all.
         if lamp is not None and body.lamp is not None:
@@ -275,6 +317,7 @@ def register_auto_routes(
                 seed=seed,
                 b_angles=tuple(body.b_angles) if body.b_angles is not None else None,
                 lamp=lamp_opt,
+                passes=body.passes,
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
