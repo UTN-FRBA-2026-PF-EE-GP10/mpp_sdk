@@ -140,6 +140,7 @@ class AutoSessionRunner:
         self._started = 0.0
         self._cooling_left = 0.0
         self._cooled: list[float] = []
+        self._offs = 0  # operator OFF presses already answered
         self._gens: tuple[int, int] | None = None
         self._dark0: int | None = None
         self.lamp_calls: list[tuple] = []  # kept for tests and the status page
@@ -372,12 +373,12 @@ class AutoSessionRunner:
         plan = self._plan
         assert plan is not None
         try:
+            self._offs = self._operator_offs()
             for item in plan.items:
                 self._check_abort()
                 if self._results.get(item.id, {}).get("status") in ("done", "skipped"):
                     continue
                 retries = 0
-                offs = self._operator_offs()
                 while True:
                     with self._lock:
                         self._current, self._state = item, "running"
@@ -391,21 +392,22 @@ class AutoSessionRunner:
                         self._lamp_off()
                         error = str(exc)
                         retry = exc.transient and retries < _AUTO_RETRIES
-                        if retry and self._operator_offs() == offs:
+                        if retry and self._operator_offs() == self._offs:
                             self._log_retry(item, error)
                             self._sleep(_RETRY_DELAY_S * self._time_scale)
                         # Read again: OFF can arrive during the delay.
-                        if retry and self._operator_offs() == offs:
+                        if retry and self._operator_offs() == self._offs:
                             retries += 1
                             continue
                         if retry:
                             error += " (not retried: the operator switched the lamp off)"
                         self._mark(item, "failed", error=error, finished_at=_now())
-                        if self._pause(error) == "skip":
+                        choice = self._pause(error)
+                        self._offs = self._operator_offs()  # the operator said go on
+                        if choice == "skip":
                             self._mark(item, "skipped", error=error, finished_at=_now())
                             break
                         retries = 0
-                        offs = self._operator_offs()
             with self._lock:
                 self._current = None
             self._set("done")
@@ -495,11 +497,13 @@ class AutoSessionRunner:
         self._lamp_off()
         scale = self._time_scale
         need += _COOL_HEADROOM_S * scale
+        self._check_operator_off()
         tick = max(self._poll_s, 1.0 * scale)
         t0, waited = time.monotonic(), False
         try:
             while True:
                 self._check_abort()
+                self._check_operator_off()
                 io.lamp.refresh_once()
                 snap = io.lamp.snapshot()
                 if not snap.get("available", True) or not snap.get("link_ok", True):
@@ -523,6 +527,11 @@ class AutoSessionRunner:
                 self._cooling_left = 0.0
                 if self._state == "cooling":
                     self._state = "running"
+
+    def _check_operator_off(self) -> None:
+        """OFF from the operator holds until retry, skip or continue: never relight."""
+        if self._operator_offs() != self._offs:
+            raise ItemFailed("the operator switched the lamp off")
 
     def _check_abort(self) -> None:
         if self._abort.is_set():
@@ -588,6 +597,7 @@ class AutoSessionRunner:
         self._set("waiting_operator")
         while not self._continue.wait(self._poll_s):
             self._check_abort()
+        self._offs = self._operator_offs()
         self._check_abort()
         self._set("running")
         self._mark(item, "done", finished_at=_now())

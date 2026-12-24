@@ -325,6 +325,24 @@ def test_an_operator_lamp_off_stops_the_automatic_retry(rig):
     assert s["state"] == "paused" and "lamp off" in s["last_error"] and rig.sweeps == 1
 
 
+def test_an_operator_lamp_off_between_items_pauses_before_relighting(rig, monkeypatch):
+    original = AutoSessionRunner._sweep
+
+    def sweep_then_off(runner, item):
+        original(runner, item)
+        if rig.sweeps == 1:
+            rig.client.post("/api/dimmer/off")
+
+    monkeypatch.setattr(AutoSessionRunner, "_sweep", sweep_then_off)
+    sid = small_plan(rig, keep=2, lamp={"alpha_deg": 90, "warmup_s": 3})
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "done"))
+    assert s["state"] == "paused" and "lamp off" in s["last_error"] and rig.source.alpha is None
+    rig.post(sid, "retry")
+    rig.wait(sid, ("running", "cooling", "done"))
+    assert rig.wait(sid, ("done", "paused"))["state"] == "done"
+
+
 def test_sweep_failure_pauses_then_skip_and_retry(rig):
     sid = small_plan(rig, keep=2)
     rig.fail_sweep = True
