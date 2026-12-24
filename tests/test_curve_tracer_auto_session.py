@@ -1166,6 +1166,7 @@ def test_passes_session_resumes_after_abort(rig):
     sweeps_done = rig.sweeps
 
     assert rig.post(sid, "start").status_code == 200
+    rig.wait(sid, ("waiting_operator",))  # panel B may have moved: ask again
     s = _drive_to_end(rig, sid)
     assert s["state"] == "done", s
     assert s["resumed"] is True
