@@ -457,7 +457,10 @@ function SetupForm({
                     </option>
                   ))}
                 </select>
-                <span className="text-muted-foreground">{getMeasurementKindInfo(type).description}</span>
+                <span className="text-muted-foreground">
+                      {getMeasurementKindInfo(type).description}
+                      {type === 'tilted' && ' Keep 90 in the list as the reference.'}
+                    </span>
               </label>
             )}
             {byAngle && type !== 'baseline' && (

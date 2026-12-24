@@ -169,7 +169,7 @@ function SaveCurveForm({
           ? 'Single setup: one panel (A), fixed at 90° facing the lamp squarely.'
           : kind === 'baseline'
             ? 'Baseline: both panels at 90°, facing the lamp squarely.'
-            : '90° faces the lamp squarely; lower angles tilt panel B right, away from the light.'}
+            : '90° faces the lamp squarely; lower angles turn panel B away from the light.'}
       </p>
       {tiltOutOfRange && (
         <p className="text-xs text-destructive">Panel B angle: choose or enter 0 to 90 degrees.</p>
