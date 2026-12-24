@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 
 from .._store import RecordStore
-from .record import RunRecord
+from .record import RunRecord, RunSample
 
 _store = RecordStore(
     RunRecord,
@@ -54,6 +54,13 @@ def delete(path: Path, directory: Path | None = None) -> bool:
 
 
 _INDEX_NAME = ".summary-index"
+# Raise when `summarize` changes, so that cached entries are rebuilt.
+_INDEX_VERSION = 1
+
+
+def run_duration_s(samples: tuple[RunSample, ...]) -> float:
+    """Span between the first and last sample, 0.0 for a run with fewer than two."""
+    return samples[-1].t - samples[0].t if len(samples) >= 2 else 0.0
 
 
 def summarize(record: RunRecord) -> dict:
@@ -64,7 +71,7 @@ def summarize(record: RunRecord) -> dict:
         "label": record.label,
         "algorithm": record.algorithm,
         "n_samples": len(samples),
-        "duration_s": samples[-1].t - samples[0].t if len(samples) >= 2 else 0.0,
+        "duration_s": run_duration_s(samples),
         "aborted": record.aborted,
         "curve_ref": record.curve_ref,
         "notes": record.notes,
@@ -79,14 +86,17 @@ def _read_index(directory: Path) -> dict:
         data = json.loads((directory / _INDEX_NAME).read_text())
     except OSError, ValueError:
         return {}
-    return data if isinstance(data, dict) else {}
+    if not isinstance(data, dict) or data.get("version") != _INDEX_VERSION:
+        return {}
+    runs = data.get("runs")
+    return runs if isinstance(runs, dict) else {}
 
 
 def _write_index(directory: Path, index: dict) -> None:
     # Only a cache: a failed write just means the next listing rebuilds it.
     tmp = directory / f"{_INDEX_NAME}.tmp"
     try:
-        tmp.write_text(json.dumps(index))
+        tmp.write_text(json.dumps({"version": _INDEX_VERSION, "runs": index}))
         os.replace(tmp, directory / _INDEX_NAME)
     except OSError:
         pass

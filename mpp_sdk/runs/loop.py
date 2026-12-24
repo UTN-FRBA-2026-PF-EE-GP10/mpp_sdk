@@ -16,14 +16,8 @@ from collections.abc import Callable
 
 from .record import RunSample
 
-# Consecutive bad SPI frames before a run treats the link as down (see
-# SpiMcuSource.consecutive_bad_frames). Conceptually the same idea as
-# scripts/curve_tracer/poll.py's own _BAD_FRAMES_LINK_DOWN (8, at that loop's
-# ~50 ms poll period - about 400 ms to notice a pulled cable), but this
-# loop has no sleep between exchanges by default (period_s=0) and each
-# exchange is on the order of 1-2 ms, so the count is scaled up to reach
-# a similar wall-clock detection time rather than tripping on one burst
-# of ordinary line noise.
+# Bad SPI frames in a row for "link-down": about 0.2 s without settling (~1500 frames/s); with
+# settling, a dead link ends the run earlier as "invalid-reading" (NaN readings).
 _BAD_FRAMES_LINK_DOWN = 300
 
 # Consecutive readings over v_max / i_max / v_out_max before a run aborts.

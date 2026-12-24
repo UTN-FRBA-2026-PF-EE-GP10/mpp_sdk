@@ -233,11 +233,3 @@ def _downsample_samples(
     if picked[-1] is not samples[-1]:
         picked.append(samples[-1])
     return picked, True
-
-
-def _run_duration_s(samples: tuple[RunSample, ...]) -> float:
-    """Span between the first and last sample, 0.0 for a run with fewer
-    than two. Shared by the list and detail routes so their numbers cannot
-    drift, and always taken from the full on-disk trace, never a
-    downsampled one."""
-    return samples[-1].t - samples[0].t if len(samples) >= 2 else 0.0
