@@ -26,10 +26,18 @@ class AlgorithmSpec(NamedTuple):
     make: Callable[[float], object]
 
 
+# The bench string gives about 3 W. With the simulation settings the local
+# trackers need 15 s or more to reach the peak, and Fuzzy never does, because
+# dP/dV stays small. One step size for all trackers keeps the comparison fair.
+BENCH_TUNING = {"step": 0.005, "fuzzy_e_scale": 0.1}
+
+
 def algorithm_specs(
     rescan_period: int | None = None,
     pso_particles: int = 5,
     pso_seed: int = 0,
+    step: float = 0.002,
+    fuzzy_e_scale: float = 0.5,
 ) -> list[AlgorithmSpec]:
     """The registered MPPT algorithms, configured for one call site.
 
@@ -46,13 +54,13 @@ def algorithm_specs(
 
     def _scan_and_track(d: float) -> object:
         return mpp_sdk.ScanAndTrack(
-            initial_duty=d, track_step=0.002, min_duty=0.1, max_duty=0.9, **rescan
+            initial_duty=d, track_step=step, min_duty=0.1, max_duty=0.9, **rescan
         )
 
     def _pso(d: float) -> object:
         return mpp_sdk.ParticleSwarm(
             initial_duty=d,
-            track_step=0.002,
+            track_step=step,
             n_particles=pso_particles,
             seed=pso_seed,
             min_duty=0.1,
@@ -65,27 +73,29 @@ def algorithm_specs(
             "P&O",
             "tab:blue",
             lambda d: mpp_sdk.PerturbAndObserve(
-                initial_duty=d, step_size=0.002, min_duty=0.1, max_duty=0.9
+                initial_duty=d, step_size=step, min_duty=0.1, max_duty=0.9
             ),
         ),
         AlgorithmSpec(
             "Adaptive P&O",
             "tab:cyan",
             lambda d: mpp_sdk.AdaptivePerturbAndObserve(
-                initial_duty=d, max_step=0.002, min_duty=0.1, max_duty=0.9
+                initial_duty=d, max_step=step, min_duty=0.1, max_duty=0.9
             ),
         ),
         AlgorithmSpec(
             "InCond",
             "tab:red",
             lambda d: mpp_sdk.IncrementalConductance(
-                initial_duty=d, step_size=0.002, min_duty=0.1, max_duty=0.9
+                initial_duty=d, step_size=step, min_duty=0.1, max_duty=0.9
             ),
         ),
         AlgorithmSpec(
             "Fuzzy",
             "tab:green",
-            lambda d: mpp_sdk.FuzzyLogic(initial_duty=d, min_duty=0.1, max_duty=0.9),
+            lambda d: mpp_sdk.FuzzyLogic(
+                initial_duty=d, e_scale=fuzzy_e_scale, max_step=step, min_duty=0.1, max_duty=0.9
+            ),
         ),
         AlgorithmSpec("Scan&Track", "tab:purple", _scan_and_track),
         AlgorithmSpec("PSO", "tab:orange", _pso),

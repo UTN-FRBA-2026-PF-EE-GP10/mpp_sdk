@@ -200,3 +200,15 @@ def test_plot_pv_with_final_points_reuses_a_single_instance_when_the_factory_doe
     # Every returned object is the exact same instance - this is the
     # contract compare_measured.py's `lambda: panel` relies on.
     assert all(c is panel for c in calls)
+
+
+def test_bench_tuning_sets_the_step_of_the_local_trackers():
+    from harness.common import BENCH_TUNING
+
+    specs = {s.label: s for s in algorithm_specs(**BENCH_TUNING)}
+    for label in ("P&O", "InCond"):
+        controller = specs[label].make(0.5)
+        controller.step(10.0, 0.1)
+        assert abs(controller.step(10.5, 0.1) - 0.5) <= 2 * BENCH_TUNING["step"] + 1e-9
+    fuzzy = specs["Fuzzy"].make(0.5)
+    assert fuzzy.step(10.0, 0.1) == pytest.approx(0.5 + BENCH_TUNING["step"])
