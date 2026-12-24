@@ -8,8 +8,9 @@ for details.
 - **The lamp is on mains.** Do not plug, unplug or touch anything while mains is on. Keep your hands away
   from the dimmer board. Read `hardware/dimmer/README.md` first.
 - Keep the mains plug in reach. If the lamp state is unknown, unplug the lamp.
-- Keep a resistive load on the output. Keep the panel voltage inside the design limit of 40 V.
-  The software cutoff is 45 V.
+- Keep a resistive load on the output. The board is designed for at most 40 V at the input, and the
+  software cutoff is 45 V. Two panels in series read about 43 V open circuit, above the design limit
+  (see [panel wiring](hardware_v1/panel_wiring.md)).
 - Do not leave the bench while a session runs.
 
 ## Prepare
