@@ -49,6 +49,8 @@ Card: **Two panels in series, all panel B angles, by passes**.
 - There is no pause button. To take a break, press **Stop**, then **Yes, stop now**. Press **Resume**
   to go on. The page asks for the angle again. The measurement in progress is done again.
 - If the server or the Pi restarts, open the page again and press **Resume**.
+  In another browser or on another computer, the start screen shows **Not finished**. Press **Open**,
+  then **Resume**. The list has the newest 3 sessions. It does not say if a session was a demo.
 - If the page shows **Lost the link to the workbench**, wait. Do not press Stop.
 - Keep the page open and the sound on. The page beeps when it needs you.
 - After a reload or in a new tab, click once on the page. The browser plays no sound before that.

@@ -81,6 +81,21 @@ describe('MeasurementPage recovery', () => {
     await waitFor(() => expect(localStorage.getItem(KEY)).toBe('other'))
   })
 
+  it('offers an unfinished session from the server when no id is stored', async () => {
+    resume({ state: 'idle', results: { a: 'done', b: 'pending' } })
+    localStorage.clear()
+    vi.mocked(api.fetchSessions).mockResolvedValue([
+      { id: 's0', title: 'Finished', created_at: '2026-01-02T00:00:00Z', auto: { done: 4, total: 4, complete: true } },
+      { id: 's1', title: 'Half campaign', created_at: '2026-01-01T00:00:00Z', auto: { done: 1, total: 4, complete: false } },
+    ] as never)
+    render(<MeasurementPage connected />)
+    expect(await screen.findByText(/Half campaign.*1 of 4 done/)).toBeTruthy()
+    expect(screen.queryByText(/Finished,/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(await screen.findByRole('button', { name: 'Resume' })).toBeTruthy()
+    expect(localStorage.getItem(KEY)).toBe('s1')
+  })
+
   it('shows Resume and the report for an idle session with results', async () => {
     resume({ state: 'idle', results: { a: 'done', b: 'pending' } })
     render(<MeasurementPage connected />)

@@ -32,7 +32,7 @@ _REPORT_LOCK = threading.Lock()  # one TeX build at a time
 
 def _session_summary(path: Path) -> dict:
     r = session_library.load(path)
-    return {
+    summary = {
         "id": r.id,
         "title": r.title,
         "template_id": r.template_id,
@@ -43,6 +43,16 @@ def _session_summary(path: Path) -> dict:
         "n_done": r.n_done,
         "n_failed": r.n_failed,
     }
+    # Progress of an automatic session, so the UI can offer to resume it.
+    items = (r.plan or {}).get("items") or []
+    states = [r.results.get(i["id"], {}).get("status") for i in items]
+    if any(s in ("done", "skipped", "failed") for s in states):
+        summary["auto"] = {
+            "done": states.count("done"),
+            "total": len(states),
+            "complete": all(s in ("done", "skipped") for s in states),
+        }
+    return summary
 
 
 def register_session_routes(
