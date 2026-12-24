@@ -27,7 +27,7 @@ for details.
 
 ## Run
 
-1. Open **Measurement** in the sidebar.
+1. Open **Measure** (the first page).
 2. In **What do you want to measure?**, pick a session card. For the static campaign, pick the card with all
    panel B angles ([angle campaign](hardware_v1/automated_session.md#angle-campaign)).
 3. Optional: your name, the lamp to panel distance, the lamp power. The angle campaign card always uses
@@ -66,9 +66,9 @@ Card: **Two panels in series, all panel B angles, by passes**.
 | --- | --- |
 | A measurement stopped | Read the red box. Fix the cause, then **Try again** or **Skip it**. |
 | You must stop | **Stop**, then **Yes, stop now**. |
-| You must switch off only the lamp | **Advanced**, **Measure**, Lamp card, **Off**. A measurement in progress does not count and the session pauses. Then **Go to Measurement**. |
+| You must switch off only the lamp | **Tools**, **Manual measure**, Lamp card, **Off**. A measurement in progress does not count and the session pauses. Then **Go to Measure**. |
 | "The dimmer did not fire the lamp" | Check the mains plug of the dimmer and the lamp. Then **Try again**. |
-| "run aborted: gate-off" | The board cut its gate drive. Find the cause. **Stop**, **Pico Config**, **Reset Tripped Cutoff**, then **Resume**. |
+| "run aborted: gate-off" | The board cut its gate drive. Find the cause. **Stop**, **Tools**, **Pico Config**, **Reset Tripped Cutoff**, then **Measure**, **Resume**. |
 | "OFF failed ... unplug the lamp" | Unplug the lamp. Restore the link to the Pico, plug the lamp in, then **Try again**. |
 | "PICO not connected" during a session | Check the Pico and its cable. Then **Try again**. |
 | Stopped or failed | **Resume**, **Get the report** or **New session**. |

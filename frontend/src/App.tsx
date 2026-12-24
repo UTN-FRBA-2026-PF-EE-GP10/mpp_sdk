@@ -1,4 +1,3 @@
-import { Menu } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ConnectionIndicator } from '@/components/ConnectionIndicator'
 import { CurveCategoryPane } from '@/components/CurveCategoryPane'
@@ -11,22 +10,37 @@ import { PicoConfigPane } from '@/components/PicoConfigPane'
 import { RunDatePane } from '@/components/RunDatePane'
 import { SessionPane } from '@/components/SessionPane'
 import { SetupModeToggle } from '@/components/SetupModeToggle'
-import { Sidebar, type Selection } from '@/components/Sidebar'
+import { ResultsPage } from '@/components/ResultsPage'
+import { ToolsPage, type Tool } from '@/components/ToolsPage'
+import { TopNav, type Page } from '@/components/TopNav'
+import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { UnitToggle } from '@/components/UnitToggle'
 import { useConnectionStatus } from '@/hooks/useConnectionStatus'
 import { fetchCurves, fetchMeasurementKinds, fetchRuns, fetchSessions } from '@/lib/api'
 import { useCaptureMode } from '@/lib/captureMode'
 import { DEMO_CURVES, DEMO_RUNS, DEMO_SESSIONS } from '@/lib/demoFixtures'
-import { groupRunsByDate, type RunSummary } from '@/lib/runs'
+import { AUTO_SESSION_KEY } from '@/lib/measurement'
+import { localDay, NO_FILTERS } from '@/lib/results'
+import type { RunSummary } from '@/lib/runs'
 import type { SessionSummary } from '@/lib/sessions'
 import { useSetupMode } from '@/lib/setupMode'
 import { isLiveConnection, MEASUREMENT_KINDS, type CurveRecord } from '@/types'
 
+/** A page of its own inside Results. */
+type Detail =
+  | { type: 'session'; id: string }
+  | { type: 'day'; day: string }
+  | { type: 'curves'; kind: string }
+
 export default function App() {
   const { mode: captureMode, setMode: setCaptureMode } = useCaptureMode()
   const sandboxEnabled = captureMode === 'simulated'
-  const [selection, setSelection] = useState<Selection>({ root: 'auto' })
+  const [page, setPage] = useState<Page>('measure')
+  const [detail, setDetail] = useState<Detail | null>(null)
+  const [tool, setTool] = useState<Tool>('manual')
+  // Kept here, so "Back to results" returns to the same filtered list.
+  const [filters, setFilters] = useState(NO_FILTERS)
   const { mode: setupMode } = useSetupMode()
   const [showFullReminder, setShowFullReminder] = useState(false)
   // Fires only on the actual single -> full transition, not on mount (Full
@@ -47,8 +61,7 @@ export default function App() {
   const { status: connectionStatus, link: connectionLink } = useConnectionStatus(
     !sandboxEnabled,
   )
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  // Seeded with the known vocabulary so the sidebar renders before the
+  // Seeded with the known vocabulary so manual measure has it before the
   // first fetch lands. GET /api/measurement-kinds and any kind already in
   // the library (an operator can save under a kind this list never
   // anticipated - see mpp_sdk/curves/record.py) fold in on top.
@@ -65,17 +78,18 @@ export default function App() {
   const records = sandboxEnabled ? DEMO_CURVES : fetchedRecords
   const runs = sandboxEnabled ? DEMO_RUNS : fetchedRuns
   // Sessions are never written in demo mode (see NewSessionPane/
-  // SessionPane's sandbox gating) - the sidebar shows only the one bundled
+  // SessionPane's sandbox gating) - Results shows only the one bundled
   // read-only fixture there, the same "swap the whole list" pattern as
   // records/runs above, not a filtered view of whatever a real backend
   // happens to have.
   const sessions = sandboxEnabled ? DEMO_SESSIONS : fetchedSessions
 
   // A failed initial load used to only reach the console - the operator
-  // saw an empty sidebar with no way to tell "nothing saved yet" from
+  // saw an empty list with no way to tell "nothing saved yet" from
   // "the request failed", and no way to retry short of reloading the page.
   const [curvesError, setCurvesError] = useState<string | null>(null)
   const [runsError, setRunsError] = useState<string | null>(null)
+  const [sessionsError, setSessionsError] = useState<string | null>(null)
 
   useEffect(() => {
     // The demo fixtures' kinds ('baseline', 'dimmed') are already in the
@@ -131,8 +145,12 @@ export default function App() {
     fetchSessions()
       .then((list) => {
         setFetchedSessions(list)
+        setSessionsError(null)
       })
-      .catch((e) => console.error('fetching sessions failed', e))
+      .catch((e) => {
+        console.error('fetching sessions failed', e)
+        setSessionsError(e instanceof Error ? e.message : String(e))
+      })
   }, [reloadToken, sandboxEnabled])
 
   // 'firmware-replay' ("Replay on the board") needs a real board on the
@@ -155,8 +173,7 @@ export default function App() {
       groups.get(record.measurement)?.push(record)
     }
     // Newest first: GET /api/curves returns records in on-disk filename
-    // order, oldest first. The sidebar's curve counts don't care, but the
-    // workbench's saved-curves table assumes records[0] is newest.
+    // order, oldest first. The workbench's saved-curves table assumes records[0] is newest.
     for (const bucket of groups.values()) {
       bucket.sort((a, b) => b.captured_at.localeCompare(a.captured_at))
     }
@@ -165,90 +182,140 @@ export default function App() {
 
   const kinds = useMemo(() => Array.from(byKind.keys()), [byKind])
 
-  const countsByKind = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const [kind, list] of byKind) counts.set(kind, list.length)
-    return counts
-  }, [byKind])
+  const reload = () => setReloadToken((t) => t + 1)
 
-  const runGroups = useMemo(() => groupRunsByDate(runs), [runs])
+  function goTo(next: Page) {
+    setPage(next)
+    setDetail(null)
+  }
+
+  // The Measurement page follows the session id in this key. It is the only
+  // way in from outside: it takes no prop for it.
+  function openInMeasure(id: string) {
+    try {
+      localStorage.setItem(AUTO_SESSION_KEY, id)
+    } catch {
+      // Private window: Measure still lists the unfinished sessions.
+    }
+    goTo('measure')
+  }
 
   let content
-  if (selection.root === 'auto') {
+  if (page === 'measure') {
     content = <MeasurementPage connected={isLiveConnection(connectionStatus)} />
-  } else if (selection.root === 'measure') {
+  } else if (page === 'tools') {
+    let pane
+    if (tool === 'pico') {
+      pane = <PicoConfigPane connected={isLiveConnection(connectionStatus)} />
+    } else if (tool === 'checklist' && !sandboxEnabled) {
+      pane = (
+        <NewSessionPane
+          setupMode={setupMode}
+          onCreated={(session) => {
+            reload()
+            setPage('results')
+            setDetail({ type: 'session', id: session.id })
+          }}
+        />
+      )
+    } else {
+      pane = (
+        <MeasurePane
+          kinds={kinds}
+          byKind={byKind}
+          curves={records}
+          connected={isLiveConnection(connectionStatus)}
+          connectionStatus={connectionStatus}
+          onSaved={reload}
+          onRunSaved={reload}
+        />
+      )
+    }
     content = (
-      <MeasurePane
-        kinds={kinds}
-        byKind={byKind}
+      <ToolsPage
+        tool={tool === 'checklist' && sandboxEnabled ? 'manual' : tool}
+        onSelect={setTool}
+        canCreateChecklist={!sandboxEnabled}
+      >
+        {pane}
+      </ToolsPage>
+    )
+  } else if (detail === null) {
+    content = (
+      <ResultsPage
+        sessions={sessions}
+        runs={runs}
         curves={records}
-        connected={isLiveConnection(connectionStatus)}
-        connectionStatus={connectionStatus}
-        onSaved={() => setReloadToken((t) => t + 1)}
-        onRunSaved={() => setReloadToken((t) => t + 1)}
-      />
-    )
-  } else if (selection.root === 'pico-config') {
-    content = <PicoConfigPane connected={isLiveConnection(connectionStatus)} />
-  } else if (selection.root === 'curves') {
-    content = (
-      <CurveCategoryPane
-        // A fresh pane per kind, so select mode never carries over.
-        key={selection.kind}
-        kind={selection.kind}
-        records={byKind.get(selection.kind) ?? []}
-        onDeleted={() => setReloadToken((t) => t + 1)}
-      />
-    )
-  } else if (selection.root === 'runs') {
-    const group = runGroups.find((g) => g.date === selection.date)
-    content = (
-      <RunDatePane
-        key={selection.date}
-        date={selection.date}
-        runs={group?.runs ?? []}
-        curves={records}
-        onRunsChanged={() => setReloadToken((t) => t + 1)}
-      />
-    )
-  } else if (selection.root === 'new-session') {
-    content = (
-      <NewSessionPane
-        setupMode={setupMode}
-        onCreated={(session) => {
-          setReloadToken((t) => t + 1)
-          setSelection({ root: 'session', id: session.id })
-        }}
+        filters={filters}
+        onFilters={setFilters}
+        onOpenSession={(id) => setDetail({ type: 'session', id })}
+        onOpenDay={(day) => setDetail({ type: 'day', day })}
+        onOpenKind={(kind) => setDetail({ type: 'curves', kind })}
+        onRunsChanged={reload}
       />
     )
   } else {
+    let pane
+    if (detail.type === 'curves') {
+      pane = (
+        <CurveCategoryPane
+          // A fresh pane per kind, so select mode never carries over.
+          key={detail.kind}
+          kind={detail.kind}
+          records={byKind.get(detail.kind) ?? []}
+          onDeleted={reload}
+        />
+      )
+    } else if (detail.type === 'day') {
+      pane = (
+        <RunDatePane
+          key={detail.day}
+          date={detail.day}
+          runs={runs
+            .filter((r) => localDay(r.captured_at) === detail.day)
+            .sort((a, b) => b.captured_at.localeCompare(a.captured_at))}
+          curves={records}
+          onRunsChanged={reload}
+        />
+      )
+    } else {
+      const summary = sessions.find((s) => s.id === detail.id)
+      pane = (
+        <>
+          {summary?.auto && !sandboxEnabled && (
+            <Button className="self-start" onClick={() => openInMeasure(detail.id)}>
+              {summary.auto.complete ? 'Open the report in Measure' : 'Resume in Measure'}
+            </Button>
+          )}
+          <SessionPane
+            key={detail.id}
+            id={detail.id}
+            sandbox={sandboxEnabled}
+            onChanged={reload}
+            onDeleted={() => {
+              reload()
+              setDetail(null)
+            }}
+          />
+        </>
+      )
+    }
     content = (
-      <SessionPane
-        key={selection.id}
-        id={selection.id}
-        sandbox={sandboxEnabled}
-        onChanged={() => setReloadToken((t) => t + 1)}
-        onDeleted={() => {
-          setReloadToken((t) => t + 1)
-          setSelection({ root: 'measure' })
-        }}
-      />
+      <>
+        <Button variant="outline" size="sm" className="self-start print:hidden" onClick={() => setDetail(null)}>
+          Back to results
+        </Button>
+        {pane}
+      </>
     )
   }
 
   return (
     <div className="flex min-h-svh flex-col">
       <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b bg-background px-4 py-4 print:hidden">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Open navigation"
-            className="rounded-md p-1.5 hover:bg-muted md:hidden"
-          >
-            <Menu className="size-5" />
-          </button>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <h1 className="text-lg font-semibold tracking-tight">mpp-sdk Workbench</h1>
+          <TopNav page={page} onSelect={goTo} />
         </div>
         {/* flex-wrap here and on the header itself: none of these three
             controls can shrink (buttonVariants is whitespace-nowrap), and
@@ -256,7 +323,7 @@ export default function App() {
             board" - wrapping beats clipping the one control here that
             also doubles as the capture-mode trigger. */}
         <div className="flex flex-wrap items-center gap-2">
-          {selection.root !== 'auto' && (
+          {page !== 'measure' && (
             <>
               <SetupModeToggle />
               <UnitToggle />
@@ -264,14 +331,14 @@ export default function App() {
           )}
           <ThemeToggle />
           {/* Connection health is a link problem, not a per-pane one - it
-              stays visible regardless of which sidebar item is selected.
+              stays visible on every page.
               Also the capture-mode menu - see lib/captureMode.ts. */}
           <ConnectionIndicator status={connectionStatus} link={connectionLink} />
         </div>
       </header>
 
       <OperatorAlerts />
-      {selection.root !== 'auto' && <AutoRunBanner onOpen={() => setSelection({ root: 'auto' })} />}
+      {page !== 'measure' && <AutoRunBanner onOpen={() => goTo('measure')} />}
 
       {sandboxEnabled && (
         <div className="border-b border-violet-500/30 bg-violet-500/10 px-4 py-1.5 text-center text-xs font-medium text-violet-700 dark:text-violet-300">
@@ -285,11 +352,12 @@ export default function App() {
           not the previous error state). A failed load must not read as
           "nothing saved yet" - that empty state means something different
           to an operator deciding whether to trust the library. */}
-      {!sandboxEnabled && (curvesError || runsError) && (
+      {!sandboxEnabled && (curvesError || runsError || sessionsError) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-destructive/40 bg-destructive/10 px-4 py-1.5 text-xs font-medium text-destructive">
           <span>
             {curvesError && `Couldn't load your saved curves: ${curvesError}. `}
             {runsError && `Couldn't load your saved runs: ${runsError}. `}
+            {sessionsError && `Couldn't load your saved sessions: ${sessionsError}. `}
             Check the connection to the Pi and try again.
           </span>
           <button
@@ -318,18 +386,7 @@ export default function App() {
         </div>
       )}
 
-      <div className="relative flex flex-1">
-        <Sidebar
-          selection={selection}
-          onSelect={setSelection}
-          kinds={kinds}
-          countsByKind={countsByKind}
-          runGroups={runGroups}
-          sessions={sessions}
-          canCreateSession={!sandboxEnabled}
-          mobileOpen={mobileNavOpen}
-          onCloseMobile={() => setMobileNavOpen(false)}
-        />
+      <div className="flex flex-1">
         <main className="min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
           <div className="mx-auto flex max-w-4xl flex-col gap-4">{content}</div>
         </main>

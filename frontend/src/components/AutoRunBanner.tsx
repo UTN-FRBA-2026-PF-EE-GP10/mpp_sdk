@@ -31,7 +31,7 @@ export function AutoRunBanner({ onOpen }: { onOpen: () => void }) {
         onClick={onOpen}
         className="rounded-md border border-amber-500/40 px-2 py-0.5 hover:bg-amber-500/20"
       >
-        Go to Measurement
+        Go to Measure
       </button>
     </div>
   )

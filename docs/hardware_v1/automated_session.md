@@ -144,9 +144,9 @@ python scripts/notify_operator.py http://<host>:8000
 
 ## The web page
 
-- The page Measurement in the workbench runs a whole session: Setup, Measure,
+- The page Measure in the workbench runs a whole session: Setup, Measure,
   Report (the PDF).
-- The old pages are in the sidebar group Advanced.
+- Recorded data is in Results. The manual pages are in Tools.
 
 ## Demo mode
 

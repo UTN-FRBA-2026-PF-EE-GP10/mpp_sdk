@@ -183,7 +183,7 @@ export function groupStepsBySection(steps: SessionStep[]): SessionSection[] {
   return order.map((section) => ({ section, steps: bySection.get(section) ?? [] }))
 }
 
-/** "12 / 20" - the progress count shown in the sidebar and the session
+/** "12 / 20" - the progress count shown in Results and the session
  * header. Shared so the two never disagree on what counts as "done". */
 export function progressLabel(
   session: Pick<SessionSummary, 'n_done' | 'n_steps' | 'auto'>,
