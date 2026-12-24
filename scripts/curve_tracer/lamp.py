@@ -182,6 +182,9 @@ class _LampController:
                 self._mains_seen = self._mains_seen or powered
             if dark:
                 self._dark_reads += 1
+                if self._watching:
+                    # The session only says "dark or link failed": keep which one it was.
+                    _log.warning("lamp counted dark during a measurement: %s", status)
 
     def lit(self) -> bool:
         """Read the status now: True when the dimmer is really firing."""
