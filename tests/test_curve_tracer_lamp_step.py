@@ -342,6 +342,57 @@ def test_lamp_command_failure_returns_the_error_and_releases_the_slot(make):
     assert r.client.post("/api/runs/start", json=r.run_body(duration_s=0.2)).status_code == 200
 
 
+# -- a dimmer that refuses ON -----------------------------------------------------------
+
+
+def _refusing_step(r, tick_s=0.01):
+    runner = _LampStepRunner(r.lamp, tick_s=tick_s)
+    started, aborted = [], []
+    runner.begin(
+        "run", runner.plan(0.3, None, 0.0), 10.0, cancel=threading.Event(),
+        start=lambda: started.append(1), is_done=lambda: True, on_abort=aborted.append,
+        measure_deadline_s=1.0,
+    )  # fmt: skip
+    return runner, started, aborted
+
+
+def test_a_refusing_dimmer_never_starts_the_measurement(make, monkeypatch):
+    monkeypatch.setattr("scripts.curve_tracer.lamp_step.LIT_WAIT_S", 0.2)
+    sim = SimulatedDimmer()
+    sim.refusing = True
+    runner, started, aborted = _refusing_step(make(sim))
+    assert wait_for(lambda: not runner.active())
+    assert not started and "did not fire" in aborted[0]
+    assert sim.dimmer_window_left_s() is None
+
+
+def test_the_measurement_starts_once_the_dimmer_fires(make):
+    sim = SimulatedDimmer()
+    sim.refusing = True
+    runner, started, aborted = _refusing_step(make(sim))
+    time.sleep(0.2)
+    assert not started
+    sim.refusing = False
+    assert wait_for(lambda: not runner.active())
+    assert started and not aborted
+
+
+def test_a_refusal_during_a_measurement_counts_as_dark(make):
+    sim = SimulatedDimmer()
+    now = [0.0]
+    r = make(sim)
+    r.lamp._clock = lambda: now[0]
+    r.lamp.on(power=0.3, alpha_deg=None, max_on_s=30.0)
+    r.lamp.watch()
+    now[0] = 5.0
+    before = r.lamp.dark_reads()
+    r.lamp.refresh_once()
+    assert r.lamp.dark_reads() == before
+    sim.refusing = True
+    r.lamp.refresh_once()
+    assert r.lamp.dark_reads() == before + 1
+
+
 # -- sweeps ----------------------------------------------------------------------------
 
 
@@ -489,7 +540,8 @@ def _manual_on_fails(r, how):
 
 @pytest.mark.parametrize("how", ["refused", "failed"])
 @pytest.mark.parametrize("when", ["warmup", "measuring"])
-def test_a_refused_or_failed_manual_on_never_takes_over_the_lamp(make, how, when):
+def test_a_refused_or_failed_manual_on_never_takes_over_the_lamp(make, monkeypatch, how, when):
+    monkeypatch.setattr("scripts.curve_tracer.lamp_step.LIT_WAIT_S", 0.2)
     r = make()
     warmup = 0.6 if when == "warmup" else 0
     r.client.post("/api/start-sweep", json={"lamp": {"power": 0.3, "warmup_s": warmup}})
@@ -497,6 +549,11 @@ def test_a_refused_or_failed_manual_on_never_takes_over_the_lamp(make, how, when
         assert wait_for(lambda: r.phase("sweep") == "measuring")
     _manual_on_fails(r, how)
     assert r.phase("sweep") in ("warming", "measuring")  # the step is still its own
+    if how == "failed" and when == "warmup":
+        # The failed ON left the lamp off: nothing is measured in the dark.
+        assert wait_for(lambda: r.phase("sweep") == "off")
+        assert r.commands.empty()
+        return
     assert wait_for(lambda: r.phase("sweep") == "measuring")
     if how == "refused":
         assert not lamp_off(r)  # a failed ON, unlike a refused one, fails closed (lamp off)

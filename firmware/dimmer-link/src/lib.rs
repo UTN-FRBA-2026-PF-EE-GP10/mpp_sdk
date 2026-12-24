@@ -8,7 +8,10 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod exposure;
+pub mod interlock;
 pub mod master;
+#[cfg(feature = "ota")]
+pub mod ota;
 pub mod ramp;
 pub mod slave;
 

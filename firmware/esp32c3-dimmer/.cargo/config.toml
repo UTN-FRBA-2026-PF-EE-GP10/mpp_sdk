@@ -3,7 +3,9 @@ target = "riscv32imc-esp-espidf"
 
 [target.'cfg(target_os = "espidf")']
 linker = "ldproxy"
-runner = "espflash flash --monitor"
+# Our partition table (two app slots) and the built bootloader (rollback on). otadata is
+# erased so that a USB flash boots the slot it wrote. Release builds only.
+runner = "espflash flash --monitor --flash-size 4mb --partition-table partitions.csv --bootloader target/riscv32imc-esp-espidf/release/bootloader.bin --erase-parts otadata"
 rustflags = [ "--cfg",  "espidf_time64"]
 
 [unstable]
