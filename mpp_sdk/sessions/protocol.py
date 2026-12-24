@@ -388,7 +388,10 @@ ANGLE_PASSES_MAX = 20
 
 
 def angle_blocks(angles: tuple[int | None, ...], passes: int) -> tuple[Block, ...]:
-    """One block by passes for each panel B angle: S1 at 90 degrees, else S2."""
+    """One block by passes for each panel B angle: S1 at 90 degrees, else S2.
+
+    Every block has the S2 run time, so that the angles can be compared, and so that the
+    slowest tracker (Fuzzy, about 24 s in simulation) is settled before the steady part."""
     if not 1 <= len(angles) <= ANGLES_MAX:
         raise ValueError(f"give 1 to {ANGLES_MAX} panel B angles")
     if not all(isinstance(a, int) and 0 <= a <= 90 for a in angles):
@@ -403,7 +406,7 @@ def angle_blocks(angles: tuple[int | None, ...], passes: int) -> tuple[Block, ..
     return tuple(
         Block(
             angle,
-            Scenario("S1", "Single peak, by passes", algorithms, S1_DURATION_S, passes=passes)
+            Scenario("S1", "Single peak, by passes", algorithms, S2_DURATION_S, passes=passes)
             if angle == 90
             else Scenario("S2", "Multi peak, by passes", algorithms, S2_DURATION_S, passes=passes),
         )

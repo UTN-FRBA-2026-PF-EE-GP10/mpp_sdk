@@ -21,7 +21,7 @@ def test_default_plan_has_three_angles_and_ten_passes():
     assert plan.items[0].text == "Set panel B to 90 degrees, then press Continue."
     assert {r.initial_duty for r in _runs(plan)} == {0.5}
     assert {(r.block, r.duration_s) for r in _runs(plan)} == {
-        ("b90", 30.0),
+        ("b90", 40.0),
         ("b60", 40.0),
         ("b45", 40.0),
     }
