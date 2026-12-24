@@ -1,0 +1,46 @@
+{
+  "mains_mode": false,
+  "exit_code": 0,
+  "checks": [
+    {
+      "name": "link",
+      "status": "PASS",
+      "detail": "7 reads: link_ok true, mains and locked false"
+    },
+    {
+      "name": "alpha",
+      "status": "PASS",
+      "detail": "set 90: PASS (set alpha 90.00 deg read back); set 180: PASS (set alpha 180.00 deg read back)"
+    },
+    {
+      "name": "stable",
+      "status": "PASS",
+      "detail": "61 reads, link_ok always true, oldest status 0.5 s"
+    },
+    {
+      "name": "host-timeout",
+      "status": "PASS",
+      "detail": "set alpha was 180 deg 3.1 s after the event"
+    },
+    {
+      "name": "budget-fall",
+      "status": "PASS",
+      "detail": "budget 117 -> 107 s, 0.99 s per s"
+    },
+    {
+      "name": "budget-rise",
+      "status": "PASS",
+      "detail": "budget 107 -> 120 s, 1.07 s per s"
+    },
+    {
+      "name": "trip",
+      "status": "PASS",
+      "detail": "trip: PASS (tripped after 121 s (budget at start 120 s)); refused: PASS (on-commands refused while tripped); re-arm: PASS (re-armed 60 s after the trip (cool-down 60 s)); on: PASS (on-command accepted after re-arm)"
+    },
+    {
+      "name": "no-restart",
+      "status": "PASS",
+      "detail": "no restart: PASS (still tripped, cooled, waiting for an OFF); re-arm after OFF: PASS (tripped cleared after the OFF)"
+    }
+  ]
+}
