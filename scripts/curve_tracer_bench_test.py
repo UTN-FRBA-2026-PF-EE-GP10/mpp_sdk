@@ -68,7 +68,7 @@ def main() -> None:
     parser.add_argument("--spi-device", type=int, default=0)
     parser.add_argument("--spi-speed-hz", type=int, default=200_000)
     parser.add_argument("--sweeps", type=int, default=2)
-    parser.add_argument("--timeout-s", type=float, default=15.0)
+    parser.add_argument("--timeout-s", type=float, default=30.0)
     # Must stay under the firmware's 100 ms FRAME_TIMEOUT - see
     # run_sweep_and_fetch()/request_sweep().
     parser.add_argument("--poll-interval-s", type=float, default=0.05)

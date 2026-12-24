@@ -31,8 +31,8 @@ LAMP_WARMUP_DEFAULT_S = 3.0
 LAMP_WARMUP_MAX_S = 30.0
 
 RUN_OVERHEAD_S = 5.0
-# A sweep has no timing in the code or docs. This is a planning estimate only.
-SWEEP_EST_S = 20.0
+# Planning estimate only: the firmware timing gives at most about 19 s for 40 points.
+SWEEP_EST_S = 25.0
 # Time for the operator to move a panel and press Continue (planning estimate).
 OPERATOR_EST_S = 60.0
 

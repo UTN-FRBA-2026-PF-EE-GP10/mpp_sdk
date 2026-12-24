@@ -119,7 +119,7 @@ Lamp only around a measurement:
   and when the server stops.
 - The lamp is on for `warmup_s` + duration + 5 s margin. That total must
   be at most 110 s, because the dimmer trips at 120 s. For a sweep the
-  duration is taken as 15 s, the time the server waits for a sweep to
+  duration is taken as 30 s, the time the server waits for a sweep to
   report. A longer total gets 422 and the message gives the numbers.
 - Refusals, all before anything is switched on or started: 409 when the
   dimmer is tripped or its budget is smaller than the total (the message

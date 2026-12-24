@@ -471,7 +471,7 @@ and the sweep aborts; if the panel never collapses even at the duty cap,
 the sweep runs to the cap and the curve stops short of Isc. This replaces
 the reference device's manual "set current range" dial.
 
-**Sweep**: `Tracer_pwm` steps from 0 to that auto-ranged top in the default 20 points
+**Sweep**: `Tracer_pwm` steps from 0 to that auto-ranged top in the default 40 points
 (`TRACER_SWEEP_POINTS`), unevenly spaced: a coarse leg covers the flat
 region below the knee, most of the budget is spent in a fine band across
 the knee, and a short tail reaches the top to pin Isc
@@ -511,8 +511,8 @@ telemetry frame without changing its shape:
    frame - duty control is unaffected.
 2. Pico acks on the *next* ordinary frame via a spare MISO byte (`ACK`):
    `0x80 | point_count` if a result is ready, `0x00` otherwise.
-3. Once armed, the Pi issues one distinct, larger SPI transaction (83
-   bytes for the default 20-point sweep: `MAGIC | N_POINTS | (V,I) x N |
+3. Once armed, the Pi issues one distinct, larger SPI transaction (163
+   bytes for the default 40-point sweep: `MAGIC | N_POINTS | (V,I) x N |
    CHECKSUM`) to fetch it - separate from, not a growth of, the 12-byte
    telemetry frame.
 
