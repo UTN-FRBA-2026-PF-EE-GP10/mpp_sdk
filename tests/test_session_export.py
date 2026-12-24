@@ -688,6 +688,15 @@ def test_unknown_keys_are_dropped_in_settings_plan_and_results(tmp_path):
     assert data["plan"]["items"][0] == {"id": "a", "name": "n"}
 
 
+def test_readme_counts_measurements_not_operator_steps(tmp_path):
+    session, curves, runs = _library()
+    items = [{"id": "o", "kind": "operator"}, {"id": "r", "kind": "run"}]
+    results = {"o": {"status": "done"}, "r": {"status": "done"}}
+    session = replace(session, plan={"items": items}, results=results)
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    assert "1 of 1 measurements done" in (out / "README.md").read_text()
+
+
 def test_known_settings_keys_survive(tmp_path):
     session, curves, runs = _library()
     keep = {

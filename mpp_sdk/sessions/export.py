@@ -408,7 +408,10 @@ def _readme(
     # An automatic session records its progress in the plan, not in the checklist.
     items = (session.get("plan") or {}).get("items")
     if items:
-        parts, what = list((session.get("results") or {}).values()), "measurements"
+        # Operator steps are in the plan too, but they measure nothing.
+        items = [i for i in items if i.get("kind") != "operator"]
+        results = session.get("results") or {}
+        parts, what = [results.get(i.get("id"), {}) for i in items], "measurements"
     else:
         items = parts = session["steps"]
         what = "steps"
