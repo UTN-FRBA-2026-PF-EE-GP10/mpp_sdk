@@ -81,6 +81,7 @@ _SETTINGS_SPEC = {
     "load": "s",
     "firmware_commit": "s",
     "control_period_ms": "s",
+    "lamp": "num",
 }
 _RESULT_SPEC = {
     "status": "s",
@@ -404,10 +405,17 @@ def _readme(
         "",
     ]
     lines += [f"- {k}: {_cell(v)}" for k, v in setup if v]
-    n_done = sum(1 for s in session["steps"] if s["status"] == "done")
+    # An automatic session records its progress in the plan, not in the checklist.
+    items = (session.get("plan") or {}).get("items")
+    if items:
+        parts, what = list((session.get("results") or {}).values()), "measurements"
+    else:
+        items = parts = session["steps"]
+        what = "steps"
+    n_done = sum(1 for p in parts if p.get("status") == "done")
     lines += [
         f"- Template `{session['template_id']}` v{session['template_version']}, "
-        f"{n_done} of {len(session['steps'])} steps done.",
+        f"{n_done} of {len(items)} {what} done.",
         "",
         "## Files",
         "",
