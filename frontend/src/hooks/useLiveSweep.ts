@@ -50,6 +50,8 @@ const EMPTY: CurvePoint[] = []
 export function useLiveSweep(enabled = true) {
   const [partial, setPartial] = useState<CurvePoint[]>(EMPTY)
   const [points, setPoints] = useState<CurvePoint[]>(EMPTY)
+  // Server sweep number of `points`, sent with Save.
+  const [sweepId, setSweepId] = useState<number | undefined>(undefined)
   const [active, setActive] = useState(false)
   const [commandError, setCommandError] = useState<string | null>(null)
   // A request the server refused outright (e.g. 409) never reaches the
@@ -79,6 +81,7 @@ export function useLiveSweep(enabled = true) {
     if (data.seq !== lastSeq.current) {
       // A completed sweep landed: it replaces the live trace outright.
       setPoints(data.points)
+      setSweepId(data.seq)
       lastSeq.current = data.seq
       setPartial(EMPTY)
       inactiveWithNoResult.current = 0
@@ -119,6 +122,7 @@ export function useLiveSweep(enabled = true) {
   return {
     partial,
     points,
+    sweepId,
     active,
     commandError: actionError ?? commandError,
     demoSource,

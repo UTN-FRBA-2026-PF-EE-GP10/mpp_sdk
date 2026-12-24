@@ -211,6 +211,8 @@ describe('CurveWorkbench setup mode', () => {
 
     await waitFor(() => expect(saveCurve).toHaveBeenCalled())
     expect(vi.mocked(saveCurve).mock.calls[0][0].panels).toEqual([{ id: 'A', tilt_deg: 90 }])
+    // The save names the sweep on screen (seq of the mocked poll).
+    expect(vi.mocked(saveCurve).mock.calls[0][0].sweep_id).toBe(1)
   })
 
   it('shows Panel B tilt in Full setup (today\'s behaviour)', () => {
