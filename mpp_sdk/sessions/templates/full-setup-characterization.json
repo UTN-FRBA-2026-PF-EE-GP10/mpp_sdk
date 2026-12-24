@@ -89,7 +89,7 @@
       "key": "load_resistor",
       "label": "Load resistor",
       "hint": "Resistor value and power rating on the converter output.",
-      "default": "20 Ohm (two 10 Ohm, 10 W in series)"
+      "default": "50 Ohm"
     },
     {
       "key": "adc_range",
@@ -142,7 +142,7 @@
       "id": "load-on-output",
       "section": "Before energizing",
       "title": "Load on the output",
-      "instructions": "Connect two 10 Ohm, 10 W resistors in series (20 Ohm total) to the converter output on J4. Pass: the load is connected and rated for the expected power.",
+      "instructions": "Connect the 50 Ohm resistor (10 W or more) to the converter output on J4. Pass: the load is connected and rated for the expected power.",
       "kind": "check"
     },
     {

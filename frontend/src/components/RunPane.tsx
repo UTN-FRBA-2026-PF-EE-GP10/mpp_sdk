@@ -226,7 +226,7 @@ function RunSetupForm({
   const loadHint =
     setupMode === 'single'
       ? '10 Ohm, 10 W on the output (MPP near D = 0.37)'
-      : '20 Ohm (two 10 Ohm, 10 W in series)'
+      : '50 Ohm, 10 W or more'
 
   const algorithms = config?.algorithms ?? []
 
