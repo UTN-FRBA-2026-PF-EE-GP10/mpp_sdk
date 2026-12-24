@@ -621,15 +621,15 @@ class SpiMcuSource(SignalSource):
         Three-step protocol: sends a bulk-dump request riding on a normal
         12-byte frame (current ``duty`` unchanged - a sweep already reroutes
         the panel off the SEPIC path firmware-side, so this doesn't disturb
-        anything), polls subsequent normal frames for the ack (each still a
-        real telemetry exchange - ``read()``/``vout``/``temperature_c``
-        reflect it same as any ``write()``), then issues the distinct
+        anything), reads the ack from the next normal frame (both are real
+        telemetry exchanges - ``read()``/``vout``/``temperature_c`` reflect
+        them same as any ``write()``), then issues the distinct
         ``_BULK_FRAME_LEN``-byte transaction. Returns a list of ``(V, I)``
         tuples in the same physical units as ``read()``/``vout`` (scaled by
         ``v_scale``/``i_scale``), or ``None`` if no sweep result was ready
         to fetch within ``poll_attempts``.
 
-        The request byte is re-sent on *every* poll, not just the first, so
+        The request is re-sent on *every* poll, not just the first, so
         this also covers "a sweep is still running, wait for it" - the
         firmware answers "nothing ready" (ack 0) until its result lands,
         and only an ask that arrives after that gets armed. Asking once and
@@ -656,12 +656,20 @@ class SpiMcuSource(SignalSource):
                 f"reset the bulk-read handshake, so the fetch could never complete"
             )
 
-        # The ack and the bulk read are one critical section: the firmware
-        # expects a _BULK_FRAME_LEN-byte frame right after the ack, so a
-        # keepalive in between would be swallowed. The sleep stays outside the lock.
+        # The request, its ack and the bulk read are one critical section.
+        # The ack comes in the frame after the request, and the firmware then
+        # expects a _BULK_FRAME_LEN-byte frame. A frame from another thread in
+        # between (lamp keepalive or OFF) takes the ack, and the result is
+        # lost. The sleep between polls stays outside the lock.
         for attempt in range(poll_attempts + 1):
             with self._lock:
                 ack = self._send_cmd(cmd=_CMD_REQUEST_BULK_DUMP)
+                # Already armed: an earlier ack read was lost on the way out.
+                if not ack & 0x80:
+                    time.sleep(_SPI_GAP_S)
+                    # Not a second request: it would arm a result that landed
+                    # in between, and its ack would come outside the lock.
+                    ack = self._send_cmd()
                 if ack & 0x80:
                     aborted = bool(self._status & _STATUS_SWEEP_ABORTED)
                     points = self._bulk_read(ack & 0x7F)
