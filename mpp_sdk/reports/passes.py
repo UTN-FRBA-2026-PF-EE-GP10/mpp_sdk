@@ -29,6 +29,9 @@ class PassRun:
     initial_duty: float | None
     before_id: str | None  # curve id of the sweep before the run
     after_id: str | None  # curve id of the sweep after its pass
+    angle: int | None = None  # tilt of panel B
+    # Where the run is between the two sweeps, 0 to 1, from the planned durations.
+    position: float | None = None
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,7 @@ def pass_runs(
     Empty for a session without passes, so the report stays as before.
     """
     items = plan_items(session)
+    index = {item.id: k for k, item in enumerate(items)}
     out: dict[str, PassRun] = {}
     for order, item in enumerate(items):
         if item.kind != "run" or item.pass_no is None:
@@ -85,8 +89,25 @@ def pass_runs(
             item.initial_duty,
             _curve_id(session, curves, item.curve_ref),
             _curve_id(session, curves, item.curve_ref_after),
+            item.b_angle if item.b_angle is not None else angle_of(item.block),
+            _position(items, index, order),
         )
     return out
+
+
+def _position(items: list, index: Mapping[str, int], k: int) -> float | None:
+    """Time of the middle of run `k` between its two sweeps, as a fraction.
+
+    It uses the planned durations, not the clock: an exported bundle keeps only
+    the date of each record, and both must give the same numbers.
+    """
+    a, b = index.get(items[k].curve_ref), index.get(items[k].curve_ref_after)
+    if a is None or b is None or not a < k < b:
+        return None
+    total = sum(i.est_seconds for i in items[a + 1 : b])
+    if total <= 0:
+        return None
+    return (sum(i.est_seconds for i in items[a + 1 : k]) + items[k].est_seconds / 2) / total
 
 
 def _curve_id(

@@ -11,11 +11,18 @@ from dataclasses import replace
 import pytest
 
 from mpp_sdk.reports import build_session_report, load_from_directory, write_report_sources
+from mpp_sdk.reports import campaign as camp
 from mpp_sdk.reports import passes as ps
 from tests.dynamic_session import BENCH
 from tests.passes_session import DRIFT_PER_PASS, build
 
 needs_tex = pytest.mark.skipif(shutil.which("pdflatex") is None, reason="no LaTeX installed")
+
+
+@pytest.fixture(autouse=True)
+def fast_friedman(monkeypatch):
+    """The exact test takes seconds per angle; it has its own tests."""
+    monkeypatch.setattr(camp, "PRIMARY_FRIEDMAN", "chi2")
 
 
 def _sources(tmp_path, session, curves, runs):

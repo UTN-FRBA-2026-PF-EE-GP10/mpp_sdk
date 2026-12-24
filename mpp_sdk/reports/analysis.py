@@ -53,6 +53,8 @@ class RunMetrics:
     hit: bool
     p_mpp: float
     n_samples: int
+    eta_run: float | None  # fraction, energy of the whole run
+    ripple_w: float
 
     @property
     def above_reference(self) -> bool:
@@ -133,15 +135,18 @@ def not_graded_reason(run: RunRecord, curve: CurveRecord) -> str | None:
     return None
 
 
-def run_metrics(run_id: str, run: RunRecord, curve: CurveRecord) -> RunMetrics | None:
-    """Metrics of `run` against the best sweep point of `curve`.
+def run_metrics(
+    run_id: str, run: RunRecord, curve: CurveRecord, *, p_mpp: float | None = None
+) -> RunMetrics | None:
+    """Metrics of `run` against the best sweep point of `curve`, or against `p_mpp`.
 
     None if `not_graded_reason` gives a reason.
     """
     if not_graded_reason(run, curve) is not None:
         return None
     power = run_power(run)
-    p_mpp = curve_facts(curve).p_max
+    if p_mpp is None:
+        p_mpp = curve_facts(curve).p_max
     last_n = tail_length(power.size)
     times = [s.t for s in run.samples]
     volts = [s.voltage for s in run.samples]
@@ -151,6 +156,10 @@ def run_metrics(run_id: str, run: RunRecord, curve: CurveRecord) -> RunMetrics |
         e_loss = metrics.transient_energy_loss(power, p_mpp, times, SETTLING_BAND)
     except ValueError:  # timestamps not strictly increasing
         t_settle, e_loss = None, None
+    try:
+        eta_run = metrics.staircase_energy_efficiency(power, times, [0.0], [p_mpp])
+    except ValueError:  # one sample, or timestamps not strictly increasing
+        eta_run = None
     settled = float(power[-last_n:].mean())
     return RunMetrics(
         run_id=run_id,
@@ -164,6 +173,8 @@ def run_metrics(run_id: str, run: RunRecord, curve: CurveRecord) -> RunMetrics |
         hit=bool(metrics.gmpp_hit_rate([settled], p_mpp, HIT_TOLERANCE) == 1.0),
         p_mpp=p_mpp,
         n_samples=int(power.size),
+        eta_run=eta_run,
+        ripple_w=metrics.steady_state_ripple(power, last_n),
     )
 
 

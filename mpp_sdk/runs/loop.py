@@ -276,9 +276,22 @@ def run_control_loop(
     return samples, aborted, reason
 
 
+# Parameters that an algorithm holds under a shorter name than the argument.
+_PARAM_ATTRS = {
+    "step_size": "_step",
+    "min_duty": "_min",
+    "max_duty": "_max",
+    "n_particles": "_n",
+    "inertia": "_w",
+    "cognitive": "_c1",
+    "social": "_c2",
+    "max_iterations": "_max_iter",
+}
+
+
 def _algorithm_params(algorithm) -> dict:
     """Constructor parameters of `algorithm` that it still holds as a plain
-    number, read by name (`step_size` or `_step_size`). Algorithms keep no
+    number, read by name (`step_size`, `_step_size` or `_PARAM_ATTRS`). Algorithms keep no
     public parameter list, so a parameter held under another name is left
     out rather than guessed."""
     params: dict = {}
@@ -289,7 +302,7 @@ def _algorithm_params(algorithm) -> dict:
     for name in names:
         if name in ("self", "initial_duty"):
             continue
-        for attr in (name, f"_{name}"):
+        for attr in (name, f"_{name}", _PARAM_ATTRS.get(name, name)):
             value = getattr(algorithm, attr, None)
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 params[name] = value

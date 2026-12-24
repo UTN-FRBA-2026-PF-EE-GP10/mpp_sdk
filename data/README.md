@@ -46,7 +46,8 @@ See "What not to commit" in `AGENTS.md`.
 ## Export a session
 
 One command turns a finished session into a folder for `data/bench/NAME/`, with `session.json`,
-`curve_*.json`, `run_*.json` and a `README.md` filled from the session.
+`curve_*.json`, `run_*.json`, a `README.md` filled from the session and the tables `metrics.csv`
+and `stats.csv`.
 
 ```bash
 uv run mpp-sdk session-export SESSION_ID --out data/bench/NAME
@@ -60,8 +61,9 @@ The web page does the same: Report step, "Download the data (scrubbed)".
 - `--keep-operator` keeps the operator field. The default empties it.
 - Without `--overwrite`, a non-empty folder is refused.
 - `--overwrite` works only on a folder that an earlier export wrote (`session.json` and a `README.md` with the
-  export marker line). It replaces only `session.json`, `README.md`, `curve_*.json`, `run_*.json`, and removes
-  old curve and run files that the new export does not have. Other files stay. A symbolic link is refused.
+  export marker line). It replaces only `session.json`, `README.md`, `curve_*.json`, `run_*.json`,
+  `metrics.csv` and `stats.csv`, and removes old curve and run files that the new export does not have.
+  Other files stay. A symbolic link is refused.
 - If an `--overwrite` export stops half way, the folder mixes old and new files. Run it again.
 - Files go to a temporary folder next to `--out`, then move one at a time. Nothing else is written.
 - Curves and runs are those linked in the steps or results, or stamped with the session id.

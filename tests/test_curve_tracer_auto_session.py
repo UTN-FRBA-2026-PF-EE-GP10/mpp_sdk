@@ -2,12 +2,16 @@
 
 Demo mode, a fake dimmer and a fake sweep thread. Nothing here ran on a board."""
 
+import io
 import math
 import os
 import queue
 import re
+import tempfile
 import threading
 import time
+import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -16,6 +20,8 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 from mpp_sdk.io.sweep_source import SweepPoints
+from mpp_sdk.reports import load_from_directory
+from mpp_sdk.reports.campaign import csv_files
 from mpp_sdk.runs import load_all as load_all_runs  # noqa: E402
 from scripts.curve_tracer.lamp import _LampController, _LampHolder  # noqa: E402
 from scripts.curve_tracer_server import _LiveRunCache, _SweepCache, create_app  # noqa: E402
@@ -1049,6 +1055,23 @@ def test_passes_session_maps_both_references(rig):
         assert run.curve_ref == res[item["curve_ref"]]["curve_id"] == curve_ids[n]
         assert item["curve_ref_after"] == sweeps[n + 1]["id"]
         assert res[item["curve_ref_after"]]["curve_id"] == curve_ids[n + 1]
+    _check_bundle_tables(rig, sid)
+
+
+def _check_bundle_tables(rig, sid):
+    """The downloaded bundle has the tables, and a rebuild gives the same ones."""
+    reply = rig.client.get(f"/api/sessions/{sid}/bundle.zip")
+    assert reply.status_code == 200, reply.text
+    with tempfile.TemporaryDirectory() as tmp:
+        zipfile.ZipFile(io.BytesIO(reply.content)).extractall(tmp)
+        folder = next(Path(tmp).rglob("session.json")).parent
+        rebuilt = csv_files(*load_from_directory(folder))
+        for name, text in rebuilt.items():
+            assert (folder / name).read_text() == text
+    lines = rebuilt["metrics.csv"].splitlines()
+    assert len(lines) == 4 and all('"interpolated"' in line for line in lines[1:])
+    assert "step_size=" in rebuilt["metrics.csv"]
+    assert '"summary"' in rebuilt["stats.csv"]
 
 
 def test_passes_session_resumes_after_abort(rig):
