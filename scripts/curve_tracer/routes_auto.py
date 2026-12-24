@@ -102,8 +102,10 @@ def register_auto_routes(
     def busy() -> str | None:
         if run_cache.snapshot(0)["status"] == "running":
             return "a run is in progress"
-        if cache.snapshot().active or cache.sweep_pending() or not commands.empty():
+        if cache.snapshot().active or cache.sweep_pending():
             return "a sweep is in progress"
+        if not commands.empty():  # for example, the cutoff reset just before Resume
+            return "the board is still busy: try again"
         if lamp_steps.active():
             return "a lamp-assisted step is in progress"
         if lamp is not None and lamp.snapshot().get("state") in ("on", "tripped"):
