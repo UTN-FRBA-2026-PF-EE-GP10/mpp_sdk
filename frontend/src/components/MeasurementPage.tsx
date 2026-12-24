@@ -1,4 +1,5 @@
 import { Check, Download, Lightbulb, Loader2, X } from 'lucide-react'
+import { positionLabel, usePositions } from '@/lib/positions'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnglePicker } from '@/components/AnglePicker'
 import { ResultsSummary } from '@/components/ResultsSummary'
@@ -204,6 +205,7 @@ function SetupForm({
   const [type, setType] = useState<'baseline' | 'tilted' | 'dimmed'>('tilted')
   const [ownAngleList, setAngleList] = useState<number[] | null>(null)
   const [angleDraft, setAngleDraft] = useState('')
+  const positions = usePositions()
   const [estimate, setEstimate] = useState<{ key: string; value: PlanEstimate } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -264,7 +266,10 @@ function SetupForm({
   const distance = parseDistanceCm(distanceText)
 
   const blocks = selected?.block_angles ?? null
-  const defaultAngles = blocks ? distinctAngles(blocks) : []
+  // A free list starts with the positions of the rig, if one campaign can hold them.
+  const rigAngles =
+    byAngle && positions && positions.length <= ANGLES_MAX ? positions.map((p) => p.angle) : null
+  const defaultAngles = rigAngles ?? (blocks ? distinctAngles(blocks) : [])
   const anglesText = ownAnglesText ?? defaultAngles.join(', ')
   const angleList = ownAngleList ?? defaultAngles
   const listAngles = type === 'baseline' ? [90] : angleList.length > 0 ? angleList : null
@@ -278,6 +283,7 @@ function SetupForm({
   const passes = selected?.passes ? parsePasses(passesText) : null
   const planBad = (blocks !== null && angles === null) || (!!selected?.passes && passes === null)
   const typed =
+    rigAngles !== null ||
     ownAnglesText !== null ||
     ownPassesText !== null ||
     (byAngle && (ownAngleList !== null || type === 'baseline'))
@@ -472,10 +478,10 @@ function SetupForm({
                       <Button
                         variant="outline"
                         size="sm"
-                        aria-label={`Remove ${a} degrees`}
+                        aria-label={`Remove ${positions?.some((p) => p.angle === a) ? positionLabel(a, positions) : `${a} degrees`}`}
                         onClick={() => setAngleList(angleList.filter((x) => x !== a))}
                       >
-                        {a}° <X />
+                        {positionLabel(a, positions)} <X />
                       </Button>
                     </li>
                   ))}

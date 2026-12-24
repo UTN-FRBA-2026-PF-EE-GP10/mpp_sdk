@@ -148,6 +148,9 @@ class SessionRecord:
     distance_cm: float | None = None
     # A dimmed campaign: its reference curves are saved as "dimmed".
     dimmed: bool = False
+    # Mount positions ({name, angle}) at the start of the session. Old files
+    # have none.
+    positions: list | None = None
 
     @property
     def n_steps(self) -> int:
@@ -173,6 +176,8 @@ class SessionRecord:
             extra["distance_cm"] = self.distance_cm
         if self.dimmed:
             extra["dimmed"] = True
+        if self.positions:
+            extra["positions"] = [dict(p) for p in self.positions]
         return {
             **extra,
             "schema": _SCHEMA,
@@ -212,6 +217,7 @@ class SessionRecord:
                 results=dict(d.get("results") or {}),
                 distance_cm=optional_distance_cm(d.get("distance_cm")),
                 dimmed=bool(d.get("dimmed", False)),
+                positions=d.get("positions"),
             )
         except KeyError as exc:
             raise ValueError(f"session record missing field {exc.args[0]!r}") from exc

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
-import { NEW_MOUNT_ANGLES_DEG, OLD_MOUNT_ANGLES_DEG } from '@/types'
+import { DEFAULT_POSITIONS, positionLabel, usePositions } from '@/lib/positions'
 
 const OTHER = 'other'
 
@@ -20,19 +20,11 @@ export function AnglePicker({
   invalid?: boolean
   className?: string
 }) {
-  const listed = [...OLD_MOUNT_ANGLES_DEG, ...NEW_MOUNT_ANGLES_DEG].map(String)
-  const [other, setOther] = useState(value !== '' && !listed.includes(value))
+  const positions = usePositions() ?? DEFAULT_POSITIONS
+  const [chosenOther, setOther] = useState(false)
+  // A value that is not a position needs the number field, also after the list loads.
+  const other = chosenOther || (value !== '' && !positions.some((p) => String(p.angle) === value))
   const field = cn('rounded-md border bg-background px-2 py-1.5 text-sm text-foreground', className)
-  const group = (name: string, angles: number[]) =>
-    angles.length > 0 && (
-      <optgroup label={name}>
-        {angles.map((a) => (
-          <option key={a} value={a}>
-            {a}°
-          </option>
-        ))}
-      </optgroup>
-    )
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <select
@@ -49,8 +41,11 @@ export function AnglePicker({
         <option value="" disabled>
           Choose angle
         </option>
-        {group('New mount', NEW_MOUNT_ANGLES_DEG)}
-        {group('Old mount', OLD_MOUNT_ANGLES_DEG)}
+        {positions.map((p) => (
+          <option key={p.angle} value={p.angle}>
+            {positionLabel(p.angle, positions)}
+          </option>
+        ))}
         <option value={OTHER}>Other angle...</option>
       </select>
       {other && (

@@ -1,3 +1,4 @@
+import { usePositions } from '@/lib/positions'
 import { useMemo, useState, type ReactNode } from 'react'
 import { CurveDetailDialog } from '@/components/CurveDetailDialog'
 import { ProvenanceBadge } from '@/components/ProvenanceBadge'
@@ -74,7 +75,11 @@ export function ResultsPage({
   const [openRun, setOpenRun] = useState<RunSummary | null>(null)
   const [openCurve, setOpenCurve] = useState<CurveRecord | null>(null)
 
-  const items = useMemo(() => buildResults(sessions, runs, curves), [sessions, runs, curves])
+  const positions = usePositions()
+  const items = useMemo(
+    () => buildResults(sessions, runs, curves, positions),
+    [sessions, runs, curves, positions],
+  )
   const days = useMemo(() => {
     const counts = new Map<string, number>()
     for (const i of items) counts.set(i.day, (counts.get(i.day) ?? 0) + 1)

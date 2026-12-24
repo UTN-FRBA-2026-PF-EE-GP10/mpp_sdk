@@ -134,6 +134,7 @@ from scripts.curve_tracer.routes_curves import register_curve_routes
 from scripts.curve_tracer.routes_hardware import register_hardware_routes
 from scripts.curve_tracer.routes_lamp import register_lamp_routes
 from scripts.curve_tracer.routes_panels import register_panel_routes
+from scripts.curve_tracer.routes_positions import register_position_routes
 from scripts.curve_tracer.routes_runs import register_run_routes
 from scripts.curve_tracer.routes_sessions import register_session_routes
 from scripts.curve_tracer.routes_status import register_status_routes
@@ -331,6 +332,7 @@ def create_app(
     register_status_routes(app, cache, lamp_steps, config_cache)
     register_curve_routes(app, cache)
     register_panel_routes(app, patch_lock)
+    register_position_routes(app, patch_lock)
     # Looked up per call, not bound here: tests replace this module's name
     # after the app exists.
     register_session_routes(app, patch_lock, lambda template_id: get_session_template(template_id))

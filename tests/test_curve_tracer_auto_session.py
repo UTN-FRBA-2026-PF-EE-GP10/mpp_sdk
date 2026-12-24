@@ -46,6 +46,7 @@ class Rig:
             ("CURVE", "curves"),
             ("PANEL", "panels"),
             ("SESSION", "sessions"),
+            ("POSITIONS", "positions"),
         ):
             monkeypatch.setenv(f"MPP_SDK_{env}_DIR", str(tmp_path / sub))
         self.source = source or FakeLampSource()
@@ -989,7 +990,9 @@ def test_dynamic_plan_keeps_heat_headroom(monkeypatch):
             run_state=run_state,
             stop_run=lambda: None,
             lamp=lamp,
-            load_session=lambda sid: SimpleNamespace(plan=plan.to_dict(), results={}),
+            load_session=lambda sid: SimpleNamespace(
+                plan=plan.to_dict(), results={}, positions=None
+            ),
             save_results=lambda sid, res: results.update(res),
         )
     )
@@ -1367,3 +1370,14 @@ def test_dimmed_is_stored_and_marks_every_reference_curve(rig):
     old = record.to_dict()
     del old["dimmed"]
     assert type(record).from_dict(old).dimmed is False
+
+
+def test_session_keeps_the_position_names_it_started_with(rig):
+    named = {"positions": [{"name": "Low {1}", "angle": 88}]}
+    assert rig.client.put("/api/positions", json=named).status_code == 200
+    sid = rig.create("two-panel-angles-passes", b_angles=[88], passes=1).json()["id"]
+    rig.client.put("/api/positions", json={"positions": [{"name": "Other", "angle": 88}]})
+    assert rig.session(sid)["positions"] == named["positions"]
+    assert rig.post(sid, "start").status_code == 200
+    s = rig.wait(sid, ("waiting_operator",))
+    assert s["message"] == "Set panel B to Low {1} (about 88 degrees), then press Continue."

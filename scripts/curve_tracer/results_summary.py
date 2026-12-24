@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from mpp_sdk.curves.record import CurveRecord
 from mpp_sdk.reports import campaign as camp
 from mpp_sdk.runs.record import RunRecord
+from mpp_sdk.sessions.positions import position_name
 from mpp_sdk.sessions.record import SessionRecord
 
 
@@ -54,6 +55,7 @@ def results_summary(
         angles.append(
             {
                 "angle": res.angle,
+                "name": position_name(res.angle, session.positions),
                 "title": res.title,
                 "reference_w": statistics.median(r.metrics.p_mpp for r in ok),
                 "algorithms": algorithms,

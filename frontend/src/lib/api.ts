@@ -416,6 +416,8 @@ export interface AlgorithmResult {
 
 export interface AngleSummary {
   angle: number | null
+  /** Mount position name the session started with. */
+  name?: string | null
   title: string
   reference_w: number
   algorithms: AlgorithmResult[]

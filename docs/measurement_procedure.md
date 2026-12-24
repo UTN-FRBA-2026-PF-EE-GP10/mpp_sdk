@@ -57,6 +57,9 @@ Load choice:
 
 - Lamp angle: light from 180 toward 0 degrees. 90 degrees faces the light.
 - Panel A stays at 90. Panel B takes any angle from 0 to 90. Measure it on your mount.
+- Name the positions of your mount in **Tools**, **Mount positions**. Each rig has its own list.
+- The angle is approximate. Describe a condition with its measured I-V curve (current ratio,
+  number of peaks), not with the angle.
 - Use a label prefix plus the angle.
 - Compare with `uv run mpp-sdk compare-measured`.
 

@@ -467,6 +467,7 @@ def _write_passes(
     runs: Mapping[str, RunRecord],
     store: dict[str, str],
     frag: Path,
+    positions: list | None = None,
 ) -> None:
     """Summary of a session by passes: mean and spread of each treatment over
     all passes of an angle, and the drift of the reference in each pass."""
@@ -497,7 +498,9 @@ def _write_passes(
         if rows:
             store[f"{key}_drift"] = _rows(rows)
         n_pass = len({p.pass_no for p in info.values() if p.block == block})
-        calls.append(f"\\PassesAngle{{{key}}}{{{_esc(ps.block_title(block))}}}{{{n_pass}}}\n")
+        calls.append(
+            f"\\PassesAngle{{{key}}}{{{_esc(ps.block_title(block, positions))}}}{{{n_pass}}}\n"
+        )
     _write(frag / "passes.tex", "".join(calls))
 
 
@@ -786,7 +789,7 @@ def write_report_sources(
         first = next((info[r] for r, _ in graded if r in info), None)
         heading = title
         if first is not None:
-            heading = f"Pass {first.pass_no}, {ps.block_title(first.block)}"
+            heading = f"Pass {first.pass_no}, {ps.block_title(first.block, session.positions)}"
         calls.append(f"\\ReportCurve{{{key}}}{{{_esc(heading)}}}\n")
         store[f"{key}_facts"] = _rows([_facts_row(title, curve)])
         if facts is not None:
@@ -821,7 +824,7 @@ def write_report_sources(
         run_rows = camp.run_rows(session, curves, static_runs)
         results = camp.analyse(session, curves, static_runs, run_rows)
         _write_campaign(results, run_rows, store, frag, fig)
-        _write_passes(info, curves, runs, store, frag)
+        _write_passes(info, curves, runs, store, frag, session.positions)
     if dyn_groups:
         _write_dynamic(dyn_groups, colors, store, frag, fig)
     if bare_rows:

@@ -8,7 +8,8 @@ const MIN_RUNS = 3
 const MIN_LEAD = 1
 
 function where(a: AngleSummary): string {
-  return a.angle === null ? a.title : `${a.angle} degrees`
+  if (a.angle === null) return a.title
+  return a.name ? `${a.name} (about ${a.angle} degrees)` : `${a.angle} degrees`
 }
 
 /** The one sentence of an angle. `best` is set only if the data names a winner. */

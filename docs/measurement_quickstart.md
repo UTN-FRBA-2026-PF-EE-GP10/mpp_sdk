@@ -45,7 +45,12 @@ Card: **Two panels in series, all panel B angles, by passes**.
 
 - Choose **Type**. **Tilted** is the default. **Baseline** measures only the angle 90. For **Dimmed**,
   type the lamp power: the field starts empty. The reference curves are saved as dimmed.
-- Keep the default angles 90, 75 and 57, or remove them and add the angles that you measured (1 to 6).
+- The default list is the mount positions of your rig: **Perpendicular** (about 90), **Medium** (about 75)
+  and **Full tilt** (about 57). Each rig has its own positions: change them in **Tools**,
+  **Mount positions**. With more than 6 positions, the list starts at 90, 75 and 57.
+- Remove positions or add other angles (1 to 6 in one session).
+- The angle is approximate. Describe a light condition with its measured I-V curve (current ratio,
+  number of peaks), not with the angle.
   **Passes** is 1 to 20.
   Use 1 for a rehearsal. The card shows the default size. The line **With these values** shows yours.
 - Use whole degrees on the bench scale, where panel A is 90. When panel B is at the same angle as A,
