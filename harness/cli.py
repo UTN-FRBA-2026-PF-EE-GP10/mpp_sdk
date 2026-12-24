@@ -25,6 +25,7 @@ _COMMANDS: dict[str, tuple[str, bool]] = {
     "compare-seeds": ("harness.compare_seeds", False),
     "compare-measured": ("harness.compare_measured", False),
     "compare-anova": ("harness.compare_anova", True),
+    "compare-hardware": ("harness.compare_hardware", False),
     "thesis-results": ("scripts.make_thesis_results", True),
     "animate": ("harness.animate", True),
     "snapshot": ("harness.snapshot", False),
