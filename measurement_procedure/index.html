@@ -490,6 +490,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#curve-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Curve types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tilted-series" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1569,6 +1580,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#curve-types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Curve types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#tilted-series" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1706,15 +1728,21 @@
 <ol>
 <li>Open port 8000. Open <strong>Tools</strong>, <strong>Manual measure</strong>.</li>
 <li>Check the connection pill: <strong>PICO connected</strong>, <strong>Replay on the board</strong> or <strong>Demo</strong>.</li>
-<li>Choose the <strong>Baseline</strong> or <strong>Tilted</strong> tab.</li>
+<li>Choose the tab: <strong>Baseline</strong>, <strong>Tilted</strong> or <strong>Dimmed</strong>.</li>
 <li>Press <strong>Start Measurement</strong>. The sweep has 40 points.</li>
 <li>Fill the save form: a label (for example <code>2026-09-08 baseline lamp 30cm</code>), lamp distance in cm, notes.</li>
 <li>Press <strong>Save curve</strong>. The curve is under <strong>Curves &gt; Baseline</strong>.</li>
 </ol>
+<h2 id="curve-types">Curve types<a class="headerlink" href="#curve-types" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Baseline:</strong> full light, both panels at 90 degrees.</li>
+<li><strong>Tilted:</strong> full light, panel B at another angle.</li>
+<li><strong>Dimmed:</strong> less light than normal. Panel B can be at any angle.</li>
+</ul>
 <h2 id="tilted-series">Tilted series<a class="headerlink" href="#tilted-series" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Lamp angle: light from 180 toward 0 degrees. 90 degrees faces the light.</li>
-<li>Panel A stays at 90. Panel B takes the detents 90, 70, 60, 45 and 30. The form accepts 0 to 90.</li>
+<li>Panel A stays at 90. Panel B takes any angle from 0 to 90. Measure it on your mount.</li>
 <li>Use a label prefix plus the angle.</li>
 <li>Compare with <code>uv run mpp-sdk compare-measured</code>.</li>
 </ul>
