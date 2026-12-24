@@ -117,7 +117,7 @@ def _miso_frame(
 # Mirrors spi_mcu.py's private _TRACER_SWEEP_POINTS/_BULK_MAGIC/
 # _BULK_FRAME_LEN constants - must match firmware/pipico_board/src/
 # spi_slave_pio.rs's bulk-read frame shape exactly.
-_TEST_TRACER_SWEEP_POINTS = 20
+_TEST_TRACER_SWEEP_POINTS = 40
 _TEST_BULK_MAGIC = 0xC5
 _TEST_BULK_FRAME_LEN = 2 + _TEST_TRACER_SWEEP_POINTS * 4 + 1
 
@@ -1125,7 +1125,7 @@ def test_lost_psu_off_is_loud(spi_mcu_source, caplog):
 
 @pytest.mark.parametrize(
     ("settled", "count", "partial"),
-    [(0x03, 20, False), (0x07, 19, True), (0x01, 19, True), (0x07, 20, True)],
+    [(0x03, 40, False), (0x07, 39, True), (0x01, 39, True), (0x07, 40, True)],
 )
 def test_request_sweep_reports_a_partial_sweep(spi_mcu_source, settled, count, partial):
     src = spi_mcu_source()

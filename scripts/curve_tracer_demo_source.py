@@ -22,10 +22,10 @@ from dataclasses import dataclass
 
 _DEMO_VOC = 21.3
 _DEMO_ISC = 0.215
-_DEMO_POINTS = 20
+_DEMO_POINTS = 40
 _DEMO_KNEE = 0.82  # fraction of Voc where the knee sits
 _DEMO_NOISE = 0.01  # fraction of Isc, per-point jitter
-_DEMO_POINT_INTERVAL_S = 0.2  # snappier than a real sweep - this is for quick interaction
+_DEMO_POINT_INTERVAL_S = 0.1  # snappier than a real sweep - this is for quick interaction
 
 
 @dataclass(frozen=True)

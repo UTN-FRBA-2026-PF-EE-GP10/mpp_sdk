@@ -35,9 +35,10 @@ _DEFAULT_I_MAX = BOARD_I_MAX
 _DEFAULT_V_OUT_MAX = BOARD_V_OUT_MAX
 
 # How long a commanded sweep can block a run start without showing any
-# progress. Longer than auto-range (one to three seconds); a sweep that
+# progress. Longer than a whole 40-point sweep (about 19 s at most: up to 13
+# auto-range probes and 40 points, 0.35 s each); a sweep that
 # aborts before its first point (a dark panel) only clears this way.
-_SWEEP_PENDING_TIMEOUT_S = 15.0
+_SWEEP_PENDING_TIMEOUT_S = 30.0
 
 # Lamp-assisted sweep or run (`lamp` option). The dimmer trips at 120 s of
 # continuous on time and a trip cuts the lamp in the middle of the

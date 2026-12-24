@@ -42,7 +42,7 @@ Load choice:
 1. Open port 8000. Use the **Measure** page (sidebar, Advanced).
 2. Check the connection pill: **PICO connected**, **Replay on the board** or **Demo**.
 3. Choose the **Baseline** or **Tilted** tab.
-4. Press **Start Measurement**. The sweep has 20 points.
+4. Press **Start Measurement**. The sweep has 40 points.
 5. Fill the save form: a label (for example `2026-09-08 baseline lamp 30cm`), lamp distance in cm, notes.
 6. Press **Save curve**. The curve is under **Curves > Baseline**.
 
