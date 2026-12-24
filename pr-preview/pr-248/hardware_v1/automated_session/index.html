@@ -868,6 +868,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#operator-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operator alerts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#api" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1565,6 +1576,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#operator-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Operator alerts
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#api" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1720,6 +1742,26 @@ real board or the lamp.</p>
   6.8 A) is also above the 6.3 A fuse. The thermal soak was not run. See <code>hardware/dimmer/README.md</code>.</li>
 <li>Planned time for 3 angles and 10 passes: about 3.75 h, of which 1.6 h is lamp cooling. Not measured.</li>
 </ul>
+<h2 id="operator-alerts">Operator alerts<a class="headerlink" href="#operator-alerts" title="Permanent link">&para;</a></h2>
+<p>The page calls you when the session waits for you, pauses, ends or fails.</p>
+<ul>
+<li>Sound: the click on Start turns it on. It repeats every 20 s while the session waits. There is a mute button.</li>
+<li>After a page reload, press <strong>Click to turn sound on</strong>.</li>
+<li>"Session lost": the server does not answer, or the running session is gone. Go and check the bench.</li>
+<li>The tab title flashes. The alerts also work when the tab is in the background.</li>
+<li>Desktop notifications need permission and a secure page. Browsers block them on plain <code>http://&lt;host&gt;:8000</code>.
+  Run <code>ssh -L 8000:localhost:8000 &lt;user&gt;@&lt;host&gt;</code>, then open <code>http://localhost:8000</code>.</li>
+</ul>
+<p>On another computer on the network, without a browser:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>scripts/notify_operator.py<span class="w"> </span>http://&lt;host&gt;:8000
+</code></pre></div>
+<ul>
+<li>Python standard library only. It only reads the session state.</li>
+<li>It repeats every 20 s while the session waits or is paused. It also reports a lost session.</li>
+<li>It shows a notification (<code>notify-send</code> on Linux, <code>osascript</code> on macOS) with the session message.</li>
+<li>It always prints the message and rings the terminal bell.</li>
+<li>It keeps running through server restarts and network errors.</li>
+</ul>
 <h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1856,9 +1898,17 @@ real board or the lamp.</p>
 <p>If saving the session file fails, the state becomes <code>failed</code> and the lamp is off. Start resumes. Abort also works.</p>
 </li>
 <li>
-<p>A failed sweep or run pauses the session. The operator chooses retry, skip
-  or abort.</p>
+<p>A transient failure is tried again up to 2 times, with the lamp off in between.</p>
 </li>
+<li>Examples: empty sweep, sweep read lost, timeout, Pico link lost.</li>
+<li>Each retry is logged in the session file (<code>retries</code>).</li>
+<li>No automatic retry for: lamp or dimmer problems, manual lamp OFF, dimmer trip,
+  safety cutoff, abort or Stop.</li>
+<li>Then a failed sweep or run pauses the session. The operator chooses retry, skip
+  or abort.</li>
+<li>A lost Pico link stops the run and switches the lamp off.</li>
+<li>The Pi reads a lost sweep again if the Pico still holds it.</li>
+<li>Impossible tail points near 0 V are removed. The curve notes say so.</li>
 <li>A skipped item stays skipped. A run whose reference curve is missing fails.</li>
 <li>Progress is saved in the session file (<code>results</code>) after each item.</li>
 </ul>

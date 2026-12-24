@@ -1907,7 +1907,7 @@ Flash the firmware from a PC with a debug probe, not from the Pi.</p>
 <li>The server switches the lamp on, waits <code>warmup_s</code>, measures, and switches it off.</li>
 <li>It also switches it off on Stop, abort, error, a sweep that never reports, and server stop.</li>
 <li>The lamp time is <code>warmup_s</code> + duration + 5 s. It must be at most 110 s (the dimmer trips at 120 s).
-  A sweep counts as 15 s. A longer total gets 422 with the numbers.</li>
+  A sweep counts as 30 s. A longer total gets 422 with the numbers.</li>
 <li>If the sweep start command fails, the step ends and the lamp goes off.</li>
 <li>Refused before anything starts:</li>
 <li>409: dimmer tripped, or its budget is smaller than the total (the message gives the wait time).</li>
