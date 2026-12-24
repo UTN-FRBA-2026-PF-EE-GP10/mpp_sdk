@@ -9,6 +9,7 @@ import {
   createProtocolSession,
   fetchAutoCurrent,
   fetchAutoStatus,
+  fetchPlanEstimate,
   fetchProtocols,
   fetchSetupItems,
   fetchSessionBundle,
@@ -16,12 +17,15 @@ import {
   sendAutoAction,
   type AutoAction,
   type AutoStatus,
+  type PlanEstimate,
   type ProtocolSession,
   type ProtocolSummary,
   type RunningSession,
 } from '@/lib/autoApi'
+import { ANGLES_MAX, PASSES_MAX, blockAngles, distinctAngles, parseAngles, parsePasses } from '@/lib/angles'
 import { MAX_DISTANCE_CM, parseDistanceCm } from '@/lib/distance'
 import {
+  LAMP_BOARD_MAX_PCT,
   LAMP_SESSION_DEFAULT_ALPHA_DEG,
   LAMP_SESSION_DYNAMIC_DEFAULT_PCT,
   LAMP_SESSION_MIN_ALPHA_DEG,
@@ -173,6 +177,10 @@ function SetupForm({
   // null keeps the default angle until the operator types a value.
   const [ownLampText, setLampText] = useState<string | null>(null)
   const [capPct, setCapPct] = useState<number | null>(null)
+  // null keeps the default of the protocol until the operator types.
+  const [ownAnglesText, setAnglesText] = useState<string | null>(null)
+  const [ownPassesText, setPassesText] = useState<string | null>(null)
+  const [estimate, setEstimate] = useState<{ key: string; value: PlanEstimate } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -195,7 +203,8 @@ function SetupForm({
     let current = true
     fetchLamp()
       .then((s) => {
-        if (current && Number.isFinite(s.max_power)) setCapPct(Math.floor(s.max_power * 100 + 1e-6))
+        if (!current || !Number.isFinite(s.max_power)) return
+        setCapPct(Math.floor(s.max_power * 100 + 1e-6))
       })
       // Without the cap the operator types a value and the server checks it.
       .catch(() => {})
@@ -207,11 +216,18 @@ function SetupForm({
   const selected = protocols?.find((p) => p.id === selectedId) ?? null
   // Dynamic presets start higher than static ones: their low plateaus scale from
   // this level and would be too dim from a moderate one.
-  const dynamic = selected?.needs_lamp === true
-  const maxPct = dynamic ? (capPct ?? 100) : Math.min(capPct ?? 100, percentAt(LAMP_SESSION_MIN_ALPHA_DEG))
+  // A preset with its own lamp level. The operator may still type up to the cap.
+  const presetPower = selected?.lamp_power ?? null
+  const dynamic = selected?.needs_lamp === true && presetPower === null
+  const maxPct =
+    dynamic || presetPower !== null
+      ? (capPct ?? 100)
+      : Math.min(capPct ?? 100, percentAt(LAMP_SESSION_MIN_ALPHA_DEG))
   const defaultPct = percentAt(LAMP_SESSION_DEFAULT_ALPHA_DEG)
   const dynamicText = capPct === null ? '' : String(Math.min(capPct, LAMP_SESSION_DYNAMIC_DEFAULT_PCT))
-  const defaultText = dynamic ? dynamicText : String(Math.min(defaultPct, maxPct))
+  const staticText = String(Math.min(defaultPct, maxPct))
+  const presetText = String(Math.min(Math.round((presetPower ?? 0) * 100), maxPct))
+  const defaultText = presetPower !== null ? presetText : dynamic ? dynamicText : staticText
   const lampText = ownLampText ?? defaultText
   const lampPct = Number(lampText)
   const lampOn = selected !== null && (selected.needs_lamp || useLamp)
@@ -219,7 +235,45 @@ function SetupForm({
     lampOn && (lampText.trim() === '' || !Number.isFinite(lampPct) || lampPct < 1 || lampPct > maxPct)
   const distance = parseDistanceCm(distanceText)
 
+  const blocks = selected?.block_angles ?? null
+  const byAngle = selected?.by_angle === true
+  const defaultAngles = blocks ? distinctAngles(blocks) : []
+  const anglesText = ownAnglesText ?? defaultAngles.join(', ')
+  const angles = blocks ? parseAngles(anglesText, byAngle ? undefined : defaultAngles.length) : null
+  const passesText = ownPassesText ?? String(selected?.passes ?? '')
+  const passes = selected?.passes ? parsePasses(passesText) : null
+  const planBad = (blocks !== null && angles === null) || (!!selected?.passes && passes === null)
+  const typed = ownAnglesText !== null || ownPassesText !== null
+  const planAngles = blocks && angles ? (byAngle ? angles : blockAngles(blocks, angles)) : undefined
+  // One string, so the effect below runs only when the request changes.
+  const estimateKey =
+    selected && typed && !planBad
+      ? JSON.stringify([selected.id, planAngles ?? [], passes, lampOn])
+      : null
+  const shownEstimate = estimate && estimate.key === estimateKey ? estimate.value : null
+
+  useEffect(() => {
+    if (estimateKey === null) return
+    let current = true
+    const [id, b_angles, n, use_lamp] = JSON.parse(estimateKey) as [string, number[], number | null, boolean]
+    fetchPlanEstimate(id, { b_angles, passes: n ?? undefined, use_lamp })
+      .then((value) => current && setEstimate({ key: estimateKey, value }))
+      // Without an estimate the card keeps the default numbers; create reports errors.
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [estimateKey])
+
+  function select(id: string) {
+    setSelectedId(id)
+    setAnglesText(null)
+    setPassesText(null)
+  }
+
   function lampLevel() {
+    // Untouched preset level: let the server fill it in, under its cap.
+    if (presetPower !== null && ownLampText === null) return undefined
     if (!dynamic && ownLampText === null && defaultPct <= maxPct) return { alpha_deg: LAMP_SESSION_DEFAULT_ALPHA_DEG }
     return { power: lampPct / 100 }
   }
@@ -234,6 +288,8 @@ function SetupForm({
         operator: operator.trim() || undefined,
         lamp: lampOn ? lampLevel() : undefined,
         distance_cm: distance ?? undefined,
+        b_angles: ownAnglesText !== null || byAngle ? planAngles : undefined,
+        passes: passes ?? undefined,
       })
       onCreated(session, lampOn)
     } catch (e) {
@@ -261,7 +317,7 @@ function SetupForm({
               protocol={p}
               selected={p.id === selectedId}
               useLamp={useLamp}
-              onSelect={() => setSelectedId(p.id)}
+              onSelect={() => select(p.id)}
             />
           ))}
         </div>
@@ -308,9 +364,62 @@ function SetupForm({
                 className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:w-32"
               />
               {lampBad && <span className="text-destructive">Lamp power: enter 1 to {maxPct} percent</span>}
+              {!lampBad && lampPct > LAMP_BOARD_MAX_PCT && (
+                <span role="alert" className="max-w-xs text-amber-800 dark:text-amber-300">
+                  Above {LAMP_BOARD_MAX_PCT} percent the lamp takes more than 1000 W: above the board and
+                  fuse rating (estimate).
+                </span>
+              )}
             </label>
           )}
         </div>
+
+        {selected && blocks && (
+          <div className="flex flex-col gap-2 text-sm">
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <label className="flex flex-1 flex-col gap-1">
+                Panel B angles (degrees)
+                <input
+                  type="text"
+                  value={anglesText}
+                  onChange={(e) => setAnglesText(e.target.value)}
+                  aria-invalid={angles === null}
+                  className="h-11 rounded-lg border bg-background px-3 text-base"
+                />
+                {angles === null && (
+                  <span className="text-destructive">
+                    Enter {byAngle ? `1 to ${ANGLES_MAX}` : defaultAngles.length} different whole
+                    numbers from 0 to 90, separated by commas
+                  </span>
+                )}
+              </label>
+              {!!selected.passes && (
+                <label className="flex flex-col gap-1">
+                  Passes
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={PASSES_MAX}
+                    value={passesText}
+                    onChange={(e) => setPassesText(e.target.value)}
+                    aria-invalid={passes === null}
+                    className="h-11 w-full rounded-lg border bg-background px-3 text-base sm:w-32"
+                  />
+                  {passes === null && (
+                    <span className="text-destructive">Passes: 1 to {PASSES_MAX}</span>
+                  )}
+                </label>
+              )}
+            </div>
+            {shownEstimate && (
+              <p className="text-muted-foreground">
+                With these values: {shownEstimate.run_count} measurements and{' '}
+                {shownEstimate.sweep_count} reference curves, {formatEstimate(shownEstimate.estimated_s)}
+              </p>
+            )}
+          </div>
+        )}
 
         {selected && !selected.needs_lamp && (
           <label className="flex items-center gap-2 text-sm">
@@ -326,7 +435,7 @@ function SetupForm({
 
         <ErrorLine text={error} />
         <div>
-          <Button size="lg" className="min-h-11" disabled={!selected || busy || lampBad || distance === null} onClick={create}>
+          <Button size="lg" className="min-h-11" disabled={!selected || busy || lampBad || planBad || distance === null} onClick={create}>
             {busy && <Loader2 className="animate-spin" />}
             Next: check the bench
           </Button>

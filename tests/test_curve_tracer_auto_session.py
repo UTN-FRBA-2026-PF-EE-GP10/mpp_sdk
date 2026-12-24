@@ -1150,3 +1150,25 @@ def test_a_refusing_dimmer_fails_the_dynamic_run(rig, monkeypatch):
     s = rig.wait(sid, ("paused", "done", "failed"))
     assert s["state"] != "done" and "did not fire" in s["last_error"], s
     assert rig.source.alpha is None
+
+
+def test_angles_preset_and_estimate(rig):
+    listed = rig.client.get("/api/protocols").json()
+    p = next(x for x in listed if x["id"] == "two-panel-angles-passes")
+    assert p["by_angle"] and p["lamp_power"] == 0.59 and p["block_angles"] == [90, 60, 45]
+    assert p["passes"] == 10 and p["run_count"] == 150
+
+    url = "/api/protocols/two-panel-angles-passes/estimate"
+    e = rig.client.get(f"{url}?b_angles=88&b_angles=47&passes=1").json()
+    assert (e["run_count"], e["sweep_count"]) == (10, 4) and e["estimated_s"] > 0
+    assert rig.client.get(f"{url}?b_angles=90&b_angles=90").status_code == 400
+
+    r = rig.client.post(
+        "/api/sessions/from-protocol",
+        json={"protocol_id": p["id"], "b_angles": [88], "passes": 1},
+    )
+    assert r.status_code == 200, r.text
+    items = r.json()["plan"]["items"]
+    assert len(items) == 8 and items[1]["b_angle"] == 88
+    lamps = {i["lamp"]["power"] for i in items if i["kind"] != "operator"}
+    assert lamps == {0.59}  # the board level, not the server cap
