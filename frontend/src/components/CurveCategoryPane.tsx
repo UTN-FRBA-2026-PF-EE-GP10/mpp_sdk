@@ -124,7 +124,7 @@ export function CurveCategoryPane({
           <CardHeader>
             <CardTitle>Nothing saved yet</CardTitle>
             <CardDescription>
-              {`No curves saved under \u201c${kind}\u201d yet. Capture one from Measure.`}
+              {`No curves saved under \u201c${kind}\u201d yet. Capture one from Tools.`}
             </CardDescription>
           </CardHeader>
         </Card>
