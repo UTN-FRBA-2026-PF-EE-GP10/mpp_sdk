@@ -396,6 +396,7 @@ def metrics_csv(rows: list[RunRow]) -> str:
         "reference_drift_pct", "n_samples", *(m.key for m in METRICS), "global_peak_hit",
         "above_reference",
         "algorithm_settings",
+        "bad_frames", "suspect_readings", "settle_failures", "step_period_max_ms",
     ]  # fmt: skip
     lines = []
     for r in rows:
@@ -417,6 +418,8 @@ def metrics_csv(rows: list[RunRow]) -> str:
                 m.n_samples if m else None, *values, m.hit if m else None,
                 m.above_reference if m else None,
                 _settings_text(r.run),
+                r.run.bad_frames, r.run.suspect_readings, r.run.settle_failures,
+                r.run.step_period_max_ms,
             ]
         )  # fmt: skip
     return _csv(header, lines)
