@@ -65,7 +65,7 @@ class _SaveCurveRequest(BaseModel):
     session_id: str | None = None
     # Sweep number (`sweep_id` of GET /api/data) the client saw. When given
     # and no longer the sweep held by the server, the save is refused.
-    sweep_id: int | None = None
+    sweep_id: StrictInt | None = None
     # Plain-words name for people, set by the automatic session.
     title: str | None = Field(default=None, max_length=_CURVE_LABEL_MAX_LEN)
     distance_cm: float | None = Field(default=None, gt=0, le=MAX_DISTANCE_CM)

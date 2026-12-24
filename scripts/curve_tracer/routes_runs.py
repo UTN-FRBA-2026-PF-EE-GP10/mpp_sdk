@@ -14,6 +14,7 @@ from mpp_sdk.curves import CurveRecord
 from mpp_sdk.curves import library as curve_library
 from mpp_sdk.curves.record import now_utc
 from mpp_sdk.runs import library as run_library
+from mpp_sdk.runs.library import run_duration_s
 from mpp_sdk.runs.loop import MAX_CONTROL_PERIOD_MS
 from scripts.curve_tracer.cache import _SweepCache
 from scripts.curve_tracer.lamp import LampError
@@ -41,7 +42,6 @@ from scripts.curve_tracer.limits import (
 from scripts.curve_tracer.live_run import (
     _downsample_samples,
     _LiveRunCache,
-    _run_duration_s,
     _RunRequest,
 )
 from scripts.curve_tracer.models import _BatchDeleteRequest, _StartRunRequest
@@ -423,7 +423,7 @@ def register_run_routes(
             "settle_failures": r.settle_failures,
             "suspect_readings": r.suspect_readings,
             "n_samples": len(r.samples),
-            "duration_s": _run_duration_s(r.samples),
+            "duration_s": run_duration_s(r.samples),
             "downsampled": downsampled,
             "samples": [s.to_dict() for s in samples],
         }

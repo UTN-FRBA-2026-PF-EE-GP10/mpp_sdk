@@ -502,6 +502,8 @@ def test_save_curve_with_the_current_sweep_id_saves_and_returns_it(client):
     r = client.post("/api/save-curve", json={"label": "x", "sweep_id": sweep_id})
     assert r.status_code == 200
     assert r.json()["sweep_id"] == sweep_id
+    r = client.post("/api/save-curve", json={"label": "x", "sweep_id": str(sweep_id)})
+    assert r.status_code == 422
 
 
 def test_save_curve_with_a_stale_sweep_id_returns_409_and_saves_nothing(client):

@@ -63,7 +63,14 @@ def test_old_files_without_an_index_are_still_listed(tmp_path):
     [(listed_path, summary)] = list_summaries(tmp_path)
     assert listed_path == path
     assert summary["n_samples"] == 2
-    assert (tmp_path / ".summary-index").exists()
+    index = tmp_path / ".summary-index"
+    assert index.exists()
+    # An index of another version is rebuilt, also when mtime and size match.
+    stale = json.loads(index.read_text())
+    stale["version"] = 0
+    stale["runs"]["old.json"]["summary"]["n_samples"] = 99
+    index.write_text(json.dumps(stale))
+    assert list_summaries(tmp_path)[0][1]["n_samples"] == 2
 
 
 def test_a_file_edited_on_disk_gets_a_fresh_summary(tmp_path):
