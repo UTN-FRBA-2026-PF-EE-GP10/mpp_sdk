@@ -19,6 +19,9 @@ for details.
 2. Put the panels, wiring, load resistor and ADC range as the session checklist says
    (see [panel wiring](hardware_v1/panel_wiring.md)).
 3. Start the server ([Raspberry Pi setup](pi_setup.md)) and open the workbench on port 8000.
+4. For desktop notifications (macOS or Linux), open the page through an SSH tunnel: run
+   `ssh -L 8000:localhost:8000 <user>@<host>` and open `http://localhost:8000`. Allow notifications when the
+   browser asks. Without the tunnel you get only the beep and the tab title.
 
 ## Run
 
