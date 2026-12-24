@@ -665,7 +665,7 @@ function MeasureView({
           </div>
           <div className="flex flex-wrap justify-between gap-x-4 text-sm text-muted-foreground">
             <span>
-              {finished} of {count} measurements done
+              {finished} of {count} steps done
             </span>
             {(active || state === 'cooling') && eta && <span>{eta}</span>}
           </div>
@@ -781,7 +781,7 @@ function ReportView({
       <CardHeader>
         <CardTitle>All measurements are done</CardTitle>
         <CardDescription>
-          All {status.item_count ?? 0} measurements finished
+          {status.counts?.done ?? 0} of {status.item_count ?? 0} steps done
           {skipped > 0 ? `, ${skipped} skipped` : ''}. The report has the curves and the results.
         </CardDescription>
       </CardHeader>

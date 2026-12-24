@@ -130,13 +130,15 @@ python scripts/notify_operator.py http://<host>:8000
 - A lost Pico link stops the run and switches the lamp off.
 - The Pi reads a lost sweep again if the Pico still holds it.
 - Impossible tail points near 0 V are removed. The curve notes say so.
-- A skipped item stays skipped. A run whose reference curve is missing fails.
+- A skipped item stays skipped. One exception: when a run needs a skipped reference sweep, the
+  runner measures that sweep first.
 - Progress is saved in the session file (`results`) after each item.
 
 ## Resume
 
 - Start on a session with saved results skips the items that are done or
   skipped. Failed items run again.
+- A resume in the middle of an angle block asks for the panel B angle again.
 - The plan and the seed do not change, so the order stays the same.
 
 ## The web page
