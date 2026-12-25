@@ -1,0 +1,29 @@
+# SLOP audit of the Pico safety decisions. See ../README.md, "Model check".
+spec = "quint/gate/system_v2.qnt"
+invariant = "safe"
+
+# The RP2040 is not a SLOP target: `target` is a placeholder and nothing is built
+# or flashed. Both nodes are tasks of the one Pico.
+[[node]]
+name = "gate"
+id = 1
+target = "esp32s3"
+lang = "c"
+project = "out/gate"
+
+[[node]]
+name = "sensor"
+id = 2
+target = "esp32s3"
+lang = "c"
+project = "out/sensor"
+
+[bench]
+id = 3
+module = "board"
+target = "esp32s3"
+project = "out/bench"
+
+[quint]
+max_samples = 20000
+max_steps = 60

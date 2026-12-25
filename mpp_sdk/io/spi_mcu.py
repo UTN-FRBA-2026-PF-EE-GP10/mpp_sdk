@@ -709,7 +709,14 @@ class SpiMcuSource(SignalSource):
         with self._lock:
             self._send_cmd(cmd=_CMD_STREAM_POLL)
             result = self._xfer_checked(self._duty, cmd=0)
+            status = self._status  # another thread can change it after the lock
         if result is None:
+            return None
+
+        if status != 0:
+            # A progress frame has a status byte of 0 and telemetry never
+            # does. So our stream-poll frame was lost, and these bytes are
+            # V and I: they can look like a valid point.
             return None
 
         payload, _ack = result

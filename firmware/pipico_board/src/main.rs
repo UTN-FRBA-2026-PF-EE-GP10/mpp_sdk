@@ -23,7 +23,9 @@ use embassy_time::Timer;
 use ina229::Ina229;
 use max31865::Max31865;
 use portable_atomic::{AtomicBool, AtomicI16, AtomicU8, AtomicU16, AtomicU32, Ordering};
-use safety_checks::{detect_divider_range, vout_cutoff_mv, vout_trips};
+use safety_checks::{
+    Drive, INA_STALE_TICKS, InaWatch, detect_divider_range, gate, vout_cutoff_mv, vout_trips,
+};
 use smart_leds::RGB8;
 use {defmt_rtt as _, panic_probe as _};
 
@@ -118,9 +120,9 @@ pub const DUTY_MAX: u16 = 62258;
 // the converter is the INA229. If that sensor stops publishing (init never
 // finished, reads failing, device reset), the Pi keeps seeing the last V/I
 // and every Pi-side limit is blind. So the gate is held at 0 once no fresh
-// INA229 sample has landed for this many gate-loop ticks (~1 ms each).
-// sensors_task publishes about every 1-2 ms, so this is many missed reads.
-const INA_STALE_TICKS: u32 = 50;
+// INA229 sample has landed for `safety_checks::INA_STALE_TICKS` gate-loop
+// ticks. sensors_task publishes about every 1-2 ms, so this is many missed
+// reads.
 // Every successful INA229 read, also between the settled measurements the
 // Pi asks for. The gate stale check and the hardware cutoffs use these:
 // MEAS_V_MV/MEAS_I_MA hold one settled value per duty step and are zeroed
@@ -226,6 +228,7 @@ async fn sensors_task(
 
     let mut tick: u32 = 0;
     let mut last_trigger: u32 = 0;
+    let mut failed_reads: u32 = 0;
     loop {
         let trigger = MEAS_TRIGGER_COUNT.load(Ordering::Relaxed);
         if trigger != 0 && trigger != last_trigger {
@@ -284,9 +287,20 @@ async fn sensors_task(
                 MEAS_V_MV.store(v, Ordering::Relaxed);
                 MEAS_I_MA.store(i, Ordering::Relaxed);
                 mode_curve_tracer::INA_SAMPLE_COUNT.fetch_add(1, Ordering::Relaxed);
+                failed_reads = 0;
             }
-            Some(_) => {}
-            None => defmt::error!("INA229 read failed"),
+            Some(_) => failed_reads = 0,
+            None => {
+                // A reset part lost its setup, so write it again. Not on
+                // every pass: the log would stall the target.
+                if failed_reads.is_multiple_of(100) {
+                    defmt::error!("INA229 read failed, setting it up again");
+                    if let Err(e) = ina.init(&mut spi, &mut cs_ina) {
+                        defmt::error!("INA229 init failed: {}", e);
+                    }
+                }
+                failed_reads = failed_reads.wrapping_add(1);
+            }
         }
 
         tick = tick.wrapping_add(1);
@@ -701,9 +715,9 @@ async fn main(spawner: Spawner) {
 
     let mut tick: u32 = 0;
     let mut psu_closed_loop = mode_power_supply::ClosedLoopState::new();
-    let mut tracer_holding_panel = false;
-    let mut last_ina_count = INA_LIVE_COUNT.load(Ordering::Relaxed);
-    let mut ina_stale_ticks: u32 = 0;
+    let mut ina_watch = InaWatch::new(INA_LIVE_COUNT.load(Ordering::Relaxed));
+    // InaWatch starts stale, so there is no "lost" log at boot.
+    let mut ina_stale = true;
     let mut range_mismatches: u8 = 0;
 
     loop {
@@ -714,23 +728,16 @@ async fn main(spawner: Spawner) {
         // on the bleed path would switch into a disconnected input.
         let tracer_holds_panel =
             TRACER_ACTIVE.load(Ordering::Relaxed) || RELAY_ENGAGED.load(Ordering::Relaxed);
-        let ina_count = INA_LIVE_COUNT.load(Ordering::Relaxed);
-        if ina_count != last_ina_count {
-            last_ina_count = ina_count;
-            if ina_stale_ticks >= INA_STALE_TICKS {
-                defmt::info!("INA229 samples back, gate released");
-            }
-            ina_stale_ticks = 0;
-        } else {
-            ina_stale_ticks = ina_stale_ticks.saturating_add(1);
-            if ina_stale_ticks == INA_STALE_TICKS {
-                defmt::error!(
-                    "INA229 has not published a sample for {} ms, gate held at 0",
-                    INA_STALE_TICKS
-                );
-            }
+        let was_stale = ina_stale;
+        ina_stale = ina_watch.tick(INA_LIVE_COUNT.load(Ordering::Relaxed));
+        if ina_stale && !was_stale {
+            defmt::error!(
+                "INA229 has not published a sample for {} ms, gate held at 0",
+                INA_STALE_TICKS
+            );
+        } else if was_stale && !ina_stale {
+            defmt::info!("INA229 samples back, gate released");
         }
-        let ina_stale = ina_stale_ticks >= INA_STALE_TICKS;
 
         // Hardware cutoffs. They read the live values, not MEAS_*: those
         // hold one settled measurement per duty step and are zeroed on a
@@ -763,28 +770,22 @@ async fn main(spawner: Spawner) {
         }
         let cutoff_tripped = CUTOFF_TRIPPED.load(Ordering::Relaxed);
 
-        let duty = if tracer_holds_panel || cutoff_tripped {
-            0
-        } else {
-            if tracer_holding_panel {
-                // Falling edge: the relay just handed the panel back to
-                // the SEPIC path. compute_duty() was skipped for the
-                // whole hold, so PowerSupply mode's closed loop must not
-                // resume from its stale pre-hold ps_duty - see
-                // ClosedLoopState::reset()'s doc comment. A no-op in
-                // MppTracker mode, which has no closed-loop state to go
-                // stale.
-                psu_closed_loop.reset();
-            }
-            match FirmwareMode::from_u8(FIRMWARE_MODE.load(Ordering::Relaxed)) {
-                // Apply the Pi's commanded SPI duty directly, clamped as
-                // defense-in-depth against SEPIC inductor current runaway.
-                FirmwareMode::MppTracker if ina_stale => 0,
-                FirmwareMode::MppTracker => DUTY.load(Ordering::Relaxed).min(DUTY_MAX),
-                FirmwareMode::PowerSupply => mode_power_supply::compute_duty(&mut psu_closed_loop),
-            }
+        let supply_mode = FirmwareMode::from_u8(FIRMWARE_MODE.load(Ordering::Relaxed))
+            == FirmwareMode::PowerSupply;
+        let decision = gate(tracer_holds_panel, cutoff_tripped, ina_stale, supply_mode);
+        if decision.restart_supply {
+            // compute_duty() is skipped while the gate is held, so the
+            // closed loop must not resume from its stale ps_duty - see
+            // ClosedLoopState::reset()'s doc comment.
+            psu_closed_loop.reset();
+        }
+        let duty = match decision.drive {
+            Drive::Off => 0,
+            // Apply the Pi's commanded SPI duty directly, clamped as
+            // defense-in-depth against SEPIC inductor current runaway.
+            Drive::Host => DUTY.load(Ordering::Relaxed).min(DUTY_MAX),
+            Drive::Supply => mode_power_supply::compute_duty(&mut psu_closed_loop),
         };
-        tracer_holding_panel = tracer_holds_panel;
 
         pwm_cfg.compare_b = (duty as u32 * 1250 / 65536) as u16;
         pwm.set_config(&pwm_cfg);

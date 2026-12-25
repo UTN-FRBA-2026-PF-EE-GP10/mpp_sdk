@@ -1,0 +1,6 @@
+# Written by slop and quint
+/out/
+/logic/
+/.slop/
+/_apalache-out/
+/quint/traces/
