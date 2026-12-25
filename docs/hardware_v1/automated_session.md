@@ -37,9 +37,10 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
 - Passes: default 10, from 1 to 20. Use 1 pass for a rehearsal.
 - Each pass runs P&O, InCond, Fuzzy, Scan&Track and PSO once, in random order, from start duty 0.5.
 - One sweep before the first pass and one after each pass.
-- On the bench server all trackers use a maximum duty step of 0.005, and Fuzzy
-  uses `e_scale` 0.1 (`BENCH_TUNING` in `harness/common.py`). The simulation
-  comparisons keep 0.002 and 0.5. Report these values with the bench results.
+- The bench server uses tuned settings for each tracker (`BENCH_TUNING["params"]` in
+  `harness/common.py`). `scripts/tune_trackers.py` chose them on simulated runs of measured curves:
+  240 settings for each tracker, most energy, and 96 % or more of the maximum on single-peak curves.
+  The values are not checked on the converter yet.
 - Each block starts with a step that asks for its angle.
 - The lamp is required, at 59 percent: about 1000 W, the board rating (estimate, not measured).
   The value is fixed for the whole plan. You can type up to the server cap.

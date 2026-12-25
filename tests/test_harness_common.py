@@ -203,13 +203,13 @@ def test_plot_pv_with_final_points_reuses_a_single_instance_when_the_factory_doe
     assert all(c is panel for c in calls)
 
 
-def test_bench_tuning_sets_the_step_of_the_local_trackers():
+def test_bench_tuning_reaches_the_trackers():
     from harness.common import BENCH_TUNING
+    from mpp_sdk.runs.loop import _algorithm_params
 
     specs = {s.label: s for s in algorithm_specs(**BENCH_TUNING)}
-    for label in ("P&O", "InCond"):
-        controller = specs[label].make(0.5)
-        controller.step(10.0, 0.1)
-        assert abs(controller.step(10.5, 0.1) - 0.5) <= 2 * BENCH_TUNING["step"] + 1e-9
-    fuzzy = specs["Fuzzy"].make(0.5)
-    assert fuzzy.step(10.0, 0.1) == pytest.approx(0.5 + BENCH_TUNING["step"])
+    assert set(BENCH_TUNING["params"]) == set(specs)
+    for label, params in BENCH_TUNING["params"].items():
+        # What a run record saves about the tracker.
+        recorded = _algorithm_params(specs[label].make(0.5))
+        assert params.items() <= recorded.items(), label
