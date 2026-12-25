@@ -1,5 +1,9 @@
 # Two-Way ANOVA for Comparing MPPT Algorithms
 
+!!! note
+    This page is an earlier design. The current campaign has panel B at 90 and 57 degrees and
+    seven trackers. See the [comparison session](../hardware_v1/automated_session.md#comparison-session).
+
 Two-factor analysis of variance for the comparison harness and the bench benchmark.
 `harness/compare_anova.py` implements it. It needs the optional `stats` extra (`uv sync --extra stats`).
 The goal is to determine whether
