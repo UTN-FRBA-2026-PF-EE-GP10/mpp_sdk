@@ -736,7 +736,7 @@
   <span class="md-ellipsis">
     
   
-    Dimmer OTA
+    Dimmer OTA (disabled)
   
 
     
@@ -961,6 +961,34 @@
     
   
     Automated Session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/live_view/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live View and Camera
   
 
     
@@ -1484,6 +1512,37 @@
   
   
     <li class="md-nav__item">
+      <a href="../algorithms/explore_exploit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ant Explore-Exploit
+  
+
+    
+      <br>
+      <small>MPPT algorithm reference</small>
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../algorithms/restart_policy/" class="md-nav__link">
         
   
@@ -1497,6 +1556,34 @@
     
       <br>
       <small>MPPT algorithm reference</small>
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model checking with Quint
+  
+
     
   </span>
   
@@ -1644,8 +1731,12 @@ for details.</p>
 <ol>
 <li>Clean the panels, with the lamp off and the panels cool: soft tissue, isopropyl alcohol and a little tap
    water. Let them dry.</li>
+<li>Close the curtain. Keep the room light the same during the whole session.</li>
 <li>Put the panels, wiring, load resistor and ADC range as the session checklist says
    (see <a href="../hardware_v1/panel_wiring/">panel wiring</a>).</li>
+<li>Set the ADC jumpers first (see <a href="../hardware_v1/calibration/">calibration</a>), then the range in
+   <strong>Tools</strong>, <strong>Pico Config</strong>. The one-hour cards need <strong>Mid</strong> for input and output. A server restart sets
+   the range back to Low.</li>
 <li>Plug in the mains of the lamp dimmer. The lamp stays off until a measurement needs it.</li>
 <li>Start the server (<a href="../pi_setup/">Raspberry Pi setup</a>) and open the workbench on port 8000.</li>
 <li>For desktop notifications (macOS or Linux), open the page through an SSH tunnel: run
@@ -1655,14 +1746,15 @@ for details.</p>
 <h2 id="run">Run<a class="headerlink" href="#run" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Open <strong>Measure</strong> (the first page).</li>
-<li>In <strong>What do you want to measure?</strong>, the card with all panel B angles is already selected
-   (<a href="../hardware_v1/automated_session/#angle-campaign">angle campaign</a>). Other cards are under
-   <strong>Other measurements</strong>.</li>
-<li>Optional: your name, the lamp to panel distance, the lamp power. The angle campaign card always uses
+<li>In <strong>What do you want to measure?</strong>, pick one of the two one-hour cards by the angle panel B is at
+   now (90 or 57 degrees). No card is selected for you. Other cards, also the
+   <a href="../hardware_v1/automated_session/#angle-campaign">angle campaign</a>, are under <strong>Other measurements</strong>.</li>
+<li>Optional: your name, the lamp to panel distance, the lamp power. The one-hour cards always use
    the lamp. On a card with <strong>Use the lamp around each measurement</strong>, leave it on.</li>
 <li>Press <strong>Next: check the bench</strong>.</li>
-<li>Tick every item. Check that the chips show <strong>Pico connected</strong> and <strong>Lamp dimmer ready</strong>. If the page
-   says <strong>Wrong voltage range</strong>, set it in <strong>Tools</strong>, <strong>Pico Config</strong>, then open <strong>Measure</strong> again.</li>
+<li>Do the checks in <strong>Before you start</strong> and tick the safety box. Check that the header shows <strong>PICO
+   connected</strong> and the lamp line shows <strong>mains on, link ok, lamp off</strong>. If an <strong>ADC range</strong> warning shows,
+   set the range (step 4 of Prepare), then open <strong>Measure</strong> again.</li>
 <li>Press <strong>Start measuring</strong>.</li>
 <li>Do what the screen asks, then press <strong>Continue</strong>. Move panels only when the screen asks, with the lamp off.</li>
 </ol>
