@@ -30,6 +30,8 @@ __all__ = [
     "settling_time_steps",
     "transient_energy_loss",
     "reacquisition_time",
+    "time_to_hold",
+    "recovery_time",
     "voltage_ripple",
     "gmpp_hit_rate",
     "overshoot",
@@ -270,6 +272,73 @@ def reacquisition_time(
     if idx is None:
         return None
     return float(t[after][idx] - t_step)
+
+
+HOLD_DIP_S = 0.25
+"""`time_to_hold` ignores a dip below the target that is shorter than this."""
+
+
+def time_to_hold(
+    power: Sequence[float], times: Sequence[float], target: float, hold_s: float = 2.0
+) -> float | None:
+    """Time of the first sample from which the power stays at or above ``target`` for ``hold_s``.
+
+    A scan that only passes over the peak does not count, and a short dip much
+    later does not move the result (``settling_time`` has that weakness).
+    A dip shorter than ``HOLD_DIP_S`` does not break the hold: the ripple of a
+    tracker that sits on the peak can touch the target.
+    ``None`` if the trace never holds the target for that long.
+    """
+    p = _as_array(power)
+    t = _times_like(times, p)
+    start = below = None
+    for k in range(p.size):
+        # The tolerance keeps the result independent of float sums in the times.
+        if p[k] >= target:
+            below = None
+            if start is None:
+                start = k
+            if t[k] - t[start] >= hold_s - 1e-9:
+                return float(t[start])
+        elif start is not None:
+            if below is None:
+                below = k
+            if t[k] - t[below] >= HOLD_DIP_S - 1e-9:
+                start = below = None
+    return None
+
+
+def recovery_time(
+    power: Sequence[float],
+    times: Sequence[float],
+    t_step: float,
+    target: float,
+    hold_s: float = 2.0,
+    dip_s: float = 0.5,
+) -> float | None:
+    """Seconds from ``t_step`` until the trace holds ``target`` again for ``hold_s``.
+
+    ``0`` if the power never stays below ``target`` for ``dip_s`` or longer.
+    The search starts at the first such dip: after a step to less light, the old
+    power is above the new target for a moment, and that is not tracking.
+    """
+    p = _as_array(power)
+    t = _times_like(times, p)
+    after = t >= t_step
+    p, t = p[after], t[after]
+    if p.size == 0:
+        return None
+    dip = None
+    for k in range(p.size):
+        if p[k] >= target:
+            dip = None
+            continue
+        if dip is None:
+            dip = k
+        if t[k] - t[dip] >= dip_s - 1e-9:
+            back = time_to_hold(p[dip:], t[dip:], target, hold_s)
+            return None if back is None else back - float(t_step)
+    return 0.0
 
 
 def voltage_ripple(voltage: Sequence[float], last_n: int = 100) -> float:

@@ -27,7 +27,7 @@ from mpp_sdk.runs import load_all as load_all_runs  # noqa: E402
 from mpp_sdk.sessions import get_protocol, plan_session
 from mpp_sdk.sessions.heat import COOL_HEADROOM_S, HEAT_LIMIT_S
 from scripts.curve_tracer import auto_session
-from scripts.curve_tracer.auto_session import AutoIO, AutoSessionRunner
+from scripts.curve_tracer.auto_session import AutoIO, AutoSessionRunner, sweep_fault
 from scripts.curve_tracer.lamp import _LampController, _LampHolder  # noqa: E402
 from scripts.curve_tracer_server import _LiveRunCache, _SweepCache, create_app  # noqa: E402
 from tests.test_curve_tracer_lamp import FakeLampSource  # noqa: E402
@@ -36,7 +36,9 @@ SCALE = 0.02
 SLOW = pytest.mark.skipif(
     not os.environ.get("MPP_SLOW_TESTS"), reason="set MPP_SLOW_TESTS=1 (about 4 min)"
 )
-POINTS = [(v, 0.57 * (1 - math.exp((v - 23.0) / 1.6))) for v in (0.0, 5.0, 10.0, 15.0, 18.0, 20.0)]
+POINTS = [
+    (v, 0.57 * (1 - math.exp((v - 23.0) / 1.6))) for v in (0.0, 5.0, 10.0, 15.0, 18.0, 20.0, 23.0)
+]
 
 
 class Rig:
@@ -67,6 +69,7 @@ class Rig:
         self.empty_sweeps = 0  # the next N sweeps return no points
         self.link_lost_sweeps = 0  # the next N sweeps lose the Pico link
         self.off_pressed = False  # the operator presses lamp OFF during a sweep
+        self.points = POINTS
         app = create_app(
             self.cache,
             self.commands,
@@ -110,7 +113,7 @@ class Rig:
                 self.cache.set_command_error("no light")
                 self.cache._sweep_pending_since = None  # do not wait the real 15 s window
             else:
-                self.cache.set(SweepPoints(POINTS, partial=self.partial_sweep), "ok")
+                self.cache.set(SweepPoints(self.points, partial=self.partial_sweep), "ok")
 
     def create(self, protocol="single-panel", **kw):
         body = {"protocol_id": protocol, "seed": 7, "operator": "tester", **kw}
@@ -285,6 +288,86 @@ def test_resume_skips_done_items(rig):
     assert len(load_all_runs()) == n and rig.sweeps == sweeps
 
 
+class RangeSource:
+    """Stands in for the board in `configure`."""
+
+    def __init__(self, fail=False):
+        self.calls = []
+        self.fail = fail
+
+    def configure(self, **ranges):
+        if self.fail:
+            raise RuntimeError("no acknowledge")
+        self.calls.append(ranges)
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_resume_restores_the_recorded_adc_range(tmp_path, monkeypatch, fail):
+    """A restarted server is at Low. Not demo, so the ranges go to the (fake) board."""
+    from dataclasses import replace
+
+    from mpp_sdk.sessions import library
+    from scripts.curve_tracer.cache import _ConfigCache
+    from scripts.curve_tracer.library_paths import _session_path
+    from scripts.curve_tracer.poll import _apply_pico_config
+
+    rig = Rig(tmp_path, monkeypatch, lamp=False)
+    config = _ConfigCache()
+    app = create_app(
+        rig.cache,
+        rig.commands,
+        run_cache=_LiveRunCache(),
+        run_requests=queue.Queue(),
+        lamp=rig.lamp,
+        config_cache=config,
+    )
+    rig.client = TestClient(app)
+    board = RangeSource(fail)
+    order = []
+
+    def poll():
+        while not rig.stop.is_set():
+            try:
+                command = rig.commands.get(timeout=0.02)
+            except queue.Empty:
+                continue
+            if isinstance(command, tuple):
+                order.append("config")
+                _apply_pico_config(board, rig.cache, config, *command[1:])
+            else:
+                order.append("sweep")
+                rig.cache.set(SweepPoints(POINTS), "ok")
+
+    thread = threading.Thread(target=poll, daemon=True)
+    with rig.client:
+        thread.start()
+        sid = small_plan(rig, keep=2)
+        record = library.load(_session_path(sid))
+        first = record.plan["items"][0]["id"]
+        library.update(
+            replace(
+                record,
+                fields={**record.fields, "adc_range": "Mid (input), Full (output)"},
+                results={first: {"status": "failed"}},
+            )
+        )
+        r = rig.post(sid, "start")
+        if fail:
+            assert r.status_code == 503 and "was not set: no acknowledge" in r.json()["detail"]
+            assert order == ["config"]
+        else:
+            assert r.status_code == 200, r.text
+            end = time.monotonic() + 10
+            while "sweep" not in order and time.monotonic() < end:
+                time.sleep(0.02)
+            assert order[:2] == ["config", "sweep"]
+            assert board.calls == [{"vin_range": "mid", "vout_range": "full"}]
+            rig.post(sid, "abort")
+            rig.wait(sid, ("aborted",))
+        assert rig.session(sid)["fields"]["adc_range"] == "Mid (input), Full (output)"
+    rig.stop.set()
+
+
 def test_resume_after_failure_only_redoes_unfinished(rig):
     sid = small_plan(rig, keep=3)
     from dataclasses import replace
@@ -405,6 +488,91 @@ def test_a_momentary_dark_lamp_is_retried_once(rig, flickers, state, retries):
     assert rig.wait(sid, ("done", "paused", "failed"))["state"] == state
     assert len(_retries(rig, sid)) == retries and "lamp was dark" in _retries(rig, sid)[0]
     rig.post(sid, "abort")
+
+
+_FLICKER = [(0.0, 0.5), (5.0, 0.5), (10.0, 0.0), (15.0, 0.5), (20.0, 0.0)]
+
+
+@pytest.mark.parametrize(
+    "points",
+    [_FLICKER, [(v, 0.0) for v, _ in POINTS], [(v / 100, 0.001 * (v % 2)) for v, _ in POINTS]],
+)
+def test_a_distorted_sweep_is_retried_once_and_not_saved(rig, points):
+    sid = small_plan(rig, keep=1, lamp={"alpha_deg": 90, "warmup_s": 3})
+    rig.points = points
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("done", "paused", "failed"))
+    assert s["state"] == "paused" and "the sweep is not valid" in s["last_error"], s
+    assert rig.sweeps == 2 and rig.client.get("/api/curves").json() == []
+    rig.post(sid, "abort")
+
+
+def test_sweep_fault_compares_with_the_sweep_before():
+    previous = {"isc": 0.57, "voc": 23.0}
+    assert sweep_fault(POINTS, previous) is None
+    assert "Isc" in sweep_fault([(v, i * 0.5) for v, i in POINTS], previous)
+    assert "Voc" in sweep_fault([(v * 0.7, i) for v, i in POINTS], previous)
+    # One dropout in a long sweep is what the bench gave: it must pass.
+    assert sweep_fault([(float(v), 0.0 if v == 5 else 0.1) for v in range(40)]) is None
+
+
+def test_a_weak_second_sweep_of_a_session_is_refused(rig):
+    sid = small_plan(rig, "two-panel-static-passes", keep=20)
+    from dataclasses import replace
+
+    from mpp_sdk.sessions import library
+    from scripts.curve_tracer.library_paths import _session_path
+
+    rec = library.load(_session_path(sid))
+    items = [i for i in rec.plan["items"] if i["kind"] == "sweep"][:2]
+    library.update(replace(rec, plan={**rec.plan, "items": items}))
+    save = rig.cache.set
+
+    def weaker_after_the_first(points, *args):
+        save(points, *args)
+        rig.points = [(v, i * 0.5) for v, i in POINTS]
+
+    rig.cache.set = weaker_after_the_first
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("done", "paused", "failed"))
+    assert s["state"] == "paused" and "Isc is" in s["last_error"], s
+    assert len(rig.client.get("/api/curves").json()) == 1
+    rig.post(sid, "abort")
+
+
+class _DarkPanel:
+    def write(self, duty):
+        pass
+
+    def read(self):
+        return 0.0, 0.0
+
+
+def test_a_run_with_no_light_is_not_done(rig, monkeypatch):
+    from scripts.curve_tracer import run_exec
+
+    monkeypatch.setattr(run_exec, "_make_simulated_source", lambda *_: _DarkPanel())
+    sid = small_plan(rig, keep=2)
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("done", "paused", "failed"))
+    assert s["state"] == "paused" and "no light" in s["last_error"], s
+    rig.post(sid, "abort")
+
+
+def test_nothing_is_deleted_while_a_session_is_active(rig):
+    sid = small_plan(rig, keep=1)
+    rig.fail_sweep = True
+    rig.post(sid, "start")
+    rig.wait(sid, ("paused",))
+    for kind, one in (("sessions", sid), ("curves", "x"), ("runs", "x")):
+        r = rig.client.delete(f"/api/{kind}/{one}")
+        assert r.status_code == 409 and "nothing can be deleted" in r.json()["detail"]
+    for kind in ("curves", "runs"):
+        r = rig.client.post(f"/api/{kind}/delete-batch", json={"ids": ["x"]})
+        assert r.status_code == 409
+    rig.post(sid, "abort")
+    rig.wait(sid, ("aborted",))
+    assert rig.client.delete(f"/api/sessions/{sid}").status_code == 204
 
 
 def test_partial_sweep_fails_the_item_and_saves_nothing(rig):
@@ -1367,6 +1535,33 @@ def test_angles_preset_and_estimate(rig):
     assert lamps == {0.59}  # the board level, not the server cap
 
 
+def test_one_hour_preset_from_the_route(rig):
+    e = rig.client.get("/api/protocols/one-hour/estimate?use_lamp=true").json()
+    assert (e["run_count"], e["sweep_count"]) == (40, 14) and 0 < e["estimated_s"] <= 3600
+    r = rig.client.post(
+        "/api/sessions/from-protocol", json={"protocol_id": "one-hour", "lamp": {"power": 0.59}}
+    )
+    assert r.status_code == 200, r.text
+    items = r.json()["plan"]["items"]
+    assert len(items) == 56
+    assert [i["block"] for i in items if i["kind"] == "operator"] == ["b90", "b57"]
+
+
+def test_a_new_session_takes_the_facts_that_were_not_sent(rig):
+    from dataclasses import replace
+
+    from mpp_sdk.sessions import library
+    from scripts.curve_tracer.library_paths import _session_path
+
+    first = rig.create("one-hour", fields={"panel_a": "Old A", "lamp_position": "mark 2"}).json()
+    record = library.load(_session_path(first["id"]))
+    library.update(replace(record, results={"sweep": {"status": "done"}}))
+
+    fields = rig.create("one-hour", fields={"lamp_position": ""}).json()["fields"]
+    assert fields["panel_a"] == "Luxen LN-10P, 10 W"  # names come from the template
+    assert fields["lamp_position"] == ""  # what the caller sends wins, also an empty value
+
+
 def test_dimmed_is_stored_and_marks_every_reference_curve(rig):
     from mpp_sdk.sessions import Plan, library
     from scripts.curve_tracer.library_paths import _session_path
@@ -1394,4 +1589,34 @@ def test_session_keeps_the_position_names_it_started_with(rig):
     assert rig.session(sid)["positions"] == named["positions"]
     assert rig.post(sid, "start").status_code == 200
     s = rig.wait(sid, ("waiting_operator",))
-    assert s["message"] == "Set panel B to Low {1} (about 88 degrees), then press Continue."
+    assert (
+        s["message"]
+        == "Set panel B to Low {1} (about 88 degrees), then press Continue. The lamp is off."
+    )
+
+
+def _bare_runner(items, results):
+    runner = object.__new__(AutoSessionRunner)
+    runner._plan = SimpleNamespace(items=items)
+    runner._results = results
+    return runner
+
+
+def _sweep(item_id):
+    return SimpleNamespace(id=item_id, kind="sweep", lamp=None, b_angle=90, block="b90")
+
+
+def test_a_skipped_sweep_ends_the_comparison_with_the_sweep_before():
+    items = [_sweep("first"), _sweep("second"), _sweep("third")]
+    done = {"status": "done", "isc": 0.5, "voc": 20.0, "finished_at": "1"}
+    assert _bare_runner(items, {"first": done})._previous_sweep(items[2]) == done
+    skipped = {"first": done, "second": {"status": "skipped"}}
+    assert _bare_runner(items, skipped)._previous_sweep(items[2]) is None
+
+
+def test_a_run_is_not_checked_when_a_lamp_level_has_no_curve():
+    run = SimpleNamespace(curve_ref="hi", lamp_profile=[{"curve_ref": "hi"}, {"curve_ref": "lo"}])
+    results = {"hi": {"status": "done", "curve_id": "c1"}, "lo": {"status": "skipped"}}
+    assert _bare_runner([], results)._reference_curves(run) == []
+    results["lo"] = {"status": "done", "curve_id": "c2"}
+    assert _bare_runner([], results)._reference_curves(run) == ["c1", "c2"]

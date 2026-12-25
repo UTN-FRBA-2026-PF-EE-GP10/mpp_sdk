@@ -14,7 +14,7 @@ microcontroller, validated by the same code that compares it with classic method
 
 ```text
   PV panels  ──►  SEPIC converter  ──►  load
-   (2× Hissuma      (DC-DC stage,         (resistor /
+   (Luxen + Solartec (DC-DC stage,        (resistor /
     in series)       duty cycle D)         battery)
         ▲                  ▲
         │ V, I             │ PWM duty
@@ -24,7 +24,7 @@ microcontroller, validated by the same code that compares it with classic method
                             Host SBC (Python SDK)
 ```
 
-- **Panels:** two Hissuma PSF10MONO (10 W each) in series.
+- **Panels:** a Luxen LN-10P and a Solartec SOL10-36-M (10 W each) in series.
 - **SEPIC converter:** the duty cycle $D$ sets the panel operating point.
   The panel MPP voltage can be above or below the load voltage, with the same circuit.
 - **RP2040 (Pi Pico):** drives the PWM, reads V and I (INA229 over SPI, plus an INA281 into the on-chip ADC

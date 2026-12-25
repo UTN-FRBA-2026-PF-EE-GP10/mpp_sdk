@@ -15,3 +15,15 @@ export function formatCapturedAt(iso: string): string {
 export function formatSeconds(s: number): string {
   return `${s.toFixed(1)}s`
 }
+
+/** "Fri, Dec 25, 2026" for a YYYY-MM-DD day. */
+export function dayTitle(day: string): string {
+  const [y, m, d] = day.split('-').map(Number)
+  if (!y || !m || !d) return day
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}

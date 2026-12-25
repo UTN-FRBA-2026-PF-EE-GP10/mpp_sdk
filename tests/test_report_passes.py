@@ -99,9 +99,10 @@ def test_drift_is_only_for_passes_with_both_sweeps():
 
 
 # Hashes of the files of the report of the committed bench session, taken before the
-# passes change. A session without passes must give the same structure.
+# passes change. A session without passes must give the same structure. The hash of
+# rows.tex is newer: the spread of a mean became the median with the range.
 OLD_HASHES = {
-    "rows.tex": "115c81198cd145ce444ea50ba9525eafd80679213d77cf9d04e00a35226587d5",
+    "rows.tex": "60f2f78c4c9df267aa19d3c0bc711dea8ffba542b2a13006bdc90e9b6597560e",
     "frag/curves.tex": "43df328df34790bf83d773152d0566f88d706b54f766db514bb6e34dadf3cc7b",
     "frag/appendix.tex": "a733adc56510b8102214fef0ac6277c44fdde360737e8d43bdcf1bbdf5dbfa99",
 }

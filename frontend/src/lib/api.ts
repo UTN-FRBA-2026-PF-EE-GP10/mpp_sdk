@@ -402,30 +402,94 @@ export async function fetchSession(id: string): Promise<SessionRecord> {
   return (await parseJsonOrThrow(r, 'GET /api/sessions/{id}')) as SessionRecord
 }
 
-/** GET /api/sessions/{id}/summary - the report's numbers, per angle of panel B. */
-export interface AlgorithmResult {
-  algorithm: string
+/** Middle run with the lowest and the highest one, over `n` runs. */
+export interface Spread {
+  median: number
+  min: number
+  max: number
   n: number
-  efficiency_pct: number
-  efficiency_q1_pct: number
-  efficiency_q3_pct: number
-  settling_s: number | null
-  never_settled: number
-  power_w: number
 }
 
-export interface AngleSummary {
-  angle: number | null
-  /** Mount position name the session started with. */
-  name?: string | null
+/** `median` is null if half of the runs or more never got there. */
+export interface TimeSpread extends Omit<Spread, 'median'> {
+  median: number | null
+}
+
+export interface DutyResult {
+  duty: number
+  counted: number
+  reached: number
+  time_s: TimeSpread | null
+  outcome_text: string
+}
+
+export interface LevelResult {
+  recovery_s: TimeSpread | null
+  recovered: number
+  counted: number
+}
+
+interface ResultRow {
+  algorithm: string
+  counted: number
+  left_out: number
+  energy_pct: Spread | null
+  strongest: boolean
+}
+
+export interface StaticRow extends ResultRow {
+  reached: number
+  outcome_text: string
+  time_s: TimeSpread | null
+  kept_pct: Spread | null
+  /** Empty if all runs of the method started at the same duty. */
+  by_duty: DutyResult[]
+  fastest: boolean
+}
+
+export interface DynamicRow extends ResultRow {
+  levels: LevelResult[]
+}
+
+export interface ResultChartData {
+  y_label: string
+  series: { algorithm: string; points: [number, number][] }[]
+  target: [number, number][]
+}
+
+interface ScenarioBase {
   title: string
-  reference_w: number
-  algorithms: AlgorithmResult[]
+  headline: string
+  /** Null when the block has no reference curve. */
+  reference_w: number | null
+  left_out: { algorithm: string; pass_no: number | null; run: string; reason: string }[]
+  warnings: string[]
+  chart: ResultChartData
 }
 
-export async function fetchSessionResults(id: string): Promise<{ angles: AngleSummary[] }> {
+export interface StaticScenario extends ScenarioBase {
+  kind: 'static'
+  peaks: number | null
+  algorithms: StaticRow[]
+}
+
+export interface DynamicScenario extends ScenarioBase {
+  kind: 'dynamic'
+  steps: { index: number; light: string; change: string }[]
+  algorithms: DynamicRow[]
+}
+
+export type Scenario = StaticScenario | DynamicScenario
+
+export interface SessionResults {
+  scenarios: Scenario[]
+  how_to_read: string[]
+}
+
+/** GET /api/sessions/{id}/summary - the same texts and numbers as page 1 of the PDF report. */
+export async function fetchSessionResults(id: string): Promise<SessionResults> {
   const r = await fetch(`/api/sessions/${encodeURIComponent(id)}/summary`)
-  return (await parseJsonOrThrow(r, 'GET /api/sessions/{id}/summary')) as { angles: AngleSummary[] }
+  return (await parseJsonOrThrow(r, 'GET /api/sessions/{id}/summary')) as SessionResults
 }
 
 export async function patchSession(id: string, patch: SessionPatch): Promise<SessionRecord> {

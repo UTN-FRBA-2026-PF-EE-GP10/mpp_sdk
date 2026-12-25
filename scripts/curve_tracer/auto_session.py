@@ -42,6 +42,43 @@ _DARK_MARK = "the lamp was dark"  # in every dark-lamp message
 _RETRY_DELAY_S = 3.0  # lamp off, before the next attempt
 _OFF_CONFIRM_S = 10.0  # keep sending an OFF that the board did not confirm
 _LAMP_WORDS = ("lamp", "dimmer", "dark", "firing", "limiter")
+# Limits of `sweep_fault`, set against the real sweeps of the bench. The weakest one
+# (lamp power 0.19) has Isc 19 mA. The worst one has isolated dropouts in 10 % of its points.
+_MIN_ISC_A = 0.005
+_DIP_DEPTH = 0.2  # of Isc, below a current seen at a higher voltage
+_MAX_DIP_SHARE = 0.15  # of the points
+_MIN_ISC_RATIO = 0.6  # against the previous accepted sweep
+_MIN_VOC_RATIO = 0.8
+
+
+def sweep_fault(points: list, previous: dict | None = None) -> str | None:
+    """Why a sweep of (V, I) points is not a believable I-V curve, or None.
+    `previous` holds `isc` and `voc` of a sweep made under the same conditions."""
+    current = [i for _, i in sorted(points)]
+    isc = max(current)
+    if isc < _MIN_ISC_A:
+        return "it has no current"
+    # An I-V curve only falls with voltage, so a point far below a later one is a dropout.
+    dips, later = 0, current[-1]
+    for i in reversed(current):
+        dips += later - i > _DIP_DEPTH * isc
+        later = max(later, i)
+    if dips > _MAX_DIP_SHARE * len(current):
+        return f"the current drops and comes back at {dips} of {len(current)} points"
+    if previous:
+        voc = max(v for v, _ in points)
+        if isc < _MIN_ISC_RATIO * previous["isc"]:
+            return f"Isc is {isc:.3f} A, the sweep before had {previous['isc']:.3f} A"
+        if voc < _MIN_VOC_RATIO * previous["voc"]:
+            return f"Voc is {voc:.1f} V, the sweep before had {previous['voc']:.1f} V"
+    return None
+
+
+def _light_of(item: PlanItem) -> tuple:
+    """Sweeps with the same value see the same panel angle and lamp level."""
+    lamp = item.lamp or {}
+    angle = item.b_angle if item.b_angle is not None else item.block
+    return angle, lamp.get("power"), lamp.get("alpha_deg")
 
 
 class AutoError(Exception):
@@ -119,6 +156,9 @@ class AutoIO:
     save_results: Callable[[str, dict], None]
     set_lamp_check: Callable[[Callable[[], str | None]], None] = lambda _check: None
     link_lost: Callable[[], bool] = lambda: False  # the Pico stopped answering
+    restore_ranges: Callable[[Any], None] = lambda _record: None  # raises AutoError
+    # (run id, ids of its reference curves) -> why the light spoiled the run, or None
+    run_fault: Callable[[str, list[str]], str | None] = lambda _run, _curves: None
 
 
 class AutoSessionRunner:
@@ -331,6 +371,8 @@ class AutoSessionRunner:
             last = next((i for i in reversed(before) if i.kind == "operator"), None)
             if last is not None:
                 results.pop(last.id, None)
+        if record.results:  # it ran before: last, after every other refusal
+            io.restore_ranges(record)
         with self._lock:
             if self._state in ACTIVE_STATES and self._alive():
                 raise AutoError(409, "an automatic session is already running")
@@ -681,8 +723,27 @@ class AutoSessionRunner:
             raise ItemFailed(
                 "a safety abort cut the sweep short (current, power or INA fault): not saved"
             )
+        facts = {}
+        if points := st.get("points"):
+            if fault := sweep_fault(points, self._previous_sweep(item)):
+                raise ItemFailed(f"the sweep is not valid, {_DARK_MARK} or flickered: {fault}")
+            facts = {"isc": max(i for _, i in points), "voc": max(v for v, _ in points)}
         curve_id = self._call(lambda: io.save_curve(item, st["seq"], self._session_id or ""))
-        self._mark(item, "done", curve_id=curve_id, finished_at=_now())
+        self._mark(item, "done", curve_id=curve_id, finished_at=_now(), **facts)
+
+    def _previous_sweep(self, item: PlanItem) -> dict | None:
+        """The last accepted sweep of this session under the same light as `item`."""
+        assert self._plan is not None
+        same = [
+            self._results.get(other.id, {})
+            for other in self._plan.items
+            if other.kind == "sweep" and _light_of(other) == _light_of(item)
+        ]
+        # A skip says the operator gave up on this comparison: the old value may be the wrong one.
+        if any(res.get("status") == "skipped" for res in same):
+            return None
+        done = [res for res in same if res.get("status") == "done" and "isc" in res]
+        return max(done, key=lambda r: r["finished_at"], default=None)
 
     def _curve_for(self, item: PlanItem) -> str | None:
         ref = item.curve_ref
@@ -767,7 +828,18 @@ class AutoSessionRunner:
         run_id = snap.get("saved_run_id")
         if not run_id:
             raise ItemFailed("run finished without a saved record", transient=True)
+        refs = self._reference_curves(item)
+        if refs and (fault := io.run_fault(run_id, refs)):
+            raise ItemFailed(f"the run is not valid, {_DARK_MARK} or flickered: {fault}")
         self._mark(item, "done", run_id=run_id, finished_at=_now())
+
+    def _reference_curves(self, item: PlanItem) -> list[str]:
+        """Saved curves of the sweeps that grade a run: one, or one for each lamp step."""
+        refs = [item.curve_ref, *(p.get("curve_ref") for p in item.lamp_profile or ())]
+        results = [self._results.get(ref, {}) for ref in dict.fromkeys(refs) if ref]
+        curves = [r["curve_id"] for r in results if r.get("status") == "done" and r.get("curve_id")]
+        # With a level missing, a stronger curve would call the weak light a dropout.
+        return curves if len(curves) == len(results) else []
 
     def _lamp_on(self, alpha: float, window_s: float) -> None:
         io = self._io

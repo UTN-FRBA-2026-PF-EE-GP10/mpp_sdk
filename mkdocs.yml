@@ -37,7 +37,7 @@ nav:
       - ADC Calibration: hardware_v1/calibration.md
       - Measurement Timing: hardware_v1/measurement_timing.md
       - Dimmer Link: hardware_v1/dimmer_link.md
-      - Dimmer OTA: hardware_v1/dimmer_ota.md
+      - Dimmer OTA (disabled): hardware_v1/dimmer_ota.md
       - Dimmer Bench Tests: hardware_v1/dimmer_bench.md
       - Bench Session Metrics: hardware_v1/bench_session_metrics.md
       - Hardware vs Simulation: hardware_v1/hardware_vs_simulation.md
@@ -46,6 +46,7 @@ nav:
       - Panel Wiring: hardware_v1/panel_wiring.md
       - Measurement Protocol: hardware_v1/measurement_protocol.md
       - Automated Session: hardware_v1/automated_session.md
+      - Live View and Camera: hardware_v1/live_view.md
   - Results:
       - Two-peak curve comparison: results/two_peak_compare.md
   - Metrics:

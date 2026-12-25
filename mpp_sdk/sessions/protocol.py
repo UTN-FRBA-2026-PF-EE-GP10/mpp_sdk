@@ -19,9 +19,17 @@ from .positions import angle_text
 
 PLAN_SCHEMA = 1
 
-CHECK_KEYS = ("adc_range", "link", "load_ohm", "lamp_link")
-"""Names of the setup checks that software can do later. An item without
-a `check` is for the operator only."""
+CHECK_KEYS = ("adc_range", "link", "load_ohm", "lamp_link", "light")
+"""Names of the setup checks. The server does all of them except `load_ohm`: no
+sensor reads the load, so that item is a reminder."""
+
+SETUP_KINDS = ("auto", "fact", "remind", "safety")
+"""Who handles a setup item. `auto`: the server reads it. `fact`: the operator
+may record it. `remind`: a line to read. `safety`: the operator must confirm it."""
+
+SETUP_FACT_KEYS = ("lamp_position", "panels_cleaned")
+"""Session fields that only a session from a protocol has. They are not in the
+templates, or the report of each older session would list them as not recorded."""
 
 # Copied from scripts/curve_tracer/limits.py (_LAMP_STEP_MAX_ON_S and
 # _LAMP_STEP_MARGIN_S, _LAMP_WARMUP_DEFAULT_S, _LAMP_WARMUP_MAX_S); mpp_sdk must not import
@@ -52,10 +60,13 @@ class SetupItem:
     expected: str | None
     pass_criteria: str
     check: str | None = None
+    kind: str = "remind"
 
     def __post_init__(self) -> None:
         if self.check is not None and self.check not in CHECK_KEYS:
             raise ValueError(f"unknown check {self.check!r}")
+        if self.kind not in SETUP_KINDS:
+            raise ValueError(f"unknown setup kind {self.kind!r}")
 
 
 @dataclass(frozen=True)
@@ -185,6 +196,7 @@ _CLEANING = SetupItem(
     "tissue, isopropyl alcohol and a little tap water. Let it dry.",
     None,
     "The glass is clean and dry.",
+    kind="fact",
 )
 
 _COMMON = (
@@ -195,6 +207,7 @@ _COMMON = (
         None,
         "The PICO connected pill is shown.",
         "link",
+        kind="auto",
     ),
     SetupItem(
         "dimmer-safety",
@@ -203,6 +216,7 @@ _COMMON = (
         "Use the lamp only when you measure.",
         None,
         "You read hardware/dimmer/README.md.",
+        kind="safety",
     ),
     SetupItem(
         "lamp",
@@ -211,6 +225,7 @@ _COMMON = (
         None,
         "The dimmer link is OK. The lamp is off.",
         "lamp_link",
+        kind="auto",
     ),
 )
 
@@ -222,12 +237,13 @@ SINGLE_SETUP = (
         "Put the panel in the light. Do not shade it.",
         "angle: n/a",
         "The panel stays in the same place for all runs.",
+        kind="fact",
     ),
     SetupItem(
         "wiring",
         "Wiring",
         "Connect the panel to the converter input. Check the polarity.",
-        None,
+        "plus to plus, minus to minus",
         "Plus goes to plus. Minus goes to minus.",
     ),
     SetupItem(
@@ -246,6 +262,7 @@ SINGLE_SETUP = (
         "Low",
         "The board reports Low.",
         "adc_range",
+        kind="auto",
     ),
     *_COMMON,
 )
@@ -259,6 +276,7 @@ TWO_PANEL_SETUP = (
         "The angle of panel B is set for each block.",
         "A: 90 degrees",
         "Panel A is fixed at 90 degrees.",
+        kind="fact",
     ),
     SetupItem(
         "wiring",
@@ -271,7 +289,7 @@ TWO_PANEL_SETUP = (
         "bypass-diodes",
         "Bypass diodes",
         "Check that each panel has its external bypass diode, in the right direction.",
-        None,
+        "one on each panel",
         "Both diodes are present and correct.",
     ),
     SetupItem(
@@ -290,18 +308,29 @@ TWO_PANEL_SETUP = (
         "Mid",
         "The board reports Mid. The reading agrees with a meter within 1 percent.",
         "adc_range",
+        kind="auto",
     ),
     *_COMMON,
-    # Last, because it needs the board, the load, the range and the lamp ready.
+    # The reference sweeps of the session answer both light items.
     SetupItem(
         "light-calibration",
         "Light calibration",
-        "Set panel B to 90 degrees. Open Tools, Manual measure, Capture a curve. Take a "
-        "sweep with the lamp and look at the curve. If it has two power peaks, move or aim "
-        "the lamp toward the weaker panel and sweep again. Then mark the place of the lamp "
-        "and do not move it.",
+        "The server counts the power peaks of the reference curve. If it has two peaks "
+        "at 90 degrees, one panel gets less light: move or aim the lamp.",
         "one peak at 90 degrees",
         "The curve with both panels at 90 degrees has one power peak.",
+        "light",
+        kind="auto",
+    ),
+    SetupItem(
+        "light-levels",
+        "Light levels",
+        "The server reads Voc, Isc and Pmax from the reference curve of each lamp level. "
+        "Below a lamp power of about 0.19 the sweep aborts.",
+        "a complete curve at each level",
+        "Each level gives a complete curve.",
+        "light",
+        kind="auto",
     ),
 )
 
@@ -380,17 +409,24 @@ SCENARIO_PILOT_PASSES = Scenario(
     passes=PILOT_PASSES,
 )
 
-SCENARIO_S3 = Scenario(
-    "S3",
-    "Dynamic lamp",
-    tuple(
-        AlgoPlan(a, (0.5,), S3_REPEATS, uses_seed=(a == "PSO"))
-        for a in (*_LOCAL, "Scan&Track", "PSO")
-    ),
-    S3_PLATEAU_S * len(S3_FRACTIONS),
-    S3_FRACTIONS,
-    S3_PLATEAU_S,
-)
+
+def _dynamic_scenario(
+    plateau_s: float, repeats: int, fractions: tuple[float, ...] = S3_FRACTIONS
+) -> Scenario:
+    return Scenario(
+        "S3",
+        "Dynamic lamp",
+        tuple(
+            AlgoPlan(a, (0.5,), repeats, uses_seed=(a == "PSO"))
+            for a in (*_LOCAL, "Scan&Track", "PSO")
+        ),
+        plateau_s * len(fractions),
+        fractions,
+        plateau_s,
+    )
+
+
+SCENARIO_S3 = _dynamic_scenario(S3_PLATEAU_S, S3_REPEATS)
 
 # All panel B angles in one session, by passes. One start duty, no rotation.
 ANGLES_DEFAULT = (90, 75, 57)
@@ -398,12 +434,35 @@ ANGLES_MAX = 6
 ANGLE_PASSES_DEFAULT = 10
 ANGLE_PASSES_MAX = 20
 
+# One-hour session. With the bench tuning every tracker reaches 95 % of the
+# reference in under 8 s from duty 0.5, so the runs can be short.
+# At 90 degrees the MPP is near duty 0.21: a start at 0.20 would test nothing.
+# There is one preset for each panel B position that the rig can be in at the start.
+# Both keep the 90 degree blocks together, so the operator tilts panel B only once.
+ONE_HOUR_ANGLES = (90, 57)
+ONE_HOUR_PASSES = 3
+ONE_HOUR_RUN_S = 15.0
+ONE_HOUR_D0 = (0.35, 0.50, 0.70)
+ONE_HOUR_PLATEAU_S = 12.0
+ONE_HOUR_DYNAMIC_REPEATS = 2
+# On the bench the panel curve collapses below a lamp power of about 0.19. At a base
+# power of 0.59 the fraction 0.42 gives 0.25 (about 0.75 W), the fraction 0.3 gives 0.18.
+ONE_HOUR_FRACTIONS = (1.0, 0.6, 0.42, 1.0)
 
-def angle_blocks(angles: tuple[int | None, ...], passes: int) -> tuple[Block, ...]:
+
+def angle_blocks(
+    angles: tuple[int | None, ...],
+    passes: int,
+    *,
+    duration_s: float = S2_DURATION_S,
+    local_d0: tuple[float, ...] = (0.5,),
+) -> tuple[Block, ...]:
     """One block by passes for each panel B angle: S1 at 90 degrees, else S2.
 
-    Every block has the S2 run time, so that the angles can be compared, and so that the
-    slowest tracker (Fuzzy, about 24 s in simulation) is settled before the steady part."""
+    Every block has the same run time, so that the angles can be compared. The default
+    is long enough for Fuzzy with the simulation tuning (about 24 s) to settle before
+    the steady part. With more than one `local_d0`, the start duty of the local
+    algorithms rotates from pass to pass."""
     if not 1 <= len(angles) <= ANGLES_MAX:
         raise ValueError(f"give 1 to {ANGLES_MAX} panel B angles")
     if not all(isinstance(a, int) and 0 <= a <= 90 for a in angles):
@@ -412,18 +471,33 @@ def angle_blocks(angles: tuple[int | None, ...], passes: int) -> tuple[Block, ..
         raise ValueError("panel B angles must be different from each other")
     if not 1 <= passes <= ANGLE_PASSES_MAX:
         raise ValueError(f"passes must be from 1 to {ANGLE_PASSES_MAX}")
-    algorithms = tuple(
-        AlgoPlan(a, (0.5,), passes, uses_seed=(a == "PSO")) for a in (*_LOCAL, "Scan&Track", "PSO")
+    algorithms = (
+        *(AlgoPlan(a, local_d0, passes, cycle_d0=len(local_d0) > 1) for a in _LOCAL),
+        AlgoPlan("Scan&Track", (0.5,), passes),
+        AlgoPlan("PSO", (0.5,), passes, uses_seed=True),
     )
     return tuple(
         Block(
             angle,
-            Scenario("S1", "Single peak, by passes", algorithms, S2_DURATION_S, passes=passes)
+            Scenario("S1", "Single peak, by passes", algorithms, duration_s, passes=passes)
             if angle == 90
-            else Scenario("S2", "Multi peak, by passes", algorithms, S2_DURATION_S, passes=passes),
+            else Scenario("S2", "Multi peak, by passes", algorithms, duration_s, passes=passes),
         )
         for angle in angles
     )
+
+
+def _one_hour_blocks(first_angle: int = 90) -> tuple[Block, ...]:
+    static = angle_blocks(
+        ONE_HOUR_ANGLES, ONE_HOUR_PASSES, duration_s=ONE_HOUR_RUN_S, local_d0=ONE_HOUR_D0
+    )
+    dynamic = Block(
+        90,
+        _dynamic_scenario(ONE_HOUR_PLATEAU_S, ONE_HOUR_DYNAMIC_REPEATS, ONE_HOUR_FRACTIONS),
+    )
+    # Both 90 degree blocks share one panel B position: static first, dynamic after it.
+    at_90 = (static[0], dynamic)
+    return (*at_90, *static[1:]) if first_angle == 90 else (*static[1:], *at_90)
 
 
 _PROTOCOLS = {
@@ -473,6 +547,17 @@ _PROTOCOLS = {
             angle_blocks(ANGLES_DEFAULT, ANGLE_PASSES_DEFAULT),
             lamp={"power": BOARD_LAMP_POWER},
             by_angle=True,
+        ),
+        *(
+            Protocol(
+                protocol_id,
+                f"Two panels in series, static and dynamic, in one hour, {angle} degrees first",
+                1,
+                TWO_PANEL_SETUP,
+                _one_hour_blocks(angle),
+                lamp={"power": BOARD_LAMP_POWER},
+            )
+            for protocol_id, angle in (("one-hour", 90), ("one-hour-57", 57))
         ),
     )
 }
@@ -851,7 +936,8 @@ def plan_session(
                     kind="operator",
                     block=bid,
                     est_seconds=OPERATOR_EST_S,
-                    text=f"Set panel B to {angle_text(angle, positions)}, then press Continue.",
+                    text=f"Set panel B to {angle_text(angle, positions)}, "
+                    "then press Continue. The lamp is off.",
                 )
             )
         prev_angle = angle
@@ -909,6 +995,8 @@ def plan_session(
 
 __all__ = [
     "CHECK_KEYS",
+    "SETUP_FACT_KEYS",
+    "SETUP_KINDS",
     "LAMP_STEP_MAX_ON_S",
     "AlgoPlan",
     "Block",

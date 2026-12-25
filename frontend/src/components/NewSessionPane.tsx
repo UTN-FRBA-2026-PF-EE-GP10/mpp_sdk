@@ -176,6 +176,7 @@ export function NewSessionPane({
               <PanelModelPicker
                 key={slot.labelKey}
                 label={slot.label}
+                preferred={template.field_defs.find((fd) => fd.key === slot.labelKey)?.default}
                 onPick={(panel: PanelModelRecord) =>
                   setFields((prev) => ({
                     ...prev,

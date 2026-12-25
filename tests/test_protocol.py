@@ -123,6 +123,8 @@ def test_registry():
         "two-panel-static-passes",
         "two-panel-pilot-passes",
         "two-panel-angles-passes",
+        "one-hour",
+        "one-hour-57",
     }
     with pytest.raises(KeyError, match="unknown protocol"):
         get_protocol("nope")

@@ -23,7 +23,7 @@ from ..sessions.record import SessionRecord
 from . import analysis as an
 from . import campaign as camp
 from . import dynamic as dyn
-from . import figures
+from . import figures, plain
 from . import passes as ps
 from .latex import latex_escape, macro, num
 from .tex import ReportError, compile_pdf
@@ -128,7 +128,7 @@ def _pct(x: float | None, digits: int = 1) -> str:
     return "--" if x is None or not math.isfinite(x) else f"{100 * x:.{digits}f}"
 
 
-def _pm(
+def _mid(
     s: an.Stat,
     scale: float = 1.0,
     digits: int = 2,
@@ -136,15 +136,15 @@ def _pm(
     never: str = "never",
     stacked: bool = False,
 ) -> str:
-    """`mean $\\pm$ sd`. No sd for one value. `(m/n)` if some runs have no value.
+    """`median [lowest, highest]`. No range for one value. `(m/n)` if some runs have no value.
 
-    With `stacked`, the sd and `(m/n)` go on their own lines.
+    With `stacked`, the range and `(m/n)` go on their own lines.
     """
-    if s.mean is None:
+    if s.median is None:
         return never
-    lines = [f"{scale * s.mean:.{digits}f}"]
-    if s.std is not None:
-        lines.append(f"$\\pm$ {scale * s.std:.{digits}f}")
+    lines = [f"{scale * s.median:.{digits}f}"]
+    if s.n > 1:
+        lines.append(f"[{scale * s.low:.{digits}f}, {scale * s.high:.{digits}f}]")
     if n is not None and s.n < n:
         lines.append(f"({s.n}/{n})")
     return _stack(lines) if stacked else " ".join(lines)
@@ -171,12 +171,12 @@ def _aggregate_row(a: an.Aggregate, stacked: bool = False) -> list[str]:
     return [
         _esc(a.algorithm),
         str(a.n),
-        _pm(a.eta_ss, 100, 1, stacked=stacked),
-        _pm(a.d_trap, 100, 1, stacked=stacked),
-        _pm(a.settling_s, 1, 2, a.n, stacked=stacked),
-        _pm(a.e_loss_j, 1, 2, a.n, stacked=stacked),
-        _pm(a.nrmse, 100, 1, stacked=stacked),
-        _pm(a.ripple_v, 1, 2, stacked=stacked),
+        _mid(a.eta_ss, 100, 1, stacked=stacked),
+        _mid(a.d_trap, 100, 1, stacked=stacked),
+        _mid(a.settling_s, 1, 2, a.n, stacked=stacked),
+        _mid(a.e_loss_j, 1, 2, a.n, stacked=stacked),
+        _mid(a.nrmse, 100, 1, stacked=stacked),
+        _mid(a.ripple_v, 1, 2, stacked=stacked),
         f"{a.hits}/{a.n}",
     ]
 
@@ -352,14 +352,14 @@ def _dyn_aggregate_rows(a: dyn.AlgoAggregate) -> list[str]:
     return [
         _esc(a.algorithm),
         str(a.n),
-        _pm(a.eta_dyn, 100, 1, a.n),
-        _pm(a.hit_ratio, 100, 0, a.n),
+        _mid(a.eta_dyn, 100, 1, a.n),
+        _mid(a.hit_ratio, 100, 0, a.n),
         f"{a.hits}/{a.n_evaluated}",
     ]
 
 
 def _dyn_step_row(pa: dyn.PlateauAggregate, down: set[int]) -> list[str]:
-    ratio = _pm(pa.ratio, 100, 1, pa.n_ok)
+    ratio = _mid(pa.ratio, 100, 1, pa.n_ok)
     return [
         _esc(pa.algorithm),
         str(pa.index),
@@ -367,8 +367,8 @@ def _dyn_step_row(pa: dyn.PlateauAggregate, down: set[int]) -> list[str]:
         f"{pa.hits}/{pa.n_ok}",
         "--"
         if pa.index == 1
-        else ("n/a$^{\\S}$" if pa.index in down else _pm(pa.reacq_s, 1, 2, pa.n_ok)),
-        _pm(pa.e_loss_j, 1, 2, pa.n_ok),
+        else ("n/a$^{\\S}$" if pa.index in down else _mid(pa.reacq_s, 1, 2, pa.n_ok)),
+        _mid(pa.e_loss_j, 1, 2, pa.n_ok),
     ]
 
 
@@ -468,8 +468,9 @@ def _write_passes(
     store: dict[str, str],
     frag: Path,
     positions: list | None = None,
+    faulty: frozenset[str] = frozenset(),
 ) -> None:
-    """Summary of a session by passes: mean and spread of each treatment over
+    """Summary of a session by passes: median and range of each treatment over
     all passes of an angle, and the drift of the reference in each pass."""
     several = ps.algorithms_with_several_duties(info, runs)
     blocks = sorted(
@@ -489,7 +490,7 @@ def _write_passes(
             if ref is None:
                 continue
             got, _ = camp.graded_metrics(rid, run, ref, curves)
-            if got is not None and not run.aborted:
+            if got is not None and not run.aborted and rid not in faulty:
                 by_treatment.setdefault(ps.treatment(run, p, several), []).append(got)
         agg = [an.aggregate(t, g) for t, g in sorted(by_treatment.items())]
         if agg:
@@ -504,11 +505,11 @@ def _write_passes(
     _write(frag / "passes.tex", "".join(calls))
 
 
-def _iqr(s: camp.Summary, digits: int) -> list[str]:
-    """Lines of a cell: the median, then the interquartile range."""
+def _med_range(s: camp.Summary, digits: int) -> list[str]:
+    """Lines of a cell: the median, then the lowest and the highest run."""
     if s.median is None:
         return ["--"]
-    return [f"{s.median:.{digits}f}", f"[{s.q1:.{digits}f}, {s.q3:.{digits}f}]"]
+    return [f"{s.median:.{digits}f}", f"[{s.low:.{digits}f}, {s.high:.{digits}f}]"]
 
 
 def _p(x: float | None) -> str:
@@ -612,7 +613,7 @@ def _write_campaign(
         key = f"camp{n}"
         rows = []
         for t in res.treatments:
-            lines = [_iqr(res.summaries[m.key, t], m.digits) for m in camp.METRICS]
+            lines = [_med_range(res.summaries[m.key, t], m.digits) for m in camp.METRICS]
             count = res.summaries[camp.PRIMARY, t].n
             settled = res.settled[t]
             if settled < count:
@@ -665,12 +666,101 @@ def _write_campaign(
         line = [_esc(t)]
         for r in shown:
             s = r.summaries.get((camp.PRIMARY, t))
-            line.append(_stack([*_iqr(s, 1), f"n={s.n}"], "l") if s else "--")
+            line.append(_stack([*_med_range(s, 1), f"n={s.n}"], "l") if s else "--")
         cross.append(line)
     store["cross"] = _rows(cross, "\\addlinespace")
     _write_campaign_figure(shown, run_rows, names, store, fig)
     calls.append(f"\\CampCross{{{'X' * len(shown)}}}\n")
     _write(frag / "campaign.tex", _template("campaign.tex") + "".join(calls))
+
+
+def _plain_static_rows(rows: list[dict]) -> list[list[str]]:
+    out = []
+    for r in rows:
+        text = [_stack(_two_lines(plain.time_text(r["time_s"])))]
+        text += [_stack(_two_lines(plain.spread_text(r[k]))) for k in ("kept_pct", "energy_pct")]
+        if r["fastest"]:
+            text[0] = f"\\textbf{{{text[0]}}}"
+        if r["strongest"]:
+            text[1] = f"\\textbf{{{text[1]}}}"
+        out.append([_esc(r["algorithm"]), *text, str(r["counted"]), str(r["left_out"])])
+        lines = []
+        if any(d["reached"] for d in r["by_duty"]):
+            parts = [
+                f"{d['duty']:.2f}: {plain.time_text(d['time_s'])}"
+                f"{' s' if d['reached'] else ''} ({d['counted']} run{'s' * (d['counted'] != 1)})"
+                for d in r["by_duty"]
+            ]
+            lines.append("By start duty: " + "; ".join(parts))
+        if r["outcome_text"]:
+            lines.append(r["outcome_text"])
+        out += [["", f"\\multicolumn{{5}}{{L{{13.6cm}}}}{{{_esc(x)}}}"] for x in lines]
+    return out
+
+
+def _plain_dynamic_rows(s: dict) -> list[list[str]]:
+    out = []
+    for r in s["algorithms"]:
+        cells = [_stack(_two_lines(plain.spread_text(r["energy_pct"])))]
+        if r["strongest"]:
+            cells[0] = f"\\textbf{{{cells[0]}}}"
+        cells += [
+            _stack(_two_lines(plain.time_text(x["recovery_s"]))) if x["counted"] else "--"
+            for x in r["levels"]
+        ]
+        out.append([_esc(r["algorithm"]), *cells, str(r["counted"]), str(r["left_out"])])
+    return out
+
+
+def _two_lines(text: str) -> list[str]:
+    """`6.0 (5.9 - 6.2)` with the range on its own line, to keep the columns narrow."""
+    head, mark, rest = text.partition(" (")
+    return [_esc(head), _esc("(" + rest)] if mark else [_esc(text)]
+
+
+def _write_plain(
+    summary: dict, colors: dict[str, str], store: dict[str, str], frag: Path, fig: Path
+) -> None:
+    """The first page: one headline, one table and one chart for each scenario."""
+    calls = []
+    for n, s in enumerate(summary["scenarios"], start=1):
+        key = f"plain{n}"
+        if not s["algorithms"]:
+            title, headline = _esc(s["title"]), _esc(s["headline"])
+            calls.append(f"\\subsection{{{title}}}\n\\textbf{{{headline}}}\\par\n")
+        else:
+            figures.plot_plain(s["chart"], colors, fig / f"{key}.pdf")
+            if s["kind"] == "static":
+                store[f"{key}_rows"] = _rows(_plain_static_rows(s["algorithms"]), "\\addlinespace")
+                calls.append(
+                    f"\\PlainStatic{{{key}}}{{{_esc(s['title'])}}}{{{_esc(s['headline'])}}}\n"
+                )
+            else:
+                steps = [f"\\hd{{Light {_esc(x['light'])} [s]}}" for x in s["steps"]]
+                head = ["\\hd{Algorithm}", "\\hd{Energy harvested [\\%]}", *steps]
+                head += ["\\hd{Runs counted}", "\\hd{Left out}"]
+                store[f"{key}_head"] = _rows([head])
+                store[f"{key}_rows"] = _rows(_plain_dynamic_rows(s), "\\addlinespace")
+                calls.append(
+                    f"\\PlainDynamic{{{key}}}{{{_esc(s['title'])}}}{{{_esc(s['headline'])}}}"
+                    f"{{{'R{1.9cm}' * len(steps)}}}\n"
+                )
+        items = [
+            f"Left out: {x['algorithm']}{f', pass {x["pass_no"]}' if x['pass_no'] else ''}: "
+            f"{x['reason']}."
+            for x in s["left_out"]
+        ]
+        if s["not_measured"]:
+            items.append(f"Planned runs that were not measured: {s['not_measured']}.")
+        items += s["warnings"]
+        if items:
+            body = "".join(f"\\item {_esc(x)}\n" for x in items)
+            calls.append(f"\\begin{{itemize}}\\footnotesize\n{body}\\end{{itemize}}\n")
+    if not calls:
+        return
+    notes = "".join(f"\\item {_esc(x)}\n" for x in summary["how_to_read"])
+    calls.append(f"\\PlainNotes{{{notes}}}\n")
+    _write(frag / "plain.tex", _template("plain.tex") + "".join(calls))
 
 
 def write_report_sources(
@@ -777,6 +867,11 @@ def write_report_sources(
             bare_rows.append(
                 _facts_row(f"{curves[cid].title or curves[cid].label} ({cid})", curves[cid])
             )
+    faulty = frozenset(
+        r.run_id
+        for r in camp.run_rows(session, curves, static_runs)
+        if r.status.startswith(an.FAULT_PREFIXES)
+    )
     for k, cid in enumerate(cids, start=1):
         key = f"curve{k}"
         curve = curves[cid]
@@ -808,13 +903,17 @@ def write_report_sources(
             ref = camp.reference_of(run, info.get(rid), curves) if rid in info else None
             mt = an.run_metrics(rid, run, curve, p_mpp=ref.p_mpp if ref else None)
             results.append((mt, run))
-            rows.append(_run_row(mt, run))
+            row = _run_row(mt, run)
+            if rid in faulty:
+                row[0] += " (left out)"
+            rows.append(row)
         store[f"{key}_metrics"] = _rows(rows)
         if any(mt.above_reference for mt, _ in results):
             store[f"{key}_above"] = "\n"
         groups: dict[str, list[an.RunMetrics]] = {}
         for mt, run in results:
-            if not run.aborted:  # listed above, but a part run is not a result
+            # Both are listed above, but neither is a result.
+            if not run.aborted and mt.run_id not in faulty:
                 groups.setdefault(run.algorithm, []).append(mt)
         agg = [an.aggregate(a, g) for a, g in sorted(groups.items()) if len(g) >= 2]
         if agg:
@@ -824,9 +923,10 @@ def write_report_sources(
         run_rows = camp.run_rows(session, curves, static_runs)
         results = camp.analyse(session, curves, static_runs, run_rows)
         _write_campaign(results, run_rows, store, frag, fig)
-        _write_passes(info, curves, runs, store, frag, session.positions)
+        _write_passes(info, curves, runs, store, frag, session.positions, faulty)
     if dyn_groups:
         _write_dynamic(dyn_groups, colors, store, frag, fig)
+    _write_plain(plain.summarise(session, curves, runs), colors, store, frag, fig)
     if bare_rows:
         store["barecurves"] = _rows(bare_rows)
         # The sweep after the last pass of an angle grades no run by itself.

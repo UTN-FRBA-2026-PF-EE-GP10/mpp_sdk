@@ -17,7 +17,8 @@ A Python SDK to design, compare and deploy **MPPT** algorithms for photovoltaic 
 - [Measurement timing](hardware_v1/measurement_timing.md): telemetry protocol and settling time.
 - [ADC calibration](hardware_v1/calibration.md): calibration and range setting.
 - [Panel wiring](hardware_v1/panel_wiring.md).
-- [Dimmer link](hardware_v1/dimmer_link.md), [dimmer update over Wi-Fi](hardware_v1/dimmer_ota.md) and
+- [Live view and camera](hardware_v1/live_view.md): what the Measure tab shows, video and data use.
+- [Dimmer link](hardware_v1/dimmer_link.md), [dimmer update over Wi-Fi (disabled)](hardware_v1/dimmer_ota.md) and
   [dimmer bench tests](hardware_v1/dimmer_bench.md).
 
 ## Algorithms

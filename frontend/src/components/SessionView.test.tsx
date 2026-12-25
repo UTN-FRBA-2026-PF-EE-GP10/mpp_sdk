@@ -81,3 +81,12 @@ describe('SessionView', () => {
     expect(screen.getByText('1 run saved')).toBeTruthy()
   })
 })
+
+describe('SessionView of an automatic session', () => {
+  it('hides the template checklist, which the session never ticks', () => {
+    const record = { ...session([step({ id: 'a' })]), plan: { items: [{ id: 'r', kind: 'run' }] } }
+    render(<SessionView session={record} readOnly onPatch={vi.fn()} />)
+    expect(screen.queryByText('A step')).toBeNull()
+    expect(screen.getByText('0 of 1 measurements done')).toBeTruthy()
+  })
+})

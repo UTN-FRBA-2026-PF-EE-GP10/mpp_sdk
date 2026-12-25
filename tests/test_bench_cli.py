@@ -2,6 +2,7 @@
 
 import ast
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,9 @@ class Fake:
         path = url.removeprefix("http://x")
         self.calls.append((method, path, None if body is None else json.loads(body)))
         replies = (
-            self.routes.get(f"{method} {path}") or self.routes[f"{method} {path.split('?')[0]}"]
+            self.routes.get(f"{method} {path}")
+            or self.routes.get(f"{method} {path.split('?')[0]}")
+            or [(404, {"detail": "Not Found"})]
         )
         reply = replies.pop(0) if len(replies) > 1 else replies[0]
         if isinstance(reply, Exception):
@@ -46,6 +49,22 @@ NONE = {"session_id": None, "state": None}
 DATA = {"points": [], "active": False, "link": "ok", "seq": 3, "command_error": None}
 
 
+CHECKS = {
+    "auto": [
+        {
+            "id": "adc-range",
+            "title": "ADC range",
+            "status": "ok",
+            "value": "Mid",
+            "source": "set",
+            "note": None,
+        }
+    ],
+    "operator": [{"id": "lamp_position", "kind": "fact", "text": "lamp position"}],
+    "last": {"fields": {"lamp_position": "mark 2"}, "distance_cm": None},
+}
+
+
 def snap(state, **kw):
     counts = {"done": 2, "failed": 0, "skipped": 0, "pending": 5}
     return {"state": state, "counts": counts, "eta_s": 600, "message": "msg.", **kw}
@@ -59,15 +78,39 @@ def test_status(capsys):
             "GET /api/pico-config": {"config": {"vin_range": "mid", "vout_range": "low"}},
             "GET /api/auto/current": {"session_id": "s1", "state": "running"},
             "GET /api/sessions/s1/auto": snap("running"),
+            "GET /api/setup-checks": CHECKS,
         }
     )
     assert run(fake, "status") == 0
     out = capsys.readouterr().out.splitlines()
-    assert len(out) == 5
+    assert len(out) == 7
     assert "off, mains yes, link ok, tripped no" in out[1]
     assert "vin mid, vout low" in out[2]
     assert "done 2, failed 0, pending 5" in out[3]
     assert "ETA 10 min" in out[4]
+    assert out[5] == "auto ok: ADC range: Mid (set)"
+    assert out[6] == "operator fact: lamp position (last session: mark 2)"
+
+
+def test_status_with_a_server_without_checks(capsys):
+    fake = Fake(
+        {
+            "GET /api/data": DATA,
+            "GET /api/dimmer": LAMP,
+            "GET /api/pico-config": {"config": {"vin_range": "mid", "vout_range": "low"}},
+            "GET /api/auto/current": NONE,
+            "GET /api/setup-checks": (404, {"detail": "Not Found"}),
+        }
+    )
+    assert run(fake, "status") == 0
+    assert capsys.readouterr().out.endswith("auto session: none\n")
+
+
+def test_campaign_start_sends_only_the_given_facts():
+    fake = Fake(campaign_routes())
+    assert run(fake, "campaign", "start", "--cleaned", "--lamp-position", "mark 2") == 0
+    (body,) = [b for m, p, b in fake.calls if p == "/api/sessions/from-protocol"]
+    assert body["fields"] == {"lamp_position": "mark 2", "panels_cleaned": "yes"}
 
 
 def test_status_server_down(capsys):
@@ -175,6 +218,7 @@ def test_watch_every(capsys):
 def campaign_routes(current=NONE):
     return {
         "GET /api/auto/current": current,
+        "GET /api/sessions": [[]],
         "GET /api/dimmer": LAMP,
         "POST /api/pico-config": {"status": "queued", "request_id": 1},
         "GET /api/pico-config": [
@@ -183,6 +227,7 @@ def campaign_routes(current=NONE):
         ],
         "GET /api/protocols/two-panel-angles-passes/estimate": {"estimated_s": 7200},
         "POST /api/sessions/from-protocol": {"id": "s1"},
+        "GET /api/setup-checks": CHECKS,
         "POST /api/sessions/s1/auto/start": snap("running"),
     }
 
@@ -200,6 +245,31 @@ def test_campaign_start_body(capsys):
     }
     out = capsys.readouterr().out
     assert "session: s1 started" in out and "estimated: 120 min with cooling" in out
+
+
+def test_campaign_start_one_hour():
+    routes = campaign_routes()
+    routes["GET /api/protocols/one-hour/estimate"] = {"estimated_s": 3199}
+    fake = Fake(routes)
+    assert run(fake, "campaign", "start", "--protocol", "one-hour") == 0
+    posts = {path: body for method, path, body in fake.calls if method == "POST"}
+    # The preset has its own angles and passes: the campaign defaults must not be sent.
+    assert posts["/api/sessions/from-protocol"] == {
+        "protocol_id": "one-hour",
+        "lamp": {"power": 0.59},
+    }
+
+
+def test_campaign_start_shows_the_facts_from_the_last_session(capsys):
+    routes = campaign_routes()
+    routes["POST /api/sessions/from-protocol"] = {
+        "id": "s1",
+        "fields": {"panel_a": "Typed", "lamp_position": "mark 2"},
+    }
+    assert run(Fake(routes), "campaign", "start", "--panel-a", "Typed") == 0
+    out = capsys.readouterr().out
+    assert "from the last session: lamp_position = mark 2" in out
+    assert "panel_a = Typed" not in out
 
 
 def test_campaign_refused_while_running(capsys):
@@ -254,3 +324,96 @@ def test_against_the_real_app(tmp_path, monkeypatch, capsys):
         assert bench.main(["lamp-off"], api=api) == 0
     rig.stop.set()
     assert "estimated:" in capsys.readouterr().out
+
+
+def stored(sid, status, protocol="two-panel-angles-passes", hours=1):
+    """(summary, record) of a session with a two-item plan."""
+    created = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
+    results = {"a": {"status": "done"}, "b": {"status": status}} if status else {}
+    record = {"protocol_id": protocol, "plan": {"items": [{"id": "a"}, {"id": "b"}]}}
+    return {"id": sid, "created_at": created}, {**record, "results": results}
+
+
+def library(*sessions):
+    routes = {"GET /api/sessions": [[summary for summary, _ in sessions]]}
+    routes.update({f"GET /api/sessions/{s['id']}": record for s, record in sessions})
+    return routes
+
+
+def test_campaign_resume_needs_the_session_name(capsys):
+    fake = Fake(
+        {
+            "GET /api/auto/current": NONE,
+            "GET /api/dimmer": LAMP,
+            "POST /api/sessions/old/auto/start": snap("running"),
+            **library(stored("new", None), stored("fin", "done"), stored("old", "running")),
+        }
+    )
+    assert run(fake, "campaign", "resume") != 0
+    assert "campaign resume --session old" in "".join(capsys.readouterr())
+    assert not [p for m, p, _ in fake.calls if m == "POST"]
+    assert run(fake, "campaign", "resume", "--session", "old") == 0
+    assert [p for m, p, _ in fake.calls if m == "POST"] == ["/api/sessions/old/auto/start"]
+    assert "session: old resumed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("command", ["continue", "retry", "watch"])
+@pytest.mark.parametrize("extra", [[], ["--session", "old"]])
+def test_messages_point_to_resume(capsys, command, extra):
+    refusal = (409, {"detail": "no automatic session is running for this session"})
+    fake = Fake(
+        {
+            "GET /api/auto/current": NONE,
+            "GET /api/sessions/old/auto": {"state": "idle", "message": "Press Start to begin."},
+            f"POST /api/sessions/old/auto/{command}": refusal,
+            **library(stored("old", "failed")),
+        }
+    )
+    assert run(fake, command, *extra) != 0
+    out = capsys.readouterr().out
+    assert "campaign resume --session old" in out and "Press Start" not in out
+
+
+@pytest.mark.parametrize(
+    "old, argv, code",
+    [
+        (stored("old", "failed"), [], 1),
+        (stored("old", "failed"), ["--new-session"], 0),
+        (stored("old", "failed", hours=13), [], 0),
+        (stored("old", "failed", protocol="single-panel"), [], 0),
+        (stored("old", "done"), [], 0),
+        (stored("old", None), [], 0),
+    ],
+)
+def test_campaign_start_does_not_repeat_an_unfinished_session(capsys, old, argv, code):
+    fake = Fake({**campaign_routes(), **library(old)})
+    assert run(fake, "campaign", "start", *argv) == code
+    if code:
+        assert all(method == "GET" for method, _, _ in fake.calls)
+        assert "campaign resume --session old" in capsys.readouterr().out
+
+
+def test_watch_prints_the_light_check_once(capsys):
+    def at(done, state="running"):
+        return snap(state, counts={"done": done, "failed": 0, "pending": 9})
+
+    note = "Second power peak at 90 degrees: the light is not even."
+    fake = Fake(
+        {
+            "GET /api/sessions/s1/auto": [at(1), at(2), at(3), at(4, "done")],
+            "GET /api/sessions/s1/light-check": [
+                {"status": "ok", "levels": [{"note": None}]},
+                {"status": "warn", "levels": [{"note": note}]},
+            ],
+        }
+    )
+    assert run(fake, "watch", "--session", "s1") == 0
+    assert capsys.readouterr().out.count(f"setup check warn: {note}") == 1
+    assert all(method == "GET" for method, _, _ in fake.calls)
+
+
+@pytest.mark.parametrize("command", ["continue", "retry"])
+def test_action_prints_no_stale_state(capsys, command):
+    fake = Fake({f"POST /api/sessions/s1/auto/{command}": snap("paused")})
+    assert run(fake, command, "--session", "s1") == 0
+    assert capsys.readouterr().out == f"{command}: ok\n"

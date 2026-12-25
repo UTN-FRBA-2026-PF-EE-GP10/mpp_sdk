@@ -237,3 +237,36 @@ def test_bench_scenario_2_global_and_trap():
     assert settling_time_steps(p, 4.29) is None
     assert transient_energy_loss(p, 4.29, t) == pytest.approx(5.31, abs=0.02)
     assert 100 * nrmse(p, 4.29, round(0.3 * p.size)) == pytest.approx(12.4, abs=0.1)
+
+
+def test_time_to_hold_ignores_a_scan_and_a_late_dip():
+    from mpp_sdk.metrics import time_to_hold
+
+    t = [0.5 * k for k in range(20)]
+    p = [0, 10, 0, 0, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 2, 10, 10, 10, 10]
+    assert time_to_hold(p, t, 9.5) == 2.0  # not 0.5 (scan) and not 8.0 (after the dip)
+    assert time_to_hold(p[:6], t[:6], 9.5) is None  # held for 0.5 s only
+
+
+def test_time_to_hold_ignores_a_short_dip_only():
+    from mpp_sdk.metrics import time_to_hold
+
+    t = [0.1 * k for k in range(60)]
+    p = [10.0] * 60
+    p[8] = 9.0
+    assert time_to_hold(p, t, 9.5) == 0.0
+    p[8:12] = [9.0] * 4
+    assert time_to_hold(p, t, 9.5) == pytest.approx(1.2)
+
+
+def test_recovery_time():
+    from mpp_sdk.metrics import recovery_time
+
+    t = [0.5 * k for k in range(20)]
+    up = [6] * 4 + [6] * 4 + [10] * 12  # the light rises at 2 s
+    assert recovery_time(up, t, 2.0, 9.5) == 2.0
+    # Less light at 2 s: the old power is above the new target for a moment.
+    down = [10] * 4 + [8, 3, 3, 3] + [5] * 12
+    assert recovery_time(down, t, 2.0, 4.75) == 2.0
+    assert recovery_time([10] * 20, t, 2.0, 9.5) == 0.0
+    assert recovery_time([3] * 20, t, 2.0, 9.5) is None

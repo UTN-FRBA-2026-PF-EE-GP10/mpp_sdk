@@ -183,7 +183,7 @@ export function LampCard() {
           <Button disabled={!canOn} onClick={() => turnOn(shownPct / 100, windowS)}>
             Lamp on
           </Button>
-          <Button variant="destructive" onClick={() => turnOff()}>
+          <Button variant="destructive" className="ml-6 min-w-24" onClick={() => turnOff()}>
             Off
           </Button>
           {windowLeft != null && (

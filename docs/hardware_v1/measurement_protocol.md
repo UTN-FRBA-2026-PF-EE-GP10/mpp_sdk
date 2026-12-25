@@ -16,6 +16,8 @@ executes the plan step by step.
 | `two-panel-static-passes` | two in series | B at 90 degrees (S1), B at 45 degrees (S2), planned by passes |
 | `two-panel-pilot-passes` | two in series | B at 90 degrees, P&O only, planned by passes |
 | `two-panel-angles-passes` | two in series | every panel B angle, by passes ([details](automated_session.md#angle-campaign)) |
+| `one-hour` | two in series | B at 90 degrees (S1 by passes, then S3), then 57 degrees (S2 by passes); needs a lamp ([details](automated_session.md#one-hour-session)) |
+| `one-hour-57` | two in series | the same runs as `one-hour`, with 57 degrees first |
 
 Get one with `get_protocol(id)`. List them with `list_protocols()`.
 
@@ -112,7 +114,8 @@ Example for a base lamp angle of 60 degrees (power 0.80):
 | 4 | 60 | 20 | 1.0 | 0.80 | 60.0 |
 
 A plateau is 20 s because Fuzzy needed about 12 s to settle at a 100 ms control
-period. A 10 s plateau is too short. A run lasts 4 x 20 = 80 s. The block has a
+period. A 10 s plateau is too short with that tuning. The `one-hour` preset
+uses 12 s, because the bench tuning settles faster. A run lasts 4 x 20 = 80 s. The block has a
 calibration sweep for each of the three levels, before and after the runs (6
 sweeps). Each plateau has a `curve_ref` to the sweep of its level. Plateaus 1
 and 4 share one. The PDF report builds the reference P_mpp(t) as a staircase
@@ -136,23 +139,41 @@ The PDF report has a section for the dynamic runs. It uses `reacquisition_time`,
 
 ## Setup items
 
-| Item | Expected (single / two panels) | Software check |
-|------|-------------------------------|----------------|
-| Clean the panels | isopropyl alcohol and a little tap water, then dry | none |
-| Panel placement | no angle / A at 90 degrees, B set per block | none |
-| Wiring | polarity checked / two panels in series | none |
-| Bypass diodes | two panels only: both present | none |
-| Load resistor | 10 Ohm, 10 W / 50 Ohm, 10 W or more | `load_ohm` |
-| ADC range | Low (27.3 V) / Mid (51.5 V) | `adc_range` |
-| Probe and board | powered and linked | `link` |
-| Dimmer safety | read the dimmer README | none |
-| Lamp | connected, off | `lamp_link` |
-| Light calibration | two panels only: one power peak at 90 degrees | none |
+The page shows them in one box, "Before you start". Each item has a `kind`:
+
+- `auto`: the server reads it. It is a line on the page. It never blocks the start.
+- `safety`: the operator confirms it. This is the only tick that blocks the start.
+- `fact`: optional metadata in the session record. The panels and the lamp position
+  start with the values of the last session that has results.
+- `remind`: a line to read. No sensor can check it.
+
+| Item | Expected (single / two panels) | Kind | Source |
+|------|-------------------------------|------|--------|
+| Clean the panels | isopropyl alcohol and a little tap water, then dry | `fact` | `panels_cleaned` |
+| Panel placement | no angle / A at 90 degrees, B set per block | `fact` | panel models, `lamp_position`, distance |
+| Wiring | polarity checked / two panels in series | `remind` | none |
+| Bypass diodes | two panels only: one on each panel | `remind` | none |
+| Load resistor | 10 Ohm, 10 W / 50 Ohm, 10 W or more | `remind` | none |
+| ADC range | Low (27.3 V) / Mid (51.5 V) | `auto` | range set in the software, not the jumpers |
+| Probe and board | powered and linked | `auto` | board link |
+| Dimmer safety | read the dimmer README | `safety` | none |
+| Lamp | connected, off | `auto` | dimmer status |
+| Light calibration | two panels only: one power peak at 90 degrees | `auto` | reference curves |
+| Light levels | two panels only: a complete curve at each lamp level | `auto` | reference curves |
+
+At the start the server stores the ADC ranges in use in the session record.
+
+### Light levels
+
+The server reads Voc, Isc and Pmax from the newest reference curve of each angle and lamp
+level. It shows a note when a sweep stopped early. Below a lamp power of about 0.19 the
+curve collapses and the sweep aborts. On one bench day (base 0.59, 90 degrees) Pmax was
+3.15 W, 1.39 W (60 %) and 0.75 W (42 %).
 
 ### Light calibration
 
-Do this after the panels are clean and before the first run. Both panels are in
-series and at 90 degrees.
+The server counts the power peaks of the reference curve at 90 degrees. It shows an
+amber note if there are two. The session does not stop. To correct the light:
 
 1. Open Tools, Manual measure, Capture a curve. Take a sweep with the lamp and look
    at the curve on the screen.
@@ -226,7 +247,8 @@ checks the window that each plateau opens (the rest of the run plus the margin).
 
 The control period is 100 ms. Fuzzy needed 119 steps to settle in the old
 data. A 30 s run (S1) gives about 300 steps and a 40 s run (S2) gives about 400
-steps. S2 is longer because the global algorithms scan first.
+steps. S2 is longer because the global algorithms scan first. The `one-hour`
+preset uses 15 s runs (150 steps) with the bench tuning.
 
 ## Time of the presets
 
@@ -237,6 +259,7 @@ steps. S2 is longer because the global algorithms scan first.
 | `two-panel-dynamic` | 15 | 6 | 1 | about 0.75 h (with lamp warm-up and cooling) |
 | `two-panel-full` | 120 | 10 | 2 | about 3.0 h (with lamp warm-up and cooling) |
 | `two-panel-static-passes` | 120 | 26 (13 for each angle) | 2 | about 1.5 h (about 2.9 h with a lamp at 60 degrees) |
+| `one-hour`, `one-hour-57` | 40 | 14 | 2 | about 0.9 h (with lamp warm-up and cooling) |
 | `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.31 h with a lamp at 60 degrees) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not

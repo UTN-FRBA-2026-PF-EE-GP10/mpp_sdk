@@ -159,3 +159,21 @@ body {
     background-attachment: fixed;
   }
 }
+
+/* iOS zooms into a field whose text is under 16px. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* A checkbox is hard to hit with a finger at its drawn size. */
+@media (pointer: coarse) {
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+  }
+}

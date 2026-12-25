@@ -10,15 +10,19 @@ import contextlib
 import random
 import re
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from typing import Annotated
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StrictInt
 
+from mpp_sdk.curves import library as curve_library
 from mpp_sdk.curves.record import MAX_DISTANCE_CM
+from mpp_sdk.runs import library as run_library
 from mpp_sdk.sessions import (
     Plan,
     PlanItem,
@@ -29,10 +33,10 @@ from mpp_sdk.sessions import (
 from mpp_sdk.sessions import library as session_library
 from mpp_sdk.sessions.naming import readable_text, record_label, session_prefix
 from mpp_sdk.sessions.positions import load_positions
-from mpp_sdk.sessions.protocol import ANGLE_PASSES_DEFAULT, ANGLE_PASSES_MAX
+from mpp_sdk.sessions.protocol import ANGLE_PASSES_DEFAULT, ANGLE_PASSES_MAX, SETUP_FACT_KEYS
 from scripts.curve_tracer.auto_session import AutoError, AutoIO, AutoSessionRunner
 from scripts.curve_tracer.lamp import LampError, checked_power
-from scripts.curve_tracer.library_paths import _session_path
+from scripts.curve_tracer.library_paths import _curve_path, _run_path, _session_path
 from scripts.curve_tracer.limits import (
     _SESSION_FIELD_VALUE_MAX_LEN,
     _SESSION_TITLE_MAX_LEN,
@@ -40,9 +44,18 @@ from scripts.curve_tracer.limits import (
 from scripts.curve_tracer.models import (
     _LampOption,
     _PanelSetupIn,
+    _PicoConfigRequest,
     _SaveCurveRequest,
     _StartRunRequest,
     _StartSweepRequest,
+)
+from scripts.curve_tracer.setup_checks import (
+    auto_checks,
+    last_facts,
+    light_check,
+    operator_items,
+    range_text,
+    uses_lamp,
 )
 
 _MANUAL_PATHS = (
@@ -54,6 +67,9 @@ _MANUAL_PATHS = (
     "/api/pico-config",
     "/api/pico-config/reset-cutoff",
 )
+_RECORD_PATHS = ("/api/sessions/", "/api/curves/", "/api/runs/")
+_RANGE_WAIT_S = 10.0
+_RANGE_TEXT = re.compile(r"(low|mid|full)(?: \(input\), (low|mid|full) \(output\))?", re.IGNORECASE)
 
 
 class _FromProtocolRequest(BaseModel):
@@ -97,6 +113,7 @@ def register_auto_routes(
     patch_lock: threading.Lock,
     get_template: Callable[[str], object],
     demo: bool,
+    config_cache=None,
 ) -> None:
     def endpoint(path: str, method: str) -> Callable:
         for r in app.router.routes:
@@ -130,6 +147,7 @@ def register_auto_routes(
             "active": s.active,
             "error": s.command_error,
             "n_points": len(s.points),
+            "points": list(s.points),
             "incomplete": s.incomplete,
         }
 
@@ -176,6 +194,20 @@ def register_auto_routes(
         )
         endpoint("/api/runs/start", "POST")(body)
 
+    def run_fault(run_id: str, curve_ids: list[str]) -> str | None:
+        # Imported here: the report code needs numpy.
+        from mpp_sdk.reports.analysis import bench_fault, curve_facts
+
+        samples = run_library.load(_run_path(run_id)).samples
+        curves = [curve_library.load(_curve_path(c)) for c in curve_ids]
+        graded = [(f.p_max, c) for c in curves if (f := curve_facts(c)) is not None]
+        if not samples or not graded:
+            return None
+        # A dynamic run has several lamp levels: the weakest curve never asks too much.
+        p_ref, curve = min(graded, key=lambda g: g[0])
+        t, v, i = zip(*((s.t, s.voltage, s.current) for s in samples), strict=True)
+        return bench_fault(*map(np.array, (t, v, i)), curve, p_ref)
+
     def stop_run() -> None:
         with contextlib.suppress(HTTPException):
             endpoint("/api/runs/stop", "POST")()
@@ -196,6 +228,32 @@ def register_auto_routes(
         # The poll thread's text for a link that is down, not for one bad frame.
         return cache.snapshot().link.startswith("error: no valid frames")
 
+    def restore_ranges(record) -> None:
+        """A restarted server is back at Low: set the ranges the session was measured with."""
+        if demo or config_cache is None or "adc_range" not in record.fields:
+            return
+        text = record.fields["adc_range"]
+        m = _RANGE_TEXT.fullmatch(text.strip())
+        if not m:
+            raise AutoError(
+                409,
+                f"cannot resume: the ADC range of the session is {text!r}, not Low, Mid or Full",
+            )
+        vin, vout = m[1].lower(), (m[2] or m[1]).lower()
+        failed = f"cannot resume: the ADC range {text} was not set"
+        body = _PicoConfigRequest(vin_range=vin, vout_range=vout)
+        try:
+            request_id = endpoint("/api/pico-config", "POST")(body)["request_id"]
+        except HTTPException as exc:
+            raise AutoError(exc.status_code, f"{failed}: {exc.detail}") from exc
+        end = time.monotonic() + _RANGE_WAIT_S
+        while (result := config_cache.result(request_id)) is None:
+            if time.monotonic() > end:
+                raise AutoError(503, f"{failed}: the board did not answer in time")
+            time.sleep(0.05)
+        if not result["ok"]:
+            raise AutoError(503, f"{failed}: {result['error']}")
+
     runner.bind(
         AutoIO(
             busy=busy,
@@ -210,12 +268,25 @@ def register_auto_routes(
             save_results=save_results,
             set_lamp_check=run_cache.set_lamp_check,
             link_lost=link_lost,
+            restore_ranges=restore_ranges,
+            run_fault=run_fault,
         )
     )
 
     @app.middleware("http")
     async def refuse_manual_while_auto(request: Request, call_next):
-        if request.method == "POST" and request.url.path in _MANUAL_PATHS and runner.active():
+        path = request.url.path
+        deletes = (request.method == "DELETE" and path.startswith(_RECORD_PATHS)) or (
+            request.method == "POST"
+            and path.startswith(_RECORD_PATHS)
+            and path.endswith("/delete-batch")
+        )
+        if deletes and runner.active():
+            return JSONResponse(
+                status_code=409,
+                content={"detail": "an automatic session is running: nothing can be deleted"},
+            )
+        if request.method == "POST" and path in _MANUAL_PATHS and runner.active():
             return JSONResponse(
                 status_code=409,
                 content={"detail": "an automatic session is running: abort it first"},
@@ -236,6 +307,8 @@ def register_auto_routes(
                 "how": x.how,
                 "expected": x.expected,
                 "pass_criteria": x.pass_criteria,
+                "check": x.check,
+                "kind": x.kind,
             }
             for x in protocol.setup
         ]
@@ -347,7 +420,14 @@ def register_auto_routes(
         fields = dict(body.fields)
         if body.operator:
             fields.setdefault("operator", body.operator)
-        known = {fd.key for fd in template.field_defs}
+        fields = {**dict.fromkeys(SETUP_FACT_KEYS, ""), **fields}
+        known = {fd.key for fd in template.field_defs} | set(SETUP_FACT_KEYS)
+        # The form shows what is stored, so the old facts go in now and never over a later edit.
+        last = last_facts(protocol)
+        if last:
+            for key, value in last["fields"].items():
+                if key in known and key not in body.fields:
+                    fields[key] = value
         for key, value in fields.items():
             if key not in known:
                 raise HTTPException(400, f"unknown field {key!r}")
@@ -375,6 +455,35 @@ def register_auto_routes(
         except KeyError as exc:
             raise HTTPException(404, str(exc.args[0])) from None
 
+    @app.get("/api/setup-checks")
+    def get_setup_checks(session_id: str | None = None, protocol_id: str | None = None) -> dict:
+        """What the server read by itself, and what only the operator knows."""
+        record = load_session_http(session_id) if session_id else None
+        wanted = record.protocol_id if record else protocol_id
+        if not wanted:
+            raise HTTPException(404 if record else 400, "no protocol")
+        try:
+            protocol = get_protocol(wanted)
+        except KeyError as exc:
+            raise HTTPException(404, str(exc.args[0])) from None
+        needs_lamp = uses_lamp(record) if record else protocol.needs_lamp
+        return {
+            "auto": auto_checks(
+                protocol,
+                needs_lamp=needs_lamp,
+                link=cache.snapshot().link,
+                lamp=lamp.snapshot() if lamp is not None else None,
+                config=config_cache.snapshot() if config_cache is not None else None,
+                record=record,
+            ),
+            "operator": operator_items(protocol, record, needs_lamp=needs_lamp),
+            "last": last_facts(protocol, skip_id=session_id),
+        }
+
+    @app.get("/api/sessions/{session_id}/light-check")
+    def get_light_check(session_id: str) -> dict:
+        return light_check(load_session_http(session_id))
+
     @app.get("/api/sessions/{session_id}/auto")
     def get_auto(session_id: str) -> dict:
         snap = runner.snapshot()
@@ -399,10 +508,22 @@ def register_auto_routes(
         if runner.snapshot().get("session_id") != session_id:
             raise HTTPException(409, "no automatic session is running for this session")
 
+    def record_ranges(session_id: str) -> None:
+        """Store the ranges in use, not the template default. A demo has no board."""
+        if demo or config_cache is None:
+            return
+        with patch_lock:
+            record = session_library.load(_session_path(session_id))
+            if "adc_range" in record.fields:
+                fields = {**record.fields, "adc_range": range_text(config_cache.snapshot())}
+                session_library.update(replace(record, fields=fields))
+
     @app.post("/api/sessions/{session_id}/auto/start")
     def post_auto_start(session_id: str) -> dict:
         _session_path(session_id)
-        return guard(lambda: runner.start(session_id))
+        out = guard(lambda: runner.start(session_id))
+        record_ranges(session_id)
+        return out
 
     @app.post("/api/sessions/{session_id}/auto/continue")
     def post_auto_continue(session_id: str) -> dict:
