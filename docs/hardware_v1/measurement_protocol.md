@@ -2,7 +2,8 @@
 
 A protocol is data. It says what the operator sets up and checks, and the
 ordered list of automatic measurements (the plan). Code is in
-`mpp_sdk/sessions/protocol.py`. It does not run anything. A later runner
+`mpp_sdk/sessions/protocol.py`. It does not run anything. The runner
+(`scripts/curve_tracer/auto_session.py`, see [automated session](automated_session.md))
 executes the plan step by step.
 
 ## Presets
@@ -31,8 +32,7 @@ Get one with `get_protocol(id)`. List them with `list_protocols()`.
 - **S2, multi peak.** All five algorithms, 10 runs each: 50 runs. The local
   algorithms cycle through the three start duties, and the extra run of the
   10-run split rotates by algorithm, so each start duty gets 10 runs in total. PSO has a different seed in
-  each run. The seed is stored in the plan. The server run request does not
-  accept it yet, so it is applied once the runner passes it.
+  each run. The seed is stored in the plan, and the runner sends it to the server.
 - **S3, dynamic lamp.** Panel B at 90 degrees (one clean peak). The lamp goes
   through a staircase during each run. All five algorithms, 3 runs each, start
   duty 0.5: 15 runs. The levels are fractions of the base lamp setting you give
@@ -180,11 +180,12 @@ amber note if there are two. The session does not stop. To correct the light:
 1. Open Tools, Manual measure, Capture a curve. Take a sweep with the lamp and look
    at the curve on the screen.
 2. Two peaks, or a step in the I-V curve, mean that one panel gets less light.
-3. Move or aim the lamp. Sweep again. If the step gets smaller, continue in that
-   direction. If it gets larger, go back.
-4. Stop when there is one peak. Mark the place of the lamp on the floor and
+3. **Unplug the lamp from the mains before you touch it.**
+4. Move or aim the lamp. Keep your hands off and plug it in again.
+5. Sweep again. If the step gets smaller, continue in that direction. If it gets
+   larger, go back. Repeat from step 3.
+6. Stop when there is one peak. Mark the place of the lamp on the floor and
    write down the distance.
-5. Unplug the lamp from the mains before you touch it.
 
 As a guide from one bench day (Solartec and Luxen): the lower current step was
 about 11 to 16 % below the upper one with one peak, and 17 % or more with two.

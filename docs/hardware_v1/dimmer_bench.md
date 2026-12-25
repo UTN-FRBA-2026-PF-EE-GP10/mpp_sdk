@@ -6,8 +6,9 @@ This is the procedure to test the lamp dimmer chain on the bench, step by step:
 Pi --SPI--> Pico --I2C--> dimmer ESP32-C3 --> TRIAC --> lamp
 ```
 
-> **Status: only the automatic part of Test 0 ran on the bench** (2026-12-24, all checks passed, see
-> `data/bench/no_light_checks_20261224/`). The other tests are not run.
+> **Status (2026-12-25).** The automatic part of Test 0 passed (see
+> `data/bench/no_light_checks_20261224/`). The manual unplug and reset checks did not run.
+> The lamp has run on mains in measurement sessions, but the mains tests were not run step by step.
 > Expect to correct limits and timings in them.
 > Write down every difference. The protocol is in [dimmer_link.md](dimmer_link.md).
 
@@ -403,7 +404,7 @@ Use the session template `dimmer-bench` for the same list in the workbench.
 
 ## What this does not prove
 
-- Nothing here ran on hardware yet. Limits and times are design values, not measured values.
+- Most of these tests did not run as written. Their limits and times are design values, not measured values.
 - A pass of Test 0 proves the logic with no mains, not that the lamp is safe on mains.
 - The limiter counts commanded on time, not real power or temperature of the panels or lamp.
 - A stalled dimmer main loop stops the limiter and the 2 s deadman. The task watchdog covers it (panic, reset,

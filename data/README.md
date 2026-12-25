@@ -24,8 +24,6 @@
   degrees), 15 closed-loop runs and the filled session, two panels in
   series into a 50 Ohm load, with settled per-step measurements. Compares
   the five algorithms on one and two peaks, and P&O by start duty.
-- `data/bench/first_lamp_20261223/` - first sweep and P&O run under the dimmer lamp,
-  Luxen and Solartec panels in series. A check of the chain, not a result.
 - `data/bench/no_light_checks_20261224/` - board checks without light or mains: dimmer Test 0 and
   the SPI watchdogs.
 - `data/curves/`, `data/runs/`, `data/sessions/`: operator data, git-ignored, one JSON file per record.

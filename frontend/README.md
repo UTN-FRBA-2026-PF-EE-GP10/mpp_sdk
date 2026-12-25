@@ -133,7 +133,7 @@ recompiling firmware:
 ## Lamp
 
 The **Lamp** card (`src/components/LampCard.tsx`) sits above the Curve and Run
-tabs in Measure. It drives the dimmer for the 220 Vac lamp. The lamp is open
+tabs in Tools, Manual measure. It drives the dimmer for the 220 Vac lamp. The lamp is open
 loop, so it is only ever on for a bounded window:
 
 - Set the power (0 to 100 percent, the firing angle is shown) and a window
