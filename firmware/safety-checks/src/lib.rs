@@ -87,6 +87,69 @@ pub fn detect_divider_range(
         .map(|index| index as u8)
 }
 
+/// Gate-loop ticks (~1 ms each) without a new INA229 sample before the
+/// sensor counts as stale.
+pub const INA_STALE_TICKS: u32 = 50;
+
+/// Follows the INA229 sample counter, one `tick` per gate-loop pass.
+pub struct InaWatch {
+    last_count: u32,
+    stale_ticks: u32,
+}
+
+impl InaWatch {
+    pub const fn new(count: u32) -> Self {
+        Self {
+            last_count: count,
+            stale_ticks: 0,
+        }
+    }
+
+    /// Returns `true` while the sensor is stale.
+    pub fn tick(&mut self, count: u32) -> bool {
+        if count != self.last_count {
+            self.last_count = count;
+            self.stale_ticks = 0;
+        } else {
+            self.stale_ticks = self.stale_ticks.saturating_add(1);
+        }
+        self.stale_ticks >= INA_STALE_TICKS
+    }
+}
+
+/// What drives the SEPIC gate on this tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Drive {
+    Off,
+    /// The duty the Pi commands.
+    Host,
+    /// The PowerSupply closed loop.
+    Supply,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Gate {
+    pub drive: Drive,
+    /// The supply loop must start cold the next time it drives.
+    pub restart_supply: bool,
+}
+
+pub fn gate(holds_panel: bool, tripped: bool, ina_stale: bool, supply_mode: bool) -> Gate {
+    let drive = if holds_panel || tripped {
+        Drive::Off
+    } else if supply_mode {
+        Drive::Supply
+    } else if ina_stale {
+        Drive::Off
+    } else {
+        Drive::Host
+    };
+    Gate {
+        drive,
+        restart_supply: holds_panel,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
