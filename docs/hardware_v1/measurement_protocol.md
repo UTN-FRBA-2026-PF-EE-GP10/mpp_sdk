@@ -180,8 +180,8 @@ amber note if there are two. The session does not stop. To correct the light:
 1. Open Tools, Manual measure, Capture a curve. Take a sweep with the lamp and look
    at the curve on the screen.
 2. Two peaks, or a step in the I-V curve, mean that one panel gets less light.
-3. **Unplug the lamp from the mains before you touch it.**
-4. Move or aim the lamp. Keep your hands off and plug it in again.
+3. **Unplug the dimmer's mains plug at the wall before you touch the lamp.**
+4. Move or aim the lamp. Take your hands off it, then plug the dimmer in again.
 5. Sweep again. If the step gets smaller, continue in that direction. If it gets
    larger, go back. Repeat from step 3.
 6. Stop when there is one peak. Mark the place of the lamp on the floor and
