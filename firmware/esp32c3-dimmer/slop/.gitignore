@@ -1,0 +1,6 @@
+# Logic and images written by `slop gen` and `slop build`.
+/node*
+/bench*
+/out
+/quint/traces
+_apalache-out
