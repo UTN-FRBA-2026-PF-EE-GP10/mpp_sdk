@@ -24,9 +24,9 @@ VERSION_MISMATCH_ERROR = (
     "dimmer protocol version mismatch: flash the Pico and the dimmer from the same source"
 )
 
+DEFAULT_LAMP_WINDOW_S = 60.0
 # Equal to the dimmer firmware trip level (EXPOSURE_MAX_ON_MS), so a host window
 # can never be longer than what the dimmer would allow anyway.
-DEFAULT_LAMP_WINDOW_S = 60.0
 MAX_LAMP_WINDOW_S = 120.0
 
 
@@ -96,8 +96,8 @@ class DimmerStatus:
 
     ``tripped`` and ``budget_s`` are unknown when ``link_ok`` is false (the Pico
     then sends 0 and 0). ``budget_s == 0`` does not mean blocked: only ``tripped``
-    does. The Pico's own OFF (at boot and after its 3 s host timeout) also counts
-    as the dimmer's OFF acknowledgment.
+    does. Only an OFF that the host asks for acknowledges a trip: the Pico sends
+    none by itself.
     """
 
     link_ok: bool
