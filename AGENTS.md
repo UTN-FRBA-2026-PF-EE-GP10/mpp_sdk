@@ -123,14 +123,15 @@ A 220 Vac halogen lamp lights the panels. The chain is Pi, SPI, Pico, I2C, dimme
 | Firmware | `firmware/esp32c3-dimmer/` |
 | I2C wire format | `firmware/dimmer-link` (shared by both firmwares) |
 | Protocol, wiring, safety | `docs/hardware_v1/dimmer_link.md` |
-| Wi-Fi firmware update | `docs/hardware_v1/dimmer_ota.md`, `scripts/dimmer_ota.py` |
+| Wi-Fi firmware update (disabled) | `docs/hardware_v1/dimmer_ota.md`, `scripts/dimmer_ota.py`, `scripts/dimmer_update.sh` |
 | Python | `SpiMcuSource.set_dimmer_alpha`, `scripts/dimmer_set.py` |
 | Server | `/api/dimmer`, `lamp` option on sweeps and runs, Lamp card in the web UI (`docs/pi_setup.md`) |
 | Automated session | `scripts/curve_tracer/auto_session.py` (lamp off in `finally`), `docs/hardware_v1/automated_session.md` |
 
 Safety rules:
 
-- Wi-Fi does firmware updates only. **Never add lamp control to it.**
+- Wi-Fi is off: the firmware update over Wi-Fi is disabled. Flash the dimmer over USB, with mains disconnected.
+- If Wi-Fi is enabled again, it does firmware updates only. **Never add lamp or other network control of the lamp.**
 - The lamp is open loop. Idle is OFF (180 degrees; 0 degrees is full on). It is on only inside a bounded window.
 - Every lamp-on call has a deadline (`max_on_s`, at most 120 s).
 - The dimmer firmware trips at 120 s of continuous on time. It needs an explicit OFF to re-arm.

@@ -1,5 +1,7 @@
 """Update the dimmer firmware over Wi-Fi.
 
+The current firmware has the update switched off: flash over USB.
+
 Usage:
     DIMMER_OTA_KEY=... uv run python3 scripts/dimmer_ota.py HOST IMAGE.bin
 

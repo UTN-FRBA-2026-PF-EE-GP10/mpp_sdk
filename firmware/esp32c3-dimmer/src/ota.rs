@@ -1,4 +1,4 @@
-//! Firmware update over Wi-Fi, the only thing the radio does. It has no command for the lamp.
+//! Firmware update over Wi-Fi (the dimmer is the access point), the only thing the radio does. It has no command for the lamp.
 //! The frames are in `dimmer_link::ota`, the lamp interlock in `dimmer_link::interlock`.
 
 use std::io::{ErrorKind, Read, Write};
@@ -15,30 +15,32 @@ use dimmer_link::ota::{
 };
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::peripherals::Peripherals;
-use esp_idf_svc::handle::RawHandle;
 use esp_idf_svc::sys::{self, esp};
-use esp_idf_svc::wifi::{ClientConfiguration, Configuration, EspWifi};
+use esp_idf_svc::wifi::{AccessPointConfiguration, AuthMethod, Configuration, EspWifi};
 use log::{info, warn};
 
 use crate::{begin_update, now_ms, radio};
 
-const SSID: Option<&str> = option_env!("DIMMER_WIFI_SSID");
-const PASS: Option<&str> = option_env!("DIMMER_WIFI_PASS");
+const AP_PASS: Option<&str> = option_env!("DIMMER_AP_PASS");
 const KEY: Option<&str> = option_env!("DIMMER_OTA_KEY");
+
+/// Name of the network the dimmer opens. It is not secret.
+pub const AP_SSID: &str = "dimmer-update";
+/// One update client at a time, so the radio has no spare load.
+const AP_MAX_CLIENTS: u16 = 2;
 
 /// 8.5 dBm, in units of 0.25 dBm.
 const TX_POWER: i8 = 34;
-const RECONNECT_MS: u32 = 5_000;
 /// Uptime before a new image may confirm itself: longer than the task watchdog, so a
 /// hung main loop rolls back.
 const CONFIRM_AFTER_MS: u32 = 10_000;
 
-/// True when the build has the secrets and the last reset was not a brownout, which the
-/// radio itself could have caused.
+/// Wi-Fi update is switched off: the radio running next to the I2C slave cost the lamp link
+/// (status reads failed until a power-on boot), so the dimmer is flashed over USB. To use the
+/// update again, return the old test here (`KEY.is_some()` and a reset cause that is not a brownout) and
+/// check the lamp link on the bench first.
 pub fn wanted() -> bool {
-    KEY.is_some()
-        // SAFETY: no arguments, reads the reset cause.
-        && unsafe { sys::esp_reset_reason() } != sys::esp_reset_reason_t_ESP_RST_BROWNOUT
+    false
 }
 
 /// True when the bootloader runs this image on trial.
@@ -72,18 +74,20 @@ fn closing() -> bool {
 }
 
 fn serve() -> Result<()> {
-    let (Some(ssid), Some(pass), Some(key)) = (SSID, PASS, KEY) else {
+    let (Some(pass), Some(key)) = (AP_PASS, KEY) else {
         return Ok(());
     };
     let modem = Peripherals::take()?.modem;
     let mut wifi = EspWifi::new(modem, EspSystemEventLoop::take()?, None)?;
-    // SAFETY: the netif lives as long as `wifi`, and the name is copied.
-    esp!(unsafe {
-        sys::esp_netif_set_hostname(wifi.sta_netif().handle(), c"esp32-dimmer".as_ptr())
-    })?;
-    wifi.set_configuration(&Configuration::Client(ClientConfiguration {
-        ssid: ssid.try_into().ok().unwrap_or_default(),
+    // The dimmer is the access point and the only host on its own network, so the update
+    // does not depend on any router, phone or password of someone else.
+    wifi.set_configuration(&Configuration::AccessPoint(AccessPointConfiguration {
+        ssid: AP_SSID.try_into().ok().unwrap_or_default(),
+        auth_method: AuthMethod::WPA2Personal,
         password: pass.try_into().ok().unwrap_or_default(),
+        max_connections: AP_MAX_CLIENTS,
+        // Hidden: the name is not announced, the update client joins it by name.
+        ssid_hidden: true,
         ..Default::default()
     }))?;
     wifi.start()?;
@@ -91,24 +95,17 @@ fn serve() -> Result<()> {
     esp!(unsafe { sys::esp_wifi_set_max_tx_power(TX_POWER) })?;
 
     let mut listener: Option<TcpListener> = None;
-    let mut connect_at = None;
     while !closing() {
         thread::sleep(Duration::from_millis(100));
-        if !wifi.is_up()? {
-            if connect_at.is_none_or(|at| now_ms().wrapping_sub(at) >= RECONNECT_MS) {
-                connect_at = Some(now_ms());
-                if let Err(e) = wifi.connect() {
-                    warn!("update: connect: {e}");
-                }
-            }
+        if !wifi.ap_netif().is_up()? {
             continue;
         }
         if listener.is_none() {
             let new = TcpListener::bind(("0.0.0.0", PORT))?;
             new.set_nonblocking(true)?;
             info!(
-                "update: listening on {}:{PORT}",
-                wifi.sta_netif().get_ip_info()?.ip
+                "update: network {AP_SSID}, listening on {}:{PORT}",
+                wifi.ap_netif().get_ip_info()?.ip
             );
             listener = Some(new);
         }
@@ -116,7 +113,7 @@ fn serve() -> Result<()> {
             if now_ms() < CONFIRM_AFTER_MS {
                 continue;
             }
-            // Wi-Fi and the listener work, so the next update can reach this image.
+            // The network is up and the listener works, so the next update can reach this image.
             // SAFETY: no arguments.
             esp!(unsafe { sys::esp_ota_mark_app_valid_cancel_rollback() })?;
             radio().confirm();

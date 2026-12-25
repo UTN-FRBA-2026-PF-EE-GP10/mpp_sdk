@@ -1,8 +1,8 @@
 use std::{env, fs};
 
 /// Secrets for the Wi-Fi update. They come from the environment or from the gitignored
-/// `ota.env`, never from the repository. Without them the firmware never starts the radio.
-const KEYS: [&str; 3] = ["DIMMER_WIFI_SSID", "DIMMER_WIFI_PASS", "DIMMER_OTA_KEY"];
+/// `ota.env`, never from the repository. The update is switched off now (`ota::wanted`).
+const KEYS: [&str; 2] = ["DIMMER_AP_PASS", "DIMMER_OTA_KEY"];
 
 fn main() {
     embuild::espidf::sysenv::output();
@@ -21,7 +21,7 @@ fn main() {
         let value = env::var(key).ok().or_else(from_file);
         if let Some(value) = value.filter(|v| !v.is_empty()) {
             let min = match key {
-                "DIMMER_WIFI_PASS" => 8,
+                "DIMMER_AP_PASS" => 8,
                 "DIMMER_OTA_KEY" => 16,
                 _ => 1,
             };

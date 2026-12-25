@@ -16,6 +16,14 @@ here's which is which.
   edit for zero functional gain).
 - `Custom_Library.pretty/` - custom footprint library used by the layout.
 
+## Known board errata
+
+- **Dimmer I2C pins (J5/J8).** The nets `I2C_SDA` and `I2C_SCL` go to GPIO5 and GPIO6 of the Pico.
+  The RP2040 has no I2C block on that pair: GPIO4 is SDA and GPIO5 is SCL of I2C0, and GPIO6 is SDA of I2C1.
+  The firmware drives the pair in software (bit-banging), see
+  [dimmer link](../docs/hardware_v1/dimmer_link.md). A next board revision should move the nets to
+  GPIO4 (SDA) and GPIO5 (SCL) and use the I2C0 block.
+
 ## Generated (regenerate, don't hand-edit)
 
 - `Proyecto0.1V-schematic.pdf`, `Proyecto0.1V-pcb.pdf` - schematic/PCB PDF

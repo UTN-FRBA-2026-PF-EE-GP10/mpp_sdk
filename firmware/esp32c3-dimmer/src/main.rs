@@ -19,7 +19,7 @@
 //! Control is over I2C from the Pico (slave at `I2C_ADDRESS`) only. If valid I2C
 //! commands stop, the lamp goes off (deadman).
 //!
-//! Wi-Fi only takes firmware updates (`ota`). It is never active while the lamp is on.
+//! The Wi-Fi update code (`ota`) is switched off, so the radio never starts.
 
 mod i2c_slave;
 mod ota;
@@ -46,7 +46,8 @@ use log::info;
 
 const ZC_GPIO: i32 = 3;
 const FIRE_GPIO: i32 = 4;
-/// SuperMini blue LED (active low): shows the firmware is alive without a USB cable.
+/// SuperMini blue LED (active low): flashes on I2C traffic, so a live link shows without a
+/// USB cable.
 const LED_GPIO: i32 = 8;
 
 /// Accepted ZC pulse width (µs). On the first board the H11AA1 switches very close to
@@ -54,6 +55,9 @@ const LED_GPIO: i32 = 8;
 const ZC_WIDTH_US: (u32, u32) = (10, 5_000);
 /// Accepted half-period between zero crossings (µs): 40 to 62.5 Hz mains.
 const HALF_PERIOD_US: (u32, u32) = (8_000, 12_500);
+/// A pulse dropped as stray this close after the accepted one (µs) puts the accepted one in
+/// doubt: a stray at least a shortest half-period after a crossing is this close to the next.
+const STRAY_TAIL_US: u32 = 2_500;
 /// Consecutive valid half-cycles needed before firing.
 const LOCK_HALF_CYCLES: u32 = 8;
 /// The ZC level is sampled this many times, `ZC_SAMPLE_US` apart, after every edge;
@@ -97,6 +101,8 @@ static TIMED_OUT: AtomicBool = AtomicBool::new(false);
 static LAST_COMMAND_MS: AtomicU32 = AtomicU32::new(0);
 /// Rejected I2C frames (wraps).
 static BAD_FRAMES: AtomicU8 = AtomicU8::new(0);
+/// Time of the last I2C write or read, in microseconds. The LED flashes after each one.
+static LAST_I2C_US: AtomicU32 = AtomicU32::new(0);
 
 // Zero-cross state. Written only by the ZC interrupt (and reset by the watchdog).
 static RISE_US: AtomicU32 = AtomicU32::new(0);
@@ -114,6 +120,8 @@ static LAST_PULSE_US: AtomicU32 = AtomicU32::new(0);
 static NOISE: AtomicU32 = AtomicU32::new(0);
 static INVALID: AtomicU32 = AtomicU32::new(0);
 static MISSED: AtomicU32 = AtomicU32::new(0);
+/// Plausible pulses dropped because they came too soon after the last zero crossing.
+static STRAY: AtomicU32 = AtomicU32::new(0);
 /// Extremes over the current one-second window, reset by the main loop.
 static WIN_WIDTH: (AtomicU32, AtomicU32) = (AtomicU32::new(u32::MAX), AtomicU32::new(0));
 static WIN_HALF: (AtomicU32, AtomicU32) = (AtomicU32::new(u32::MAX), AtomicU32::new(0));
@@ -149,10 +157,17 @@ fn locked() -> bool {
     GOOD.load(Relaxed) >= LOCK_HALF_CYCLES
 }
 
+/// Time since the last real zero-cross pulse. The clock is read after the pulse time, so a
+/// pulse that lands in between cannot give a negative age that wraps to a huge one: that
+/// made the watchdog unlock on healthy mains.
+fn pulse_age_us() -> u32 {
+    let last = LAST_PULSE_US.load(Relaxed);
+    now_us().wrapping_sub(last)
+}
+
 /// Zero-cross pulses are arriving.
 fn mains_present() -> bool {
-    let since_pulse = now_us().wrapping_sub(LAST_PULSE_US.load(Relaxed));
-    PULSES.load(Relaxed) > 0 && since_pulse < ZC_TIMEOUT_US
+    PULSES.load(Relaxed) > 0 && pulse_age_us() < ZC_TIMEOUT_US
 }
 
 /// Stops firing immediately and forgets the zero-cross lock.
@@ -195,9 +210,27 @@ unsafe extern "C" fn zc_isr(_: *mut c_void) {
         // Too short to be a zero-cross pulse: switching noise on a slow edge. Ignore it.
         return;
     }
+    let zero = RISE_US.load(Relaxed).wrapping_add(width / 2);
+    // A pulse far too soon after the last zero crossing, while locked, is a stray one (a
+    // spike on the mains with a plausible width). Drop it as noise: it must not move the
+    // reference or the watchdog, and it must not cost the lock, as the next real pulse
+    // then measures a normal half period from the last real crossing.
+    let gap = zero.wrapping_sub(LAST_ZERO_US.load(Relaxed));
+    if locked() && gap < HALF_PERIOD_US.0 {
+        NOISE.fetch_add(1, Relaxed);
+        STRAY.fetch_add(1, Relaxed);
+        // So soon after the accepted pulse, the accepted one may be the stray and this one
+        // the real crossing. The shot timed from it would fire far too early: cancel it.
+        if gap < STRAY_TAIL_US {
+            let timer = FIRE_TIMER.load(Relaxed);
+            if !timer.is_null() {
+                sys::esp_timer_stop(timer);
+            }
+        }
+        return;
+    }
     LAST_PULSE_US.store(now, Relaxed);
     PULSES.fetch_add(1, Relaxed);
-    let zero = RISE_US.load(Relaxed).wrapping_add(width / 2);
     let half = zero.wrapping_sub(LAST_ZERO_US.swap(zero, Relaxed));
     WIDTH_US.store(width, Relaxed);
     WIN_HALF.0.fetch_min(half, Relaxed);
@@ -404,8 +437,7 @@ fn setup_gpio() -> Result<()> {
 
 fn status_json() -> String {
     let half = HALF_US.load(Relaxed);
-    let since_pulse = now_us().wrapping_sub(LAST_PULSE_US.load(Relaxed));
-    let mains = PULSES.load(Relaxed) > 0 && since_pulse < ZC_TIMEOUT_US;
+    let mains = mains_present();
     let fraction = firing_fraction();
     let delay_us = match fraction {
         FRACTION_OFF | FRACTION_FULL => 0,
@@ -489,7 +521,11 @@ fn count_bad_frame() {
 /// driver cannot keep the lamp on.
 fn i2c_task(slave: I2cSlave) {
     loop {
-        match slave.next() {
+        let event = slave.next();
+        if event.is_some() {
+            LAST_I2C_US.store(now_us(), Relaxed);
+        }
+        match event {
             Some(Event::Write {
                 bytes,
                 len: COMMAND_LEN,
@@ -548,7 +584,7 @@ fn main() -> Result<()> {
     let mut last_print = 0u32;
     let mut last_window = 0u32;
     let mut was_tripped = false;
-    let mut counts = [0u32; 5];
+    let mut counts = [0u32; 6];
     // A hung main loop loses the deadman and the limiter: panic, and the reset boots to off.
     esp!(unsafe { sys::esp_task_wdt_add(ptr::null_mut()) })?;
     loop {
@@ -561,7 +597,7 @@ fn main() -> Result<()> {
             unsafe { sys::esp_restart() };
         }
         // Judged on real pulses: noise edges alone must not keep the lock alive.
-        if locked() && now.wrapping_sub(LAST_PULSE_US.load(Relaxed)) > ZC_TIMEOUT_US {
+        if locked() && pulse_age_us() > ZC_TIMEOUT_US {
             unlock();
             info!("zero-cross lost: firing stopped");
         }
@@ -604,6 +640,7 @@ fn main() -> Result<()> {
                 NOISE.load(Relaxed),
                 INVALID.load(Relaxed),
                 MISSED.load(Relaxed),
+                STRAY.load(Relaxed),
             ];
             let d: Vec<u32> = total
                 .iter()
@@ -621,12 +658,12 @@ fn main() -> Result<()> {
             };
             let (w, h) = (ext(&WIN_WIDTH), ext(&WIN_HALF));
             *ZC_STATS.lock().unwrap() = format!(
-                "\"zc\":{{\"edges\":{},\"pulses\":{},\"noise\":{},\"invalid\":{},\"missed\":{},\"width_min\":{},\"width_max\":{},\"half_min\":{},\"half_max\":{}}}",
-                d[0], d[1], d[2], d[3], d[4], w.0, w.1, h.0, h.1
+                "\"zc\":{{\"edges\":{},\"pulses\":{},\"noise\":{},\"invalid\":{},\"missed\":{},\"stray\":{},\"width_min\":{},\"width_max\":{},\"half_min\":{},\"half_max\":{}}}",
+                d[0], d[1], d[2], d[3], d[4], d[5], w.0, w.1, h.0, h.1
             );
         }
-        // Heartbeat: a short flash every second.
-        led(now % 1_000_000 < 50_000);
+        // The LED flashes only after an I2C write or read, so a steady flicker shows a live link.
+        led(now.wrapping_sub(LAST_I2C_US.load(Relaxed)) < 30_000);
         if now.wrapping_sub(last_print) > 2_000_000 {
             last_print = now;
             info!("{}", status_json());

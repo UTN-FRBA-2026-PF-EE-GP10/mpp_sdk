@@ -2,7 +2,7 @@
 
 <!-- markdownlint-disable MD013 -->
 
-Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. Wi-Fi is used only for [firmware updates](../../docs/hardware_v1/dimmer_ota.md).
+Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. Wi-Fi is off: [firmware updates over Wi-Fi](../../docs/hardware_v1/dimmer_ota.md) are disabled.
 
 > **Mains voltage.** The dimmer is an uncertified prototype. Read the [design calculations](../../hardware/dimmer/docs/DESIGN_CALCULATIONS.md) and follow the bring-up order below. Never touch the board, the lamp terminals or any probe while it is connected to mains.
 
@@ -32,7 +32,8 @@ cargo run --release
 
 This writes our partition table (two app slots) and bootloader (rollback). Use `--release`: the
 runner in `.cargo/config.toml` takes the bootloader from the release folder.
-Later updates can go over [Wi-Fi](../../docs/hardware_v1/dimmer_ota.md).
+Flash later updates over USB too.
+Updates over [Wi-Fi](../../docs/hardware_v1/dimmer_ota.md) are disabled.
 
 ## Control over I2C
 
@@ -57,9 +58,9 @@ Later updates can go over [Wi-Fi](../../docs/hardware_v1/dimmer_ota.md).
 
 ## Status LED and log
 
-The SuperMini's blue LED shows the state without a cable: three quick flashes at boot, then one short flash per second. Repeated triple flashes mean the board keeps resetting, usually from a weak supply.
+The SuperMini's blue LED shows the state without a cable: three quick flashes at boot, then a short flash on each I2C command or status read. A steady flicker shows a live link. Repeated triple flashes mean the board keeps resetting, usually from a weak supply.
 
-The USB serial port prints a JSON status line every 2 s: mains and lock, frequency, ZC pulse width, firing delay, fired and skipped pulses, and the zero-cross counters of the last second (`zc`).
+The USB serial port prints a JSON status line every 2 s: mains and lock, frequency, ZC pulse width, firing delay, fired and skipped pulses, and the zero-cross counters of the last second (`zc`). `stray` counts plausible pulses dropped for coming too soon.
 
 ## Bring-up and testing
 
