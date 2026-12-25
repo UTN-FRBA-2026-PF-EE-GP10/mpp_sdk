@@ -53,3 +53,8 @@ target/
 hardware/**/*-backups/
 .history/
 data/positions/
+
+# Local agent skills and research notes, not repo content
+/.agents/
+/reports/
+/research_notes/

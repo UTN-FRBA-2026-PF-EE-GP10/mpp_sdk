@@ -28,5 +28,5 @@ jobs:
 
             Open this PR's hardware files interactively in [KiCanvas](https://kicanvas.org):
 
-            - **Project** (all files): https://kicanvas.org/?github=https://github.com/${{ github.repository }}/tree/${{ github.event.pull_request.head.sha }}/hardware
-            - **PCB**: https://kicanvas.org/?github=https://github.com/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}/hardware/Proyecto0.1V.kicad_pcb
+            - **Project** (all files): https://kicanvas.org/?github=https://github.com/${{ github.repository }}/tree/${{ github.event.pull_request.head.sha }}/hardware/sepic
+            - **PCB**: https://kicanvas.org/?github=https://github.com/${{ github.repository }}/blob/${{ github.event.pull_request.head.sha }}/hardware/sepic/Proyecto0.1V.kicad_pcb

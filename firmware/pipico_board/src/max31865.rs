@@ -10,7 +10,7 @@
 //! Register map and conversion math follow the MAX31865 datasheet
 //! (19-7491; Rev 3; 2015):
 //! <https://www.analog.com/media/en/technical-documentation/data-sheets/MAX31865.pdf>
-//! Board specifics (from `hardware/untitled.kicad_sch`, the sensing sheet):
+//! Board specifics (from `hardware/sepic/AnalogConverters.kicad_sch`):
 //! `R_REF = 400 Ohm 0.1%`, plus a 2/3-wire selector jumper - this driver
 //! defaults to 2-wire (`THREE_WIRE = false`); flip that constant if the
 //! jumper is set for 3-wire.
