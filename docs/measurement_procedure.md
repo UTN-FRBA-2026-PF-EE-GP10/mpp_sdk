@@ -5,6 +5,8 @@ How to capture curves and run algorithms by hand. For an automated session, see 
 
 ## Safety
 
+- **The lamp is on mains.** Do not plug, unplug or touch anything while mains is on. See the
+  [safety rules](hardware_v1/dimmer_bench.md#safety-rules).
 - The server has no login. **Never expose it to the internet.**
 - Q3 (the tracer current sink) needs its heatsink.
 - Keep a load on the output at all times.
@@ -25,8 +27,9 @@ Firmware cutoffs set the duty to 0 during a run:
 
 Load choice:
 
-- Use a resistance near `R_in = Vmp / Imp`. For two Hissuma panels, about 80 Ω.
-- Keep `Vout ≈ sqrt(P · R)` below `v_out_max` (25 V). At 80 Ω that means less than about 7 W.
+- The bench uses 50 Ω for the Solartec + Luxen string, rated 10 W or more (see
+  [panel wiring](hardware_v1/panel_wiring.md)).
+- Keep `Vout ≈ sqrt(P · R)` below `v_out_max` (25 V). At 50 Ω that means less than about 12 W.
 - Keep the panel power below 80% of the resistor rating.
 
 ## Before you start
