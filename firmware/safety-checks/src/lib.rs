@@ -145,7 +145,7 @@ pub fn gate(holds_panel: bool, tripped: bool, ina_stale: bool, supply_mode: bool
     };
     Gate {
         drive,
-        restart_supply: holds_panel,
+        restart_supply: drive == Drive::Off,
     }
 }
 
@@ -246,5 +246,13 @@ mod tests {
     #[test]
     fn a_stale_sensor_stops_the_supply_loop() {
         assert_eq!(gate(false, false, true, true).drive, Drive::Off);
+    }
+
+    #[test]
+    fn the_supply_loop_restarts_after_any_gate_hold() {
+        // Else it comes back at the duty it had wound up to.
+        assert!(gate(false, true, false, true).restart_supply);
+        assert!(gate(false, false, true, true).restart_supply);
+        assert!(!gate(false, false, false, true).restart_supply);
     }
 }
