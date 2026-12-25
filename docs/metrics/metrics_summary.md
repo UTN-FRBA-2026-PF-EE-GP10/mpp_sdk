@@ -44,6 +44,10 @@ formulation, applicability, implementation status, and **explicit selection for 
 
 Planned scenarios for the next measurement campaign. Both run on the real converter:
 
+!!! note
+    This page is an earlier design. The current campaign has panel B at 90 and 57 degrees and
+    seven trackers. See the [comparison session](../hardware_v1/automated_session.md#comparison-session).
+
 ### Test Scenarios
 
 1. **Scenario 1 (planned): single peak, B @ 90°.** Constant uniform irradiance. Baseline tracking test.

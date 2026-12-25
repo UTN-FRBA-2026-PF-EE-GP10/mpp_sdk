@@ -1,11 +1,4 @@
----
-title: "Perturb & Observe (P&O)"
-subtitle: "MPPT algorithm reference"
-geometry: "margin=2.2cm"
-fontsize: 11pt
-header-includes:
-  - \usepackage{amsmath}
----
+# Perturb & Observe (P&O)
 
 ## Idea
 

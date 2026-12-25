@@ -1,11 +1,4 @@
----
-title: "Fuzzy-Logic MPPT"
-subtitle: "MPPT algorithm reference"
-geometry: "margin=2.2cm"
-fontsize: 11pt
-header-includes:
-  - \usepackage{amsmath}
----
+# Fuzzy-Logic MPPT
 
 ## Idea
 

@@ -106,6 +106,7 @@ Set the Vin and Vout ranges in the **Pico Config** page to match the jumpers. No
 
 ### 3. Check the result
 
+This check also needs the `ADC cal:` log line (see the warning above).
 Put about 2 V on the input and compare the `ADC cal:` line with a meter. Then check near the top of the range
 (about 25 V on `Low`). Expect agreement within about 1 %.
 If not, adjust `RATIO_LOW_X100`, `RATIO_MID_X100` or `RATIO_FULL_X100` in `adc_cal.rs`. Do not change the gain

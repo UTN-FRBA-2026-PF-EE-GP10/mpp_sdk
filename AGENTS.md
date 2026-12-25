@@ -12,6 +12,7 @@ Read this before any structural change.
 
 Read also:
 
+- `docs/index.md`: the map of all pages. Each page owns one topic.
 - `docs/rationale.md`: design reasons.
 - `docs/general_information.md`: system overview and PV theory.
 - The [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/304): open work.
@@ -84,6 +85,17 @@ All implement `MPPTAlgorithm.step(V, I) -> D` and own their state.
 - Prefer fixed steps and few branches.
 - This rule does not apply to models, sources, harness or visualisation.
 
+### Add an algorithm
+
+Register it in all of these places:
+
+- `mpp_sdk/algorithms/__init__.py` and `mpp_sdk/__init__.py`: export.
+- `harness/common.py`: comparison spec and, if it needs it, `BENCH_TUNING`.
+- `mpp_sdk/sessions/naming.py` and `mpp_sdk/sessions/protocol.py`: name and presets.
+- `scripts/curve_tracer/run_exec.py`: parameters the server accepts.
+- `frontend/src/lib/chartConfig.ts`: chart colour. Rebuild the web bundle.
+- `docs/algorithms/`: one page. Add it to `docs/index.md`, `docs/algorithms/README.md` and `mkdocs.yml`.
+
 ## Coding conventions
 
 - Python `>= 3.14`. Type hints on public APIs.
@@ -108,7 +120,8 @@ Two phases:
 
 1. **HIL (in progress).** `SpiMcuSource` (`mpp_sdk/io/`, extra `hardware`) wraps the SPI protocol.
    The firmware does the curve sweep and drives the SEPIC. The algorithm runs on the host.
-   Closed-loop runs work for P&O. A valid hardware comparison of all algorithms is open.
+   Closed-loop runs work (Adaptive P&O and AEE not yet tried). A valid hardware comparison of all
+   algorithms is open.
 2. **Deployed.** Port the validated algorithm to the firmware.
    Cross-check it against Python on recorded `(V, I, D)` traces.
 
@@ -147,6 +160,7 @@ Safety rules:
 - The firmware soft-starts the lamp (150 degrees to the target in about 0.8 s).
 - The Pi keepalive is 0.2 s: the Pico turns the lamp off after about 0.5 s without SPI traffic.
 - The bench procedure is `docs/hardware_v1/dimmer_bench.md`.
+  To run a measurement session, use the `assisted-measurement` skill and `scripts/bench.py`.
   The board switches mains: read `hardware/dimmer/README.md` before any bench work.
 - Bench status: the lamp has run on mains. The link, timeout and 120 s trip checks passed with mains
   disconnected. A measurement session of about 70 min ran as a rough soak, before the shorter rest.

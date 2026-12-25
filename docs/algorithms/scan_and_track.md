@@ -1,11 +1,4 @@
----
-title: "Scan-and-Track (Global MPPT)"
-subtitle: "MPPT algorithm reference"
-geometry: "margin=2.2cm"
-fontsize: 11pt
-header-includes:
-  - \usepackage{amsmath}
----
+# Scan-and-Track (Global MPPT)
 
 ## Idea
 

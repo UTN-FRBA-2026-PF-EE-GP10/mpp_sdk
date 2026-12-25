@@ -76,8 +76,10 @@ Under uniform light, $P(V)$ has one peak. The peak moves with conditions, so the
 - A global method (scan-and-track or PSO) is necessary.
 - Parallel panels would keep one peak and hide the effect.
 
-Series string limits: $V_\text{oc} \approx 34$ V, $I_\text{sc} \approx 0.79$ A.
-The SEPIC is designed for $\le 40$ V and $\le 1$ A.
+Series string label values: $V_\text{oc} = 45.1$ V, $I_\text{sc} = 0.57$ A.
+The SEPIC is designed for $\le 40$ V and $\le 1$ A. A cold open string is above 40 V.
+Under the lamp it read up to about 43 V. See the
+[voltage check](hardware_v1/panel_wiring.md#voltage-check).
 
 ## Next steps
 

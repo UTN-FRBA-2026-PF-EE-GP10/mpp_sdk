@@ -12,6 +12,8 @@ How to wire two panels in series with one bypass diode per panel. Use it for the
 | Luxen LN-10P | 23.5 | 0.57 | 18.6 | 0.54 |
 | Solartec SOL10-36-M | 21.6 | 0.62 | 18.0 | 0.56 |
 
+The bench uses the Luxen and Solartec panels now. The Hissuma values stay for the older curves.
+
 The values are label values at STC. A series string adds the voltages, and the current is the lowest of the panels.
 
 | String | Voc (V) | Vmp (V) |

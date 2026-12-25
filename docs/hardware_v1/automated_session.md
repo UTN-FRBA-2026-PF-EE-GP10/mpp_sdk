@@ -1,8 +1,8 @@
 # Automated session
 
-Status: tested in demo mode only. The dimmer bench in
-`docs/hardware_v1/dimmer_bench.md` has not been run. Nothing here ran on the
-real board or the lamp.
+Status (2026-12-25): the runner has run sessions on the real board and lamp. The `comparison` and
+`rehearsal` presets, Adaptive P&O and AEE have not run on the converter. Not all
+[dimmer bench tests](dimmer_bench.md) were run.
 
 ## What the runner does
 

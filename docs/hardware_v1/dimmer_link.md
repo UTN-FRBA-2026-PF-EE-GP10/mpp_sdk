@@ -207,7 +207,8 @@ To change the limits after a bench thermal test:
 
 ## SPI commands (Pi to Pico)
 
-Both use the 12-byte frame of the [measurement protocol](measurement_timing.md) with the usual CRC.
+Both use the 12-byte SPI frame of the Pico firmware, with the usual CRC (see
+`firmware/pipico_board/README.md`).
 
 | CMD | Name | MOSI |
 | --- | --- | --- |

@@ -109,7 +109,7 @@ uv run mpp-sdk plot-run
 mpp_sdk/
 ├── models/         # Panel I-V models (ideal, pvlib, string, tabulated, measured)
 ├── converters/     # Power-stage models (SEPICConverter)
-├── algorithms/     # MPPT controllers (P&O, adaptive P&O, InCond, fuzzy, scan, PSO)
+├── algorithms/     # MPPT controllers (P&O, adaptive P&O, InCond, fuzzy, scan, PSO, AEE)
 ├── io/             # SignalSource: simulated, dynamic, noisy, bench-like, SPI to the Pico
 ├── curves/         # Captured I-V curves (CurveRecord, feeds MeasuredPanel)
 ├── runs/           # Captured closed-loop runs (RunRecord)
@@ -134,10 +134,10 @@ Panel models may use temperature, irradiance or a measured curve. The controller
 
 ## Status
 
-- **Shipped:** panel models (ideal, pvlib, string, measured), six algorithms, the harness, the curve tracer,
+- **Shipped:** panel models (ideal, pvlib, string, measured), seven algorithms, the harness, the curve tracer,
   the web workbench, and the Pi + Pico firmware.
-- **On hardware:** curves are good. Closed-loop runs work for P&O.
-  The other algorithms need a slower, settled control loop first.
+- **On hardware:** curves are good. P&O, InCond, Fuzzy, Scan&Track and PSO ran in closed loop.
+  Adaptive P&O and AEE have not run on the converter yet.
 - **Open:** a valid hardware comparison, the algorithm port to the Pico, and the thesis figures.
 
 ## Context

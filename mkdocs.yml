@@ -19,10 +19,17 @@ theme:
         icon: material/weather-sunny
         name: Switch to light mode
   features:
-    - navigation.sections
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.expand
+    - navigation.indexes
     - navigation.top
+    - navigation.path
+    - navigation.footer
+    - toc.follow
     - content.code.copy
     - search.suggest
+    - search.highlight
 
 # Working notes: kept in the repository, not on the site.
 exclude_docs: |
@@ -30,46 +37,63 @@ exclude_docs: |
 
 nav:
   - Home: index.md
-  - General Information: general_information.md
-  - Rationale: rationale.md
-  - Methodology: methodology.md
-  - Measurement Quickstart: measurement_quickstart.md
-  - Measurement Procedure: measurement_procedure.md
-  - Hardware & Boards:
-      - Raspberry Pi Setup: pi_setup.md
-      - BeagleBone Black Setup: beaglebone_setup_guide.md
-      - ADC Calibration: hardware_v1/calibration.md
-      - Measurement Timing: hardware_v1/measurement_timing.md
-      - Dimmer Link: hardware_v1/dimmer_link.md
-      - Dimmer OTA (disabled): hardware_v1/dimmer_ota.md
-      - Dimmer Bench Tests: hardware_v1/dimmer_bench.md
-      - Bench Session Metrics: hardware_v1/bench_session_metrics.md
-      - Hardware vs Simulation: hardware_v1/hardware_vs_simulation.md
-      - Session Report (PDF): hardware_v1/session_report.md
-      - Test Rig: hardware_v1/test_rig.md
-      - Panel Wiring: hardware_v1/panel_wiring.md
-      - Measurement Protocol: hardware_v1/measurement_protocol.md
+  - Concepts:
+      - concepts/README.md
+      - General Information: general_information.md
+      - Rationale: rationale.md
+      - Methodology: methodology.md
+  - Measure:
+      - measure/README.md
+      - Quickstart: measurement_quickstart.md
+      - Procedure: measurement_procedure.md
+      - Protocol: hardware_v1/measurement_protocol.md
       - Automated Session: hardware_v1/automated_session.md
+      - Session Report (PDF): hardware_v1/session_report.md
       - Live View and Camera: hardware_v1/live_view.md
-  - Results:
-      - Two-peak curve comparison: results/two_peak_compare.md
-  - Metrics:
-      - Metrics Summary: metrics/metrics_summary.md
-      - Metrics Analysis: metrics/metrics_analysis.md
-      - Two-Way ANOVA: metrics/anova_analysis.md
-      - MPPT Standards: metrics/mppt_standards.md
+  - Hardware:
+      - hardware_v1/README.md
+      - Host computer:
+          - Raspberry Pi Setup: pi_setup.md
+          - BeagleBone Black Setup: beaglebone_setup_guide.md
+      - Converter and rig:
+          - Test Rig: hardware_v1/test_rig.md
+          - Panel Wiring: hardware_v1/panel_wiring.md
+          - ADC Calibration: hardware_v1/calibration.md
+          - Measurement Timing: hardware_v1/measurement_timing.md
+      - Lamp dimmer:
+          - Dimmer Link: hardware_v1/dimmer_link.md
+          - Bench Tests:
+              - Safety and order: hardware_v1/dimmer_bench.md
+              - Tests 0 and 1, no mains: hardware_v1/dimmer_bench_link.md
+              - Tests 2 and 3, mains: hardware_v1/dimmer_bench_mains.md
+          - OTA (disabled): hardware_v1/dimmer_ota.md
   - Algorithms:
-      - Perturb & Observe: algorithms/perturb_observe.md
-      - Adaptive Perturb & Observe: algorithms/adaptive_perturb_observe.md
-      - Incremental Conductance: algorithms/incremental_conductance.md
-      - Fuzzy Logic: algorithms/fuzzy_logic.md
-      - Scan-and-Track: algorithms/scan_and_track.md
-      - Particle Swarm: algorithms/particle_swarm.md
-      - Ant Explore-Exploit: algorithms/explore_exploit.md
-      - Restart policy: algorithms/restart_policy.md
+      - algorithms/README.md
+      - Local:
+          - Perturb & Observe: algorithms/perturb_observe.md
+          - Adaptive P&O: algorithms/adaptive_perturb_observe.md
+          - Incremental Conductance: algorithms/incremental_conductance.md
+          - Fuzzy Logic: algorithms/fuzzy_logic.md
+      - Global:
+          - Scan-and-Track: algorithms/scan_and_track.md
+          - Particle Swarm: algorithms/particle_swarm.md
+          - Ant Explore-Exploit: algorithms/explore_exploit.md
+          - Restart policy: algorithms/restart_policy.md
       - Model checking with Quint: quint.md
+  - Results:
+      - results/README.md
+      - Two-peak curve comparison: results/two_peak_compare.md
+      - Hardware vs Simulation: hardware_v1/hardware_vs_simulation.md
+      - Bench Session Metrics: hardware_v1/bench_session_metrics.md
+      - Metrics:
+          - Metrics Summary: metrics/metrics_summary.md
+          - Metrics Analysis: metrics/metrics_analysis.md
+          - Two-Way ANOVA: metrics/anova_analysis.md
+          - MPPT Standards: metrics/mppt_standards.md
 
 markdown_extensions:
+  - md_in_html
+  - pymdownx.details
   - attr_list
   - admonition
   - footnotes
@@ -91,3 +115,6 @@ extra:
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk
+
+validation:
+  anchors: warn

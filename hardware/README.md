@@ -1,22 +1,26 @@
 # Hardware
 
-KiCad source for the Proyecto 0.1V board, plus generated fabrication/export
-artifacts. Source and generated files live side by side in this folder -
-here's which is which.
+KiCad sources and fabrication outputs.
 
-## Source (edit these)
+| Folder | Content |
+| --- | --- |
+| `board0.1V/` | Main board: SEPIC converter, sensing and Pico (project `Proyecto0.1V`). |
+| `dimmer/` | Lamp dimmer board. Read `dimmer/README.md` before any mains work. |
+| `shared/` | ESP32-C3 SuperMini symbol, footprint and 3D model, used by `dimmer/`. |
+
+## Main board (`board0.1V/`)
+
+Run the commands below from `board0.1V/`.
+
+### Source (edit these)
 
 - `Proyecto0.1V.kicad_pro`, `Proyecto0.1V.kicad_pcb` - the KiCad project and
   PCB layout.
 - `Proyecto0.1V.kicad_sch`, `Pico.kicad_sch`, `SepicConverter.kicad_sch`,
-  `supplies.kicad_sch` - hierarchical schematic sheets.
-- `untitled.kicad_sch` - despite the name, this **is** live source: the
-  AnalogConverters sensing sheet. It's badly named, not stray - don't
-  delete or rename it (renaming a sheet file requires a KiCad project-level
-  edit for zero functional gain).
+  `AnalogConverters.kicad_sch` (sensing), `supplies.kicad_sch` - hierarchical schematic sheets.
 - `Custom_Library.pretty/` - custom footprint library used by the layout.
 
-## Known board errata
+### Known board errata
 
 - **Dimmer I2C pins (J5/J8).** The nets `I2C_SDA` and `I2C_SCL` go to GPIO5 and GPIO6 of the Pico.
   The RP2040 has no I2C block on that pair: GPIO4 is SDA and GPIO5 is SCL of I2C0, and GPIO6 is SDA of I2C1.
@@ -24,16 +28,16 @@ here's which is which.
   [dimmer link](../docs/hardware_v1/dimmer_link.md). A next board revision should move the nets to
   GPIO4 (SDA) and GPIO5 (SCL) and use the I2C0 block.
 
-## Generated (regenerate, don't hand-edit)
+### Generated (regenerate, don't hand-edit)
 
-- `Proyecto0.1V-schematic.pdf`, `Proyecto0.1V-pcb.pdf` - schematic/PCB PDF
+- `docs/Proyecto0.1V-schematic.pdf`, `docs/Proyecto0.1V-pcb.pdf` - schematic/PCB PDF
   exports, generated with kicad-cli 10.0.1:
 
   ```sh
   kicad-cli sch export pdf Proyecto0.1V.kicad_sch \
-      -o Proyecto0.1V-schematic.pdf
+      -o docs/Proyecto0.1V-schematic.pdf
   kicad-cli pcb export pdf Proyecto0.1V.kicad_pcb \
-      -o Proyecto0.1V-pcb.pdf \
+      -o docs/Proyecto0.1V-pcb.pdf \
       -l F.Cu,B.Cu,F.SilkS,B.SilkS,F.Fab,B.Fab,Edge.Cuts \
       --cl Edge.Cuts --mode-multipage --include-border-title
   ```

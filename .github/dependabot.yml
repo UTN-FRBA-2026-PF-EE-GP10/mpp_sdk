@@ -33,7 +33,6 @@ updates:
     directories:
       - /firmware/pipico_board
       - /firmware/safety-checks
-      - /firmware/esp32c3-bpw34
     schedule:
       interval: weekly
     groups:

@@ -91,6 +91,8 @@ See the [measurement procedure](measurement_procedure.md) for the tilt conventio
 
 ## Assumed numbers
 
+These numbers are for the simulation. The bench has other panels and a 50 Ohm load.
+
 | Quantity | Value | Where |
 | --- | --- | --- |
 | Control loop | 1 kHz (1 ms per step) | `panel_config.CONTROL_PERIOD_MS`, RP2040 target |

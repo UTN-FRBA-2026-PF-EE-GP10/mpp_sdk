@@ -135,7 +135,8 @@ The probe is on the laptop. Firmware sources are in
    `cargo build --release --locked` then
    `timeout 25 probe-rs run --chip RP2040 target/thumbv6m-none-eabi/release/mpp-firmware`.
    Read the boot log: range line, INA229 ready.
-3. Check: the log line `ADC_PWR=... (INA229 V=...)` must agree within 1 %.
+3. Check: there is no `ADC Vin range is set to ... but the readings match ...` warning
+   (it needs 5 V or more at the input, and it does not check Vout).
    Then `probe-rs read b32 --chip RP2040 0xE000EDF0 1`: the core must not
    be halted (bit 17 clear).
 4. The firmware has no version readout. Write the commit you flashed, and

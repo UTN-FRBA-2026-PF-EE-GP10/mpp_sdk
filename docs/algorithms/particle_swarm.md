@@ -1,11 +1,4 @@
----
-title: "Particle Swarm Optimization (Global MPPT)"
-subtitle: "MPPT algorithm reference"
-geometry: "margin=2.2cm"
-fontsize: 11pt
-header-includes:
-  - \usepackage{amsmath}
----
+# Particle Swarm Optimization (Global MPPT)
 
 ## Idea
 
@@ -37,8 +30,12 @@ read its power on the next step, then update $p_i$ and $g$.
 After every particle in an iteration has been evaluated, positions and
 velocities are updated with the canonical PSO equations:
 
-$$v_i \leftarrow w\,v_i + c_1 r_1\,(p_i - x_i) + c_2 r_2\,(g - x_i),$$
-$$x_i \leftarrow \operatorname{clip}\big(x_i + v_i,\; D_\text{min},\, D_\text{max}\big),$$
+$$
+\begin{aligned}
+v_i &\leftarrow w\,v_i + c_1 r_1\,(p_i - x_i) + c_2 r_2\,(g - x_i) \\
+x_i &\leftarrow \operatorname{clip}\left(x_i + v_i,\; D_\text{min},\, D_\text{max}\right)
+\end{aligned}
+$$
 
 where $r_1, r_2 \sim U(0,1)$ and:
 

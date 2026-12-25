@@ -21,7 +21,17 @@ Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The 
 
 ## Build and flash
 
-Prerequisites are the same as the [photodiode lab firmware](../esp32c3-bpw34/README.md).
+Prerequisites (Debian, Ubuntu, Pop!_OS), to build ESP-IDF and to flash over USB:
+
+```sh
+sudo apt install git wget flex bison gperf python3 python3-venv \
+    cmake ninja-build ccache libffi-dev libssl-dev dfu-util \
+    libudev-dev pkg-config
+cargo install ldproxy espflash
+```
+
+`rust-toolchain.toml` pins `nightly`, so `rustup` fetches it on the first build. The first build also
+downloads and compiles ESP-IDF. It takes a while and several GB of disk.
 
 **Flash with mains disconnected.** Unplug J2, disconnect J1 and remove the JP1 shunt (as printed on the board), then connect USB:
 

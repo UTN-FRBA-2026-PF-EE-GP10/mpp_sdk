@@ -18,3 +18,5 @@ construction (plant-vs-plant layer of the sim-to-real protocol in
 docs/methodology.md).
 
 Last generated: 2026-06-10.
+
+`MPPT_SERIE_PyO.plecs` is the PLECS model of the series string.
