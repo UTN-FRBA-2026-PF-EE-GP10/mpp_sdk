@@ -1,0 +1,91 @@
+# Quint models of the MPPT trackers
+
+[Quint](https://quint-lang.org) models of the control logic in `mpp_sdk/algorithms`.
+The models check invariants. Traces from the models replay on the real code, so the
+two stay the same. The modelling style follows [SLOP](https://github.com/slopfirst/SLOP).
+
+## Files
+
+| File | Tracker |
+| --- | --- |
+| `env.qnt` | Units, three integer panels (one peak, two peaks twice), light levels |
+| `po.qnt`, `incond.qnt`, `adaptive_po.qnt`, `local_sys.qnt` | Local trackers |
+| `restart.qnt` | Power change restart trigger |
+| `scan_and_track.qnt`, `particle_swarm.qnt`, `explore_exploit.qnt` | Global trackers |
+| `traces/` | Committed ITF traces |
+
+Units: duty in u16 counts (65536 is 1.0), voltage in mV, current in mA.
+The search and restart settings are the bench ones (`harness/common.py`, `BENCH_TUNING`).
+
+## Run
+
+The replay does not need Quint:
+
+```sh
+uv run pytest tests/test_quint_replay.py tests/test_quint_findings.py
+cargo test --manifest-path firmware/mppt-po/Cargo.toml
+```
+
+These need `quint` (tested with 0.35.0):
+
+```sh
+uv run python scripts/quint_mppt.py check    # all invariants, a few minutes
+uv run python scripts/quint_mppt.py traces   # after a change to any .qnt file
+```
+
+A test fails if a trace is older than the models.
+
+Instances of each global model:
+
+- `bench`: the light holds for a long time between changes.
+- `fast`: the light can change every few steps.
+- `mid`: one light change, often during the first search.
+- `chaos`: any reading. Only the safety invariants apply.
+
+## Invariants
+
+| Invariant | Result |
+| --- | --- |
+| Duty stays in bounds (and each adaptive step) | holds |
+| A search ends in a bounded number of steps | holds |
+| Lists and memory stay bounded | holds |
+| No restart without a light change | holds (not for arbitrary readings) |
+| PSO keeps the best point it saw | holds |
+| AEE hands off to a duty that it measured in this search, the best one | holds |
+| AEE: a full search in steady light ends near the peak | holds |
+| AEE: no division by zero | **violated** |
+| AEE: a dark panel is never stored | **violated** |
+| AEE: an accepted recall ends near the peak | **violated** |
+| Global trackers: settled near the peak (85 %) | **violated** |
+| Local trackers: never stuck at a duty limit | **violated** (no noise) |
+
+"Holds" means that random simulation found no violation. It is not a proof.
+
+`tests/test_quint_findings.py` shows each defect on the real class, as a strict xfail.
+One violation is a known limit and has no test: the restart trigger sees only the
+power at the operating point. A shading change that keeps this power does not
+restart a search.
+
+## What the models cannot show
+
+- Convergence on a real panel curve. The panels are small integer tables.
+- Sensor noise, ADC steps, ripple.
+- Converter dynamics and timing. A reading follows the duty at once.
+- Float behaviour. Interpolations are truncated, so the AEE replay allows 4 counts.
+- The PSO velocity update. The next particle positions are free inputs.
+- Fuzzy logic (not modelled), periodic rescan, and settings other than the bench ones.
+
+The replay reads some private attributes of the classes. A rename breaks it.
+
+## Add a new algorithm
+
+1. Write `<name>.qnt` with a pure `advance(state, cfg, v, i)`.
+   Do not name it `step`: that is the name of the Quint action.
+2. In the same file, add `<name>_sys` with the actions `tick` and `change_light`,
+   the variables `obs`, `cfg`, `s`, the invariants and the instances.
+3. Add the instances to `TRACES` and `CHECKS` in `scripts/quint_mppt.py`.
+   Run `traces` and `check`.
+4. Add a replay test to `tests/test_quint_replay.py`.
+   Compare decisions (duty, mode, memory), not internal floats.
+5. For a firmware port, write the `(v, i, duty)` rows of the traces to a CSV file and
+   replay them in the crate, as `firmware/mppt-po/tests/quint_replay.rs` does.
