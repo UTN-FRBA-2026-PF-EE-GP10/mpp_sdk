@@ -245,6 +245,8 @@ default.
   ceiling, so a host cannot turn a cutoff off.
 - The output cutoff never goes above 40000 mV.
 - The 45 V input ceiling is above the board's 40 V design limit, by user decision.
+- The gate is also held at 0 before the first INA229 reading and while the readings are stale (50 ticks), in both
+  modes. The PowerSupply closed loop seeds again after any such hold.
 
 ### Entering PowerSupply mode
 
@@ -264,6 +266,8 @@ the MAX31865 chip select, held high.
 - **Shunt:** `R_SHUNT = 10 mOhm`. The schematic has only a placeholder value; the operator gave this value.
 - **Units:** V in mV and I in mA, saturating u16. Negative current clamps to 0. Calibration (register scaling,
   SHUNT_CAL) is in the firmware.
+- **Dead or reset chip:** the SPI driver cannot report a read error. Each current read also reads `SHUNT_CAL`
+  back. A wrong value is a failed read, and the firmware sets the chip up again.
 - **SPI mode 1** (CPOL 0, CPHA 1) at 1 MHz (datasheet section 7.5.1). This is a different bus from the Pi link.
 
 ### Panel temperature (MAX31865, off by default)
@@ -389,6 +393,24 @@ A frame timeout in the handshake returns to normal telemetry (`BulkState` in `sp
   zero points (bit 1 set: a real "sweep is over" update).
 - `FLAGS` bit 0 is `active`, bit 1 is `final_point`. Check bit 1 before you treat `0xFF` as "no update".
 - `ACK` is `0x00` here. The frame stays 12 bytes.
+
+## Model check
+
+Some safety decisions are checked with [SLOP](https://github.com/slopfirst/SLOP). The files are in `slop/`:
+
+- `quint/gate/system_v1.qnt`: the gate loop and INA229 reading before the fixes. It violates the invariants.
+- `quint/gate/system_v2.qnt`: the fixed logic. The invariants hold.
+
+The check needs `slop` and `quint` (0.35.0). Run it from `slop/`:
+
+```sh
+slop check                                                     # v2, holds
+slop check --spec quint/gate/system_v1.qnt --invariant safe    # v1, violated
+```
+
+This checks a model, not the firmware binary. The model is written by hand and can differ from the source.
+It does not cover timing inside one tick, the SPI link, the sweep or the lamp. The host tests of the gate loop
+and INA229 logic are in `../safety-checks` (`cargo test`).
 
 ## Status indicators
 
