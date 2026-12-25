@@ -678,10 +678,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#one-last-usb-flash" class="md-nav__link">
+  <a href="#flash-over-usb" class="md-nav__link">
     <span class="md-ellipsis">
       
-        One last USB flash
+        Flash over USB
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#enable-the-update-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enable the update again
       
     </span>
   </a>
@@ -693,6 +704,17 @@
     <span class="md-ellipsis">
       
         Secrets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network
       
     </span>
   </a>
@@ -1555,10 +1577,21 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#one-last-usb-flash" class="md-nav__link">
+  <a href="#flash-over-usb" class="md-nav__link">
     <span class="md-ellipsis">
       
-        One last USB flash
+        Flash over USB
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#enable-the-update-again" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enable the update again
       
     </span>
   </a>
@@ -1570,6 +1603,17 @@
     <span class="md-ellipsis">
       
         Secrets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network
       
     </span>
   </a>
@@ -1652,38 +1696,64 @@
 
 
 <h1 id="dimmer-firmware-update-over-wi-fi">Dimmer firmware update over Wi-Fi<a class="headerlink" href="#dimmer-firmware-update-over-wi-fi" title="Permanent link">&para;</a></h1>
-<p>The dimmer can take new firmware over Wi-Fi. Wi-Fi does nothing else.
-It has no command for the angle, the lamp or a tripped limiter. Lamp control stays on <a href="../dimmer_link/">I2C</a>.</p>
-<p>None of this has run on hardware yet.</p>
-<h2 id="one-last-usb-flash">One last USB flash<a class="headerlink" href="#one-last-usb-flash" title="Permanent link">&para;</a></h2>
-<p>The partition table and the bootloader change, so an old board needs USB once.
-Flash with mains disconnected, as in the <a href="https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/blob/main/firmware/esp32c3-dimmer/README.md">firmware README</a>.</p>
+<p><strong>The update over Wi-Fi is disabled. Flash the dimmer over USB.</strong></p>
+<ul>
+<li><code>ota::wanted()</code> in <code>firmware/esp32c3-dimmer/src/ota.rs</code> always returns false. The radio never starts.</li>
+<li>The reason, from the code comment: the radio next to the I2C slave cost the lamp link.
+  Status reads failed until a power-on boot.</li>
+<li><code>scripts/dimmer_ota.py</code> and <code>scripts/dimmer_update.sh</code> cannot reach a dimmer with this firmware.</li>
+<li>There is no network control of the lamp, and none must be added. Lamp control stays on <a href="../dimmer_link/">I2C</a>.</li>
+</ul>
+<h2 id="flash-over-usb">Flash over USB<a class="headerlink" href="#flash-over-usb" title="Permanent link">&para;</a></h2>
+<p>Flash with mains disconnected, as in the <a href="https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/blob/main/firmware/esp32c3-dimmer/README.md">firmware README</a>.</p>
 <ul>
 <li><code>partitions.csv</code> has two app slots of 1.9 MB each. It needs 4 MB of flash.</li>
-<li>The new bootloader has rollback on.</li>
+<li>The bootloader has rollback on.</li>
+<li>Do not send this firmware over Wi-Fi to a dimmer with older firmware.
+  A new image sent that way must open the update port to confirm itself. This one does not.
+  It refuses on-commands, reboots at 60 s and the bootloader returns to the old image.</li>
 </ul>
+<h2 id="enable-the-update-again">Enable the update again<a class="headerlink" href="#enable-the-update-again" title="Permanent link">&para;</a></h2>
+<p>The code comment in <code>ota.rs</code> gives these steps:</p>
+<ol>
+<li>Put the old test back in <code>ota::wanted()</code>: <code>KEY.is_some()</code> and a reset cause that is not a brownout.</li>
+<li>Check the lamp link on the bench before you use it.</li>
+</ol>
+<p>The sections below describe the update code that is still in the tree. They apply only when it is enabled.
+None of this is in use now.</p>
 <h2 id="secrets">Secrets<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
 <p>Set them at build time, in the environment or in <code>firmware/esp32c3-dimmer/ota.env</code> (gitignored):</p>
-<div class="highlight"><pre><span></span><code>DIMMER_WIFI_SSID=...
-DIMMER_WIFI_PASS=...
+<div class="highlight"><pre><span></span><code>DIMMER_AP_PASS=...
 DIMMER_OTA_KEY=...
 </code></pre></div>
 <ul>
+<li><code>DIMMER_AP_PASS</code> is the password of the dimmer network. It has at least 8 characters.</li>
 <li><code>DIMMER_OTA_KEY</code> has at least 16 characters. Use a long random one, for example <code>openssl rand -hex 32</code>.</li>
-<li>Set all three or none. Without them the radio never starts.</li>
+<li>Set both or none. Without them the radio never starts.</li>
 <li>The environment wins over the file.</li>
-<li><strong>The app image holds the Wi-Fi password and <code>DIMMER_OTA_KEY</code> in clear text.</strong> Do not share or commit a <code>.bin</code>.</li>
+<li><strong>The app image holds both in clear text.</strong> Do not share or commit a <code>.bin</code>.</li>
 </ul>
+<h2 id="network">Network<a class="headerlink" href="#network" title="Permanent link">&para;</a></h2>
+<p>The dimmer is the access point. It opens the network <code>dimmer-update</code> (WPA2) while the update window is open.
+The name is hidden: the host joins it by name.
+It has the address <code>192.168.71.1</code> and gives one at once to the host that joins.
+No router, phone or hotspot is needed.</p>
+<p>The laptop leaves its normal network for the update and then goes back to it.
+<code>scripts/dimmer_update.sh</code> does this with <code>nmcli</code>. It restores the old network also when the update fails.</p>
 <h2 id="update">Update<a class="headerlink" href="#update" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>firmware/esp32c3-dimmer
+<div class="highlight"><pre><span></span><code><span class="c1"># 1. Reboot the dimmer, with the lamp off and the dimmer cold. This opens the window.</span>
+<span class="c1"># 2. On the laptop: build and send. The script joins the dimmer network and goes back.</span>
+<span class="nb">cd</span><span class="w"> </span>firmware/esp32c3-dimmer
 cargo<span class="w"> </span>build<span class="w"> </span>--release
 espflash<span class="w"> </span>save-image<span class="w"> </span>--chip<span class="w"> </span>esp32c3<span class="w"> </span>target/riscv32imc-esp-espidf/release/dimmer-fw<span class="w"> </span>target/dimmer.bin
 <span class="nb">cd</span><span class="w"> </span>../..
-<span class="nv">DIMMER_OTA_KEY</span><span class="o">=</span>...<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>python3<span class="w"> </span>scripts/dimmer_ota.py<span class="w"> </span>HOST<span class="w"> </span>firmware/esp32c3-dimmer/target/dimmer.bin
+scripts/dimmer_update.sh
 </code></pre></div>
 <ul>
-<li>Power cycle the dimmer first. It takes updates for 10 minutes after boot.</li>
-<li><code>HOST</code> is the dimmer address. It asks DHCP for the name <code>esp32-dimmer</code>. The USB log also prints the address.</li>
+<li>Run step 2 within 10 minutes of step 1. The window is 10 minutes from boot.
+  After the first lamp-on it is closed until the next boot.</li>
+<li>Without the script: join <code>dimmer-update</code>, then
+  <code>DIMMER_OTA_KEY=... uv run python3 scripts/dimmer_ota.py 192.168.71.1 IMAGE.bin</code>.</li>
 <li>The port is TCP 3232.</li>
 </ul>
 <h2 id="lamp-rules">Lamp rules<a class="headerlink" href="#lamp-rules" title="Permanent link">&para;</a></h2>
@@ -1705,19 +1775,19 @@ espflash<span class="w"> </span>save-image<span class="w"> </span>--chip<span cl
   an HMAC-SHA256 of nonce, length and hash. A wrong key stops here, before any flash write.</li>
 <li>The boot slot changes only when the length and the SHA-256 match and ESP-IDF accepts the image.</li>
 <li>Time limits: 5 s for the header, 10 s without data, 120 s for the transfer.</li>
-<li>A new image confirms itself after 10 s of uptime, with Wi-Fi connected and the port open.
+<li>A new image confirms itself after 10 s of uptime, with the network up and the port open.
   Without that it reboots at 60 s and the bootloader returns to the old image.
   A crash before that does the same.</li>
-<li>So an image built without secrets, or with wrong Wi-Fi data, is rolled back. Flash it over USB.</li>
+<li>So an image built without secrets is rolled back. Flash it over USB.</li>
 <li>Do not cut the dimmer power in the first minute after an update. That also rolls back.</li>
 </ul>
 <h2 id="remaining-risks">Remaining risks<a class="headerlink" href="#remaining-risks" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The traffic is not encrypted. Anyone who sniffs one upload gets the Wi-Fi password and the key,
+<li>The traffic is not encrypted. Anyone who sniffs one upload gets the key,
   and can then sign their own firmware.</li>
-<li>Use only a network that you control.</li>
+<li>The network password only keeps strangers off the radio. The key is what protects the update.</li>
 <li>The real fix is to sign images with a public key. It is not done yet.</li>
-<li>A host on the network can connect during the window. It cannot update without the key.</li>
+<li>A host on the dimmer network can connect during the window. It cannot update without the key.</li>
 <li>There is no version check. An older image signed with the key is accepted.</li>
 <li>Wi-Fi tasks outrank the firing timer. The design keeps them apart, but it is not tested on mains.
   Check after the first flash that the lamp is steady.</li>
