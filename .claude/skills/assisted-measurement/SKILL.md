@@ -176,7 +176,8 @@ Then:
    lamp 0.59. Options: `--angles`, `--passes`, `--title`, `--operator`,
    `--distance-cm`, `--lamp-position`, `--cleaned`, `--panel-a`, `--panel-b`. It sets the
    ranges to mid/mid and prints the checks, the session id and the estimated time.
-   For the comparison of all seven trackers in one session (about 3.1 h), use `--protocol comparison`
+   Before it, run `--protocol rehearsal` or `rehearsal-57` (about 15 min) and check that no run failed.
+   For the comparison of all seven trackers in one session (about 2 h), use `--protocol comparison`
    (panel B at 90) or `--protocol comparison-57` (at 57).
    For static and dynamic runs in less than one hour, use
    `--protocol one-hour` (no `--angles` or `--passes`): panel B at 90 (static, then dynamic), then 57.

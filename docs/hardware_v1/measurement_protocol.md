@@ -18,6 +18,7 @@ executes the plan step by step.
 | `two-panel-angles-passes` | two in series | every panel B angle, by passes ([details](automated_session.md#angle-campaign)) |
 | `one-hour` | two in series | B at 90 degrees (S1 by passes, then S3), then 57 degrees (S2 by passes); needs a lamp ([details](automated_session.md#one-hour-session)) |
 | `one-hour-57` | two in series | the same runs as `one-hour`, with 57 degrees first |
+| `rehearsal`, `rehearsal-57` | two in series | short check of the seven trackers at one angle; run it before the comparison |
 | `comparison`, `comparison-57` | two in series | seven trackers, static and changing lamp at 90 and 57 degrees; needs a lamp ([details](automated_session.md#comparison-session)) |
 
 Get one with `get_protocol(id)`. List them with `list_protocols()`.
@@ -261,6 +262,7 @@ preset uses 15 s runs (150 steps) with the bench tuning.
 | `two-panel-full` | 120 | 10 | 2 | about 1.9 h (with lamp warm-up and cooling) |
 | `two-panel-static-passes` | 120 | 26 (13 for each angle) | 2 | about 1.5 h (about 1.9 h with a lamp at 60 degrees) |
 | `one-hour`, `one-hour-57` | 40 | 14 | 2 | about 0.5 h (with lamp warm-up and cooling) |
+| `rehearsal`, `rehearsal-57` | 14 | 8 | 1 | about 15 min (with lamp warm-up and cooling) |
 | `comparison`, `comparison-57` | 182 | 34 | 2 | about 2.0 h (with lamp warm-up and cooling) |
 | `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.23 h with a lamp at 60 degrees) |
 

@@ -127,6 +127,8 @@ def test_registry():
         "one-hour-57",
         "comparison",
         "comparison-57",
+        "rehearsal",
+        "rehearsal-57",
     }
     with pytest.raises(KeyError, match="unknown protocol"):
         get_protocol("nope")
@@ -226,6 +228,21 @@ def test_s2_start_duties_balanced():
         ]
     total = Counter(r.initial_duty for r in runs if r.algorithm in ("P&O", "InCond", "Fuzzy"))
     assert set(total.values()) == {10}
+
+
+@pytest.mark.parametrize(("preset", "angle"), [("rehearsal", 90), ("rehearsal-57", 57)])
+def test_the_rehearsal_runs_each_tracker_once_at_one_angle(preset, angle):
+    plan = plan_session(get_protocol(preset), seed=1)
+    runs = [i for i in plan.items if i.kind == "run"]
+    assert {i.b_angle for i in runs} == {angle}
+    for block in {i.block for i in runs}:
+        here = [i.algorithm for i in runs if i.block == block]
+        assert len(here) == len(set(here)) == 7
+    assert len(runs) == 14
+    # The operator sets panel B once, and no lamp limit is broken.
+    assert len([i for i in plan.items if i.kind == "operator"]) == 1
+    assert plan.lamp_problems() == []
+    assert plan.total_with_cooling_seconds < 20 * 60
 
 
 @pytest.mark.parametrize(("preset", "first"), [("comparison", 90), ("comparison-57", 57)])

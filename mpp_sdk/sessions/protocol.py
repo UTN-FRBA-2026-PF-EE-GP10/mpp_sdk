@@ -534,6 +534,22 @@ def _comparison_blocks(first_angle: int = 90) -> tuple[Block, ...]:
     return (*at[first_angle], *at[other])
 
 
+def _rehearsal_blocks(angle: int) -> tuple[Block, ...]:
+    """Every tracker once, static and with a changing lamp, at one panel B angle.
+    Run it before the comparison session: it finds a failing tracker in minutes."""
+    static = angle_blocks(
+        (angle,),
+        1,
+        duration_s=COMPARISON_RUN_S,
+        local=COMPARISON_LOCAL,
+        search=COMPARISON_SEARCH,
+    )
+    dynamic = _dynamic_scenario(
+        ONE_HOUR_PLATEAU_S, 1, ONE_HOUR_FRACTIONS, (*COMPARISON_LOCAL, *COMPARISON_SEARCH)
+    )
+    return (*static, Block(angle, dynamic))
+
+
 _PROTOCOLS = {
     p.id: p
     for p in (
@@ -603,6 +619,17 @@ _PROTOCOLS = {
                 lamp={"power": BOARD_LAMP_POWER},
             )
             for protocol_id, angle in (("comparison", 90), ("comparison-57", 57))
+        ),
+        *(
+            Protocol(
+                protocol_id,
+                f"Rehearsal: each of the seven trackers once, panel B at {angle} degrees",
+                1,
+                TWO_PANEL_SETUP,
+                _rehearsal_blocks(angle),
+                lamp={"power": BOARD_LAMP_POWER},
+            )
+            for protocol_id, angle in (("rehearsal", 90), ("rehearsal-57", 57))
         ),
     )
 }

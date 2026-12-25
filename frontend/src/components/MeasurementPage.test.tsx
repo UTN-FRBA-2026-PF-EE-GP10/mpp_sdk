@@ -188,14 +188,15 @@ describe('MeasurementPage automatic checks', () => {
 })
 
 describe('MeasurementPage start and progress', () => {
-  it('shows the two comparison cards first and preselects none', async () => {
+  it('shows the rehearsal and comparison cards first and preselects none', async () => {
     vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'rehearsal', title: 'Short check', run_count: 14, estimated_s: 920, needs_lamp: true },
       { id: 'comparison', title: 'Hour at 90', run_count: 40, estimated_s: 3200, needs_lamp: true },
       { id: 'comparison-57', title: 'Hour at 57', run_count: 40, estimated_s: 3200, needs_lamp: true },
       { id: 'two-panel-angles-passes', title: 'All angles', run_count: 150, estimated_s: 13000, needs_lamp: true },
     ])
     render(<MeasurementPage connected />)
-    for (const name of [/Hour at 90/, /Hour at 57/]) {
+    for (const name of [/Short check/, /Hour at 90/, /Hour at 57/]) {
       const main = await screen.findByRole('button', { name })
       expect(main.getAttribute('aria-pressed')).toBe('false')
       expect(main.closest('details')).toBeNull()

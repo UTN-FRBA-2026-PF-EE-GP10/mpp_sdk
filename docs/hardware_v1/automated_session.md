@@ -53,6 +53,10 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
 Preset `comparison` measures all seven trackers in one session: P&O, Adaptive P&O, InCond, Fuzzy,
 Scan&Track, PSO and AEE. Use `comparison-57` when panel B is at 57 degrees. Both have the same runs.
 
+Run `rehearsal` (or `rehearsal-57`) first. It has one static run and one changing lamp run of each
+tracker at one angle, about 15 minutes. Start the comparison only if it ends with no failed run.
+Its data is a check only.
+
 - Static light at 90 and at 57 degrees: 10 passes, 15 s runs. Ten passes are the minimum for a
   corrected pair test with seven trackers to give p below 0.05.
 - Changing lamp at 90 and at 57 degrees: plateaus of 1.0, 0.6, 0.42 and 1.0 of the lamp power,
