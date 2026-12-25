@@ -161,3 +161,52 @@ export function ivChartOptions(
     },
   }
 }
+
+// One fixed colour per algorithm, so a missing method never repaints the
+// others. Checked with the same validator as above, in this order, on both
+// card surfaces. Four of the light steps are under 3:1 contrast, so a chart
+// that uses them needs a legend and a table next to it.
+const ALGORITHM_COLORS: Record<string, [light: string, dark: string]> = {
+  Fuzzy: ['#257de0', '#338ced'],
+  InCond: ['#f47230', '#e76624'],
+  'P&O': ['#00b894', '#00a888'],
+  'Scan&Track': ['#f2a600', '#d28e05'],
+  PSO: ['#ee7fac', '#e24d8b'],
+  'Adaptive P&O': ['#8b5cf6', '#9270ea'],
+  AEE: ['#c62f3b', '#e0505a'],
+}
+
+export function algorithmColor(algorithm: string, dark: boolean): string {
+  const pair = ALGORITHM_COLORS[algorithm]
+  return pair ? pair[dark ? 1 : 0] : mppThColor(dark)
+}
+
+/** Power against time, for the comparison of the algorithms. */
+export function powerTimeOptions(yLabel: string, dark: boolean): ChartOptions<'line'> {
+  const textColor = dark ? NEUTRAL_TEXT_DARK : NEUTRAL_TEXT_LIGHT
+  const gridColor = dark ? GRID_DARK : GRID_LIGHT
+  const axis = (text: string) => ({
+    type: 'linear' as const,
+    min: 0,
+    title: { display: true, text, color: textColor },
+    ticks: { color: textColor },
+    grid: { color: gridColor },
+  })
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    parsing: false,
+    interaction: { mode: 'nearest', axis: 'x', intersect: false },
+    scales: { x: axis('Time [s]'), y: axis(yLabel) },
+    plugins: {
+      legend: { display: true, labels: { color: textColor, boxHeight: 2 } },
+      tooltip: {
+        callbacks: {
+          title: (items) => (items.length ? `${(items[0].parsed.x ?? 0).toFixed(1)} s` : ''),
+          label: (item) => `${item.dataset.label}: ${(item.parsed.y ?? 0).toFixed(1)} %`,
+        },
+      },
+    },
+  }
+}

@@ -2,7 +2,7 @@
 
 <!-- markdownlint-disable MD013 -->
 
-Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. Wi-Fi is used only for [firmware updates](../../docs/hardware_v1/dimmer_ota.md).
+Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The Pico controls it over I2C. Wi-Fi is off: [firmware updates over Wi-Fi](../../docs/hardware_v1/dimmer_ota.md) are disabled.
 
 > **Mains voltage.** The dimmer is an uncertified prototype. Read the [design calculations](../../hardware/dimmer/docs/DESIGN_CALCULATIONS.md) and follow the bring-up order below. Never touch the board, the lamp terminals or any probe while it is connected to mains.
 
@@ -12,10 +12,10 @@ Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The 
 - **Noise filter:** GPIO3 has only the weak internal pull-up, so its edges are slow and noisy (about 70–100 false edges per second on the first board). After each edge the line is sampled four times over about 8 µs, and the edge is ignored if the level did not really change.
 - **Lock:** firing starts only after 8 valid half-cycles in a row. Valid means 40–62.5 Hz and a pulse narrower than 5 ms. A single missed pulse (a gap of about two half-cycles) keeps the lock, because the crossing that ends it is real. Any other bad crossing stops firing at once; no edge for 30 ms counts as mains lost.
 - **Firing (FIRE, GPIO4):** a 150 µs pulse to the MOC3052 at the delay that gives the requested **power** (not phase angle), using P = 1 − α/π + sin(2α)/(2π). 50 % power fires 5.0 ms after the crossing, 10 % at 7.4 ms. The delay is limited to 1.4–8.5 ms, so 99 % becomes 98.3 % and 1 % becomes 2 %. 0 % never fires. The power cap below comes before this.
-- **Never late:** a pulse that would land less than 1 ms before the next crossing is skipped and counted, so a delayed pulse can never turn on the following half-cycle.
+- **Never late:** a pulse that would land less than 1 ms before the next crossing is skipped and counted, so a delayed pulse can never turn on the following half-cycle. A shot still pending at the next crossing is cancelled. A half-cycle more than 1 ms longer or shorter than the one before gets no pulse, because one of its ends may be a stray pulse.
 - **Power cap:** the firing angle is never earlier than 30 degrees, also for full on (97 % of a resistive load). For the 1500 W halogen lamp that is about 1470 W and 6.8 A at 220 V (P ~ Vrms^1.55 estimate, confirm with a meter). This is above the 1000 W board rating and the 6.3 A fuse rating.
 - **Soft start:** after off, after boot and after a new lock the firing angle starts at 150 degrees and moves to the target in about 0.8 s, so a cold filament gets no full inrush. A command for more power ramps the same way. Less power and off apply at once.
-- **Exposure limit:** the time the lamp is commanded on fills a counter (`firmware/dimmer-link/src/exposure.rs`). After 120 s the lamp is forced off and every on-command is refused. The trip clears after the counter falls to 60 s and the host sends an explicit OFF. Details and how to change the numbers are in the [dimmer link](../../docs/hardware_v1/dimmer_link.md) document. A reset clears it. The Pico sends OFF only when the host asked for it, so a host that keeps sending its old angle never restarts the lamp. When the I2C link is down the Pico reports tripped clear and budget 0 to the Pi (unknown). Flash the Pico and this firmware together: an old and a new version fail the CRC. The limiter does not cover a stalled main loop (it stops the deadman too); a task watchdog is a later item.
+- **Exposure limit:** the time the lamp is commanded on fills a counter (`firmware/dimmer-link/src/exposure.rs`). After 120 s the lamp is forced off and every on-command is refused. The counter falls 4 s per second off. The trip clears after it falls to 0 (30 s) and the host sends an explicit OFF. Details and how to change the numbers are in the [dimmer link](../../docs/hardware_v1/dimmer_link.md) document. A reset clears it. The Pico sends OFF only when the host asked for it, so a host that keeps sending its old angle never restarts the lamp. When the I2C link is down the Pico reports tripped clear and budget 0 to the Pi (unknown). Flash the Pico and this firmware together: an old and a new version fail the CRC. A stalled main loop stops the limiter and the deadman; the task watchdog then resets the chip.
 - **Off at boot:** the level is not stored. Flash is written only by a firmware update.
 - **Logging:** status goes to the USB serial port through `log::info!`. Never use `println!` in this firmware: it panics when no USB host is attached (see [debugging notes](DEBUGGING_NOTES.md)).
 
@@ -32,7 +32,8 @@ cargo run --release
 
 This writes our partition table (two app slots) and bootloader (rollback). Use `--release`: the
 runner in `.cargo/config.toml` takes the bootloader from the release folder.
-Later updates can go over [Wi-Fi](../../docs/hardware_v1/dimmer_ota.md).
+Flash later updates over USB too.
+Updates over [Wi-Fi](../../docs/hardware_v1/dimmer_ota.md) are disabled.
 
 ## Control over I2C
 
@@ -48,18 +49,51 @@ Later updates can go over [Wi-Fi](../../docs/hardware_v1/dimmer_ota.md).
   `BUDGET_S` must fall by about 1 per second, from 120.
 - At 0 the lamp is forced off, flag bit 3 (tripped) is set, and the log shows `exposure limit reached`.
 - Send *Set alpha* `9000` again: the status must still show `ALPHA` as `0xFFFF` and tripped.
-- Send *Set alpha* `18000`, wait 60 s, and check that tripped clears. Then an on-command works again.
+- Send *Set alpha* `18000`, wait 30 s, and check that tripped clears. Then an on-command works again.
 
 ## Known limits
 
 - If the master skips a status read, the unread status frame stays in the I2C TX buffer. Later status reads then lag by one frame (about 0.5 s with the Pico's 500 ms status period). Lamp safety is not affected, because the deadman runs on the dimmer.
 - A possible fix, untested: call `i2c_reset_tx_fifo` before loading a new status frame.
 
+## Model check (SLOP)
+
+Two safety decisions of this firmware were checked with [SLOP](https://github.com/slopfirst/SLOP).
+The specs are in [`slop/`](slop).
+
+| Manifest | Decision | Invariant (`safe`) |
+| --- | --- | --- |
+| `slop.toml` | Exposure trip and re-arm | After a refused on-command, no light until a new OFF |
+| `firing.toml` | Firing shot with stray zero-cross pulses | No gate pulse less than 1.4 ms after a true crossing |
+
+`system_v1.qnt` is the logic before the fix and must fail. `system_v2.qnt` is the fixed logic and must hold.
+You need `slop` and `quint`.
+
+```sh
+cd firmware/esp32c3-dimmer/slop
+slop check --spec quint/latch/system_v1.qnt            # violated
+slop check                                             # holds
+slop check --config firing.toml --spec quint/firing/system_v1.qnt   # violated
+slop check --config firing.toml                        # holds
+```
+
+**This checks a model, not the binary.** It is a random simulation of the model, not a proof.
+If you change the Rust logic, change the model too.
+
+The tests in `slop/harness` run `src/main.rs` itself on the host, with a fake clock, timer and GPIO:
+
+```sh
+cd firmware/dimmer-link   # not from the firmware folder: it builds for the chip
+cargo test --manifest-path ../esp32c3-dimmer/slop/harness/Cargo.toml
+```
+
+The harness does not run the main loop, the I2C task or real interrupt timing.
+
 ## Status LED and log
 
-The SuperMini's blue LED shows the state without a cable: three quick flashes at boot, then one short flash per second. Repeated triple flashes mean the board keeps resetting, usually from a weak supply.
+The SuperMini's blue LED shows the state without a cable: three quick flashes at boot, then a short flash on each I2C command or status read. A steady flicker shows a live link. Repeated triple flashes mean the board keeps resetting, usually from a weak supply.
 
-The USB serial port prints a JSON status line every 2 s: mains and lock, frequency, ZC pulse width, firing delay, fired and skipped pulses, and the zero-cross counters of the last second (`zc`).
+The USB serial port prints a JSON status line every 2 s: mains and lock, frequency, ZC pulse width, firing delay, fired and skipped pulses, and the zero-cross counters of the last second (`zc`). `stray` counts plausible pulses dropped for coming too soon.
 
 ## Bring-up and testing
 

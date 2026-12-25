@@ -116,7 +116,7 @@ export function CurveDashboardPane({
             'flex flex-wrap items-start justify-between gap-2' + (selectable ? ' pl-6' : '')
           }
         >
-          <CardTitle className="truncate">{label}</CardTitle>
+          <CardTitle className="min-w-0 break-words">{label}</CardTitle>
           <ProvenanceBadge source={record.source} />
         </div>
       </CardHeader>
@@ -136,7 +136,7 @@ export function CurveDashboardPane({
           directly on a button without the pointer ever hovering the
           card. */}
       <div
-        className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-card/80 p-0.5 opacity-0 backdrop-blur-sm transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100"
+        className="absolute right-2 bottom-2 flex items-center gap-1 rounded-md bg-card/80 p-0.5 opacity-0 backdrop-blur-sm transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 pointer-coarse:static pointer-coarse:mx-4 pointer-coarse:justify-end pointer-coarse:opacity-100"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
       >

@@ -2,13 +2,13 @@
 //! commanded on. Pure and `no_std`, so the rules run as host unit tests.
 //!
 //! The bucket counts commanded time, not real firing, so it also runs with no
-//! mains. It fills 1 ms per ms while the lamp is on and drains 1 ms per ms
-//! while it is off. At `EXPOSURE_MAX_ON_MS` it trips and latches. The latch
+//! mains. It fills 1 ms per ms while the lamp is on and drains
+//! `EXPOSURE_COOL_RATE` ms per ms while it is off. At `EXPOSURE_MAX_ON_MS` it trips and latches. The latch
 //! clears only when the bucket is down to `EXPOSURE_RESUME_MS` AND the host
-//! sent an explicit OFF after the trip, so a host that keeps repeating its old
-//! "on" command never gets an automatic restart.
+//! sent an explicit OFF after the trip. A refused "on" cancels an earlier OFF,
+//! so a host that keeps repeating its "on" command never gets an automatic restart.
 
-use crate::{EXPOSURE_MAX_ON_MS, EXPOSURE_RESUME_MS};
+use crate::{EXPOSURE_COOL_RATE, EXPOSURE_MAX_ON_MS, EXPOSURE_RESUME_MS};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Exposure {
@@ -51,7 +51,9 @@ impl Exposure {
                 self.off_seen = false;
             }
         } else {
-            self.heat_ms = self.heat_ms.saturating_sub(dt);
+            self.heat_ms = self
+                .heat_ms
+                .saturating_sub(dt.saturating_mul(EXPOSURE_COOL_RATE));
         }
         self.try_clear();
     }
@@ -74,9 +76,13 @@ impl Exposure {
         true
     }
 
-    /// The host asked for a lamp on. Never changes state; returns whether the
-    /// command may be applied.
-    pub fn on_command(&self) -> bool {
+    /// The host asked for a lamp on; returns whether the command may be applied.
+    /// A refused one forgets an earlier OFF: the host still asks for light, so the
+    /// end of the cool-down must not give it by itself.
+    pub fn on_command(&mut self) -> bool {
+        if self.tripped {
+            self.off_seen = false;
+        }
         self.allows_on()
     }
 
@@ -104,13 +110,15 @@ impl Exposure {
             // Round up, so 0 only means really cooled.
             self.heat_ms
                 .saturating_sub(EXPOSURE_RESUME_MS)
-                .div_ceil(1_000)
+                .div_ceil(1_000 * EXPOSURE_COOL_RATE)
         } else {
             (EXPOSURE_MAX_ON_MS - self.heat_ms) / 1_000
         };
         secs.min(u8::MAX as u32) as u8
     }
 
+    // The resume level is 0 today; `<=` stays right if it is raised again.
+    #[allow(clippy::absurd_extreme_comparisons)]
     fn try_clear(&mut self) {
         if self.tripped && self.off_seen && self.heat_ms <= EXPOSURE_RESUME_MS {
             self.tripped = false;
@@ -122,6 +130,9 @@ impl Exposure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Off time from a trip to the resume level.
+    const COOL_MS: u32 = (EXPOSURE_MAX_ON_MS - EXPOSURE_RESUME_MS) / EXPOSURE_COOL_RATE;
 
     /// Ticks every `step` ms for `total` ms with the same `on`; returns the clock.
     fn run(e: &mut Exposure, mut now: u32, total: u32, step: u32, on: bool) -> u32 {
@@ -170,10 +181,7 @@ mod tests {
         e.tick(3_600_000, true);
         assert!(e.tripped());
         // Capped at the trip level: the cool-down takes max - resume, not an hour.
-        assert_eq!(
-            e.budget_s() as u32,
-            (EXPOSURE_MAX_ON_MS - EXPOSURE_RESUME_MS) / 1_000
-        );
+        assert_eq!(e.budget_s() as u32, COOL_MS / 1_000);
     }
 
     #[test]
@@ -211,17 +219,17 @@ mod tests {
     #[test]
     fn repeated_short_windows_fill_the_bucket() {
         let (mut e, mut now) = started();
-        // 10 s on, 5 s off: net 5 s per cycle. The 23rd window ends at 120 s.
+        // 10 s on, 1 s off (4 s of cooling): net 6 s per cycle. The 20th window trips.
         let mut windows = 0;
         while !e.tripped() {
             assert!(windows < 100, "never tripped");
             now = run(&mut e, now, 10_000, 10, true);
             windows += 1;
             if !e.tripped() {
-                now = run(&mut e, now, 5_000, 10, false);
+                now = run(&mut e, now, 1_000, 10, false);
             }
         }
-        assert_eq!(windows, 23);
+        assert_eq!(windows, 20);
     }
 
     #[test]
@@ -230,20 +238,14 @@ mod tests {
         let now = run(&mut e, now, EXPOSURE_MAX_ON_MS, 10, true);
         assert!(e.tripped());
         assert!(!e.on_command());
-        run(
-            &mut e,
-            now,
-            EXPOSURE_MAX_ON_MS - EXPOSURE_RESUME_MS,
-            10,
-            false,
-        );
+        run(&mut e, now, COOL_MS, 10, false);
         // Cooled, but no OFF yet: still latched, budget 0 means "send OFF".
         assert!(e.tripped());
         assert_eq!(e.budget_s(), 0);
         e.off_command();
         assert!(!e.tripped());
         assert!(e.allows_on());
-        assert_eq!(e.budget_s(), 60);
+        assert_eq!(e.budget_s(), 120);
     }
 
     #[test]
@@ -263,13 +265,26 @@ mod tests {
     fn an_off_before_the_cool_down_ends_is_remembered() {
         let (mut e, now) = started();
         let now = run(&mut e, now, EXPOSURE_MAX_ON_MS, 10, true);
-        let now = run(&mut e, now, 10_000, 10, false);
+        let now = run(&mut e, now, 5_000, 10, false);
         e.off_command();
         assert!(e.tripped());
-        // 50 s to go, then it clears by itself, with no new OFF.
-        let now = run(&mut e, now, 49_990, 10, false);
+        // 25 s to go, then it clears by itself, with no new OFF.
+        let now = run(&mut e, now, COOL_MS - 5_000 - 10, 10, false);
         assert!(e.tripped());
         run(&mut e, now, 10, 10, false);
+        assert!(!e.tripped());
+    }
+
+    #[test]
+    fn a_refused_on_cancels_an_earlier_off() {
+        let (mut e, now) = started();
+        let now = run(&mut e, now, EXPOSURE_MAX_ON_MS, 10, true);
+        e.off_command();
+        assert!(!e.on_command());
+        let now = run(&mut e, now, COOL_MS, 10, false);
+        assert!(e.tripped());
+        assert!(!e.apply(now, false, true, false));
+        e.off_command();
         assert!(!e.tripped());
     }
 
@@ -297,13 +312,7 @@ mod tests {
         let (mut e, now) = started();
         let now = run(&mut e, now, EXPOSURE_MAX_ON_MS, 10, true);
         e.off_command();
-        let now = run(
-            &mut e,
-            now,
-            EXPOSURE_MAX_ON_MS - EXPOSURE_RESUME_MS - 10,
-            10,
-            false,
-        );
+        let now = run(&mut e, now, COOL_MS - 10, 10, false);
         assert!(e.tripped());
         run(&mut e, now, 10, 10, false);
         assert!(!e.tripped());
@@ -314,8 +323,9 @@ mod tests {
         let (mut e, now) = started();
         let now = run(&mut e, now, 10_500, 10, true);
         assert_eq!(e.budget_s(), 109);
-        run(&mut e, now, 5_000, 10, false);
-        assert_eq!(e.budget_s(), 114);
+        // 1 s off gives 4 s back.
+        run(&mut e, now, 1_000, 10, false);
+        assert_eq!(e.budget_s(), 113);
     }
 
     #[test]
@@ -324,7 +334,7 @@ mod tests {
         // directly: this pins the clamp for a later, larger constant.
         let mut e = Exposure::new();
         e.tripped = true;
-        e.heat_ms = EXPOSURE_RESUME_MS + 300_000;
+        e.heat_ms = EXPOSURE_RESUME_MS + 1_200_000;
         assert_eq!(e.budget_s(), 255);
     }
 
@@ -334,7 +344,7 @@ mod tests {
         assert_eq!(e.budget_s(), 120);
         run(&mut e, now, EXPOSURE_MAX_ON_MS, 1_000, true);
         assert!(e.tripped());
-        assert_eq!(e.budget_s(), 60);
+        assert_eq!(e.budget_s(), 30);
     }
 
     #[test]
@@ -399,9 +409,9 @@ mod tests {
                 break;
             }
         }
-        // 90 percent duty trips after 120 s / (0.9 - 0.1) = 150 s.
+        // 90 percent duty trips after 120 s / (0.9 - 4 * 0.1) = 240 s.
         assert!(e.tripped());
-        assert!(now <= 150_010, "tripped late, at {now} ms");
+        assert!(now <= 240_010, "tripped late, at {now} ms");
     }
 
     #[test]
@@ -494,6 +504,7 @@ mod tests {
                 if a < 45 {
                     let ok = fw.cmd_on(now);
                     assert_eq!(ok, !tripped, "seed {seed}");
+                    off_seen &= !tripped;
                 } else if a < 75 {
                     fw.cmd_off(now);
                     if tripped {
@@ -520,7 +531,7 @@ mod tests {
                             off_seen = false;
                         }
                     } else {
-                        heat = (heat - dt as i64).max(0);
+                        heat = (heat - (dt * EXPOSURE_COOL_RATE) as i64).max(0);
                         cont_on = 0;
                         off_ms += dt as u64;
                     }
@@ -538,7 +549,7 @@ mod tests {
                     if !tripped {
                         assert!(b * 1000 <= max - heat, "seed {seed}");
                     } else {
-                        assert!(b * 1000 >= heat - res);
+                        assert!(b * 1000 * EXPOSURE_COOL_RATE as i64 >= heat - res);
                     }
                 }
             }
@@ -547,7 +558,7 @@ mod tests {
                 "seed {seed} cont {worst_cont}"
             );
             assert!(
-                on_ms <= off_ms + EXPOSURE_MAX_ON_MS as u64 + 10,
+                on_ms <= off_ms * EXPOSURE_COOL_RATE as u64 + EXPOSURE_MAX_ON_MS as u64 + 10,
                 "seed {seed}"
             );
         }

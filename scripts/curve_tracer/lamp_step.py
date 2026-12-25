@@ -20,11 +20,13 @@ dark from the OFF on; the operator has chosen that.
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from mpp_sdk.sessions.heat import COOL_RATE
 from scripts.curve_tracer.lamp import (
     LIT_WAIT_S,
     NOT_FIRING,
@@ -145,7 +147,7 @@ class _LampStepRunner:
                 f"dimmer exposure limiter tripped: wait {budget} s, then press Off to re-arm",
             )
         if budget < needed:
-            wait = int(needed - budget + 0.999)
+            wait = math.ceil((needed - budget) / COOL_RATE)
             raise LampError(
                 409,
                 f"the lamp budget is {budget} s but the step needs {needed:g} s: "

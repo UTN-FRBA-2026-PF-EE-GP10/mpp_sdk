@@ -1,6 +1,7 @@
 """Host side of the dimmer firmware update over Wi-Fi.
 
 The frames mirror ``firmware/dimmer-link/src/ota.rs``. See docs/hardware_v1/dimmer_ota.md.
+The current firmware has the update switched off.
 """
 
 import hashlib

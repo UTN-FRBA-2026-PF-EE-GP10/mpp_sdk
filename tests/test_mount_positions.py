@@ -65,8 +65,8 @@ def test_names_in_the_operator_step_and_the_report():
     )
     texts = [i.text for i in plan.items if i.kind == "operator"]
     assert texts == [
-        "Set panel B to Medium (about 75 degrees), then press Continue.",
-        "Set panel B to 40 degrees, then press Continue.",
+        "Set panel B to Medium (about 75 degrees), then press Continue. The lamp is off.",
+        "Set panel B to 40 degrees, then press Continue. The lamp is off.",
     ]
     assert ps.block_title("b75", rig) == "panel B at Medium (about 75 degrees)"
     assert ps.block_title("b40", rig) == "panel B at 40 degrees"

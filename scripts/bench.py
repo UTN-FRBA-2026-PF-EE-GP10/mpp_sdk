@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 
 DEFAULT_URL = "http://localhost:8000"
 CAMPAIGN_PROTOCOL = "two-panel-angles-passes"
@@ -38,6 +39,8 @@ _STALE_ERROR_S = 2.0
 # A power maximum counts when the curve drops this fraction of Pmax on both sides,
 # so that noise is not reported as partial shading.
 _PEAK_DROP = 0.03
+# `campaign start` refuses to repeat a session that is this young and not finished.
+_REPEAT_GUARD = timedelta(hours=12)
 
 
 class BenchError(Exception):
@@ -99,11 +102,62 @@ def _current_id(api: Api) -> str | None:
     return api("GET", "/api/auto/current")["session_id"]
 
 
+def _unfinished(record: dict) -> bool:
+    """It started (it has results) and some plan item is still open."""
+    results = record.get("results") or {}
+    items = (record.get("plan") or {}).get("items") or []
+    closed = ("done", "skipped")
+    return bool(results) and any(
+        results.get(i["id"], {}).get("status") not in closed for i in items
+    )
+
+
+def _record(api: Api, session_id: str) -> dict | None:
+    try:
+        return api("GET", f"/api/sessions/{_quote(session_id)}")
+    except BenchError as exc:
+        if exc.status is None:
+            raise
+        return None  # deleted or damaged
+
+
+def _find_unfinished(api: Api, protocol: str | None = None, max_age=None) -> str | None:
+    """Id of the newest unfinished session. The server lists newest first."""
+    for summary in api("GET", "/api/sessions"):
+        if max_age is not None:
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(summary["created_at"])  # noqa: UP017
+            if age > max_age:
+                continue
+        record = _record(api, summary["id"])
+        if record and _unfinished(record) and protocol in (None, record.get("protocol_id")):
+            return summary["id"]
+    return None
+
+
+def _lost_after_restart(api: Api, session_id: str) -> bool:
+    """The server does not run it, and it can be resumed. Never raises."""
+    try:
+        record = _current_id(api) != session_id and _record(api, session_id)
+    except BenchError:
+        return False
+    return bool(record) and _unfinished(record)
+
+
+def _resume_hint(session_id: str) -> str:
+    return f"bench.py campaign resume --session {session_id}"
+
+
 def _session_id(api: Api, args) -> str:
     sid = args.session or _current_id(api)
-    if not sid:
-        raise BenchError("no automatic session is running (use --session ID)")
-    return sid
+    if sid:
+        return sid
+    old = _find_unfinished(api)
+    if old:
+        raise BenchError(
+            f"no automatic session is running. Session {old} is not finished: "
+            f"run: {_resume_hint(old)}"
+        )
+    raise BenchError("no automatic session is running (use --session ID)")
 
 
 def _snapshot(api: Api, session_id: str) -> dict:
@@ -114,6 +168,24 @@ def _counts(snap: dict) -> str:
     c = snap.get("counts") or {}
     text = ", ".join(f"{k} {c.get(k, 0)}" for k in ("done", "failed", "pending"))
     return text + (f", skipped {c['skipped']}" if c.get("skipped") else "")
+
+
+def print_checks(api: Api, query: str) -> None:
+    """What the server read by itself, then what only the operator can tell."""
+    try:
+        checks = api("GET", f"/api/setup-checks?{query}")
+    except BenchError as exc:
+        if exc.status == 404:  # an older server, or a session without a protocol
+            return
+        raise
+    for c in checks["auto"]:
+        note = f" - {c['note']}" if c["note"] else ""
+        print(f"auto {c['status']}: {c['title']}: {c['value']} ({c['source']}){note}")
+    last = checks["last"] or {"fields": {}, "distance_cm": None}
+    old = {**last["fields"], "distance": last["distance_cm"] and f"{last['distance_cm']:g} cm"}
+    for item in checks["operator"]:
+        before = f" (last session: {old[item['id']]})" if old.get(item["id"]) else ""
+        print(f"operator {item['kind']}: {item['text']}{before}")
 
 
 # -- commands ------------------------------------------------------------------
@@ -135,10 +207,12 @@ def cmd_status(api: Api, args) -> int:
     sid = _current_id(api)
     if not sid:
         print("auto session: none")
+        print_checks(api, f"protocol_id={CAMPAIGN_PROTOCOL}")
         return OK
     snap = _snapshot(api, sid)
     print(f"auto session: {sid} {snap['state']}, {_counts(snap)}")
     print(f"now: {snap.get('message', '')} ETA {_minutes(snap.get('eta_s', 0.0))}")
+    print_checks(api, f"session_id={_quote(sid)}")
     return OK
 
 
@@ -228,12 +302,40 @@ def cmd_sweep(api: Api, args) -> int:
     return OK
 
 
-def cmd_campaign_start(api: Api, args) -> int:
+def _check_can_start(api: Api) -> None:
     running = _current_id(api)
     if running:
         raise BenchError(f"an automatic session is already running: {running}")
     if api("GET", "/api/dimmer")["mains"] is False:
         raise BenchError("the lamp dimmer has no mains power")
+
+
+def cmd_campaign_resume(api: Api, args) -> int:
+    _check_can_start(api)
+    sid = args.session
+    if not sid:
+        # Resume lights the lamp: an old campaign must not start by accident.
+        found = _find_unfinished(api)
+        if not found:
+            raise BenchError("no unfinished session to resume")
+        raise BenchError(f"name the session. Run: {_resume_hint(found)}")
+    record = api("GET", f"/api/sessions/{_quote(sid)}")
+    if not _unfinished(record):
+        raise BenchError(f"session {sid} is not an unfinished session")
+    snap = api("POST", f"/api/sessions/{_quote(sid)}/auto/start")
+    print(f"session: {sid} resumed, {_counts(snap)}")
+    return OK
+
+
+def cmd_campaign_start(api: Api, args) -> int:
+    _check_can_start(api)
+    if not args.new_session:
+        old = _find_unfinished(api, args.protocol, _REPEAT_GUARD)
+        if old:
+            raise BenchError(
+                f"session {old} of this protocol is not finished. "
+                f"Run: {_resume_hint(old)} (or add --new-session to start again)"
+            )
     angles, passes = args.angles, args.passes
     # Only the angle campaign takes an angle list and passes by default.
     if args.protocol == CAMPAIGN_PROTOCOL:
@@ -255,9 +357,31 @@ def cmd_campaign_start(api: Api, args) -> int:
         "title": args.title,
         "operator": args.operator,
         "distance_cm": args.distance_cm,
+        "fields": {
+            k: v
+            for k, v in (
+                ("panel_a", args.panel_a),
+                ("panel_b", args.panel_b),
+                ("lamp_position", args.lamp_position),
+                ("panels_cleaned", "yes" if args.cleaned else None),
+            )
+            if v
+        }
+        or None,
     }
     body.update({k: v for k, v in optional.items() if v is not None})
-    sid = api("POST", "/api/sessions/from-protocol", body)["id"]
+    session = api("POST", "/api/sessions/from-protocol", body)
+    sid = session["id"]
+    # The operator did not type these, so show them to be corrected.
+    for key, source in (
+        ("panel_a", "from the template"),
+        ("panel_b", "from the template"),
+        ("lamp_position", "from the last session"),
+    ):
+        value = session.get("fields", {}).get(key)
+        if value and key not in (body.get("fields") or {}):
+            print(f"{source}: {key} = {value}")
+    print_checks(api, f"session_id={_quote(sid)}")
     try:
         api("POST", f"/api/sessions/{_quote(sid)}/auto/start")
     except BenchError as exc:
@@ -267,7 +391,7 @@ def cmd_campaign_start(api: Api, args) -> int:
     return OK
 
 
-def _report(snap: dict) -> int | None:
+def _report(api: Api, session_id: str, snap: dict) -> int | None:
     """Print why `watch` stops and return its exit code, None while it runs."""
     state = snap["state"]
     message = snap.get("message", "")
@@ -285,16 +409,39 @@ def _report(snap: dict) -> int | None:
         return OK
     if state in ("running", "cooling"):
         return None
-    detail = snap.get("last_error") or message
+    record = _record(api, session_id)
+    resume = record is not None and _unfinished(record)
+    # The idle text of the server is for the web page ("Press Start").
+    detail = snap.get("last_error") or ("" if resume else message)
     print(f"stopped: {state}. {detail}".rstrip())
-    print("do: run: bench.py status, and check the server log")
+    if resume:
+        print(f"do: check the server log, then run: {_resume_hint(session_id)}")
+    else:
+        print("do: run: bench.py status, and check the server log")
     return STOPPED
+
+
+def print_light_check(api: Api, session_id: str, seen: set[str]) -> None:
+    """Warn once per note. The session goes on: the operator decides."""
+    try:
+        check = api("GET", f"/api/sessions/{_quote(session_id)}/light-check")
+    except BenchError:
+        return  # a warning only: it must never end `watch`
+    if check["status"] != "warn":
+        return
+    for row in check["levels"]:
+        note = row.get("note")
+        if note and note not in seen:
+            seen.add(note)
+            print(f"setup check warn: {note}", flush=True)
 
 
 def cmd_watch(api: Api, args) -> int:
     sid = args.session
     down_since = None
     last_line = time.monotonic()
+    checked = 0  # finished items at the last light check
+    seen: set[str] = set()
     while True:
         try:
             sid = sid or _session_id(api, args)
@@ -311,7 +458,12 @@ def cmd_watch(api: Api, args) -> int:
                 return UNREACHABLE
         else:
             down_since = None
-            code = _report(snap)
+            counts = snap.get("counts") or {}
+            finished = counts.get("done", 0) + counts.get("failed", 0)
+            if finished != checked:
+                checked = finished
+                print_light_check(api, sid, seen)
+            code = _report(api, sid, snap)
             if code is not None:
                 return code
             if args.every and time.monotonic() - last_line >= args.every * 60:
@@ -325,8 +477,14 @@ def cmd_watch(api: Api, args) -> int:
 
 def cmd_action(api: Api, args) -> int:
     sid = _session_id(api, args)
-    snap = api("POST", f"/api/sessions/{_quote(sid)}/auto/{args.command}")
-    print(f"{args.command}: ok, state {snap['state']}")
+    try:
+        api("POST", f"/api/sessions/{_quote(sid)}/auto/{args.command}")
+    except BenchError as exc:
+        if exc.status != 409 or not _lost_after_restart(api, sid):
+            raise
+        raise BenchError(f"{exc}. Run: {_resume_hint(sid)}", exc.status) from exc
+    # No state: the reply is taken before the runner thread has acted.
+    print(f"{args.command}: ok")
     return OK
 
 
@@ -373,8 +531,24 @@ def parser() -> argparse.ArgumentParser:
     start.add_argument("--title")
     start.add_argument("--operator")
     start.add_argument("--distance-cm", type=float)
-    start.add_argument("--protocol", default=CAMPAIGN_PROTOCOL)
+    start.add_argument("--lamp-position", help="place or height of the lamp")
+    start.add_argument("--cleaned", action="store_true", help="the panels were cleaned today")
+    start.add_argument("--panel-a", help="model, only when it is not the usual one")
+    start.add_argument("--panel-b", help="model, only when it is not the usual one")
+    start.add_argument(
+        "--protocol",
+        default=CAMPAIGN_PROTOCOL,
+        help="preset id, for example one-hour (fixed angles and passes)",
+    )
+    start.add_argument(
+        "--new-session",
+        action="store_true",
+        help="start again although an unfinished session of this protocol exists",
+    )
     start.set_defaults(run=cmd_campaign_start)
+    resume = campaign.add_parser("resume", help="go on with an unfinished session")
+    resume.add_argument("--session", help="without it, the newest unfinished one is only printed")
+    resume.set_defaults(run=cmd_campaign_resume)
 
     watch = sub.add_parser("watch", help="wait until a person is needed or the session ends")
     watch.add_argument("--every", type=float, metavar="N", help="progress line every N minutes")

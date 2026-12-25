@@ -8,6 +8,18 @@ import tempfile
 from pathlib import Path
 
 
+def sync_directory(directory: Path) -> None:
+    """Make a new or renamed file in `directory` survive a power cut."""
+    try:
+        fd = os.open(directory, os.O_RDONLY)
+    except OSError:  # Windows cannot open a directory
+        return
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def write_new(directory: Path, stem: str, body: str) -> Path:
     """Write `body` to `{stem}.json` in `directory` and return the path.
 
@@ -35,6 +47,7 @@ def write_new(directory: Path, stem: str, body: str) -> Path:
             except FileExistsError:
                 suffix += 1
                 continue
+            sync_directory(directory)
             return path
     finally:
         tmp.unlink(missing_ok=True)

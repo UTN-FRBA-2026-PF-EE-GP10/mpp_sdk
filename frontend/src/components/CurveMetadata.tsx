@@ -35,7 +35,11 @@ export function CurveMetadata({ record, className }: { record: CurveRecord; clas
       <Field label="Captured" value={formatCapturedAt(record.captured_at)} />
       <Field
         label="Panels"
-        value={`${record.panels.length} panel${record.panels.length === 1 ? '' : 's'}`}
+        value={
+          record.panels.length === 0
+            ? 'not recorded'
+            : `${record.panels.length} panel${record.panels.length === 1 ? '' : 's'}`
+        }
       />
       <Field label="Panel A" value={panelTilt(record, 'A')} />
       <Field label="Panel B" value={panelTilt(record, 'B', positions)} />

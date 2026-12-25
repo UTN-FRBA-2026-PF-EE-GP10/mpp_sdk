@@ -86,9 +86,9 @@
 \newcommand{\PassesAngle}[3]{%
   \subsection{Passes, #2}
   \IfRows{#1_aggregate}{%
-    \Explain{Mean and spread of all runs of each treatment. The tables of medians and tests in the
-      results subsections are the ones to quote.}
-    \textbf{Runs per treatment (passes: #3)} (mean $\pm$ standard deviation). A treatment is an
+    \Explain{Median, with the lowest and the highest run, of each treatment. The
+      tables of medians and tests in the results subsections are the ones to quote.}
+    \textbf{Runs per treatment (passes: #3)} (median [lowest, highest]). A treatment is an
     algorithm, with its start duty $d_0$ when the algorithm has more than one.\par\nopagebreak
     \LTstart
     \begin{longtable}[l]{@{}L{2.8cm}R{0.6cm}R{1.6cm}R{1.6cm}R{2.3cm}R{2.0cm}R{1.4cm}R{1.6cm}R{0.9cm}@{}}
@@ -173,7 +173,7 @@
     missed a higher point.\par
     \endgroup
     \IfRows{#1_aggregate}{%
-      \par\medskip\textbf{Runs per algorithm} (mean $\pm$ standard deviation, algorithms with at
+      \par\medskip\textbf{Runs per algorithm} (median [lowest, highest], algorithms with at
       least two runs)\par\nopagebreak
       \LTstart
       \begin{longtable}[l]{@{}L{2.2cm}R{0.6cm}R{1.6cm}R{1.6cm}R{2.5cm}R{2.2cm}R{1.4cm}R{1.7cm}R{0.9cm}@{}}
@@ -230,6 +230,8 @@
   \hd{Report generated} & \rptGenerated \\
   \bottomrule
 \end{tabularx}
+
+\IfFileExists{frag/plain.tex}{\input{frag/plain.tex}}{}
 
 % ---- Setup ------------------------------------------------------------
 \section{Setup}
@@ -319,7 +321,9 @@ the curve.
   \item[Tail window.] The last \rptTailPct{} \% of the samples of a run. It is used for
     $\eta_{ss}$, $D_{trap}$, nRMSE, $\Delta V_{pp}$ and the hit test.
   \item[Settling band.] A run has settled at the first sample after which the power stays at
-    or above $(1 - \rptBandPct/100)\,P_{mpp}$ to the end of the run (one-sided band).
+    or above $(1 - \rptBandPct/100)\,P_{mpp}$ to the end of the run (one-sided band). This is stricter
+    than the ``time to 95 \%'' of the first pages, which needs 2 s only: one late dip moves the
+    settling time to the end of the run.
   \item[{$\eta_{ss}$ [\%].}] Steady-state efficiency: mean power of the tail divided by
     $P_{mpp}$.
   \item[{$D_{trap}$ [\%].}] Mean power of the tail divided by $P_{global}$. Here $P_{global}$ is
@@ -335,8 +339,9 @@ the curve.
   \item[{$\Delta V_{pp}$ [V].}] Peak-to-peak panel voltage in the tail.
   \item[Hit.] ``yes'' if the mean tail power is within $\pm\rptHitPct$ \% of $P_{global}$.
     The hit rate of an algorithm is the number of hits over the number of runs, $k/n$.
-  \item[Statistics.] Mean and sample standard deviation over the runs of one algorithm on one
-    curve. No standard deviation is shown for a single value. ``(m/n)'' means that only m of
+  \item[Statistics.] Median, lowest and highest value over the runs of one algorithm on one
+    curve. No range is shown for a single value. There is no standard deviation, because
+    a few runs cannot support one. ``(m/n)'' means that only m of
     the n runs have a value, for example runs that never settle have no $T_c$. Runs with
     different settings are pooled; the appendix lists the settings of each run.
   \IfFileExists{frag/dynamic_notes.tex}{\input{frag/dynamic_notes.tex}}{}

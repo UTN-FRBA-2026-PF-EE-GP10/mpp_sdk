@@ -22,6 +22,7 @@ from pathlib import Path
 
 from ..curves.record import CURVE_SOURCES, CurveRecord
 from ..runs.record import RUN_SOURCES, RunRecord
+from .protocol import SETUP_FACT_KEYS
 from .record import SessionRecord
 from .scan import PATTERN_NAMES, Finding, find_private, find_private_text, is_auto_label
 from .templates import list_templates
@@ -36,7 +37,7 @@ _RESERVED = frozenset(
 )
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _OWNED_RE = re.compile(
-    r"^(?:(?:session|README|(?:curve|run)_[A-Za-z0-9_.-]+)\.(?:json|md)|(?:metrics|stats)\.csv)$"
+    r"^(?:(?:session|README|results|(?:curve|run)_[A-Za-z0-9_.-]+)\.(?:json|md)|(?:metrics|stats)\.csv)$"
 )
 
 # Free-form blocks keep only the keys listed here. A key that is not listed is
@@ -95,7 +96,7 @@ _RESULT_SPEC = {
 # Session fields that are kept. The template field keys plus the keys that
 # the planner and the report read. Other keys are dropped.
 _FIELD_KEYS = frozenset(
-    {"operator", "firmware_commit", "load_resistor"}
+    {"operator", "firmware_commit", "load_resistor", *SETUP_FACT_KEYS}
     | {f.key for t in list_templates() for f in t.field_defs}
 )
 _KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,40}$")
@@ -372,6 +373,49 @@ def _held_power(samples) -> float | None:
     return sum(s["v"] * s["i"] for s in tail) / len(tail)
 
 
+def _result_lines(summary: dict, spread_text, time_text) -> list[str]:
+    """The `## Results` section: the same words and numbers as the report."""
+    if not summary["scenarios"]:
+        return []
+    lines = ["", "## Results", ""]
+    for s in summary["scenarios"]:
+        static = s["kind"] == "static"
+        lines += [f"### {_cell(s['title'])}", "", _cell(s["headline"]), ""]
+        if s["algorithms"]:
+            head = ["Algorithm"]
+            if static:
+                head += ["Time to 95 % [s]", "Power kept [% of best]"]
+            head.append("Energy harvested [% of a perfect tracker]")
+            if not static:
+                head += [f"Back at 95 % after light {x['light']} [s]" for x in s["steps"]]
+            head += ["Runs counted", "Runs left out"]
+            lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+            for r in s["algorithms"]:
+                cells = [_cell(r["algorithm"])]
+                if static:
+                    cells += [time_text(r["time_s"]), spread_text(r["kept_pct"])]
+                cells.append(spread_text(r["energy_pct"]))
+                if not static:
+                    cells += [
+                        time_text(x["recovery_s"]) if x["counted"] else "-" for x in r["levels"]
+                    ]
+                lines.append(
+                    "| " + " | ".join([*cells, str(r["counted"]), str(r["left_out"])]) + " |"
+                )
+            lines.append("")
+        for r in s["algorithms"]:
+            if r.get("outcome_text"):
+                lines.append(f"- {_cell(r['algorithm'])}: {r['outcome_text']}.")
+        lines += [
+            f"- Left out: {_cell(x['algorithm'])}, {_cell(x['run'])}: {_cell(x['reason'])}."
+            for x in s["left_out"]
+        ]
+        lines += [f"- {_cell(x)}" for x in s["warnings"]]
+        lines.append("")
+    lines += ["How to read the numbers:", ""]
+    return lines + [f"- {x}" for x in summary["how_to_read"]]
+
+
 def _cell(text: str) -> str:
     return str(text).replace("|", "/").replace("\n", " ")
 
@@ -382,6 +426,7 @@ def _readme(
     curves: dict[str, dict],
     runs: dict[str, dict],
     sc: _Scrubber,
+    results_text: list[str],
 ) -> str:
     f = session["fields"]
     day = session["created_at"][:10]
@@ -411,14 +456,16 @@ def _readme(
         # Operator steps are in the plan too, but they measure nothing.
         items = [i for i in items if i.get("kind") != "operator"]
         results = session.get("results") or {}
-        parts, what = [results.get(i.get("id"), {}) for i in items], "measurements"
+        parts = [results.get(i.get("id"), {}) for i in items]
+        what, kinds = "measurements", " (sweeps and runs)"
     else:
         items = parts = session["steps"]
-        what = "steps"
+        what, kinds = "steps", ""
     n_done = sum(1 for p in parts if p.get("status") == "done")
     lines += [
         f"- Template `{session['template_id']}` v{session['template_version']}, "
-        f"{n_done} of {len(items)} {what} done.",
+        f"{n_done} of {len(items)} {what} done{kinds}.",
+        *results_text,
         "",
         "## Files",
         "",
@@ -426,6 +473,8 @@ def _readme(
         "|------|---------|",
         "| `session.json` | The session checklist, with the curves and runs linked. |",
     ]
+    if results_text:
+        lines.append("| `results.json` | The results of the web page, without the chart traces. |")
     for stem, c in curves.items():
         pts = c["points"]
         best = max((p["v"] * p["i"] for p in pts), default=0.0)
@@ -459,13 +508,7 @@ def _readme(
     n_notes = len(sc.removed_notes) + len(sc.removed_text)
     lines.append(f"- Replaced text: {n_notes} item(s). Check them in the files.")
     lines.append(f"- Dropped unknown keys: {sc.dropped_keys} (names and values are not kept).")
-    lines += [
-        "",
-        "## Known limits of this data",
-        "",
-        "- Add here what a reader must know: spread, run length, missing measurements.",
-        "",
-    ]
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -587,18 +630,25 @@ def export_session_bundle(
         files[f"{stem}.json"] = _dump(d)
     for stem, d in out_runs.items():
         files[f"{stem}.json"] = _dump(d)
-    files["README.md"] = _readme(name, session_dict, out_curves, out_runs, sc)
     # Built from the scrubbed records, so a rebuild from the folder gives the same files.
     # Imported here: `reports` imports this module.
     from ..reports.campaign import csv_files
+    from ..reports.plain import spread_text, summarise, time_text
 
-    files.update(
-        csv_files(
-            SessionRecord.from_dict(session_dict),
-            {k: CurveRecord.from_dict(v) for k, v in out_curves.items()},
-            {k: RunRecord.from_dict(v) for k, v in out_runs.items()},
-        )
+    records = (
+        SessionRecord.from_dict(session_dict),
+        {k: CurveRecord.from_dict(v) for k, v in out_curves.items()},
+        {k: RunRecord.from_dict(v) for k, v in out_runs.items()},
     )
+    summary = summarise(*records)
+    results_text = _result_lines(summary, spread_text, time_text)
+    if summary["scenarios"]:
+        # Without the chart traces: their number pairs look like positions to the
+        # privacy scan, and the run files have the samples.
+        slim = [{k: v for k, v in s.items() if k != "chart"} for s in summary["scenarios"]]
+        files["results.json"] = _dump({**summary, "scenarios": slim})
+    files["README.md"] = _readme(name, session_dict, out_curves, out_runs, sc, results_text)
+    files.update(csv_files(*records))
 
     problems = []
     for fname in files:

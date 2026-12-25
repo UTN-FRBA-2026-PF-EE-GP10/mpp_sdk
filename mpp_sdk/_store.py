@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from ._files import read_json_object, write_new
+from ._files import read_json_object, sync_directory, write_new
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _SLUG_MAX_LEN = 40
@@ -81,9 +81,12 @@ class RecordStore[R]:
             try:
                 with path.open("x", encoding="utf-8") as f:
                     f.write(_dump(candidate))
+                    f.flush()
+                    os.fsync(f.fileno())
             except FileExistsError:
                 suffix += 1
                 continue
+            sync_directory(directory)
             return candidate, path
 
     def load(self, path: Path) -> R:
@@ -118,7 +121,11 @@ class RecordStore[R]:
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(body)
+                # Without this a power cut can leave an empty file under the real name.
+                f.flush()
+                os.fsync(f.fileno())
             os.replace(tmp_name, path)
+            sync_directory(directory)
         except BaseException:
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(tmp_name)

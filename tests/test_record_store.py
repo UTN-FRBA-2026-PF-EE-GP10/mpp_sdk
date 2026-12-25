@@ -4,6 +4,8 @@ wrappers cannot drift apart. Pure stdlib, `tmp_path` only.
 """
 
 import json
+import os
+import stat
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -231,3 +233,23 @@ def test_id_collision_returns_adjusted_id(case, tmp_path):
     case.lib.save(record, tmp_path)
     saved, path = case.lib.save(record, tmp_path)
     assert saved.id == f"{record.id}-2" and path.stem == saved.id
+
+
+def test_session_update_syncs_the_file_and_the_directory(tmp_path, monkeypatch):
+    session_lib.save(_session(), tmp_path)
+    events = []
+    real_fsync, real_replace = os.fsync, os.replace
+
+    def fsync(fd):
+        events.append("dir" if stat.S_ISDIR(os.fstat(fd).st_mode) else "file")
+        real_fsync(fd)
+
+    def replace(src, dst):
+        events.append("replace")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    monkeypatch.setattr(os, "replace", replace)
+    session_lib.update(_session(), tmp_path)
+
+    assert events == ["file", "replace", "dir"]

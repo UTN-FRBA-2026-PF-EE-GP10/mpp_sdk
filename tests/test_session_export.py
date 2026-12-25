@@ -1015,3 +1015,27 @@ def test_dashed_hosts_and_unknown_auto_tails_are_found(label):
     from mpp_sdk.sessions.scan import find_private_text
 
     assert find_private_text(label), label
+
+
+def test_readme_has_the_results_of_the_report(tmp_path):
+    from mpp_sdk.reports.plain import spread_text, summarise
+    from tests.passes_session import build
+
+    loaded = build("two-panel-static-passes")
+    export_session_bundle(*loaded, tmp_path / "bundle")
+    text = (tmp_path / "bundle" / "README.md").read_text()
+    assert "## Results" in text
+    assert "Add here" not in text
+    saved = json.loads((tmp_path / "bundle" / "results.json").read_text())
+    assert [s["headline"] for s in saved["scenarios"]] == [
+        s["headline"] for s in summarise(*loaded)["scenarios"]
+    ]
+    for scenario in summarise(*loaded)["scenarios"]:
+        assert scenario["headline"] in text
+        for row in scenario["algorithms"]:
+            assert spread_text(row["kept_pct"]) in text
+
+
+def test_readme_without_a_comparison_has_no_results(tmp_path):
+    export_session_bundle(*_library(), tmp_path / "bundle")
+    assert "## Results" not in (tmp_path / "bundle" / "README.md").read_text()

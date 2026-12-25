@@ -80,6 +80,8 @@ export function currentLine(status: AutoStatus): string {
   if (message) {
     const text = message
       .replace(/\s*\(([a-z0-9]+-)+[a-z0-9]+\)/gi, '')
+      // It counts plan items, not measurements: the page shows its own count.
+      .replace(/\s*\(step \d+ of \d+\)/gi, '')
       .replace(/^(item\s+)?([a-z0-9]+-){2,}[a-z0-9]+ failed\.?\s*Retry, skip or abort\.?$/i, 'A measurement did not finish.')
       .replace(/^item\s+/i, '')
       .replace(/\b([a-z0-9]+-){2,}[a-z0-9]+\b/g, 'this measurement')
@@ -115,16 +117,12 @@ export const KNOWN_STATES: readonly string[] = [
   'failed',
 ]
 
-/** Setup items the operator sees. The lamp items only matter for a lamp protocol. */
-export function plainSetupItems(items: SetupItem[], needsLamp: boolean): SetupItem[] {
-  return items
-    .filter((i) => needsLamp || !['dimmer-safety', 'lamp', 'light-calibration'].includes(i.id))
-    .map((i) => ({
-      ...i,
-      title: i.title === 'ADC range' ? 'Voltage range' : i.title,
-      how: i.how.replace(/\bADC\b/g, 'voltage input'),
-      pass_criteria: i.pass_criteria
-        .replace('You read hardware/dimmer/README.md.', 'You read the dimmer safety page in the docs.')
-        .replace('The PICO connected pill is shown.', 'The page shows that the board is connected.'),
-    }))
+/** Setup items the operator reads or confirms. The server reads the `auto` items, and the
+ * facts have their own form. An item without a kind (older server) is a reminder. */
+export function operatorSetupItems(items: SetupItem[], needsLamp: boolean) {
+  const kindOf = (i: SetupItem) => i.kind ?? (i.id === 'dimmer-safety' ? 'safety' : 'remind')
+  return {
+    safety: needsLamp ? items.filter((i) => kindOf(i) === 'safety') : [],
+    reminders: items.filter((i) => kindOf(i) === 'remind'),
+  }
 }

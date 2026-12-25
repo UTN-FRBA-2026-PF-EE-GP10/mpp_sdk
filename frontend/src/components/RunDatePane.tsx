@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/table'
 import { useBatchSelection } from '@/hooks/useBatchSelection'
 import { deleteRunsBatch } from '@/lib/api'
-import { formatSeconds } from '@/lib/format'
+import { dayTitle, formatSeconds } from '@/lib/format'
 import { findCurveForRun } from '@/lib/runPlayback'
 import type { RunSummary } from '@/lib/runs'
 import { readOnlyReasonText, useReadOnly } from '@/lib/readOnly'
@@ -75,7 +75,7 @@ export function RunDatePane({
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <CardTitle>{date}</CardTitle>
+            <CardTitle>{dayTitle(date)}</CardTitle>
             <CardDescription>Which algorithm did best? Then every run.</CardDescription>
           </div>
 
@@ -149,11 +149,11 @@ export function RunDatePane({
                 <TableRow>
                   {selectMode && <TableHead className="w-8" />}
                   <TableHead>Run</TableHead>
-                  <TableHead>Time</TableHead>
+                  <TableHead className="hidden sm:table-cell">Time</TableHead>
                   <TableHead className="text-right">Power at end</TableHead>
                   <TableHead className="hidden sm:table-cell text-right">Length</TableHead>
                   <TableHead className="hidden sm:table-cell">Reference curve</TableHead>
-                  <TableHead />
+                  <TableHead className="hidden sm:table-cell" />
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -182,8 +182,18 @@ export function RunDatePane({
                         />
                       </TableCell>
                     )}
-                    <TableCell className="font-medium">{recordName(r, 'Untitled run')}</TableCell>
-                    <TableCell>{new Date(r.captured_at).toLocaleTimeString(undefined, {
+                    <TableCell className="font-medium whitespace-normal">
+                      {recordName(r, 'Untitled run')}
+                      <div className="flex flex-wrap items-center gap-1 text-xs font-normal text-muted-foreground sm:hidden">
+                        {new Date(r.captured_at).toLocaleTimeString(undefined, {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                        {r.source !== 'hardware' && <ProvenanceBadge source={r.source} />}
+                        {r.aborted && <Badge variant="destructive">Stopped early</Badge>}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">{new Date(r.captured_at).toLocaleTimeString(undefined, {
                         hour: '2-digit',
                         minute: '2-digit',
                       })}
@@ -197,7 +207,7 @@ export function RunDatePane({
                         ? recordName(findCurveForRun(curves, r.curve_ref) ?? {}, r.curve_ref)
                         : 'none'}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       {r.source !== 'hardware' && <ProvenanceBadge source={r.source} />}
                       {r.aborted && <Badge variant="destructive">Stopped early</Badge>}
                     </TableCell>

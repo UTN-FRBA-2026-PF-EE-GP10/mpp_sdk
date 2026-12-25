@@ -405,11 +405,11 @@ export function CurveWorkbench({
                 <TableHeader>
                   <TableRow>
                     <TableHead>Label</TableHead>
-                    <TableHead>Captured</TableHead>
-                    <TableHead>Panels</TableHead>
-                    <TableHead>Source</TableHead>
+                    <TableHead className="hidden sm:table-cell">Captured</TableHead>
+                    <TableHead className="hidden sm:table-cell">Panels</TableHead>
+                    <TableHead className="hidden sm:table-cell">Source</TableHead>
                     <TableHead className="text-right">Voc</TableHead>
-                    <TableHead className="text-right">Isc</TableHead>
+                    <TableHead className="hidden sm:table-cell text-right">Isc</TableHead>
                     <TableHead className="text-right">P_mpp</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -428,9 +428,9 @@ export function CurveWorkbench({
                       }}
                       className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                     >
-                      <TableCell className="font-medium">{recordName(r, r.id)}</TableCell>
-                      <TableCell>{formatCapturedAt(r.captured_at)}</TableCell>
-                      <TableCell>
+                      <TableCell className="font-medium whitespace-normal">{recordName(r, r.id)}</TableCell>
+                      <TableCell className="hidden sm:table-cell">{formatCapturedAt(r.captured_at)}</TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         <div className="flex flex-wrap gap-1">
                           {r.panels.map((p) => (
                             <Badge key={p.id} variant="outline">
@@ -439,11 +439,11 @@ export function CurveWorkbench({
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         <ProvenanceBadge source={r.source} />
                       </TableCell>
                       <TableCell className="text-right">{r.voc.toFixed(2)} V</TableCell>
-                      <TableCell className="text-right">{formatCurrent(r.isc)}</TableCell>
+                      <TableCell className="hidden sm:table-cell text-right">{formatCurrent(r.isc)}</TableCell>
                       <TableCell className="text-right">{formatPower(r.p_mpp)}</TableCell>
                     </TableRow>
                   ))}

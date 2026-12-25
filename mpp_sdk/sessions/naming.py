@@ -32,6 +32,8 @@ _ALGORITHMS = {
     "Fuzzy": "Fuzzy logic",
     "Scan&Track": "Scan and Track",
     "PSO": "Particle Swarm",
+    "Adaptive P&O": "Adaptive Perturb & Observe",
+    "AEE": "Ant explore-exploit",
 }
 
 
@@ -81,7 +83,9 @@ def readable_text(item: PlanItem, plan: Plan) -> str:
         parts.append("Operator step")
     if block.startswith("b") and block[1:].isdigit():
         parts.append(f"panel B at {block[1:]} degrees")
-    elif block == "dyn":
+    elif block.startswith("dyn"):
+        if block != "dyn":
+            parts.append(f"panel B at {block[3:]} degrees")
         parts.append("dynamic lamp")
     # One start duty is the same in every run of the algorithm, so it says
     # little. It is shown only when the plan uses more than one.

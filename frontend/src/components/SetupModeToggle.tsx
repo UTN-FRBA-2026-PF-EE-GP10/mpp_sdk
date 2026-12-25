@@ -3,7 +3,7 @@ import { useSetupMode } from '@/lib/setupMode'
 import type { SetupMode } from '@/lib/setupMode'
 
 const NEXT: Record<SetupMode, SetupMode> = { single: 'full', full: 'single' }
-const LABEL: Record<SetupMode, string> = { single: 'Single', full: 'Full' }
+const LABEL: Record<SetupMode, string> = { single: 'One panel', full: 'Two panels' }
 
 /**
  * Switches the bench setup between one panel (Single) and two (Full) -
@@ -15,7 +15,7 @@ const LABEL: Record<SetupMode, string> = { single: 'Single', full: 'Full' }
 export function SetupModeToggle() {
   const { mode, setMode } = useSetupMode()
   const next = NEXT[mode]
-  const description = `Setup: ${LABEL[mode]} (${mode === 'full' ? 'two panels' : 'one panel'}). Click to switch to ${LABEL[next]}.`
+  const description = `Setup: ${LABEL[mode]}. Click to switch to ${LABEL[next]}.`
 
   return (
     <Button

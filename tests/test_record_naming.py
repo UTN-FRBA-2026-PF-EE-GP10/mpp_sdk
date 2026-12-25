@@ -98,7 +98,9 @@ def test_after_sweep_of_a_passes_session_names_its_pass():
 
 def test_titles_of_old_presets_do_not_mention_passes():
     for p, plan in _plans():
-        if p.id.endswith("-passes"):
+        if p.id.endswith("-passes") or p.id.startswith(
+            ("one-hour", "comparison", "rehearsal")
+        ):  # by passes
             continue
         for item in plan.items:
             assert "pass" not in readable_text(item, plan)

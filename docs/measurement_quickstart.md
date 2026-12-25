@@ -17,25 +17,30 @@ for details.
 
 1. Clean the panels, with the lamp off and the panels cool: soft tissue, isopropyl alcohol and a little tap
    water. Let them dry.
-2. Put the panels, wiring, load resistor and ADC range as the session checklist says
+2. Close the curtain. Keep the room light the same during the whole session.
+3. Put the panels, wiring, load resistor and ADC range as the session checklist says
    (see [panel wiring](hardware_v1/panel_wiring.md)).
-3. Plug in the mains of the lamp dimmer. The lamp stays off until a measurement needs it.
-4. Start the server ([Raspberry Pi setup](pi_setup.md)) and open the workbench on port 8000.
-5. For desktop notifications (macOS or Linux), open the page through an SSH tunnel: run
+4. Set the ADC jumpers first (see [calibration](hardware_v1/calibration.md)), then the range in
+   **Tools**, **Pico Config**. The one-hour cards need **Mid** for input and output. A server restart sets
+   the range back to Low.
+5. Plug in the mains of the lamp dimmer. The lamp stays off until a measurement needs it.
+6. Start the server ([Raspberry Pi setup](pi_setup.md)) and open the workbench on port 8000.
+7. For desktop notifications (macOS or Linux), open the page through an SSH tunnel: run
    `ssh -L 8000:localhost:8000 <user>@<host>` and open `http://localhost:8000`. Allow notifications when the
    browser asks. Without the tunnel you get only the beep and the tab title.
 
 ## Run
 
 1. Open **Measure** (the first page).
-2. In **What do you want to measure?**, the card with all panel B angles is already selected
-   ([angle campaign](hardware_v1/automated_session.md#angle-campaign)). Other cards are under
-   **Other measurements**.
-3. Optional: your name, the lamp to panel distance, the lamp power. The angle campaign card always uses
+2. In **What do you want to measure?**, pick one of the two one-hour cards by the angle panel B is at
+   now (90 or 57 degrees). No card is selected for you. Other cards, also the
+   [angle campaign](hardware_v1/automated_session.md#angle-campaign), are under **Other measurements**.
+3. Optional: your name, the lamp to panel distance, the lamp power. The one-hour cards always use
    the lamp. On a card with **Use the lamp around each measurement**, leave it on.
 4. Press **Next: check the bench**.
-5. Tick every item. Check that the chips show **Pico connected** and **Lamp dimmer ready**. If the page
-   says **Wrong voltage range**, set it in **Tools**, **Pico Config**, then open **Measure** again.
+5. Do the checks in **Before you start** and tick the safety box. Check that the header shows **PICO
+   connected** and the lamp line shows **mains on, link ok, lamp off**. If an **ADC range** warning shows,
+   set the range (step 4 of Prepare), then open **Measure** again.
 6. Press **Start measuring**.
 7. Do what the screen asks, then press **Continue**. Move panels only when the screen asks, with the lamp off.
 

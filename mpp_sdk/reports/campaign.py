@@ -28,7 +28,7 @@ from . import passes as ps
 
 EQUIVALENCE_MARGIN_PP = 1.0
 """Margin of the equivalence test, in percentage points of steady-state
-efficiency. A proposal: the team must confirm it."""
+efficiency. Decided before the first campaign data; do not change it after."""
 
 SINGLE_PEAK_ANGLE = 90
 """Angle of panel B at which both panels see the same light: one peak."""
@@ -87,6 +87,8 @@ class Summary:
     median: float | None
     q1: float | None
     q3: float | None
+    low: float | None = None
+    high: float | None = None
 
 
 @dataclass(frozen=True)
@@ -191,6 +193,21 @@ def _treatments_by_item(session: SessionRecord) -> set[str]:
     return repeated
 
 
+def _fault_of(
+    run: RunRecord, info: ps.PassRun | None, ref: Reference, curves: Mapping[str, CurveRecord]
+) -> str | None:
+    """The dropout rule, against the curve linked to the run or a sweep around its pass."""
+    ids = [an.resolve_reference(run, curves)]
+    ids += [info.before_id, info.after_id] if info else []
+    curve = next((curves[c] for c in ids if c in curves), None)
+    t = np.array([s.t for s in run.samples], dtype=float)
+    if curve is None or t.size < 2 or not np.all(np.diff(t) > 0):
+        return None
+    v = np.array([s.voltage for s in run.samples], dtype=float)
+    i = np.array([s.current for s in run.samples], dtype=float)
+    return an.bench_fault(t, v, i, curve, ref.p_mpp)
+
+
 def run_rows(
     session: SessionRecord,
     curves: Mapping[str, CurveRecord],
@@ -216,6 +233,8 @@ def run_rows(
         m, status = graded_metrics(rid, run, ref, curves)
         if run.aborted and status == "ok":
             status = "aborted"
+        if status == "ok":
+            status = _fault_of(run, p, ref, curves) or "ok"
         rows.append(RunRow(rid, run, p, name, ref, m, status))
     return rows
 
@@ -224,7 +243,7 @@ def _summary(values: list[float]) -> Summary:
     if not values:
         return Summary(0, None, None, None)
     q1, med, q3 = np.percentile(values, [25, 50, 75])
-    return Summary(len(values), float(med), float(q1), float(q3))
+    return Summary(len(values), float(med), float(q1), float(q3), min(values), max(values))
 
 
 def _value(row: RunRow | None, metric: Metric, censor_s: float) -> float | None:
@@ -435,7 +454,8 @@ def stats_csv(results: list[AngleResult]) -> str:
     header = [
         "block", "b_angle", "metric", "role", "test", "treatment_a", "treatment_b", "n",
         "method",
-        "passes_dropped", "settled", "median", "q1", "q3", "statistic", "p_value", "p_holm",
+        "passes_dropped", "settled", "median", "q1", "q3", "min", "max",
+        "statistic", "p_value", "p_holm",
         "estimate_a_minus_b", "ci_low", "ci_high", "confidence", "margin", "equivalent",
     ]  # fmt: skip
     lines = []
@@ -458,7 +478,8 @@ def stats_csv(results: list[AngleResult]) -> str:
                 s = res.summaries[key, t]
                 add(
                     res, key, "summary", treatment_a=t, n=s.n, median=s.median, q1=s.q1,
-                    q3=s.q3, settled=res.settled[t] if key == "settling_s" else None,
+                    q3=s.q3, min=s.low, max=s.high,
+                    settled=res.settled[t] if key == "settling_s" else None,
                 )  # fmt: skip
             tests = res.tests[key]
             f = tests.friedman

@@ -564,7 +564,7 @@ def test_demo_simulator_through_the_routes_trips_and_returns_409():
         now[0] += 120.0
         lamp.refresh_once()
         body = client.get("/api/dimmer").json()
-        assert body["state"] == "tripped" and body["budget_s"] == 60
+        assert body["state"] == "tripped" and body["budget_s"] == 30
         assert client.post("/api/dimmer", json={"power": 1}).status_code == 409
         now[0] += 61.0
         assert client.post("/api/dimmer/off").json()["state"] == "off"

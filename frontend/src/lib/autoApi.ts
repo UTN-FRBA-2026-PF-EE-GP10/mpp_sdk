@@ -46,6 +46,42 @@ export interface SetupItem {
   how: string
   expected: string | null
   pass_criteria: string
+  check?: string | null
+  /** Who handles it. Missing from an older server. */
+  kind?: 'auto' | 'fact' | 'remind' | 'safety'
+}
+
+export interface AutoCheck {
+  id: string
+  title: string
+  status: 'ok' | 'warn' | 'unknown'
+  value: string
+  /** Where the server read the value. */
+  source: string
+  note: string | null
+  /** Question to ask before Start. The operator may still start. */
+  confirm?: string
+}
+
+export interface SetupChecks {
+  auto: AutoCheck[]
+  operator: { id: string; kind: string; text: string }[]
+  /** Facts of the last session with the same number of panels. */
+  last: { fields: Record<string, string>; distance_cm: number | null } | null
+}
+
+export interface LightCheck {
+  status: 'ok' | 'warn' | 'unknown'
+  levels: {
+    b_angle: number | null
+    lamp_power: number | null
+    curve_id: string | null
+    peaks: number | null
+    voc: number | null
+    isc: number | null
+    p_max: number | null
+    note: string | null
+  }[]
 }
 
 export interface ProtocolSessionInput {
@@ -155,6 +191,21 @@ export async function fetchSetupItems(sessionId: string): Promise<SetupItem[]> {
     | SetupItem[]
     | { setup_items: SetupItem[] }
   return Array.isArray(body) ? body : body.setup_items
+}
+
+export async function fetchSetupChecks(
+  query: { session_id: string } | { protocol_id: string },
+): Promise<SetupChecks> {
+  const r = await fetch(`/api/setup-checks?${new URLSearchParams(query)}`, { cache: 'no-store' })
+  return (await parseJsonOrThrow(r, 'GET /api/setup-checks')) as SetupChecks
+}
+
+/** Peaks, Voc, Isc and Pmax of the reference curves of a session. */
+export async function fetchLightCheck(sessionId: string): Promise<LightCheck> {
+  const r = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/light-check`, {
+    cache: 'no-store',
+  })
+  return (await parseJsonOrThrow(r, 'GET /api/sessions/{id}/light-check')) as LightCheck
 }
 
 /** The session the runner is busy with (running, cooling, waiting or paused), if any. */

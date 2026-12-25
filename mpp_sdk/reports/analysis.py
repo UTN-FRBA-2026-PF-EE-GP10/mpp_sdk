@@ -24,6 +24,17 @@ docs/hardware_v1/bench_session_metrics.md."""
 SETTLING_BAND = 0.05
 HIT_TOLERANCE = 0.05
 
+DROPOUT_RATIO = 0.5
+DROPOUT_S = 0.3
+# Near Voc the curve current goes to zero, so the ratio is only noise there.
+_DROPOUT_MIN_CURRENT = 0.3
+_STEP_MARGIN = 0.05  # of Voc
+# At a lamp step the light is still on its way, so only an almost absent current is a fault.
+_NEAR_ZERO_RATIO = 0.1
+
+FAULT_PREFIXES = ("dropout", "no light")
+"""Start of every text that `bench_fault` and `step_fault` return."""
+
 
 @dataclass(frozen=True)
 class CurveFacts:
@@ -76,30 +87,37 @@ def sorted_points(curve: CurveRecord) -> np.ndarray:
 PEAK_PROMINENCE = 0.01
 
 
-def count_local_maxima(power: np.ndarray) -> int:
-    """Interior maxima of the sampled power, plateaus counted once.
+def local_maxima(power: np.ndarray) -> list[int]:
+    """Indices of the interior maxima of the sampled power, plateaus counted once.
 
     A maximum counts only if it stands out from the dips beside it by
     `PEAK_PROMINENCE` of the largest power, so noise on a flat top is not a peak.
     """
     p = np.asarray(power, dtype=float)
     if p.size < 3:
-        return 1 if p.size else 0
+        return []
     # Drop repeated neighbours so a plateau is one sample.
     keep = np.concatenate(([True], np.diff(p) != 0))
     q = p[keep]
     if q.size < 3:
-        return 1
+        return []
+    where = np.flatnonzero(keep)
     floor = PEAK_PROMINENCE * float(q.max())
-    n = 0
+    out = []
     for i in np.flatnonzero((q[1:-1] > q[:-2]) & (q[1:-1] > q[2:])) + 1:
         # The lowest point on each side, up to the next higher sample.
         higher = np.flatnonzero(q > q[i])
         left = higher[higher < i].max(initial=0)
         right = higher[higher > i].min(initial=q.size - 1)
         dip = max(q[left : i + 1].min(), q[i : right + 1].min())
-        n += bool(q[i] - dip >= floor)
-    return max(n, 1)
+        if q[i] - dip >= floor:
+            out.append(int(where[i]))
+    return out
+
+
+def count_local_maxima(power: np.ndarray) -> int:
+    """Number of `local_maxima`, at least 1 for a curve with points."""
+    return max(len(local_maxima(power)), 1) if np.size(power) else 0
 
 
 def curve_facts(curve: CurveRecord) -> CurveFacts | None:
@@ -127,6 +145,65 @@ def curve_facts(curve: CurveRecord) -> CurveFacts | None:
 def run_power(run: RunRecord) -> np.ndarray:
     """Panel power V*I of each sample [W]."""
     return np.array([s.voltage * s.current for s in run.samples], dtype=float)
+
+
+def _longest(t: np.ndarray, mask: np.ndarray) -> tuple[float, float]:
+    """Length and start of the longest stretch of `mask`, each sample held to the next."""
+    best, begin, start = 0.0, 0.0, None
+    for k in range(t.size):
+        if not mask[k]:
+            start = None
+            continue
+        start = t[k] if start is None else start
+        end = t[k + 1] if k + 1 < t.size else t[k]
+        if end - start > best:
+            best, begin = float(end - start), float(start)
+    return best, begin
+
+
+def _expected_current(v: np.ndarray, curve: CurveRecord) -> tuple[np.ndarray, np.ndarray]:
+    """Current of the curve at `v`, and where it is large enough to compare with."""
+    pts = sorted_points(curve)
+    # The current falls in steps on a curve with several peaks. A small shift of
+    # the voltage at a step must not look like a dropout, so look a bit past it.
+    expected = np.interp(v + _STEP_MARGIN * pts[-1, 0], pts[:, 0], pts[:, 1])
+    return expected, expected > _DROPOUT_MIN_CURRENT * pts[:, 1].max()
+
+
+def bench_fault(
+    t: np.ndarray, v: np.ndarray, i: np.ndarray, curve: CurveRecord, p_ref: float
+) -> str | None:
+    """Why the light or the wiring spoiled a run, in plain words, or None."""
+    expected, usable = _expected_current(v, curve)
+    low = usable & (i < DROPOUT_RATIO * expected)
+    # Low power alone is not enough: a tracker parked at Voc gives none in full light.
+    if np.median(v * i) < 0.05 * p_ref and low.mean() > 0.5:
+        return "no light: the panels gave almost no power"
+    length, begin = _longest(t, low)
+    if length < DROPOUT_S:
+        return None
+    return (
+        f"dropout at {begin:.0f} s: for {length:.1f} s the panels gave less than half of the "
+        "current of the curve (light or wiring, not the algorithm)"
+    )
+
+
+def step_fault(
+    t: np.ndarray, v: np.ndarray, i: np.ndarray, curves: list[CurveRecord]
+) -> str | None:
+    """A dropout just after a lamp step, against the lower of the `curves` around the step."""
+    each = [_expected_current(v, c) for c in curves]
+    lowest = np.argmin([e for e, _ in each], axis=0)
+    at = np.arange(v.size)
+    expected = np.array([e for e, _ in each])[lowest, at]
+    usable = np.array([u for _, u in each])[lowest, at]
+    length, begin = _longest(t, usable & (i < _NEAR_ZERO_RATIO * expected))
+    if length < DROPOUT_S:
+        return None
+    return (
+        f"dropout at {begin:.0f} s: for {length:.1f} s just after a light step the panels gave "
+        "almost no current (light or wiring, not the algorithm)"
+    )
 
 
 def not_graded_reason(run: RunRecord, curve: CurveRecord) -> str | None:
@@ -193,11 +270,18 @@ def run_metrics(
 
 @dataclass(frozen=True)
 class Stat:
-    """Mean and sample standard deviation of the finite values of one metric."""
+    """Centre and spread of the finite values of one metric.
+
+    The reports show the median and the range: a standard deviation of two or
+    three runs says nothing.
+    """
 
     mean: float | None
     std: float | None  # None when fewer than two values
     n: int  # values that exist (a run that never settles has no settling time)
+    median: float | None = None
+    low: float | None = None
+    high: float | None = None
 
 
 def stat(values: list[float | None]) -> Stat:
@@ -205,7 +289,14 @@ def stat(values: list[float | None]) -> Stat:
     v = [x for x in values if x is not None and math.isfinite(x)]
     if not v:
         return Stat(None, None, 0)
-    return Stat(statistics.fmean(v), statistics.stdev(v) if len(v) > 1 else None, len(v))
+    return Stat(
+        statistics.fmean(v),
+        statistics.stdev(v) if len(v) > 1 else None,
+        len(v),
+        statistics.median(v),
+        min(v),
+        max(v),
+    )
 
 
 @dataclass(frozen=True)

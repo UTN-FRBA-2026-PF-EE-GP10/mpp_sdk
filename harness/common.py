@@ -28,8 +28,46 @@ class AlgorithmSpec(NamedTuple):
 
 # The bench string gives about 3 W. With the simulation settings the local
 # trackers need 15 s or more to reach the peak, and Fuzzy never does, because
-# dP/dV stays small. One step size for all trackers keeps the comparison fair.
-BENCH_TUNING = {"step": 0.005, "fuzzy_e_scale": 0.1}
+# dP/dV stays small.
+# `params` replaces those two for the bench runs. `scripts/tune_trackers.py`
+# chose the values, with the same number of trials for each tracker. Do not edit
+# one by hand: the comparison then stops being fair.
+BENCH_TUNING = {
+    "step": 0.005,
+    "fuzzy_e_scale": 0.1,
+    "params": {
+        "P&O": {"step_size": 0.012},
+        "Adaptive P&O": {"min_step": 0.0054, "max_step": 0.047, "gain": 0.0021},
+        "InCond": {"step_size": 0.012},
+        "Fuzzy": {"max_step": 0.013, "e_scale": 0.025, "de_scale": 1.13},
+        "Scan&Track": {
+            "scan_step": 0.09,
+            "track_step": 0.0083,
+            "restart_threshold": 0.3,
+            "restart_samples": 2,
+        },
+        "PSO": {
+            "n_particles": 3,
+            "inertia": 0.23,
+            "cognitive": 2.5,
+            "social": 1.98,
+            "max_iterations": 6,
+            "track_step": 0.008,
+            "restart_threshold": 0.3,
+            "restart_samples": 3,
+        },
+        "AEE": {
+            "track_step": 0.0056,
+            "memory_size": 3,
+            "evaporation": 0.48,
+            "margin": 0.092,
+            "min_gap": 0.052,
+            "accept": 0.935,
+            "restart_threshold": 0.3,
+            "restart_samples": 2,
+        },
+    },
+}
 
 
 def algorithm_specs(
@@ -38,6 +76,7 @@ def algorithm_specs(
     pso_seed: int = 0,
     step: float = 0.002,
     fuzzy_e_scale: float = 0.5,
+    params: dict[str, dict] | None = None,
 ) -> list[AlgorithmSpec]:
     """The registered MPPT algorithms, configured for one call site.
 
@@ -47,58 +86,42 @@ def algorithm_specs(
     - cyclic / noise: deployed config ``(1000, 8)``.
     - bank: detector-only ``(None, 8)`` (no periodic backstop - see
       ``compare_bank.py`` for why).
+
+    ``params`` maps a tracker label to constructor arguments that replace the
+    ones above, for example ``{"P&O": {"step_size": 0.01}}``.
     """
 
     # Omitted, not None: the controllers then keep their own default.
     rescan = {} if rescan_period is None else {"rescan_period": rescan_period}
+    params = params or {}
 
-    def _scan_and_track(d: float) -> object:
-        return mpp_sdk.ScanAndTrack(
-            initial_duty=d, track_step=step, min_duty=0.1, max_duty=0.9, **rescan
-        )
+    def _spec(label: str, color: str, cls: type, **kwargs: object) -> AlgorithmSpec:
+        settings = {**kwargs, **params.get(label, {}), "min_duty": 0.1, "max_duty": 0.9}
+        return AlgorithmSpec(label, color, lambda d: cls(initial_duty=d, **settings))
 
-    def _pso(d: float) -> object:
-        return mpp_sdk.ParticleSwarm(
-            initial_duty=d,
+    return [
+        _spec("P&O", "tab:blue", mpp_sdk.PerturbAndObserve, step_size=step),
+        # From `step` to 4 x `step`: capped at `step` it could never be faster than P&O.
+        _spec(
+            "Adaptive P&O",
+            "tab:cyan",
+            mpp_sdk.AdaptivePerturbAndObserve,
+            min_step=step,
+            max_step=4 * step,
+        ),
+        _spec("InCond", "tab:red", mpp_sdk.IncrementalConductance, step_size=step),
+        _spec("Fuzzy", "tab:green", mpp_sdk.FuzzyLogic, e_scale=fuzzy_e_scale, max_step=step),
+        _spec("Scan&Track", "tab:purple", mpp_sdk.ScanAndTrack, track_step=step, **rescan),
+        _spec(
+            "PSO",
+            "tab:orange",
+            mpp_sdk.ParticleSwarm,
             track_step=step,
             n_particles=pso_particles,
             seed=pso_seed,
-            min_duty=0.1,
-            max_duty=0.9,
             **rescan,
-        )
-
-    return [
-        AlgorithmSpec(
-            "P&O",
-            "tab:blue",
-            lambda d: mpp_sdk.PerturbAndObserve(
-                initial_duty=d, step_size=step, min_duty=0.1, max_duty=0.9
-            ),
         ),
-        AlgorithmSpec(
-            "Adaptive P&O",
-            "tab:cyan",
-            lambda d: mpp_sdk.AdaptivePerturbAndObserve(
-                initial_duty=d, max_step=step, min_duty=0.1, max_duty=0.9
-            ),
-        ),
-        AlgorithmSpec(
-            "InCond",
-            "tab:red",
-            lambda d: mpp_sdk.IncrementalConductance(
-                initial_duty=d, step_size=step, min_duty=0.1, max_duty=0.9
-            ),
-        ),
-        AlgorithmSpec(
-            "Fuzzy",
-            "tab:green",
-            lambda d: mpp_sdk.FuzzyLogic(
-                initial_duty=d, e_scale=fuzzy_e_scale, max_step=step, min_duty=0.1, max_duty=0.9
-            ),
-        ),
-        AlgorithmSpec("Scan&Track", "tab:purple", _scan_and_track),
-        AlgorithmSpec("PSO", "tab:orange", _pso),
+        _spec("AEE", "tab:brown", mpp_sdk.AntExploreExploit, track_step=step, **rescan),
     ]
 
 

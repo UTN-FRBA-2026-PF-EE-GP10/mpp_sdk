@@ -35,7 +35,8 @@ export function SessionView({ session, readOnly, onPatch, onDeleteSession }: Ses
   const { schedule, sendNow, state, error } = useDebouncedPatch(readOnly ? undefined : onPatch)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const sections = groupStepsBySection(session.steps)
+  // An automatic session never ticks the template checklist. Shown, it reads as lost data.
+  const sections = session.plan?.items?.length ? [] : groupStepsBySection(session.steps)
 
   async function handleDelete() {
     if (!onDeleteSession) return
@@ -84,14 +85,6 @@ export function SessionView({ session, readOnly, onPatch, onDeleteSession }: Ses
               />
             </div>
           </details>
-          {onDeleteSession && (
-            <div>
-              <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleting}>
-                {deleting ? 'Deleting...' : 'Delete session'}
-              </Button>
-            </div>
-          )}
-          {deleteError && <p className="text-sm text-destructive">Failed to delete: {deleteError}</p>}
         </CardContent>
       </Card>
 
@@ -113,6 +106,15 @@ export function SessionView({ session, readOnly, onPatch, onDeleteSession }: Ses
                 onNotesChange={(notes) => schedule({ steps: [{ id: step.id, notes }] })}
               />
             ))}
+
+      {onDeleteSession && (
+        <div>
+          <Button variant="destructive" size="sm" onClick={handleDelete} disabled={deleting}>
+            {deleting ? 'Deleting...' : 'Delete session'}
+          </Button>
+        </div>
+      )}
+      {deleteError && <p className="text-sm text-destructive">Failed to delete: {deleteError}</p>}
           </CardContent>
         </Card>
       ))}
@@ -158,7 +160,7 @@ function ProgressBar({ session }: { session: SessionRecord }) {
   const state = (id: string) => session.results?.[id]?.status
   const finished = (s?: string) => s === 'done' || s === 'skipped'
   const runs = items.filter((i) => i.kind === 'run')
-  const auto = items.some((i) => finished(state(i.id)) || state(i.id) === 'failed')
+  const auto = items.length > 0
     ? {
         done: items.filter((i) => state(i.id) === 'done').length,
         total: items.length,
