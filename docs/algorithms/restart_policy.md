@@ -1,11 +1,4 @@
----
-title: "Restart Policy (Global MPPT re-triggering)"
-subtitle: "MPPT algorithm reference"
-geometry: "margin=2.2cm"
-fontsize: 11pt
-header-includes:
-  - \usepackage{amsmath}
----
+# Restart Policy (Global MPPT re-triggering)
 
 ## Why a trigger policy
 

@@ -1,11 +1,4 @@
----
-title: "Adaptive-step Perturb & Observe"
-subtitle: "MPPT algorithm reference"
-geometry: "margin=2.2cm"
-fontsize: 11pt
-header-includes:
-  - \usepackage{amsmath}
----
+# Adaptive-step Perturb & Observe
 
 ## Idea
 

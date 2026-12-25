@@ -1,0 +1,11 @@
+# Results
+
+| Page | Content |
+| --- | --- |
+| [Two-peak curve comparison](../results/two_peak_compare.md) | Trackers on a curve with two peaks. |
+| [Hardware vs simulation](../hardware_v1/hardware_vs_simulation.md) | How far the bench is from the model. |
+| [Bench session metrics](../hardware_v1/bench_session_metrics.md) | Metrics from bench sessions. |
+| [Metrics summary](../metrics/metrics_summary.md) | Start here for the metrics. |
+| [Metrics analysis](../metrics/metrics_analysis.md) | Detail for each metric. |
+| [Two-way ANOVA](../metrics/anova_analysis.md) | The statistical test. |
+| [MPPT standards](../metrics/mppt_standards.md) | How the standards measure MPPT. |
