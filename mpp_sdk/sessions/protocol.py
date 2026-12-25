@@ -348,6 +348,7 @@ S1_DURATION_S = 30.0
 S2_DURATION_S = 40.0
 _D0 = (0.20, 0.35, 0.50)
 _LOCAL = ("P&O", "InCond", "Fuzzy")
+_GLOBAL = ("Scan&Track", "PSO")
 
 SCENARIO_S1 = Scenario(
     "S1",
@@ -411,15 +412,15 @@ SCENARIO_PILOT_PASSES = Scenario(
 
 
 def _dynamic_scenario(
-    plateau_s: float, repeats: int, fractions: tuple[float, ...] = S3_FRACTIONS
+    plateau_s: float,
+    repeats: int,
+    fractions: tuple[float, ...] = S3_FRACTIONS,
+    algorithms: tuple[str, ...] = (*_LOCAL, *_GLOBAL),
 ) -> Scenario:
     return Scenario(
         "S3",
         "Dynamic lamp",
-        tuple(
-            AlgoPlan(a, (0.5,), repeats, uses_seed=(a == "PSO"))
-            for a in (*_LOCAL, "Scan&Track", "PSO")
-        ),
+        tuple(AlgoPlan(a, (0.5,), repeats, uses_seed=(a == "PSO")) for a in algorithms),
         plateau_s * len(fractions),
         fractions,
         plateau_s,
@@ -456,6 +457,8 @@ def angle_blocks(
     *,
     duration_s: float = S2_DURATION_S,
     local_d0: tuple[float, ...] = (0.5,),
+    local: tuple[str, ...] = _LOCAL,
+    search: tuple[str, ...] = _GLOBAL,
 ) -> tuple[Block, ...]:
     """One block by passes for each panel B angle: S1 at 90 degrees, else S2.
 
@@ -472,9 +475,8 @@ def angle_blocks(
     if not 1 <= passes <= ANGLE_PASSES_MAX:
         raise ValueError(f"passes must be from 1 to {ANGLE_PASSES_MAX}")
     algorithms = (
-        *(AlgoPlan(a, local_d0, passes, cycle_d0=len(local_d0) > 1) for a in _LOCAL),
-        AlgoPlan("Scan&Track", (0.5,), passes),
-        AlgoPlan("PSO", (0.5,), passes, uses_seed=True),
+        *(AlgoPlan(a, local_d0, passes, cycle_d0=len(local_d0) > 1) for a in local),
+        *(AlgoPlan(a, (0.5,), passes, uses_seed=(a == "PSO")) for a in search),
     )
     return tuple(
         Block(
@@ -498,6 +500,38 @@ def _one_hour_blocks(first_angle: int = 90) -> tuple[Block, ...]:
     # Both 90 degree blocks share one panel B position: static first, dynamic after it.
     at_90 = (static[0], dynamic)
     return (*at_90, *static[1:]) if first_angle == 90 else (*static[1:], *at_90)
+
+
+# The comparison session: every tracker, in one measurement. With seven
+# treatments, a Holm corrected pairwise Wilcoxon test can only reach 0.05 from
+# 10 passes on. Adaptive P&O is a local tracker, so its start duty rotates too.
+COMPARISON_LOCAL = ("P&O", "Adaptive P&O", "InCond", "Fuzzy")
+COMPARISON_SEARCH = ("Scan&Track", "PSO", "AEE")
+COMPARISON_PASSES = 10
+COMPARISON_RUN_S = 15.0
+COMPARISON_DYNAMIC_REPEATS = 3
+
+
+def _comparison_blocks(first_angle: int = 90) -> tuple[Block, ...]:
+    static = angle_blocks(
+        ONE_HOUR_ANGLES,
+        COMPARISON_PASSES,
+        duration_s=COMPARISON_RUN_S,
+        local_d0=ONE_HOUR_D0,
+        local=COMPARISON_LOCAL,
+        search=COMPARISON_SEARCH,
+    )
+    dynamic = _dynamic_scenario(
+        ONE_HOUR_PLATEAU_S,
+        COMPARISON_DYNAMIC_REPEATS,
+        ONE_HOUR_FRACTIONS,
+        (*COMPARISON_LOCAL, *COMPARISON_SEARCH),
+    )
+    # The changing light is measured at both angles: a memory of old peaks can
+    # only matter when there is more than one peak. Each angle stays together.
+    at = {s.b_angle: (s, Block(s.b_angle, dynamic)) for s in static}
+    other = next(a for a in ONE_HOUR_ANGLES if a != first_angle)
+    return (*at[first_angle], *at[other])
 
 
 _PROTOCOLS = {
@@ -558,6 +592,17 @@ _PROTOCOLS = {
                 lamp={"power": BOARD_LAMP_POWER},
             )
             for protocol_id, angle in (("one-hour", 90), ("one-hour-57", 57))
+        ),
+        *(
+            Protocol(
+                protocol_id,
+                f"Two panels in series, all seven trackers, {angle} degrees first",
+                1,
+                TWO_PANEL_SETUP,
+                _comparison_blocks(angle),
+                lamp={"power": BOARD_LAMP_POWER},
+            )
+            for protocol_id, angle in (("comparison", 90), ("comparison-57", 57))
         ),
     )
 }
@@ -705,7 +750,8 @@ class Plan:
 
 def run_label(algorithm: str, block: str, d0: float | None, repeat: int) -> str:
     """Readable, filesystem-safe label, for example `po-b45-d035-r2`."""
-    algo = {"p&o": "po", "scan&track": "scan"}.get(algorithm.lower(), algorithm.lower())
+    short = {"p&o": "po", "adaptive p&o": "apo", "scan&track": "scan"}
+    algo = short.get(algorithm.lower(), algorithm.lower())
     algo = re.sub(r"[^a-z0-9]+", "", algo)
     parts = [algo, block]
     if d0 is not None:
@@ -923,10 +969,15 @@ def plan_session(
         )
 
     prev_angle: int | None = None
+    several_dynamic = sum(b.scenario.dynamic for b in protocol.blocks) > 1
     for n, blk in enumerate(protocol.blocks):
         angle = b_angles[n] if b_angles is not None else blk.b_angle
         dyn = blk.scenario.dynamic
-        bid = "dyn" if dyn else ("single" if angle is None else f"b{angle}")
+        if dyn:
+            # Two changing light blocks need their own item names.
+            bid = f"dyn{angle}" if several_dynamic else "dyn"
+        else:
+            bid = "single" if angle is None else f"b{angle}"
         # The operator is asked only when the angle changes.
         if angle is not None and angle != prev_angle:
             items.append(

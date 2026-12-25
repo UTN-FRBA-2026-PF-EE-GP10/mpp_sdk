@@ -71,7 +71,8 @@ A new model needs a smoke test that pins its MPP (and, for arrays, the count and
 All implement `MPPTAlgorithm.step(V, I) -> D` and own their state.
 
 - Local: `PerturbAndObserve`, `AdaptivePerturbAndObserve`, `IncrementalConductance`, `FuzzyLogic`.
-- Global (escape local maxima under partial shading): `ScanAndTrack`, `ParticleSwarm`.
+- Global (escape local maxima under partial shading): `ScanAndTrack`, `ParticleSwarm`,
+  `AntExploreExploit` (remembers past peaks).
 - Planned: a model-informed candidate scan, later a data-driven baseline.
 - `firmware/mppt-po` is the `no_std` integer port of P&O. A fixture test cross-checks it against Python.
 

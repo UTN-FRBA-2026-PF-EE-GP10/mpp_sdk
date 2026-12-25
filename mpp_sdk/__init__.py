@@ -11,6 +11,7 @@ also expose them, so either of these is fine:
 from . import metrics, nonparametric
 from .algorithms.adaptive_perturb_observe import AdaptivePerturbAndObserve
 from .algorithms.base import MPPTAlgorithm
+from .algorithms.explore_exploit import AntExploreExploit
 from .algorithms.fuzzy import FuzzyLogic
 from .algorithms.incremental_conductance import IncrementalConductance
 from .algorithms.particle_swarm import ParticleSwarm
@@ -35,6 +36,7 @@ __version__ = "0.1.0"
 
 __all__ = [
     "AdaptivePerturbAndObserve",
+    "AntExploreExploit",
     "MPPTAlgorithm",
     "FuzzyLogic",
     "IncrementalConductance",

@@ -393,7 +393,9 @@ def _write_dynamic(
         by_algo: dict[str, list[dyn.DynRun]] = {}
         for e in graded:
             by_algo.setdefault(e.result.algorithm, []).append(e.result)
-        title = f"Block {g.block}: {len(g.plateaus)} plateaus, {len(g.entries)} planned runs"
+        angle = ps.angle_of(g.block)
+        block = g.block if angle is None else f"dynamic lamp at {angle} degrees"
+        title = f"Block {block}: {len(g.plateaus)} plateaus, {len(g.entries)} planned runs"
         calls.append(f"\\ReportDynamic{{{key}}}{{{_esc(title)}}}\n")
         store[f"{key}_plateaus"] = _rows(_plateau_rows(g))
         rows = []

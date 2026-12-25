@@ -47,6 +47,20 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
   6.8 A) is also above the 6.3 A fuse. The thermal soak was not run. See `hardware/dimmer/README.md`.
 - Planned time for 3 angles and 10 passes: about 4.1 h, of which 1.8 h is lamp cooling. Not measured.
 
+## Comparison session
+
+Preset `comparison` measures all seven trackers in one session: P&O, Adaptive P&O, InCond, Fuzzy,
+Scan&Track, PSO and AEE. Use `comparison-57` when panel B is at 57 degrees. Both have the same runs.
+
+- Static light at 90 and at 57 degrees: 10 passes, 15 s runs. Ten passes are the minimum for a
+  corrected pair test with seven trackers to give p below 0.05.
+- Changing lamp at 90 and at 57 degrees: plateaus of 1.0, 0.6, 0.42 and 1.0 of the lamp power,
+  12 s each, 3 runs for each tracker.
+- The local trackers start at duty 0.35, 0.5 and 0.7, rotating by pass. The others start at 0.5.
+- 182 runs. Planner estimate: 1.9 h of measurement, 3.1 h with lamp cooling. Not measured.
+- The operator tilts panel B once.
+- A stopped session can be resumed.
+
 ## One-hour session
 
 Preset `one-hour` measures the static and the dynamic case in one session. Start it from its card in

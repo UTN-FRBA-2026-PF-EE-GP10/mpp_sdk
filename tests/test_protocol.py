@@ -125,6 +125,8 @@ def test_registry():
         "two-panel-angles-passes",
         "one-hour",
         "one-hour-57",
+        "comparison",
+        "comparison-57",
     }
     with pytest.raises(KeyError, match="unknown protocol"):
         get_protocol("nope")
@@ -224,3 +226,27 @@ def test_s2_start_duties_balanced():
         ]
     total = Counter(r.initial_duty for r in runs if r.algorithm in ("P&O", "InCond", "Fuzzy"))
     assert set(total.values()) == {10}
+
+
+@pytest.mark.parametrize(("preset", "first"), [("comparison", 90), ("comparison-57", 57)])
+def test_the_comparison_presets_measure_every_tracker_in_one_session(preset, first):
+    plan = plan_session(get_protocol(preset), seed=1)
+    runs = [i for i in plan.items if i.kind == "run"]
+    blocks = list(dict.fromkeys(i.block for i in plan.items if i.kind == "run"))
+    other = 57 if first == 90 else 90
+    assert blocks == [f"b{first}", f"dyn{first}", f"b{other}", f"dyn{other}"]
+    assert {i.algorithm for i in runs} == {
+        "P&O",
+        "Adaptive P&O",
+        "InCond",
+        "Fuzzy",
+        "Scan&Track",
+        "PSO",
+        "AEE",
+    }
+    for block in blocks:
+        here = [i for i in runs if i.block == block]
+        assert len(here) == 7 * (3 if block.startswith("dyn") else 10)
+    # Panel B moves only once, and no lamp limit is broken.
+    assert len([i for i in plan.items if i.kind == "operator"]) == 2
+    assert plan.lamp_problems() == []

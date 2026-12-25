@@ -18,6 +18,7 @@ executes the plan step by step.
 | `two-panel-angles-passes` | two in series | every panel B angle, by passes ([details](automated_session.md#angle-campaign)) |
 | `one-hour` | two in series | B at 90 degrees (S1 by passes, then S3), then 57 degrees (S2 by passes); needs a lamp ([details](automated_session.md#one-hour-session)) |
 | `one-hour-57` | two in series | the same runs as `one-hour`, with 57 degrees first |
+| `comparison`, `comparison-57` | two in series | seven trackers, static and changing lamp at 90 and 57 degrees; needs a lamp ([details](automated_session.md#comparison-session)) |
 
 Get one with `get_protocol(id)`. List them with `list_protocols()`.
 
@@ -260,6 +261,7 @@ preset uses 15 s runs (150 steps) with the bench tuning.
 | `two-panel-full` | 120 | 10 | 2 | about 3.0 h (with lamp warm-up and cooling) |
 | `two-panel-static-passes` | 120 | 26 (13 for each angle) | 2 | about 1.5 h (about 2.9 h with a lamp at 60 degrees) |
 | `one-hour`, `one-hour-57` | 40 | 14 | 2 | about 0.9 h (with lamp warm-up and cooling) |
+| `comparison`, `comparison-57` | 182 | 34 | 2 | about 3.1 h (with lamp warm-up and cooling) |
 | `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.31 h with a lamp at 60 degrees) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not

@@ -627,11 +627,13 @@ def _dynamic(
                 "reference_w": refs[k],
             }
         )
+    angle = ps.angle_of(group.block)
+    where = "" if angle is None else f", panel B at {angle_text(angle, session.positions)}"
     head = {
         "kind": "dynamic",
-        "angle": None,
+        "angle": angle,
         "name": None,
-        "title": "Changing light: lamp at " + ", ".join(s["light"] for s in steps),
+        "title": f"Changing light{where}: lamp at " + ", ".join(s["light"] for s in steps),
     }
     known = [r for r in refs if r is not None]
     if not good:

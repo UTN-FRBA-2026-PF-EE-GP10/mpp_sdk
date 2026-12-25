@@ -68,6 +68,11 @@ def algorithm_specs(
             **rescan,
         )
 
+    def _aee(d: float) -> object:
+        return mpp_sdk.AntExploreExploit(
+            initial_duty=d, track_step=step, min_duty=0.1, max_duty=0.9, **rescan
+        )
+
     return [
         AlgorithmSpec(
             "P&O",
@@ -80,7 +85,13 @@ def algorithm_specs(
             "Adaptive P&O",
             "tab:cyan",
             lambda d: mpp_sdk.AdaptivePerturbAndObserve(
-                initial_duty=d, max_step=step, min_duty=0.1, max_duty=0.9
+                # From `step` to 4 x `step`: capped at `step` it could never be
+                # faster than P&O.
+                initial_duty=d,
+                min_step=step,
+                max_step=4 * step,
+                min_duty=0.1,
+                max_duty=0.9,
             ),
         ),
         AlgorithmSpec(
@@ -99,6 +110,7 @@ def algorithm_specs(
         ),
         AlgorithmSpec("Scan&Track", "tab:purple", _scan_and_track),
         AlgorithmSpec("PSO", "tab:orange", _pso),
+        AlgorithmSpec("AEE", "tab:brown", _aee),
     ]
 
 

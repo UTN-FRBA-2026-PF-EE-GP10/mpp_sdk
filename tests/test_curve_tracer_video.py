@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import queue
 import socket
@@ -52,10 +53,12 @@ class FakeProcess:
 
     def _write(self) -> None:
         sent = 0
-        while not self._stop.is_set() and (self._frames is None or sent < self._frames):
-            os.write(self._write_fd, _part())
-            sent += 1
-            time.sleep(0.01)
+        # The reader can close the pipe first, as when the camera drops a process.
+        with contextlib.suppress(BrokenPipeError):
+            while not self._stop.is_set() and (self._frames is None or sent < self._frames):
+                os.write(self._write_fd, _part())
+                sent += 1
+                time.sleep(0.01)
         os.close(self._write_fd)
 
     @property

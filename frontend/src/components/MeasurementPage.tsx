@@ -57,7 +57,7 @@ import { getMeasurementKindInfo } from '@/types'
 const POLL_MS = 1000
 const RETRY_MS = 3000
 /** Shown first. Each starts at one panel B angle, so the operator has to pick. */
-const MAIN_IDS = ['one-hour', 'one-hour-57']
+const MAIN_IDS = ['comparison', 'comparison-57']
 
 function readStored(): string | null {
   try {

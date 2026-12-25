@@ -188,10 +188,10 @@ describe('MeasurementPage automatic checks', () => {
 })
 
 describe('MeasurementPage start and progress', () => {
-  it('shows the two one-hour cards first and preselects none', async () => {
+  it('shows the two comparison cards first and preselects none', async () => {
     vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
-      { id: 'one-hour', title: 'Hour at 90', run_count: 40, estimated_s: 3200, needs_lamp: true },
-      { id: 'one-hour-57', title: 'Hour at 57', run_count: 40, estimated_s: 3200, needs_lamp: true },
+      { id: 'comparison', title: 'Hour at 90', run_count: 40, estimated_s: 3200, needs_lamp: true },
+      { id: 'comparison-57', title: 'Hour at 57', run_count: 40, estimated_s: 3200, needs_lamp: true },
       { id: 'two-panel-angles-passes', title: 'All angles', run_count: 150, estimated_s: 13000, needs_lamp: true },
     ])
     render(<MeasurementPage connected />)

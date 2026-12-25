@@ -52,6 +52,7 @@ def _apply_seed(algorithm: object, seed: int | None) -> None:
 ALGORITHM_PARAM_KEYS = {
     "PSO": ("rescan_period", "restart_threshold", "restart_samples"),
     "SCAN&TRACK": ("rescan_period", "restart_threshold", "restart_samples"),
+    "AEE": ("rescan_period", "restart_threshold", "restart_samples"),
 }
 
 

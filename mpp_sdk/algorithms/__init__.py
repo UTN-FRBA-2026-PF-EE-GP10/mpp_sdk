@@ -2,6 +2,7 @@
 
 from .adaptive_perturb_observe import AdaptivePerturbAndObserve
 from .base import MPPTAlgorithm
+from .explore_exploit import AntExploreExploit
 from .fuzzy import FuzzyLogic
 from .incremental_conductance import IncrementalConductance
 from .particle_swarm import ParticleSwarm
@@ -11,6 +12,7 @@ from .scan_and_track import ScanAndTrack
 
 __all__ = [
     "AdaptivePerturbAndObserve",
+    "AntExploreExploit",
     "MPPTAlgorithm",
     "FuzzyLogic",
     "IncrementalConductance",
