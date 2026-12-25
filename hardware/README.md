@@ -4,13 +4,13 @@ KiCad sources and fabrication outputs.
 
 | Folder | Content |
 | --- | --- |
-| `sepic/` | Main board: SEPIC converter, sensing and Pico (project `Proyecto0.1V`). |
+| `board0.1V/` | Main board: SEPIC converter, sensing and Pico (project `Proyecto0.1V`). |
 | `dimmer/` | Lamp dimmer board. Read `dimmer/README.md` before any mains work. |
 | `shared/` | ESP32-C3 SuperMini symbol, footprint and 3D model, used by `dimmer/`. |
 
-## Main board (`sepic/`)
+## Main board (`board0.1V/`)
 
-Run the commands below from `sepic/`.
+Run the commands below from `board0.1V/`.
 
 ### Source (edit these)
 
