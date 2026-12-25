@@ -648,7 +648,7 @@ def _write_campaign(
                 store[f"{key}_equivalence"] = (
                     "``Equivalent'' is yes when the 90\\,\\% confidence interval of the difference "
                     f"is inside $\\pm${camp.EQUIVALENCE_MARGIN_PP:g} percentage point of "
-                    "$\\eta_{ss}$. This margin is a proposal: the team must confirm it.\\par\n"
+                    "$\\eta_{ss}$. The margin was fixed before the first campaign data.\\par\n"
                 )
             else:
                 store[f"{key}_equivalence"] = (

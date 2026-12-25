@@ -263,7 +263,7 @@ def test_the_comparison_presets_measure_every_tracker_in_one_session(preset, fir
     }
     for block in blocks:
         here = [i for i in runs if i.block == block]
-        assert len(here) == 7 * (3 if block.startswith("dyn") else 10)
+        assert len(here) == 7 * (3 if block.startswith("dyn") else 11)
     # Panel B moves only once, and no lamp limit is broken.
     assert len([i for i in plan.items if i.kind == "operator"]) == 2
     assert plan.lamp_problems() == []

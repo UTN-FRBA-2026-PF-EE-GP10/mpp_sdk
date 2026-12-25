@@ -504,10 +504,11 @@ def _one_hour_blocks(first_angle: int = 90) -> tuple[Block, ...]:
 
 # The comparison session: every tracker, in one measurement. With seven
 # treatments, a Holm corrected pairwise Wilcoxon test can only reach 0.05 from
-# 10 passes on. Adaptive P&O is a local tracker, so its start duty rotates too.
+# 10 passes on; the 11th is a spare for one failed run. Adaptive P&O is a local
+# tracker, so its start duty rotates too.
 COMPARISON_LOCAL = ("P&O", "Adaptive P&O", "InCond", "Fuzzy")
 COMPARISON_SEARCH = ("Scan&Track", "PSO", "AEE")
-COMPARISON_PASSES = 10
+COMPARISON_PASSES = 11
 COMPARISON_RUN_S = 15.0
 COMPARISON_DYNAMIC_REPEATS = 3
 

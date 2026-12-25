@@ -57,12 +57,15 @@ Run `rehearsal` (or `rehearsal-57`) first. It has one static run and one changin
 tracker at one angle, about 15 minutes. Start the comparison only if it ends with no failed run.
 Its data is a check only.
 
-- Static light at 90 and at 57 degrees: 10 passes, 15 s runs. Ten passes are the minimum for a
-  corrected pair test with seven trackers to give p below 0.05.
+- Static light at 90 and at 57 degrees: 11 passes, 15 s runs. Ten passes are the minimum for a
+  corrected pair test with seven trackers to give p below 0.05. The eleventh is a spare for one
+  failed run.
+- The report calls two trackers equivalent when their steady-state efficiency differs by less than
+  1.0 percentage point. This margin was fixed before the first campaign data.
 - Changing lamp at 90 and at 57 degrees: plateaus of 1.0, 0.6, 0.42 and 1.0 of the lamp power,
   12 s each, 3 runs for each tracker.
 - The local trackers start at duty 0.35, 0.5 and 0.7, rotating by pass. The others start at 0.5.
-- 182 runs. Planner estimate: 1.9 h of measurement, 2.0 h with lamp cooling. Not measured.
+- 196 runs. Planner estimate: 2.0 h of measurement, 2.1 h with lamp cooling. Not measured.
 - The operator tilts panel B once.
 - A stopped session can be resumed.
 

@@ -28,7 +28,7 @@ from . import passes as ps
 
 EQUIVALENCE_MARGIN_PP = 1.0
 """Margin of the equivalence test, in percentage points of steady-state
-efficiency. A proposal: the team must confirm it."""
+efficiency. Decided before the first campaign data; do not change it after."""
 
 SINGLE_PEAK_ANGLE = 90
 """Angle of panel B at which both panels see the same light: one peak."""

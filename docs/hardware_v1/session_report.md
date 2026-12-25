@@ -125,7 +125,7 @@ For a session by passes, the PDF and the CSV files give the same numbers.
 - Per angle: median and interquartile range for each algorithm, a Friedman test over the passes,
   exact Wilcoxon signed-rank tests for all pairs with Holm correction, and Hodges-Lehmann intervals.
 - At 90 degrees (one peak): equivalence test with a margin of 1 percentage point
-  (`EQUIVALENCE_MARGIN_PP`). The team must confirm this margin.
+  (`EQUIVALENCE_MARGIN_PP`). It was fixed before the first campaign data.
 - A missing, aborted or left-out run drops its pass from the Friedman test, and only from the pairs of that
   algorithm. Each pair reports its own n.
 - The PDF warns when the passes are too few for any pair to be significant after Holm.
