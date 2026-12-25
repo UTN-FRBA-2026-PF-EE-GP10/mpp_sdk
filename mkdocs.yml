@@ -67,6 +67,7 @@ nav:
       - Particle Swarm: algorithms/particle_swarm.md
       - Ant Explore-Exploit: algorithms/explore_exploit.md
       - Restart policy: algorithms/restart_policy.md
+      - Model checking with Quint: quint.md
 
 markdown_extensions:
   - attr_list
@@ -75,7 +76,11 @@ markdown_extensions:
   - toc:
       permalink: true
   - pymdownx.highlight
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.arithmatex:
       generic: true
 
