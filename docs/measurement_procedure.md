@@ -5,7 +5,8 @@ How to capture curves and run algorithms by hand. For an automated session, see 
 
 ## Safety
 
-- **The lamp is on mains.** Do not plug, unplug or touch anything while mains is on. See the
+- **The lamp is on mains.** While mains is on, do not touch the dimmer, its cables or the lamp. The panels
+  are not connected to mains: you can move them with care, with the lamp off. See the
   [safety rules](hardware_v1/dimmer_bench.md#safety-rules).
 - The server has no login. **Never expose it to the internet.**
 - Q3 (the tracer current sink) needs its heatsink.
