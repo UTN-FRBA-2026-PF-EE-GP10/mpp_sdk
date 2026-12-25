@@ -15,7 +15,7 @@ Rust (ESP-IDF `std`) phase-control firmware for the 220 Vac halogen dimmer. The 
 - **Never late:** a pulse that would land less than 1 ms before the next crossing is skipped and counted, so a delayed pulse can never turn on the following half-cycle.
 - **Power cap:** the firing angle is never earlier than 30 degrees, also for full on (97 % of a resistive load). For the 1500 W halogen lamp that is about 1470 W and 6.8 A at 220 V (P ~ Vrms^1.55 estimate, confirm with a meter). This is above the 1000 W board rating and the 6.3 A fuse rating.
 - **Soft start:** after off, after boot and after a new lock the firing angle starts at 150 degrees and moves to the target in about 0.8 s, so a cold filament gets no full inrush. A command for more power ramps the same way. Less power and off apply at once.
-- **Exposure limit:** the time the lamp is commanded on fills a counter (`firmware/dimmer-link/src/exposure.rs`). After 120 s the lamp is forced off and every on-command is refused. The trip clears after the counter falls to 60 s and the host sends an explicit OFF. Details and how to change the numbers are in the [dimmer link](../../docs/hardware_v1/dimmer_link.md) document. A reset clears it. The Pico sends OFF only when the host asked for it, so a host that keeps sending its old angle never restarts the lamp. When the I2C link is down the Pico reports tripped clear and budget 0 to the Pi (unknown). Flash the Pico and this firmware together: an old and a new version fail the CRC. The limiter does not cover a stalled main loop (it stops the deadman too); a task watchdog is a later item.
+- **Exposure limit:** the time the lamp is commanded on fills a counter (`firmware/dimmer-link/src/exposure.rs`). After 120 s the lamp is forced off and every on-command is refused. The counter falls 4 s per second off. The trip clears after it falls to 0 (30 s) and the host sends an explicit OFF. Details and how to change the numbers are in the [dimmer link](../../docs/hardware_v1/dimmer_link.md) document. A reset clears it. The Pico sends OFF only when the host asked for it, so a host that keeps sending its old angle never restarts the lamp. When the I2C link is down the Pico reports tripped clear and budget 0 to the Pi (unknown). Flash the Pico and this firmware together: an old and a new version fail the CRC. The limiter does not cover a stalled main loop (it stops the deadman too); a task watchdog is a later item.
 - **Off at boot:** the level is not stored. Flash is written only by a firmware update.
 - **Logging:** status goes to the USB serial port through `log::info!`. Never use `println!` in this firmware: it panics when no USB host is attached (see [debugging notes](DEBUGGING_NOTES.md)).
 
@@ -49,7 +49,7 @@ Updates over [Wi-Fi](../../docs/hardware_v1/dimmer_ota.md) are disabled.
   `BUDGET_S` must fall by about 1 per second, from 120.
 - At 0 the lamp is forced off, flag bit 3 (tripped) is set, and the log shows `exposure limit reached`.
 - Send *Set alpha* `9000` again: the status must still show `ALPHA` as `0xFFFF` and tripped.
-- Send *Set alpha* `18000`, wait 60 s, and check that tripped clears. Then an on-command works again.
+- Send *Set alpha* `18000`, wait 30 s, and check that tripped clears. Then an on-command works again.
 
 ## Known limits
 

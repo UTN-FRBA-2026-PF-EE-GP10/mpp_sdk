@@ -136,6 +136,8 @@ Safety rules:
 - The lamp is open loop. Idle is OFF (180 degrees; 0 degrees is full on). It is on only inside a bounded window.
 - Every lamp-on call has a deadline (`max_on_s`, at most 120 s).
 - The dimmer firmware trips at 120 s of continuous on time. It needs an explicit OFF to re-arm.
+- The on-time counter cools 4 s per second off, so 30 s of rest empties it (long-run duty up to 80 percent).
+  No thermal test backs this: stay in the room during long sessions and be able to cut the mains.
 - The lamp is off after boot and turns off when commands stop.
 - The lamp is 1500 W. The dimmer never fires earlier than 30 degrees, also for full on:
   about 1470 W and 6.8 A at 220 V (P ~ Vrms^1.55 estimate, confirm with a meter).

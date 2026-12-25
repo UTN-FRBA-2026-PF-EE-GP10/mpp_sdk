@@ -3,8 +3,9 @@
 It offers the lamp methods of ``SpiMcuSource`` (set, off, status, window left)
 and applies the same rules as the dimmer firmware (``firmware/dimmer-link/src/
 exposure.rs``): a host window with a deadline, and a leaky bucket of commanded
-on time. The bucket trips at ``EXPOSURE_MAX_ON_S``, cools 1:1 while the lamp is
-off, and a trip clears only when it is cooled to ``EXPOSURE_RESUME_S`` AND the
+on time. The bucket trips at ``EXPOSURE_MAX_ON_S``, cools ``EXPOSURE_COOL_RATE``
+times as fast while the lamp is off, and a trip clears only when it is cooled to
+``EXPOSURE_RESUME_S`` AND the
 host sent an explicit OFF after the trip. The clock is injectable, so tests
 run the rules with no waiting.
 
@@ -28,9 +29,12 @@ from .dimmer import (
     validate_max_on_s,
 )
 
-# Mirror dimmer-link's EXPOSURE_MAX_ON_MS / EXPOSURE_RESUME_MS (a test compares).
+# Mirror dimmer-link's EXPOSURE_* constants (a test compares).
 EXPOSURE_MAX_ON_S = 120.0
-EXPOSURE_RESUME_S = 60.0
+EXPOSURE_RESUME_S = 0.0
+EXPOSURE_COOL_RATE = 4.0
+# Float rounding of the bucket must not hold a trip for one more second.
+_EPS = 1e-6
 _U8_MAX = 255
 
 
@@ -62,7 +66,7 @@ class SimulatedDimmer:
             self._try_clear()
 
     def _try_clear(self) -> None:
-        if self._tripped and self._off_seen and self._heat_s <= EXPOSURE_RESUME_S:
+        if self._tripped and self._off_seen and self._heat_s <= EXPOSURE_RESUME_S + _EPS:
             self._tripped = False
             self._off_seen = False
 
@@ -89,7 +93,8 @@ class SimulatedDimmer:
                     deadline_hit = deadline_hit and end == self._deadline
                 self._heat_s = min(EXPOSURE_MAX_ON_S, self._heat_s + (end - self._last))
             else:
-                self._heat_s = max(0.0, self._heat_s - (end - self._last))
+                cooled = (end - self._last) * EXPOSURE_COOL_RATE
+                self._heat_s = max(0.0, self._heat_s - cooled)
             self._last = end
             if trip_hit:
                 self._tripped = True
@@ -151,7 +156,8 @@ class SimulatedDimmer:
 
     def _status(self) -> DimmerStatus:
         if self._tripped:
-            budget = math.ceil(max(0.0, self._heat_s - EXPOSURE_RESUME_S))
+            left = (self._heat_s - EXPOSURE_RESUME_S) / EXPOSURE_COOL_RATE
+            budget = math.ceil(max(0.0, left - _EPS))
         else:
             budget = math.floor(EXPOSURE_MAX_ON_S - self._heat_s)
         alpha = self._host_alpha if self._host_alpha is not None else ALPHA_OFF_DEG

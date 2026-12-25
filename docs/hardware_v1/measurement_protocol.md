@@ -257,12 +257,12 @@ preset uses 15 s runs (150 steps) with the bench tuning.
 |--------|------|--------|-----------------|------|
 | `single-panel` | 55 | 2 | 0 | about 0.55 h |
 | `two-panel-static` | 105 | 4 | 2 | about 1.2 h |
-| `two-panel-dynamic` | 15 | 6 | 1 | about 0.75 h (with lamp warm-up and cooling) |
-| `two-panel-full` | 120 | 10 | 2 | about 3.0 h (with lamp warm-up and cooling) |
-| `two-panel-static-passes` | 120 | 26 (13 for each angle) | 2 | about 1.5 h (about 2.9 h with a lamp at 60 degrees) |
-| `one-hour`, `one-hour-57` | 40 | 14 | 2 | about 0.9 h (with lamp warm-up and cooling) |
-| `comparison`, `comparison-57` | 182 | 34 | 2 | about 3.1 h (with lamp warm-up and cooling) |
-| `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.31 h with a lamp at 60 degrees) |
+| `two-panel-dynamic` | 15 | 6 | 1 | about 0.5 h (with lamp warm-up and cooling) |
+| `two-panel-full` | 120 | 10 | 2 | about 1.9 h (with lamp warm-up and cooling) |
+| `two-panel-static-passes` | 120 | 26 (13 for each angle) | 2 | about 1.5 h (about 1.9 h with a lamp at 60 degrees) |
+| `one-hour`, `one-hour-57` | 40 | 14 | 2 | about 0.5 h (with lamp warm-up and cooling) |
+| `comparison`, `comparison-57` | 182 | 34 | 2 | about 2.0 h (with lamp warm-up and cooling) |
+| `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.23 h with a lamp at 60 degrees) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not
 measurements. A lamp warm-up (3 s by default) adds to each step.
@@ -271,7 +271,7 @@ The table shows each preset without a lamp, unless the preset needs one. A start
 session uses its real plan: with the lamp and with cooling, so it takes longer.
 
 Lamp items also wait for the dimmer to cool (heat counter: 1 s per second
-on, minus 1 s per second off, limit 120 s). The estimate adds this wait with a
+on, minus 4 s per second off, limit 120 s). The estimate adds this wait with a
 simple model in `mpp_sdk/sessions/heat.py`. The same model gives the ETA of
 the runner. Presets without lamp have no cooling.
 

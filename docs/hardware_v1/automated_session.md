@@ -46,7 +46,7 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
   The value is fixed for the whole plan. You can type up to the server cap.
 - Warning: above 59 percent the lamp takes more than the 1000 W board rating. The cap (about 1470 W and
   6.8 A) is also above the 6.3 A fuse. The thermal soak was not run. See `hardware/dimmer/README.md`.
-- Planned time for 3 angles and 10 passes: about 4.1 h, of which 1.8 h is lamp cooling. Not measured.
+- Planned time for 3 angles and 10 passes: about 2.6 h, of which 0.3 h is lamp cooling. Not measured.
 
 ## Comparison session
 
@@ -58,7 +58,7 @@ Scan&Track, PSO and AEE. Use `comparison-57` when panel B is at 57 degrees. Both
 - Changing lamp at 90 and at 57 degrees: plateaus of 1.0, 0.6, 0.42 and 1.0 of the lamp power,
   12 s each, 3 runs for each tracker.
 - The local trackers start at duty 0.35, 0.5 and 0.7, rotating by pass. The others start at 0.5.
-- 182 runs. Planner estimate: 1.9 h of measurement, 3.1 h with lamp cooling. Not measured.
+- 182 runs. Planner estimate: 1.9 h of measurement, 2.0 h with lamp cooling. Not measured.
 - The operator tilts panel B once.
 - A stopped session can be resumed.
 
@@ -157,7 +157,8 @@ python scripts/notify_operator.py http://<host>:8000
 
 ## Lamp heat budget
 
-- The dimmer heat counter rises while the lamp is on and falls while it is off. It trips at 120 s.
+- The dimmer heat counter rises 1 s per second on and falls 4 s per second off. It trips at 120 s.
+- Stay in the room during a long session and be able to cut the mains (no thermal test was run).
 - Before each item that uses the lamp, the runner waits with the lamp off.
 - It waits until the budget covers warm-up, duration and margin.
 - The state is `cooling`. The wait is part of `eta_s`.

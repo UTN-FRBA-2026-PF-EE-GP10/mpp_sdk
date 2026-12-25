@@ -25,7 +25,7 @@ from mpp_sdk.reports import load_from_directory
 from mpp_sdk.reports.campaign import csv_files
 from mpp_sdk.runs import load_all as load_all_runs  # noqa: E402
 from mpp_sdk.sessions import get_protocol, plan_session
-from mpp_sdk.sessions.heat import COOL_HEADROOM_S, HEAT_LIMIT_S
+from mpp_sdk.sessions.heat import COOL_HEADROOM_S, COOL_RATE, HEAT_LIMIT_S
 from scripts.curve_tracer import auto_session
 from scripts.curve_tracer.auto_session import AutoIO, AutoSessionRunner, sweep_fault
 from scripts.curve_tracer.lamp import _LampController, _LampHolder  # noqa: E402
@@ -1043,8 +1043,8 @@ def test_estimate_cooling_model():
 
     assert estimate_cooling([(50.0, 40.0)] * 2) == 0.0
     assert estimate_cooling([(60.0, None)] * 4) == 0.0
-    # Steady state: 45 s on + 15 s room, 5 s idle gap: about 40 s wait per item.
-    assert 250.0 < estimate_cooling([(50.0, 45.0)] * 10) < 400.0
+    # Steady state: 45 s on, 5 s idle gap (20 s of cooling): about 6 s wait per item.
+    assert 30.0 < estimate_cooling([(50.0, 45.0)] * 10) < 80.0
     # A warm dimmer at the start adds waiting.
     assert estimate_cooling([(50.0, 45.0)], counter_s=100.0) > 0.0
 
@@ -1086,7 +1086,7 @@ class VirtualClock:
 
 
 class HeatSource(FakeLampSource):
-    """Fake dimmer with the heat counter: +1 s per s on, -1 s per s off, trip at the limit."""
+    """Fake dimmer with the heat counter: +1 s per s on, -COOL_RATE per s off, trip at the limit."""
 
     def __init__(self, clock):
         self.clock, self._t = clock, clock.now
@@ -1104,7 +1104,9 @@ class HeatSource(FakeLampSource):
 
     def _tick(self):
         dt, self._t = self.clock.now - self._t, self.clock.now
-        self.heat = self.heat + dt if self.alpha is not None else max(0.0, self.heat - dt)
+        self.heat = (
+            self.heat + dt if self.alpha is not None else max(0.0, self.heat - dt * COOL_RATE)
+        )
         self.max_heat = max(self.max_heat, self.heat)
         if self.heat >= HEAT_LIMIT_S and self.alpha is not None:
             self.trips += 1

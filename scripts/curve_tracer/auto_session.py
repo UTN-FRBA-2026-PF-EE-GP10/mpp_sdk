@@ -17,7 +17,12 @@ from datetime import UTC, datetime
 from typing import Any
 
 from mpp_sdk.sessions import Plan, PlanItem
-from mpp_sdk.sessions.heat import COOL_HEADROOM_S, HEAT_LIMIT_S, estimate_cooling
+from mpp_sdk.sessions.heat import (
+    COOL_HEADROOM_S,
+    COOL_RATE,
+    HEAT_LIMIT_S,
+    estimate_cooling,
+)
 from mpp_sdk.sessions.positions import angle_text
 from scripts.curve_tracer.lamp import LIT_WAIT_S, NOT_FIRING, checked_power
 from scripts.curve_tracer.limits import (
@@ -590,8 +595,8 @@ class AutoSessionRunner:
                     raise ItemFailed(f"the lamp needs about {deficit:.0f} s to cool: too long")
                 waited = True
                 with self._lock:
-                    self._state, self._cooling_left = "cooling", deficit
-                self._sleep(min(tick, deficit))
+                    self._state, self._cooling_left = "cooling", deficit / COOL_RATE
+                self._sleep(min(tick, deficit / COOL_RATE))
         finally:
             if waited:
                 self._cooled.append(time.monotonic() - t0)
