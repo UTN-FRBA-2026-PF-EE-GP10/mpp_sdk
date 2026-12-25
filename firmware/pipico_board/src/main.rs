@@ -228,6 +228,7 @@ async fn sensors_task(
 
     let mut tick: u32 = 0;
     let mut last_trigger: u32 = 0;
+    let mut failed_reads: u32 = 0;
     loop {
         let trigger = MEAS_TRIGGER_COUNT.load(Ordering::Relaxed);
         if trigger != 0 && trigger != last_trigger {
@@ -286,9 +287,20 @@ async fn sensors_task(
                 MEAS_V_MV.store(v, Ordering::Relaxed);
                 MEAS_I_MA.store(i, Ordering::Relaxed);
                 mode_curve_tracer::INA_SAMPLE_COUNT.fetch_add(1, Ordering::Relaxed);
+                failed_reads = 0;
             }
-            Some(_) => {}
-            None => defmt::error!("INA229 read failed"),
+            Some(_) => failed_reads = 0,
+            None => {
+                // A reset part lost its setup, so write it again. Not on
+                // every pass: the log would stall the target.
+                if failed_reads.is_multiple_of(100) {
+                    defmt::error!("INA229 read failed, setting it up again");
+                    if let Err(e) = ina.init(&mut spi, &mut cs_ina) {
+                        defmt::error!("INA229 init failed: {}", e);
+                    }
+                }
+                failed_reads = failed_reads.wrapping_add(1);
+            }
         }
 
         tick = tick.wrapping_add(1);

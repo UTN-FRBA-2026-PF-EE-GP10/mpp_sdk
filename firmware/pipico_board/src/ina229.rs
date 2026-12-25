@@ -85,13 +85,18 @@ const fn shunt_cal(i_max_ma: u32, r_shunt_mohm: u32) -> u16 {
 }
 
 /// Driver errors.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, defmt::Format)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// Not on the host, where `safety-checks` tests this file.
+#[cfg_attr(target_os = "none", derive(defmt::Format))]
 pub enum Error {
     /// The SPI peripheral reported an error.
     Spi,
     /// `MANUFACTURER_ID` did not read back `"TI"` (0x5449) - wrong wiring,
     /// or the device is unpowered/not present.
     WrongManufacturerId(u16),
+    /// `SHUNT_CAL` does not read back what `init` wrote: the device is dead
+    /// or has reset.
+    SetupLost(u16),
 }
 
 impl From<embassy_rp::spi::Error> for Error {
@@ -237,12 +242,20 @@ impl Ina229 {
     }
 
     /// Read `CURRENT`, converted to milliamps (saturating negative to 0).
+    ///
+    /// Reads `SHUNT_CAL` back too. The SPI peripheral cannot report an
+    /// error, so without this a dead part reads as a valid 0 V, 0 A, and a
+    /// reset part gives a wrongly scaled current.
     pub fn read_current_ma(
         &mut self,
         spi: &mut Spi<'_, SPI0, Blocking>,
         cs: &mut Output<'_>,
     ) -> Result<u16, Error> {
         let raw = self.read_reg24(spi, cs, reg::CURRENT)?;
+        let cal = self.read_reg16(spi, cs, reg::SHUNT_CAL)?;
+        if cal != shunt_cal(self.i_max_ma, R_SHUNT_MOHM) {
+            return Err(Error::SetupLost(cal));
+        }
         Ok(current_raw_to_ma(raw, self.i_max_ma))
     }
 }
