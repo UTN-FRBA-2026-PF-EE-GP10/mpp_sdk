@@ -59,7 +59,8 @@ This was a web search, not a database or patent search. Search IEEE Xplore and S
 | The search logic | Fuzzy scales and duty limits |
 
 A real installation also differs in the load (a battery holds the output voltage), in where the
-tracker runs (only P&O runs on the Pico today) and in its protections.
+tracker runs (only P&O is ported to the
+Pico, and the board firmware does not run it yet) and in its protections.
 
 ## Limits to state
 
