@@ -669,7 +669,9 @@ class AutoSessionRunner:
             pass
 
     def _operator(self, item: PlanItem) -> None:
-        self._lamp_off()
+        # Never ask a person to touch the rig while the lamp state is unknown.
+        if failed := self._lamp_off():
+            raise ItemFailed(failed)
         self._continue.clear()
         self._set("waiting_operator")
         while not self._continue.wait(self._poll_s):

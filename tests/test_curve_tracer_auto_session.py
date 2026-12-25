@@ -20,6 +20,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from mpp_sdk.io.dimmer import OFF_UNCONFIRMED_ERROR
 from mpp_sdk.io.sweep_source import SweepPoints
 from mpp_sdk.reports import load_from_directory
 from mpp_sdk.reports.campaign import csv_files
@@ -1622,3 +1623,17 @@ def test_a_run_is_not_checked_when_a_lamp_level_has_no_curve():
     assert _bare_runner([], results)._reference_curves(run) == []
     results["lo"] = {"status": "done", "curve_id": "c2"}
     assert _bare_runner([], results)._reference_curves(run) == ["c1", "c2"]
+
+
+def test_no_operator_step_while_the_lamp_off_fails(rig, monkeypatch):
+    sid = small_plan(rig, "two-panel-static", keep=2)  # operator, sweep
+    real_off = rig.lamp.off
+    monkeypatch.setattr(rig.lamp, "off", lambda *a, **k: {"error": OFF_UNCONFIRMED_ERROR})
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "waiting_operator"))
+    assert s["state"] == "paused" and "OFF failed" in s["last_error"], s
+    monkeypatch.setattr(rig.lamp, "off", real_off)
+    rig.post(sid, "retry")
+    rig.wait(sid, ("waiting_operator",))
+    rig.post(sid, "continue")
+    assert rig.wait(sid, ("done",))["state"] == "done"
