@@ -135,12 +135,11 @@ pub struct Gate {
 }
 
 pub fn gate(holds_panel: bool, tripped: bool, ina_stale: bool, supply_mode: bool) -> Gate {
-    let drive = if holds_panel || tripped {
+    // A stale INA229 also blinds the current cutoff, in both modes.
+    let drive = if holds_panel || tripped || ina_stale {
         Drive::Off
     } else if supply_mode {
         Drive::Supply
-    } else if ina_stale {
-        Drive::Off
     } else {
         Drive::Host
     };
@@ -242,5 +241,10 @@ mod tests {
         // not overflow (65535 * 65535 fits in u32, but this pins that
         // assumption so a future type change gets caught here).
         let _ = breach(u16::MAX, u16::MAX);
+    }
+
+    #[test]
+    fn a_stale_sensor_stops_the_supply_loop() {
+        assert_eq!(gate(false, false, true, true).drive, Drive::Off);
     }
 }
