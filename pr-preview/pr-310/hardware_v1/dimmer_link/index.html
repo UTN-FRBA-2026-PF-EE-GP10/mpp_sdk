@@ -1945,12 +1945,13 @@ A task watchdog for this is a later item.</p>
   It counts the time the lamp is <em>commanded</em> on, not the time it really fires.
   So it also runs with no mains, and you can test it on the bench with no mains.</li>
 <li>The counter rises 1 ms per ms while the lamp is commanded on.
-  It falls 1 ms per ms while the lamp is off, and never goes below 0.</li>
+  It falls <code>EXPOSURE_COOL_RATE</code> (4) ms per ms while the lamp is off, and never goes below 0.
+  So a full counter (120 s) is empty after 30 s of rest.</li>
 <li>At <code>EXPOSURE_MAX_ON_MS</code> (120 s) the dimmer trips.
   It forces the lamp off at once (in its 10 ms loop) and latches the trip.</li>
 <li>While tripped, every on-command is refused and the lamp stays off.</li>
 <li>The trip clears only when both are true:
-  the counter is at or below <code>EXPOSURE_RESUME_MS</code> (60 s),
+  the counter is at or below <code>EXPOSURE_RESUME_MS</code> (0, so 30 s after the trip),
   and the host sent an explicit OFF after the trip (<code>SetAlpha(18000)</code>).
   An OFF that arrives early is remembered.
   The deadman and the trip itself do not count as that OFF.
@@ -1961,8 +1962,12 @@ A task watchdog for this is a later item.</p>
   After a crashed or silent host, the latch stays until the host sends OFF.</li>
 <li>The time between two loop ticks is counted when a command arrives,
   so fast on and off toggling does not hide the on time.</li>
-<li>The long-run duty is at most 50 percent.
+<li>The long-run duty is at most 80 percent.
   Short windows (about 10 s) can repeat until the counter is full.</li>
+<li>The fast cool-down is a choice to shorten measurement sessions. It is not backed by a
+  thermal test: at 59 percent the lamp takes about the 1000 W board rating (estimate).
+  Run long sessions only with a person in the room who can cut the mains.
+  A shorted triac keeps the lamp on, and no software can stop it.</li>
 <li>The counter is in RAM only.
   A dimmer reset clears it and the trip.
   The lamp is off after a reset, so this is safe.</li>

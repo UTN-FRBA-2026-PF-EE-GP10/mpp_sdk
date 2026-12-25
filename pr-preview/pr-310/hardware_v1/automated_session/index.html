@@ -1909,18 +1909,24 @@ real board or the lamp.</p>
   The value is fixed for the whole plan. You can type up to the server cap.</li>
 <li>Warning: above 59 percent the lamp takes more than the 1000 W board rating. The cap (about 1470 W and
   6.8 A) is also above the 6.3 A fuse. The thermal soak was not run. See <code>hardware/dimmer/README.md</code>.</li>
-<li>Planned time for 3 angles and 10 passes: about 4.1 h, of which 1.8 h is lamp cooling. Not measured.</li>
+<li>Planned time for 3 angles and 10 passes: about 2.6 h, of which 0.3 h is lamp cooling. Not measured.</li>
 </ul>
 <h2 id="comparison-session">Comparison session<a class="headerlink" href="#comparison-session" title="Permanent link">&para;</a></h2>
 <p>Preset <code>comparison</code> measures all seven trackers in one session: P&amp;O, Adaptive P&amp;O, InCond, Fuzzy,
 Scan&amp;Track, PSO and AEE. Use <code>comparison-57</code> when panel B is at 57 degrees. Both have the same runs.</p>
+<p>Run <code>rehearsal</code> (or <code>rehearsal-57</code>) first. It has one static run and one changing lamp run of each
+tracker at one angle, about 15 minutes. Start the comparison only if it ends with no failed run.
+Its data is a check only.</p>
 <ul>
-<li>Static light at 90 and at 57 degrees: 10 passes, 15 s runs. Ten passes are the minimum for a
-  corrected pair test with seven trackers to give p below 0.05.</li>
+<li>Static light at 90 and at 57 degrees: 11 passes, 15 s runs. Ten passes are the minimum for a
+  corrected pair test with seven trackers to give p below 0.05. The eleventh is a spare for one
+  failed run.</li>
+<li>The report calls two trackers equivalent when their steady-state efficiency differs by less than
+  1.0 percentage point. This margin was fixed before the first campaign data.</li>
 <li>Changing lamp at 90 and at 57 degrees: plateaus of 1.0, 0.6, 0.42 and 1.0 of the lamp power,
   12 s each, 3 runs for each tracker.</li>
 <li>The local trackers start at duty 0.35, 0.5 and 0.7, rotating by pass. The others start at 0.5.</li>
-<li>182 runs. Planner estimate: 1.9 h of measurement, 3.1 h with lamp cooling. Not measured.</li>
+<li>196 runs. Planner estimate: 2.0 h of measurement, 2.1 h with lamp cooling. Not measured.</li>
 <li>The operator tilts panel B once.</li>
 <li>A stopped session can be resumed.</li>
 </ul>
@@ -2136,7 +2142,8 @@ Scan&amp;Track, PSO and AEE. Use <code>comparison-57</code> when panel B is at 5
 </ul>
 <h2 id="lamp-heat-budget">Lamp heat budget<a class="headerlink" href="#lamp-heat-budget" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The dimmer heat counter rises while the lamp is on and falls while it is off. It trips at 120 s.</li>
+<li>The dimmer heat counter rises 1 s per second on and falls 4 s per second off. It trips at 120 s.</li>
+<li>Stay in the room during a long session and be able to cut the mains (no thermal test was run).</li>
 <li>Before each item that uses the lamp, the runner waits with the lamp off.</li>
 <li>It waits until the budget covers warm-up, duration and margin.</li>
 <li>The state is <code>cooling</code>. The wait is part of <code>eta_s</code>.</li>

@@ -1871,6 +1871,11 @@ executes the plan step by step.</p>
 <td>the same runs as <code>one-hour</code>, with 57 degrees first</td>
 </tr>
 <tr>
+<td><code>rehearsal</code>, <code>rehearsal-57</code></td>
+<td>two in series</td>
+<td>short check of the seven trackers at one angle; run it before the comparison</td>
+</tr>
+<tr>
 <td><code>comparison</code>, <code>comparison-57</code></td>
 <td>two in series</td>
 <td>seven trackers, static and changing lamp at 90 and 57 degrees; needs a lamp (<a href="../automated_session/#comparison-session">details</a>)</td>
@@ -2219,42 +2224,49 @@ preset uses 15 s runs (150 steps) with the bench tuning.</p>
 <td>15</td>
 <td>6</td>
 <td>1</td>
-<td>about 0.75 h (with lamp warm-up and cooling)</td>
+<td>about 0.5 h (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
 <td><code>two-panel-full</code></td>
 <td>120</td>
 <td>10</td>
 <td>2</td>
-<td>about 3.0 h (with lamp warm-up and cooling)</td>
+<td>about 1.9 h (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
 <td><code>two-panel-static-passes</code></td>
 <td>120</td>
 <td>26 (13 for each angle)</td>
 <td>2</td>
-<td>about 1.5 h (about 2.9 h with a lamp at 60 degrees)</td>
+<td>about 1.5 h (about 1.9 h with a lamp at 60 degrees)</td>
 </tr>
 <tr>
 <td><code>one-hour</code>, <code>one-hour-57</code></td>
 <td>40</td>
 <td>14</td>
 <td>2</td>
-<td>about 0.9 h (with lamp warm-up and cooling)</td>
+<td>about 0.5 h (with lamp warm-up and cooling)</td>
+</tr>
+<tr>
+<td><code>rehearsal</code>, <code>rehearsal-57</code></td>
+<td>14</td>
+<td>8</td>
+<td>1</td>
+<td>about 15 min (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
 <td><code>comparison</code>, <code>comparison-57</code></td>
-<td>182</td>
-<td>34</td>
+<td>196</td>
+<td>36</td>
 <td>2</td>
-<td>about 3.1 h (with lamp warm-up and cooling)</td>
+<td>about 2.1 h (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
 <td><code>two-panel-pilot-passes</code></td>
 <td>10</td>
 <td>11</td>
 <td>1</td>
-<td>about 0.18 h (about 0.31 h with a lamp at 60 degrees)</td>
+<td>about 0.18 h (about 0.23 h with a lamp at 60 degrees)</td>
 </tr>
 </tbody>
 </table>
@@ -2263,7 +2275,7 @@ measurements. A lamp warm-up (3 s by default) adds to each step.</p>
 <p>The table shows each preset without a lamp, unless the preset needs one. A started
 session uses its real plan: with the lamp and with cooling, so it takes longer.</p>
 <p>Lamp items also wait for the dimmer to cool (heat counter: 1 s per second
-on, minus 1 s per second off, limit 120 s). The estimate adds this wait with a
+on, minus 4 s per second off, limit 120 s). The estimate adds this wait with a
 simple model in <code>mpp_sdk/sessions/heat.py</code>. The same model gives the ETA of
 the runner. Presets without lamp have no cooling.</p>
 <p>Run <code>uv run python examples/protocol_plan.py [preset-id]</code> to print a plan.</p>
