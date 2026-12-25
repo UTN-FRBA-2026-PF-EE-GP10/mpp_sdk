@@ -148,7 +148,8 @@ Safety rules:
 - The bench procedure is `docs/hardware_v1/dimmer_bench.md`.
   The board switches mains: read `hardware/dimmer/README.md` before any bench work.
 - Bench status: the lamp has run on mains. The link, timeout and 120 s trip checks passed with mains
-  disconnected. The thermal soak and a lamp power measurement are not done.
+  disconnected. A measurement session of about 70 min ran as a rough soak, before the shorter rest.
+  The heatsink temperature and the lamp power are not measured.
 
 ## What not to commit
 
