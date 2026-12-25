@@ -5,8 +5,8 @@
 //! mains. It fills 1 ms per ms while the lamp is on and drains
 //! `EXPOSURE_COOL_RATE` ms per ms while it is off. At `EXPOSURE_MAX_ON_MS` it trips and latches. The latch
 //! clears only when the bucket is down to `EXPOSURE_RESUME_MS` AND the host
-//! sent an explicit OFF after the trip, so a host that keeps repeating its old
-//! "on" command never gets an automatic restart.
+//! sent an explicit OFF after the trip. A refused "on" cancels an earlier OFF,
+//! so a host that keeps repeating its "on" command never gets an automatic restart.
 
 use crate::{EXPOSURE_COOL_RATE, EXPOSURE_MAX_ON_MS, EXPOSURE_RESUME_MS};
 
@@ -76,9 +76,13 @@ impl Exposure {
         true
     }
 
-    /// The host asked for a lamp on. Never changes state; returns whether the
-    /// command may be applied.
-    pub fn on_command(&self) -> bool {
+    /// The host asked for a lamp on; returns whether the command may be applied.
+    /// A refused one forgets an earlier OFF: the host still asks for light, so the
+    /// end of the cool-down must not give it by itself.
+    pub fn on_command(&mut self) -> bool {
+        if self.tripped {
+            self.off_seen = false;
+        }
         self.allows_on()
     }
 
@@ -268,6 +272,19 @@ mod tests {
         let now = run(&mut e, now, COOL_MS - 5_000 - 10, 10, false);
         assert!(e.tripped());
         run(&mut e, now, 10, 10, false);
+        assert!(!e.tripped());
+    }
+
+    #[test]
+    fn a_refused_on_cancels_an_earlier_off() {
+        let (mut e, now) = started();
+        let now = run(&mut e, now, EXPOSURE_MAX_ON_MS, 10, true);
+        e.off_command();
+        assert!(!e.on_command());
+        let now = run(&mut e, now, COOL_MS, 10, false);
+        assert!(e.tripped());
+        assert!(!e.apply(now, false, true, false));
+        e.off_command();
         assert!(!e.tripped());
     }
 
@@ -487,6 +504,7 @@ mod tests {
                 if a < 45 {
                     let ok = fw.cmd_on(now);
                     assert_eq!(ok, !tripped, "seed {seed}");
+                    off_seen &= !tripped;
                 } else if a < 75 {
                     fw.cmd_off(now);
                     if tripped {

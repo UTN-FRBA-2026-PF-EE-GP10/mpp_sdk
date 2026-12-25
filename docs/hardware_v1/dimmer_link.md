@@ -149,8 +149,8 @@ Pi to Pico (the SPI frame of the OFF can be lost too):
 The lamp is open loop, so the dimmer limits how long it may be on.
 The limit lives on the dimmer, the last part before the mains.
 It does not depend on the Pico or the Pi.
-It does not cover a stalled dimmer main loop: that stops the limiter and the deadman too.
-A task watchdog for this is a later item.
+A stalled dimmer main loop stops the limiter and the deadman.
+The task watchdog then resets the chip, and the lamp is off after a reset.
 
 - The dimmer keeps a "heat" counter in milliseconds.
   It counts the time the lamp is *commanded* on, not the time it really fires.
@@ -164,7 +164,8 @@ A task watchdog for this is a later item.
 - The trip clears only when both are true:
   the counter is at or below `EXPOSURE_RESUME_MS` (0, so 30 s after the trip),
   and the host sent an explicit OFF after the trip (`SetAlpha(18000)`).
-  An OFF that arrives early is remembered.
+  An OFF that arrives early is remembered,
+  until a new on-command arrives (refused): then send OFF again.
   The deadman and the trip itself do not count as that OFF.
   So a host that keeps sending its old angle never restarts the lamp by itself.
   It must send OFF, then ask again.
@@ -181,7 +182,10 @@ A task watchdog for this is a later item.
   A shorted triac keeps the lamp on, and no software can stop it.
 - The counter is in RAM only.
   A dimmer reset clears it and the trip.
-  The lamp is off after a reset, so this is safe.
+  The lamp is off after a reset.
+  But a reset shorter than about 2 s can go unseen by the Pico:
+  it then sends the old request again, with a fresh counter.
+  The lamp window of the Pi still ends it.
 - Status: flag bit 3 and `BUDGET_S`.
   The Pico copies them to the Pi (SPI reply flag bit 4 and byte 7).
 - Only the tripped bit says the lamp is blocked.
