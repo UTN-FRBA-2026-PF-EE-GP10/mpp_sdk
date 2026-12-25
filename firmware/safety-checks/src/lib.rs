@@ -98,10 +98,11 @@ pub struct InaWatch {
 }
 
 impl InaWatch {
+    /// Starts stale: nothing has been measured until `count` moves.
     pub const fn new(count: u32) -> Self {
         Self {
             last_count: count,
-            stale_ticks: 0,
+            stale_ticks: INA_STALE_TICKS,
         }
     }
 
@@ -254,5 +255,12 @@ mod tests {
         assert!(gate(false, true, false, true).restart_supply);
         assert!(gate(false, false, true, true).restart_supply);
         assert!(!gate(false, false, false, true).restart_supply);
+    }
+
+    #[test]
+    fn the_gate_is_held_until_the_first_sample() {
+        let mut watch = InaWatch::new(0);
+        assert!(watch.tick(0));
+        assert!(!watch.tick(1));
     }
 }

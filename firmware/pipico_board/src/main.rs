@@ -704,7 +704,8 @@ async fn main(spawner: Spawner) {
     let mut tick: u32 = 0;
     let mut psu_closed_loop = mode_power_supply::ClosedLoopState::new();
     let mut ina_watch = InaWatch::new(INA_LIVE_COUNT.load(Ordering::Relaxed));
-    let mut ina_stale = false;
+    // InaWatch starts stale, so there is no "lost" log at boot.
+    let mut ina_stale = true;
     let mut range_mismatches: u8 = 0;
 
     loop {
