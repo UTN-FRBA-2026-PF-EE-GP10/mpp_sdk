@@ -771,7 +771,7 @@
   <span class="md-ellipsis">
     
   
-    Dimmer OTA
+    Dimmer OTA (disabled)
   
 
     
@@ -996,6 +996,34 @@
     
   
     Automated Session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../live_view/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live View and Camera
   
 
     
@@ -1519,6 +1547,37 @@
   
   
     <li class="md-nav__item">
+      <a href="../../algorithms/explore_exploit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ant Explore-Exploit
+  
+
+    
+      <br>
+      <small>MPPT algorithm reference</small>
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../algorithms/restart_policy/" class="md-nav__link">
         
   
@@ -1532,6 +1591,34 @@
     
       <br>
       <small>MPPT algorithm reference</small>
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model checking with Quint
+  
+
     
   </span>
   
@@ -1751,7 +1838,8 @@
   Power the dimmer from its own supply and leave pin 1 open on the Pico side,
   unless you checked the spare current of the Pico board 3.3 V rail.</li>
 <li>Connect the grounds. The dimmer ground is the isolated SELV side. The mains side stays behind the optocouplers.</li>
-<li>Firmware updates of the dimmer go over Wi-Fi, not this link. See <a href="../dimmer_ota/">dimmer_ota.md</a>.</li>
+<li>Firmware updates of the dimmer do not use this link. Flash over USB.
+  The update over Wi-Fi is disabled: see <a href="../dimmer_ota/">dimmer_ota.md</a>.</li>
 <li>On the RP2040, GPIO5 is only I2C0 SCL and GPIO6 is only I2C1 SDA.
   No I2C block can drive this pair as SDA and SCL, so the Pico firmware drives the pair in software.</li>
 </ul>
@@ -1832,8 +1920,7 @@
 <li>
 <p>The dimmer is off after boot.</p>
 </li>
-<li>Wi-Fi, used only for <a href="../dimmer_ota/">firmware updates</a>, and the lamp are never on together.
-  After boot the first on-command waits about 1 to 2 s for the radio to stop.</li>
+<li>Wi-Fi is off: the <a href="../dimmer_ota/">update over Wi-Fi</a> is disabled.</li>
 <li>The Pico repeats the last Set alpha every 500 ms.
   The dimmer turns the lamp off after 2 s without a valid Set alpha.</li>
 <li>The dimmer checks this timeout in its own loop, not in the I2C code, so a stalled I2C driver cannot keep the lamp on.
@@ -1879,21 +1966,23 @@
 <p>The lamp is open loop, so the dimmer limits how long it may be on.
 The limit lives on the dimmer, the last part before the mains.
 It does not depend on the Pico or the Pi.
-It does not cover a stalled dimmer main loop: that stops the limiter and the deadman too.
-A task watchdog for this is a later item.</p>
+A stalled dimmer main loop stops the limiter and the deadman.
+The task watchdog then resets the chip, and the lamp is off after a reset.</p>
 <ul>
 <li>The dimmer keeps a "heat" counter in milliseconds.
   It counts the time the lamp is <em>commanded</em> on, not the time it really fires.
   So it also runs with no mains, and you can test it on the bench with no mains.</li>
 <li>The counter rises 1 ms per ms while the lamp is commanded on.
-  It falls 1 ms per ms while the lamp is off, and never goes below 0.</li>
+  It falls <code>EXPOSURE_COOL_RATE</code> (4) ms per ms while the lamp is off, and never goes below 0.
+  So a full counter (120 s) is empty after 30 s of rest.</li>
 <li>At <code>EXPOSURE_MAX_ON_MS</code> (120 s) the dimmer trips.
   It forces the lamp off at once (in its 10 ms loop) and latches the trip.</li>
 <li>While tripped, every on-command is refused and the lamp stays off.</li>
 <li>The trip clears only when both are true:
-  the counter is at or below <code>EXPOSURE_RESUME_MS</code> (60 s),
+  the counter is at or below <code>EXPOSURE_RESUME_MS</code> (0, so 30 s after the trip),
   and the host sent an explicit OFF after the trip (<code>SetAlpha(18000)</code>).
-  An OFF that arrives early is remembered.
+  An OFF that arrives early is remembered,
+  until a new on-command arrives (refused): then send OFF again.
   The deadman and the trip itself do not count as that OFF.
   So a host that keeps sending its old angle never restarts the lamp by itself.
   It must send OFF, then ask again.</li>
@@ -1902,11 +1991,18 @@ A task watchdog for this is a later item.</p>
   After a crashed or silent host, the latch stays until the host sends OFF.</li>
 <li>The time between two loop ticks is counted when a command arrives,
   so fast on and off toggling does not hide the on time.</li>
-<li>The long-run duty is at most 50 percent.
+<li>The long-run duty is at most 80 percent.
   Short windows (about 10 s) can repeat until the counter is full.</li>
+<li>The fast cool-down is a choice to shorten measurement sessions. It is not backed by a
+  thermal test: at 59 percent the lamp takes about the 1000 W board rating (estimate).
+  Run long sessions only with a person in the room who can cut the mains.
+  A shorted triac keeps the lamp on, and no software can stop it.</li>
 <li>The counter is in RAM only.
   A dimmer reset clears it and the trip.
-  The lamp is off after a reset, so this is safe.</li>
+  The lamp is off after a reset.
+  But a reset shorter than about 2 s can go unseen by the Pico:
+  it then sends the old request again, with a fresh counter.
+  The lamp window of the Pi still ends it.</li>
 <li>Status: flag bit 3 and <code>BUDGET_S</code>.
   The Pico copies them to the Pi (SPI reply flag bit 4 and byte 7).</li>
 <li>Only the tripped bit says the lamp is blocked.

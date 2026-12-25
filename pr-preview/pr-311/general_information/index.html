@@ -747,7 +747,7 @@
   <span class="md-ellipsis">
     
   
-    Dimmer OTA
+    Dimmer OTA (disabled)
   
 
     
@@ -972,6 +972,34 @@
     
   
     Automated Session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware_v1/live_view/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live View and Camera
   
 
     
@@ -1495,6 +1523,37 @@
   
   
     <li class="md-nav__item">
+      <a href="../algorithms/explore_exploit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ant Explore-Exploit
+  
+
+    
+      <br>
+      <small>MPPT algorithm reference</small>
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../algorithms/restart_policy/" class="md-nav__link">
         
   
@@ -1508,6 +1567,34 @@
     
       <br>
       <small>MPPT algorithm reference</small>
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model checking with Quint
+  
+
     
   </span>
   
@@ -1658,7 +1745,7 @@ microcontroller, validated by the same code that compares it with classic method
 <p><strong>The same controller code runs in simulation and on real hardware.</strong> Only the source changes.</p>
 <h2 id="the-physical-system">The physical system<a class="headerlink" href="#the-physical-system" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>  PV panels  ──►  SEPIC converter  ──►  load
-   (2× Hissuma      (DC-DC stage,         (resistor /
+   (Luxen + Solartec (DC-DC stage,        (resistor /
     in series)       duty cycle D)         battery)
         ▲                  ▲
         │ V, I             │ PWM duty
@@ -1668,7 +1755,7 @@ microcontroller, validated by the same code that compares it with classic method
                             Host SBC (Python SDK)
 </code></pre></div>
 <ul>
-<li><strong>Panels:</strong> two Hissuma PSF10MONO (10 W each) in series.</li>
+<li><strong>Panels:</strong> a Luxen LN-10P and a Solartec SOL10-36-M (10 W each) in series.</li>
 <li><strong>SEPIC converter:</strong> the duty cycle <span class="arithmatex">\(D\)</span> sets the panel operating point.
   The panel MPP voltage can be above or below the load voltage, with the same circuit.</li>
 <li><strong>RP2040 (Pi Pico):</strong> drives the PWM, reads V and I (INA229 over SPI, plus an INA281 into the on-chip ADC

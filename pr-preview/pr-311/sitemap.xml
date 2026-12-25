@@ -29,11 +29,19 @@
          <lastmod>2026-12-25</lastmod>
     </url>
     <url>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/quint/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/rationale/</loc>
          <lastmod>2026-12-25</lastmod>
     </url>
     <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/algorithms/adaptive_perturb_observe/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/algorithms/explore_exploit/</loc>
          <lastmod>2026-12-25</lastmod>
     </url>
     <url>
@@ -86,6 +94,10 @@
     </url>
     <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/hardware_v1/hardware_vs_simulation/</loc>
+         <lastmod>2026-12-25</lastmod>
+    </url>
+    <url>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/hardware_v1/live_view/</loc>
          <lastmod>2026-12-25</lastmod>
     </url>
     <url>

@@ -625,7 +625,7 @@
   <span class="md-ellipsis">
     
   
-    Dimmer OTA
+    Dimmer OTA (disabled)
   
 
     
@@ -834,6 +834,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#result-section" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Result section
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#results-by-angle" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -996,6 +1007,34 @@
     
   
     Automated Session
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../live_view/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Live View and Camera
   
 
     
@@ -1519,6 +1558,37 @@
   
   
     <li class="md-nav__item">
+      <a href="../../algorithms/explore_exploit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ant Explore-Exploit
+  
+
+    
+      <br>
+      <small>MPPT algorithm reference</small>
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../algorithms/restart_policy/" class="md-nav__link">
         
   
@@ -1532,6 +1602,34 @@
     
       <br>
       <small>MPPT algorithm reference</small>
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model checking with Quint
+  
+
     
   </span>
   
@@ -1614,6 +1712,17 @@
     <span class="md-ellipsis">
       
         Export the data
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#result-section" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Result section
       
     </span>
   </a>
@@ -1745,6 +1854,47 @@ a template change.</p>
 <li>The folder reads back with <code>mpp-sdk session-report --from-dir</code>.</li>
 <li>The folder also has <code>metrics.csv</code> and <code>stats.csv</code> (see below).</li>
 </ul>
+<h2 id="result-section">Result section<a class="headerlink" href="#result-section" title="Permanent link">&para;</a></h2>
+<p>The first section of the PDF is "Result". The web page and the "Results" section of the export <code>README.md</code> give
+the same words and numbers. There is one block for each angle of panel B and one for the dynamic lamp.</p>
+<p>Numbers:</p>
+<ul>
+<li>100 %: the best point of the reference curve, at the time of the run (interpolated between the sweep before
+  and after the group of runs). A run can be above 100 %.</li>
+<li>Time to 95 %: the first moment from which the power stays at 95 % or more for 2 s. Dips shorter than 0.25 s
+  are ignored.</li>
+<li>Power kept: the mean of the last 30 % of the run.</li>
+<li>Energy harvested: the energy of the whole run, start included, against a perfect tracker.</li>
+<li>Time back after a light change: from the step until the power holds 95 % of the new best power for 2 s. The
+  search starts at the first dip below it that lasts 0.5 s or longer. With no such dip the time is 0.0. The
+  time includes the time that the lamp needs to change.</li>
+<li>Only a step to more light is informative. After a step to less light the old power is above the new target.</li>
+<li>Each number is the median of the counted runs, with the lowest and the highest run. A run without a time
+  counts as slower than all others.</li>
+<li>Times by start duty: given when the runs of one method started at two or more duties.</li>
+</ul>
+<p>Runs that are left out, with the reason under the block:</p>
+<ul>
+<li>Runs that were stopped early, failed or were skipped, or that have no reference curve or unusable samples.</li>
+<li>No light: the median power is below 5 % of the reference, and in more than half of the samples the current is
+  less than half of the curve current at that voltage. A tracker parked at <span class="arithmatex">\(V_{oc}\)</span> is counted.</li>
+<li>Dropout: for 0.3 s or longer the current is less than half of the curve current at that voltage.</li>
+<li>Dynamic lamp, first 3 s of each light level (less for a short level): for 0.3 s or longer the current is less
+  than 10 % of the lower of the two curves around the step.</li>
+</ul>
+<p>The result tables, the other static PDF tables, <code>metrics.csv</code> (column <code>status</code>) and <code>stats.csv</code> leave out the
+same static no-light and dropout runs. The table of each run marks them "(left out)". The section "Dynamic lamp
+scenario" does not apply the dropout rule.</p>
+<p>A block with no usable run is still shown, as "No run can be used" or "Not measured", with the reasons.</p>
+<p>Text and winners:</p>
+<ul>
+<li>Local peak: the run keeps less than 95 %, the curve has more than one peak, and the run ends near a lower
+  peak (within 10 % of <span class="arithmatex">\(V_{oc}\)</span>) with at least 80 % of the power of that peak.</li>
+<li>Too close to tell: the medians differ by less than 1 point (power, energy) or 1 s (time).</li>
+<li>Also too close: the best run of a method reaches the median of the leader, and the medians differ by less
+  than 5 points or 5 s. This rule does not apply to a method with different start duties.</li>
+<li>No winner is marked when a method has fewer than 3 counted runs.</li>
+</ul>
 <h2 id="results-by-angle">Results by angle<a class="headerlink" href="#results-by-angle" title="Permanent link">&para;</a></h2>
 <p>For a session by passes, the PDF and the CSV files give the same numbers.</p>
 <ul>
@@ -1755,8 +1905,8 @@ a template change.</p>
 <li>Per angle: median and interquartile range for each algorithm, a Friedman test over the passes,
   exact Wilcoxon signed-rank tests for all pairs with Holm correction, and Hodges-Lehmann intervals.</li>
 <li>At 90 degrees (one peak): equivalence test with a margin of 1 percentage point
-  (<code>EQUIVALENCE_MARGIN_PP</code>). The team must confirm this margin.</li>
-<li>A missing or aborted run drops its pass from the Friedman test, and only from the pairs of that
+  (<code>EQUIVALENCE_MARGIN_PP</code>). It was fixed before the first campaign data.</li>
+<li>A missing, aborted or left-out run drops its pass from the Friedman test, and only from the pairs of that
   algorithm. Each pair reports its own n.</li>
 <li>The PDF warns when the passes are too few for any pair to be significant after Holm.</li>
 <li>A run that never settles is censored at the longest run duration. <code>stats.csv</code> has a <code>settled</code> count.</li>
@@ -1766,7 +1916,8 @@ a template change.</p>
 <li><code>metrics.csv</code>: one line for each run, with <code>algorithm</code>, <code>b_angle</code>, the algorithm settings and the
   link counters (<code>bad_frames</code>, <code>suspect_readings</code>, <code>settle_failures</code>, <code>step_period_max_ms</code>).</li>
 <li>Each angle of the PDF gives the totals of the link counters. Check them before you use the results.</li>
-<li><code>stats.csv</code>: summaries and tests. Only the primary metric uses the exact Friedman test.
+<li><code>stats.csv</code>: median, quartiles, minimum and maximum, and the tests. Only the primary metric uses
+  the exact Friedman test.
   The tests of the other metrics are exploratory.</li>
 <li>The exact tests take some seconds for each angle.</li>
 <li>For <code>mpp-sdk compare-anova</code>, use <code>--csv metrics.csv --scenario-col b_angle --metric eta_ss_pct</code>.
@@ -1778,10 +1929,11 @@ uv<span class="w"> </span>run<span class="w"> </span>mpp-sdk<span class="w"> </s
 </code></pre></div>
 <h2 id="what-is-in-the-report">What is in the report<a class="headerlink" href="#what-is-in-the-report" title="Permanent link">&para;</a></h2>
 <ul>
+<li>The Result section (see "Result section").</li>
 <li>Title block, setup fields and the checklist steps that are not done.</li>
 <li>For each reference curve: I-V and P-V figure, power over time, trajectories on the P-V curve and a table of
   metrics per run.</li>
-<li>A table of mean and standard deviation for each algorithm that has two or more runs on a curve.</li>
+<li>A table of median and range (lowest, highest) for each algorithm that has two or more runs on a curve.</li>
 <li>For a session by passes: groups in time order, a table by treatment over all passes, and a table of
   the drift between the sweeps before and after each pass.</li>
 <li>For a session by passes, the results of each angle of panel B (see "Results by angle").</li>
@@ -1831,7 +1983,7 @@ the static runs, and their calibration sweeps do not appear in the static curve 
   band of the new level. The table shows "n/a" there. Only the upward step (30 % to 100 %) is informative.</li>
 <li>A plateau that the run did not reach to its end is not graded. An aborted run still has the plateaus it
   reached.</li>
-<li>Per algorithm: mean and standard deviation of <span class="arithmatex">\(\eta_{dyn}\)</span> and of the plateau values, and the hit counts.</li>
+<li>Per algorithm: median and range of <span class="arithmatex">\(\eta_{dyn}\)</span> and of the plateau values, and the hit counts.</li>
 <li>Figures: power over time with the reference staircase, one panel per algorithm, at most three per figure.</li>
 </ul>
 <h2 id="change-the-layout">Change the layout<a class="headerlink" href="#change-the-layout" title="Permanent link">&para;</a></h2>
