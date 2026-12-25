@@ -79,6 +79,17 @@ restart a search.
 
 The replay reads some private attributes of the classes. A rename breaks it.
 
+## Real use
+
+The trackers are for real PV systems, not only for the lamp bench. Count a violation as a
+defect even if the bench cannot trigger it.
+
+Before these models cover field use, they still need:
+
+- Light levels other than 100 % and 40 %, and light that changes in small steps (clouds, dawn).
+- A shade that moves while a search runs.
+- Long runs, so that stored points get old.
+
 ## Add a new algorithm
 
 1. Write `<name>.qnt` with a pure `advance(state, cfg, v, i)`.
