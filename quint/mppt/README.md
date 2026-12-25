@@ -3,6 +3,7 @@
 [Quint](https://quint-lang.org) models of the control logic in `mpp_sdk/algorithms`.
 The models check invariants. Traces from the models replay on the real code, so the
 two stay the same. The modelling style follows [SLOP](https://github.com/slopfirst/SLOP).
+For what this is and why, see [Model checking with Quint](../../docs/quint.md).
 
 ## Files
 

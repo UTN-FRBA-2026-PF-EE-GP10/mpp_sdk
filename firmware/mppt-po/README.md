@@ -39,3 +39,9 @@ Measured with `arm-none-eabi-size` and `objdump`.
   `step` is 108 bytes, `new` is 46 bytes, 186 bytes in total.
 - The time is an **estimate**: a count of Cortex-M0+ instructions on the longest path in the disassembly.
   Measure the real time on the Pico.
+
+## Model check
+
+A [Quint](https://quint-lang.org) model of P&O gives the traces that `tests/quint_replay.rs`
+replays on this crate. The model follows the [SLOP](https://github.com/slopfirst/SLOP) style.
+See [Model checking with Quint](../../docs/quint.md).
