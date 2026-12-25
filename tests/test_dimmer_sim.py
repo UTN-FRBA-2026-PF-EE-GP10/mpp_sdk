@@ -130,6 +130,15 @@ def test_a_tripped_lamp_resumes_only_after_cool_down_and_off(dimmer, clock):
     assert not status.tripped and status.budget_s == 120
 
 
+def test_a_refused_on_cancels_an_earlier_off(dimmer, clock):
+    _trip(dimmer, clock)
+    dimmer.dimmer_off()
+    dimmer.set_dimmer_power(1.0, max_on_s=MAX_LAMP_WINDOW_S)
+    clock.advance(COOL_S + 1.0)
+    dimmer.set_dimmer_power(1.0, max_on_s=MAX_LAMP_WINDOW_S)
+    assert dimmer._tripped
+
+
 def test_an_off_before_the_cool_down_ends_is_remembered(dimmer, clock):
     _trip(dimmer, clock)
     clock.advance(5.0)

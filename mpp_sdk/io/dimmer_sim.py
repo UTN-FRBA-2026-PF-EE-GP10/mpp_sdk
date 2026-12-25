@@ -121,6 +121,9 @@ class SimulatedDimmer:
             self._advance()
             # A tripped dimmer refuses silently; the host still believes "on",
             # as with the real link, until a status read acknowledges the trip.
+            # The refused "on" also cancels an earlier OFF.
+            if self._tripped:
+                self._off_seen = False
             self._host_alpha = wire / 100.0
             self._deadline = self._clock() + window
 

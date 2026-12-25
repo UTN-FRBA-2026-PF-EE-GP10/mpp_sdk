@@ -164,7 +164,8 @@ A task watchdog for this is a later item.
 - The trip clears only when both are true:
   the counter is at or below `EXPOSURE_RESUME_MS` (0, so 30 s after the trip),
   and the host sent an explicit OFF after the trip (`SetAlpha(18000)`).
-  An OFF that arrives early is remembered.
+  An OFF that arrives early is remembered,
+  until a new on-command arrives (refused): then send OFF again.
   The deadman and the trip itself do not count as that OFF.
   So a host that keeps sending its old angle never restarts the lamp by itself.
   It must send OFF, then ask again.

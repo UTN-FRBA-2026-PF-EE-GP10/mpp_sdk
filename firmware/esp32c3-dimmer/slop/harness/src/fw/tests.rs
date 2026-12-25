@@ -135,3 +135,45 @@ fn a_jittery_mains_still_fires_every_half_cycle() {
         zero = next;
     }
 }
+
+fn wait_ms(ms: i64) {
+    world().now_us += ms * 1_000;
+}
+
+/// The limiter tick of the main loop.
+fn main_loop_tick() {
+    let tripped = {
+        let mut limiter = exposure();
+        limiter.tick(now_ms(), FRACTION.load(Relaxed) != FRACTION_OFF);
+        limiter.tripped()
+    };
+    if tripped && FRACTION.load(Relaxed) != FRACTION_OFF {
+        set_fraction(0, FRACTION_OFF, false);
+    }
+}
+
+fn lamp_on() -> bool {
+    FRACTION.load(Relaxed) != FRACTION_OFF
+}
+
+/// Trip, OFF, then a host that keeps repeating "on" while the limiter cools down.
+#[test]
+fn a_repeated_on_after_a_trip_never_relights_by_itself() {
+    let _guard = boot();
+    set_alpha(9_000);
+    wait_ms(120_000);
+    main_loop_tick();
+    assert!(!lamp_on() && exposure().tripped());
+    set_alpha(ALPHA_OFF); // the host acknowledges the trip
+    wait_ms(10_000);
+    for _ in 0..200 {
+        set_alpha(9_000); // the same angle, every 500 ms
+        main_loop_tick();
+        assert!(!lamp_on(), "relit at {} ms", now_ms());
+        wait_ms(500);
+    }
+    // A new OFF, then on: the normal way back.
+    set_alpha(ALPHA_OFF);
+    set_alpha(9_000);
+    assert!(lamp_on());
+}
