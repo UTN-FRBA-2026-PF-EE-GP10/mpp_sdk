@@ -1221,3 +1221,15 @@ def test_output_state_needs_the_validity_marker(spi_mcu_source, status, corrupt,
     assert [tx[3] for tx in sent] == [0x02, 0x02]  # read measurement
     assert (state and (state.gate_off, state.relay_released)) == expected
     assert src.gate_off is bool(expected and expected[0])
+
+
+def test_poll_sweep_progress_rejects_telemetry_when_the_request_was_lost(spi_mcu_source):
+    """If the Pico drops the stream-poll frame, the second reply is telemetry.
+    A voltage below 10 V gives it a plausible point index."""
+    src = spi_mcu_source()
+    src._spi.responses = [
+        _miso_frame(v_raw=4000, i_raw=150, vout_raw=0, temp_raw=0),
+        _miso_frame(v_raw=4000, i_raw=150, vout_raw=0, temp_raw=0, settled=0x03),
+    ]
+
+    assert src.poll_sweep_progress() is None
