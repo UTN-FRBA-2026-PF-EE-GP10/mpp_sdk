@@ -1558,6 +1558,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model checking with Quint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1672,7 +1700,7 @@
 <p>The SPI reply is loaded before the transaction. Without care, the host reads data that belongs to the previous
 duty <span class="arithmatex">\(D_{k-1}\)</span>. The panel voltage then drifts toward <span class="arithmatex">\(V_\text{oc}\)</span> and the tracker fails.</p>
 <h2 id="handshake">Handshake<a class="headerlink" href="#handshake" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code>sequenceDiagram
+<pre class="mermaid"><code>sequenceDiagram
     participant Pi
     participant Pico
     Pi-&gt;&gt;Pico: set duty D
@@ -1680,8 +1708,7 @@ duty <span class="arithmatex">\(D_{k-1}\)</span>. The panel voltage then drifts 
     Note over Pi: wait 15 ms
     Note over Pico: wait 2 ms, watch Vin, sample 20 ms
     Pi-&gt;&gt;Pico: CMD_READ_MEASUREMENT (0x02)
-    Pico--&gt;&gt;Pi: is_settled = 1, V, I, Vout
-</code></pre></div>
+    Pico--&gt;&gt;Pi: is_settled = 1, V, I, Vout</code></pre>
 <ol>
 <li>The Pi sends <span class="arithmatex">\(D\)</span>. The Pico clears its results and updates the PWM.</li>
 <li>The Pi waits 15 ms, then polls every 4 ms, at most 150 ms. It resends once. Then <code>read()</code> returns NaN.</li>

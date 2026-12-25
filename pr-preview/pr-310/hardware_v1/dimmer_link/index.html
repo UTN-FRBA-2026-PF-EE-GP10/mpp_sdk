@@ -1602,6 +1602,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quint/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model checking with Quint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1938,8 +1966,8 @@
 <p>The lamp is open loop, so the dimmer limits how long it may be on.
 The limit lives on the dimmer, the last part before the mains.
 It does not depend on the Pico or the Pi.
-It does not cover a stalled dimmer main loop: that stops the limiter and the deadman too.
-A task watchdog for this is a later item.</p>
+A stalled dimmer main loop stops the limiter and the deadman.
+The task watchdog then resets the chip, and the lamp is off after a reset.</p>
 <ul>
 <li>The dimmer keeps a "heat" counter in milliseconds.
   It counts the time the lamp is <em>commanded</em> on, not the time it really fires.
@@ -1953,7 +1981,8 @@ A task watchdog for this is a later item.</p>
 <li>The trip clears only when both are true:
   the counter is at or below <code>EXPOSURE_RESUME_MS</code> (0, so 30 s after the trip),
   and the host sent an explicit OFF after the trip (<code>SetAlpha(18000)</code>).
-  An OFF that arrives early is remembered.
+  An OFF that arrives early is remembered,
+  until a new on-command arrives (refused): then send OFF again.
   The deadman and the trip itself do not count as that OFF.
   So a host that keeps sending its old angle never restarts the lamp by itself.
   It must send OFF, then ask again.</li>
@@ -1970,7 +1999,10 @@ A task watchdog for this is a later item.</p>
   A shorted triac keeps the lamp on, and no software can stop it.</li>
 <li>The counter is in RAM only.
   A dimmer reset clears it and the trip.
-  The lamp is off after a reset, so this is safe.</li>
+  The lamp is off after a reset.
+  But a reset shorter than about 2 s can go unseen by the Pico:
+  it then sends the old request again, with a fresh counter.
+  The lamp window of the Pi still ends it.</li>
 <li>Status: flag bit 3 and <code>BUDGET_S</code>.
   The Pico copies them to the Pi (SPI reply flag bit 4 and byte 7).</li>
 <li>Only the tripped bit says the lamp is blocked.
