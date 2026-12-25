@@ -21,7 +21,7 @@ function Group({ group, positions }: { group: LightGroup; positions: Position[] 
   const title =
     name === null
       ? 'No reference curve'
-      : [`Reference curve ${name}`, ...panelBFact(group.curve, positions)].join(', ')
+      : [/^reference curve/i.test(name) ? name : `Reference curve ${name}`, ...panelBFact(group.curve, positions)].join(', ')
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <div>

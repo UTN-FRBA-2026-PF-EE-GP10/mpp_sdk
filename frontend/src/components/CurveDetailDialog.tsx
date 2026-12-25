@@ -1,3 +1,4 @@
+import { useBackToClose } from '@/hooks/useNavHistory'
 import { recordName } from '@/lib/recordName'
 import { CurveChart } from '@/components/CurveChart'
 import { CurveMetadata } from '@/components/CurveMetadata'
@@ -22,6 +23,7 @@ export function CurveDetailDialog({
   record: CurveRecord | null
   onClose: () => void
 }) {
+  useBackToClose(record !== null, onClose)
   return (
     <Dialog
       open={record !== null}
@@ -39,7 +41,7 @@ export function CurveDetailDialog({
 function CurveDetailContent({ record }: { record: CurveRecord }) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
+      <div className="flex flex-wrap items-start justify-between gap-2 pr-10">
         <div>
           <DialogTitle>{recordName(record, 'Untitled curve')}</DialogTitle>
           <p className="text-sm text-muted-foreground">

@@ -9,7 +9,7 @@
       "key": "panel_a",
       "label": "Panel A model",
       "hint": "Picked from the panel model library, or typed by hand. Fixed at 90 degrees.",
-      "default": "Hissuma PSF10MONO, 10 W"
+      "default": "Luxen LN-10P, 10 W"
     },
     {
       "key": "panel_a_model_voc",
@@ -43,7 +43,7 @@
       "key": "panel_b",
       "label": "Panel B model",
       "hint": "Picked from the panel model library, or typed by hand. Tilts to 90/70/60/45/30 degrees.",
-      "default": "Hissuma PSF10MONO, 10 W"
+      "default": "Solartec SOL10-36-M, 10 W"
     },
     {
       "key": "panel_b_model_voc",

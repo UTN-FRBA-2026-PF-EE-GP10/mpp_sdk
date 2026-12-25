@@ -1,5 +1,5 @@
 import { PositionsEditor } from '@/components/PositionsEditor'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ConnectionIndicator } from '@/components/ConnectionIndicator'
 import { CurveCategoryPane } from '@/components/CurveCategoryPane'
 import { MeasurePane } from '@/components/MeasurePane'
@@ -14,11 +14,13 @@ import { SessionPane } from '@/components/SessionPane'
 import { SetupModeToggle } from '@/components/SetupModeToggle'
 import { ResultsPage } from '@/components/ResultsPage'
 import { ToolsPage, type Tool } from '@/components/ToolsPage'
+import { VideoPanel } from '@/components/VideoPanel'
 import { TopNav, type Page } from '@/components/TopNav'
 import { Button } from '@/components/ui/button'
 import { ThemeToggle } from '@/components/ThemeToggle'
 import { UnitToggle } from '@/components/UnitToggle'
 import { useConnectionStatus } from '@/hooks/useConnectionStatus'
+import { useNavHistory } from '@/hooks/useNavHistory'
 import { fetchCurves, fetchMeasurementKinds, fetchRuns, fetchSessions } from '@/lib/api'
 import { useCaptureMode } from '@/lib/captureMode'
 import { DEMO_CURVES, DEMO_RUNS, DEMO_SESSIONS } from '@/lib/demoFixtures'
@@ -33,7 +35,7 @@ import { isLiveConnection, MEASUREMENT_KINDS, type CurveRecord } from '@/types'
 type Detail =
   | { type: 'session'; id: string }
   | { type: 'day'; day: string }
-  | { type: 'curves'; kind: string }
+  | { type: 'curves'; kind: string; day: string | null }
 
 export default function App() {
   const { mode: captureMode, setMode: setCaptureMode } = useCaptureMode()
@@ -43,6 +45,22 @@ export default function App() {
   const [tool, setTool] = useState<Tool>('manual')
   // Kept here, so "Back to results" returns to the same filtered list.
   const [filters, setFilters] = useState(NO_FILTERS)
+  const [openDays, setOpenDays] = useState<ReadonlySet<string>>(new Set())
+  const listScroll = useRef(0)
+  useNavHistory({ page, detail }, (nav) => {
+    setPage(nav.page)
+    // Closing a dialog also comes here. Keep the same object, so the view does
+    // not scroll.
+    setDetail((now) => (JSON.stringify(now) === JSON.stringify(nav.detail) ? now : nav.detail))
+  })
+  // A new screen starts at the top. The results list returns to its place.
+  useLayoutEffect(() => {
+    document.documentElement.scrollTop = page === 'results' && detail === null ? listScroll.current : 0
+  }, [page, detail])
+  function openDetail(next: Detail) {
+    listScroll.current = document.documentElement.scrollTop
+    setDetail(next)
+  }
   const { mode: setupMode } = useSetupMode()
   const [showFullReminder, setShowFullReminder] = useState(false)
   // Fires only on the actual single -> full transition, not on mount (Full
@@ -187,6 +205,7 @@ export default function App() {
   const reload = () => setReloadToken((t) => t + 1)
 
   function goTo(next: Page) {
+    listScroll.current = 0
     setPage(next)
     setDetail(null)
     // A campaign saves runs while the person is on Measure.
@@ -213,6 +232,8 @@ export default function App() {
       pane = <PicoConfigPane connected={isLiveConnection(connectionStatus)} />
     } else if (tool === 'positions') {
       pane = <PositionsEditor />
+    } else if (tool === 'camera') {
+      pane = <VideoPanel />
     } else if (tool === 'checklist' && !sandboxEnabled) {
       pane = (
         <NewSessionPane
@@ -254,9 +275,11 @@ export default function App() {
         curves={records}
         filters={filters}
         onFilters={setFilters}
-        onOpenSession={(id) => setDetail({ type: 'session', id })}
-        onOpenDay={(day) => setDetail({ type: 'day', day })}
-        onOpenKind={(kind) => setDetail({ type: 'curves', kind })}
+        onOpenSession={(id) => openDetail({ type: 'session', id })}
+        onOpenDay={(day) => openDetail({ type: 'day', day })}
+        onOpenKind={(kind, day) => openDetail({ type: 'curves', kind, day })}
+        toggled={openDays}
+        onToggled={setOpenDays}
         onRunsChanged={reload}
       />
     )
@@ -268,7 +291,9 @@ export default function App() {
           // A fresh pane per kind, so select mode never carries over.
           key={detail.kind}
           kind={detail.kind}
-          records={byKind.get(detail.kind) ?? []}
+          records={(byKind.get(detail.kind) ?? []).filter(
+            (r) => detail.day === null || localDay(r.captured_at) === detail.day,
+          )}
           onDeleted={reload}
         />
       )
@@ -320,7 +345,7 @@ export default function App() {
     <div className="flex min-h-svh flex-col">
       {/* Brand navy in both themes, because the logo is white. "dark" gives the
           controls in the header the colours that read on it. */}
-      <header className="dark sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b bg-[#0C1640] px-4 py-3 text-foreground print:hidden">
+      <header className="dark top-0 z-20 sm:sticky flex flex-wrap items-center justify-between gap-3 border-b bg-[#0C1640] px-4 py-3 text-foreground print:hidden">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <h1>
             <img src={banner} alt="mpp-sdk Workbench" className="h-9 w-auto" />

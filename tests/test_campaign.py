@@ -70,7 +70,8 @@ def test_tables_and_tests_give_the_known_answer(session_data, monkeypatch):
 def test_a_run_that_never_settles_is_censored_and_small_n_is_flagged():
     session, curves, runs = build("two-panel-static-passes")
     slow = next(rid for rid, run in runs.items() if run.algorithm == "PSO")
-    stuck = tuple(replace(s, current=s.current / 2) for s in runs[slow].samples)
+    # Low enough never to settle, high enough not to count as a dropout.
+    stuck = tuple(replace(s, current=s.current * 0.75) for s in runs[slow].samples)
     runs[slow] = replace(runs[slow], samples=stuck)
     rows = camp.run_rows(session, curves, runs)
     block = next(r.info.block for r in rows if r.run_id == slow)

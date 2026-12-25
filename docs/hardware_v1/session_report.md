@@ -69,6 +69,51 @@ The data of a session can go to the repository as one scrubbed folder. See "Expo
 - The folder reads back with `mpp-sdk session-report --from-dir`.
 - The folder also has `metrics.csv` and `stats.csv` (see below).
 
+## Result section
+
+The first section of the PDF is "Result". The web page and the "Results" section of the export `README.md` give
+the same words and numbers. There is one block for each angle of panel B and one for the dynamic lamp.
+
+Numbers:
+
+- 100 %: the best point of the reference curve, at the time of the run (interpolated between the sweep before
+  and after the group of runs). A run can be above 100 %.
+- Time to 95 %: the first moment from which the power stays at 95 % or more for 2 s. Dips shorter than 0.25 s
+  are ignored.
+- Power kept: the mean of the last 30 % of the run.
+- Energy harvested: the energy of the whole run, start included, against a perfect tracker.
+- Time back after a light change: from the step until the power holds 95 % of the new best power for 2 s. The
+  search starts at the first dip below it that lasts 0.5 s or longer. With no such dip the time is 0.0. The
+  time includes the time that the lamp needs to change.
+- Only a step to more light is informative. After a step to less light the old power is above the new target.
+- Each number is the median of the counted runs, with the lowest and the highest run. A run without a time
+  counts as slower than all others.
+- Times by start duty: given when the runs of one method started at two or more duties.
+
+Runs that are left out, with the reason under the block:
+
+- Runs that were stopped early, failed or were skipped, or that have no reference curve or unusable samples.
+- No light: the median power is below 5 % of the reference, and in more than half of the samples the current is
+  less than half of the curve current at that voltage. A tracker parked at $V_{oc}$ is counted.
+- Dropout: for 0.3 s or longer the current is less than half of the curve current at that voltage.
+- Dynamic lamp, first 3 s of each light level (less for a short level): for 0.3 s or longer the current is less
+  than 10 % of the lower of the two curves around the step.
+
+The result tables, the other static PDF tables, `metrics.csv` (column `status`) and `stats.csv` leave out the
+same static no-light and dropout runs. The table of each run marks them "(left out)". The section "Dynamic lamp
+scenario" does not apply the dropout rule.
+
+A block with no usable run is still shown, as "No run can be used" or "Not measured", with the reasons.
+
+Text and winners:
+
+- Local peak: the run keeps less than 95 %, the curve has more than one peak, and the run ends near a lower
+  peak (within 10 % of $V_{oc}$) with at least 80 % of the power of that peak.
+- Too close to tell: the medians differ by less than 1 point (power, energy) or 1 s (time).
+- Also too close: the best run of a method reaches the median of the leader, and the medians differ by less
+  than 5 points or 5 s. This rule does not apply to a method with different start duties.
+- No winner is marked when a method has fewer than 3 counted runs.
+
 ## Results by angle
 
 For a session by passes, the PDF and the CSV files give the same numbers.
@@ -80,8 +125,8 @@ For a session by passes, the PDF and the CSV files give the same numbers.
 - Per angle: median and interquartile range for each algorithm, a Friedman test over the passes,
   exact Wilcoxon signed-rank tests for all pairs with Holm correction, and Hodges-Lehmann intervals.
 - At 90 degrees (one peak): equivalence test with a margin of 1 percentage point
-  (`EQUIVALENCE_MARGIN_PP`). The team must confirm this margin.
-- A missing or aborted run drops its pass from the Friedman test, and only from the pairs of that
+  (`EQUIVALENCE_MARGIN_PP`). It was fixed before the first campaign data.
+- A missing, aborted or left-out run drops its pass from the Friedman test, and only from the pairs of that
   algorithm. Each pair reports its own n.
 - The PDF warns when the passes are too few for any pair to be significant after Holm.
 - A run that never settles is censored at the longest run duration. `stats.csv` has a `settled` count.
@@ -91,7 +136,8 @@ For a session by passes, the PDF and the CSV files give the same numbers.
 - `metrics.csv`: one line for each run, with `algorithm`, `b_angle`, the algorithm settings and the
   link counters (`bad_frames`, `suspect_readings`, `settle_failures`, `step_period_max_ms`).
 - Each angle of the PDF gives the totals of the link counters. Check them before you use the results.
-- `stats.csv`: summaries and tests. Only the primary metric uses the exact Friedman test.
+- `stats.csv`: median, quartiles, minimum and maximum, and the tests. Only the primary metric uses
+  the exact Friedman test.
   The tests of the other metrics are exploratory.
 - The exact tests take some seconds for each angle.
 - For `mpp-sdk compare-anova`, use `--csv metrics.csv --scenario-col b_angle --metric eta_ss_pct`.
@@ -106,10 +152,11 @@ uv run mpp-sdk session-tables --from-dir data/bench/NAME --out tables
 
 ## What is in the report
 
+- The Result section (see "Result section").
 - Title block, setup fields and the checklist steps that are not done.
 - For each reference curve: I-V and P-V figure, power over time, trajectories on the P-V curve and a table of
   metrics per run.
-- A table of mean and standard deviation for each algorithm that has two or more runs on a curve.
+- A table of median and range (lowest, highest) for each algorithm that has two or more runs on a curve.
 - For a session by passes: groups in time order, a table by treatment over all passes, and a table of
   the drift between the sweeps before and after each pass.
 - For a session by passes, the results of each angle of panel B (see "Results by angle").
@@ -160,7 +207,7 @@ Metrics:
   band of the new level. The table shows "n/a" there. Only the upward step (30 % to 100 %) is informative.
 - A plateau that the run did not reach to its end is not graded. An aborted run still has the plateaus it
   reached.
-- Per algorithm: mean and standard deviation of $\eta_{dyn}$ and of the plateau values, and the hit counts.
+- Per algorithm: median and range of $\eta_{dyn}$ and of the plateau values, and the hit counts.
 - Figures: power over time with the reference staircase, one panel per algorithm, at most three per figure.
 
 ## Change the layout

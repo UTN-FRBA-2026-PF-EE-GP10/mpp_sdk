@@ -9,6 +9,7 @@ import type { CurveRecord } from '@/types'
 
 vi.mock('@/lib/api', () => ({
   fetchLiveSweep: vi.fn(() => new Promise(() => {})),
+  fetchLiveRun: vi.fn(() => new Promise(() => {})),
   fetchLamp: vi.fn(() => new Promise(() => {})),
   fetchCurves: vi.fn(),
   fetchMeasurementKinds: vi.fn(() => Promise.resolve([])),
@@ -67,7 +68,7 @@ function goTo(page: 'Measure' | 'Results' | 'Tools') {
  * with its count. */
 function showCurveTypes() {
   goTo('Results')
-  fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'curve' } })
+  fireEvent.click(screen.getByRole('button', { name: /^Curves/ }))
 }
 
 // Some CurveWorkbench buttons (Start Measurement, Hand panel to converter, Save
@@ -202,7 +203,7 @@ describe('App results page', () => {
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'curve 2' } })
     expect(screen.queryByText('Live bench curve 1')).toBeNull()
 
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'run' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Runs/ }))
     expect(screen.getByText('Nothing matches these filters.')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
@@ -269,12 +270,12 @@ describe('App setup mode', () => {
     vi.mocked(fetchRuns).mockResolvedValue([])
     renderApp()
 
-    const toggle = screen.getByTitle(/Setup: Full/i)
-    expect(toggle.textContent).toBe('Full')
+    const toggle = screen.getByTitle(/Setup: Two panels/i)
+    expect(toggle.textContent).toBe('Two panels')
 
     fireEvent.click(toggle)
 
-    expect(screen.getByTitle(/Setup: Single/i).textContent).toBe('Single')
+    expect(screen.getByTitle(/Setup: One panel/i).textContent).toBe('One panel')
     expect(window.localStorage.getItem('mpp-sdk.setup-mode')).toBe('single')
   })
 
@@ -286,10 +287,10 @@ describe('App setup mode', () => {
     // Full is the default - nothing was switched into, so no reminder yet.
     expect(screen.queryByText(/Move the ADC jumpers to Mid/)).toBeNull()
 
-    fireEvent.click(screen.getByTitle(/Setup: Full/i)) // -> single
+    fireEvent.click(screen.getByTitle(/Setup: Two panels/i)) // -> single
     expect(screen.queryByText(/Move the ADC jumpers to Mid/)).toBeNull()
 
-    fireEvent.click(screen.getByTitle(/Setup: Single/i)) // -> full
+    fireEvent.click(screen.getByTitle(/Setup: One panel/i)) // -> full
     expect(screen.getByText(/Move the ADC jumpers to Mid/)).toBeTruthy()
 
     fireEvent.click(screen.getByText('Dismiss'))

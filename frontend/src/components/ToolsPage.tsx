@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 
-export type Tool = 'manual' | 'pico' | 'checklist' | 'positions'
+export type Tool = 'manual' | 'pico' | 'checklist' | 'positions' | 'camera'
 
 /** The expert pages, one at a time. The caller renders the chosen one. */
 export function ToolsPage({
@@ -19,6 +19,7 @@ export function ToolsPage({
     ['manual', 'Manual measure'],
     ['pico', 'Pico Config'],
     ['positions', 'Mount positions'],
+    ['camera', 'Camera'],
     ...(canCreateChecklist ? ([['checklist', 'New checklist']] as [Tool, string][]) : []),
   ]
   return (

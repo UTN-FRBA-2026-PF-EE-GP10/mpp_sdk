@@ -99,9 +99,9 @@ The server switches the lamp dimmer through the Pico.
 - The lamp is off at idle and after boot.
 - Every "on" is a window. The host switches the lamp off when it ends.
 - A window is at most 120 s. The dimmer also counts on time. At 120 s it trips and forces the lamp off.
-  It cools 1 s per 1 s.
-- While tripped, every "on" gets 409. It clears when the dimmer has cooled to 60 s and the host has sent an
-  OFF after the trip.
+  It cools 4 s per 1 s of off time.
+- While tripped, every "on" gets 409. It clears 30 s after the trip, when the host has sent an OFF after
+  the trip.
 - Lamp commands do not wait for runs or sweeps. Off works during a run.
 - The lamp is switched off when the server stops.
 - `--demo` uses a simulated dimmer with the same rules.

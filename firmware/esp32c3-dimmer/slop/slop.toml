@@ -1,0 +1,21 @@
+# SLOP check of two safety decisions of the dimmer firmware. See ../README.md.
+# This is the exposure latch. The firing shot is in firing.toml.
+spec = "quint/latch/system_v2.qnt"
+invariant = "safe"
+
+[[node]]
+name = "limiter"
+id = 1
+target = "esp32c3"
+lang = "c"
+project = "node"
+
+[bench]
+id = 2
+module = "lamp"
+target = "esp32c3"
+project = "bench"
+
+[quint]
+max_samples = 20000
+max_steps = 20

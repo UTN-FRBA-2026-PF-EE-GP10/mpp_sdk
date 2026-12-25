@@ -66,6 +66,14 @@ describe('PanelModelPicker', () => {
     await waitFor(() => expect(onPick).toHaveBeenCalledWith(HISSUMA))
   })
 
+  it('preselects the panel that the checklist names', async () => {
+    vi.mocked(fetchPanelModels).mockResolvedValue([HISSUMA, LUXEN])
+    const onPick = vi.fn()
+    render(<PanelModelPicker label="Panel model" preferred="Luxen LN-10P, 10 W" onPick={onPick} />)
+    await waitFor(() => expect(onPick).toHaveBeenCalledWith(LUXEN))
+    expect(onPick).not.toHaveBeenCalledWith(HISSUMA)
+  })
+
   it('reports the newly picked panel model on a manual selection', async () => {
     vi.mocked(fetchPanelModels).mockResolvedValue([HISSUMA, LUXEN])
     const onPick = vi.fn()

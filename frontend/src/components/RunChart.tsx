@@ -35,10 +35,13 @@ export function RunChart({
   referencePoints,
   trail,
   current,
+  markPeak = true,
 }: {
   referencePoints: CurvePoint[]
   trail: RunSample[]
   current: RunSample | null
+  /** False when the curve is only context and its peak is not the target. */
+  markPeak?: boolean
 }) {
   const { factor, currentLabel, powerLabel } = useUnits()
   const { resolvedDark } = useTheme()
@@ -47,7 +50,7 @@ export function RunChart({
   // symbol, in both the live run view and the player, so this is where it
   // gets explained rather than in RunReadouts, which not every screen
   // showing this chart renders.
-  const mppThPoint = referencePoints.length > 0 ? mppPoint(referencePoints) : null
+  const mppThPoint = markPeak && referencePoints.length > 0 ? mppPoint(referencePoints) : null
 
   const data = useMemo(() => {
     const datasets = []

@@ -58,6 +58,9 @@ const HALF_PERIOD_US: (u32, u32) = (8_000, 12_500);
 /// A pulse dropped as stray this close after the accepted one (µs) puts the accepted one in
 /// doubt: a stray at least a shortest half-period after a crossing is this close to the next.
 const STRAY_TAIL_US: u32 = 2_500;
+/// A half-period that differs from the one before by more than this gets no shot (µs): one
+/// of the two ends on a pulse that was not a zero crossing. Mains jitter is far below it.
+const HALF_STEP_US: u32 = 1_000;
 /// Consecutive valid half-cycles needed before firing.
 const LOCK_HALF_CYCLES: u32 = 8;
 /// The ZC level is sampled this many times, `ZC_SAMPLE_US` apart, after every edge;
@@ -245,7 +248,13 @@ unsafe extern "C" fn zc_isr(_: *mut c_void) {
     } else {
         half
     };
-    HALF_US.store(half, Relaxed);
+    let previous = HALF_US.swap(half, Relaxed);
+    // A shot still pending here belongs to an old half-cycle. It would also make the next
+    // `esp_timer_start_once` fail and then fire that shot at the old time.
+    let timer = FIRE_TIMER.load(Relaxed);
+    if !timer.is_null() {
+        sys::esp_timer_stop(timer);
+    }
     let valid = width <= ZC_WIDTH_US.1 && in_range(half);
     if !valid {
         INVALID.fetch_add(1, Relaxed);
@@ -269,7 +278,9 @@ unsafe extern "C" fn zc_isr(_: *mut c_void) {
             let delay = ((fraction as u64 * half as u64) >> 16) as u32;
             let delay = delay.clamp(MIN_DELAY_US, half - MIN_TAIL_US);
             let elapsed = now.wrapping_sub(zero);
-            if delay > elapsed + 100 {
+            // A stray pulse taken as a crossing makes this half-period look long, and a
+            // late delay computed from it would land after the next real crossing.
+            if half.abs_diff(previous) <= HALF_STEP_US && delay > elapsed + 100 {
                 TARGET_ZERO_US.store(zero, Relaxed);
                 sys::esp_timer_start_once(FIRE_TIMER.load(Relaxed), (delay - elapsed) as u64);
             } else {

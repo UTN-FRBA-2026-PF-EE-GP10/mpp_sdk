@@ -1,13 +1,15 @@
 import { Check, Download, Lightbulb, Loader2, X } from 'lucide-react'
 import { positionLabel, usePositions } from '@/lib/positions'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { AnglePicker } from '@/components/AnglePicker'
+import { BeforeYouStart, LightNote } from '@/components/BeforeYouStart'
+import { LivePanel } from '@/components/LivePanel'
 import { ResultsSummary } from '@/components/ResultsSummary'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePolling } from '@/hooks/usePolling'
 import { unlockAlerts } from '@/lib/alerts'
-import { fetchLamp, fetchPicoConfig, fetchSession, fetchSessions, type LampStatus, type PicoConfig } from '@/lib/api'
+import { deleteSession, fetchLamp, fetchSession, fetchSessions } from '@/lib/api'
 import { ApiError } from '@/lib/apiError'
 import {
   createProtocolSession,
@@ -27,9 +29,10 @@ import {
   type RunningSession,
 } from '@/lib/autoApi'
 import { formatCapturedAt } from '@/lib/format'
-import type { SessionSummary } from '@/lib/sessions'
+import { progressLabel, type SessionSummary } from '@/lib/sessions'
 import { ANGLES_MAX, PASSES_MAX, blockAngles, distinctAngles, parseAngles, parsePasses } from '@/lib/angles'
 import { MAX_DISTANCE_CM, parseDistanceCm } from '@/lib/distance'
+import { stepInfo, type PlanStep } from '@/lib/liveView'
 import {
   LAMP_BOARD_MAX_PCT,
   LAMP_SESSION_DEFAULT_ALPHA_DEG,
@@ -44,7 +47,6 @@ import {
   formatEta,
   usableText,
   KNOWN_STATES,
-  plainSetupItems,
   stateTitle,
   stepFor,
   upperFirst,
@@ -54,8 +56,8 @@ import { getMeasurementKindInfo } from '@/types'
 
 const POLL_MS = 1000
 const RETRY_MS = 3000
-/** The angle campaign: the protocol the start screen recommends. */
-const RECOMMENDED_ID = 'two-panel-angles-passes'
+/** Shown first. Each starts at one panel B angle, so the operator has to pick. */
+const MAIN_IDS = ['rehearsal', 'rehearsal-57', 'comparison', 'comparison-57']
 
 function readStored(): string | null {
   try {
@@ -139,9 +141,7 @@ function ProtocolCard({
   selected,
   useLamp,
   onSelect,
-  recommended = false,
 }: {
-  recommended?: boolean
   useLamp: boolean
   protocol: ProtocolSummary
   selected: boolean
@@ -156,21 +156,10 @@ function ProtocolCard({
       className={cn(
         'flex flex-col items-start gap-1 rounded-xl border p-4 text-left transition-colors hover:bg-muted/50',
         selected && 'border-primary bg-primary/5 ring-2 ring-primary/30',
-        recommended && 'gap-2 p-5',
       )}
     >
-      {recommended && (
-        <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-          Recommended
-        </span>
-      )}
-      <span className={cn('font-medium', recommended && 'text-lg')}>{protocol.title}</span>
-      {recommended && (
-        <span className="text-sm">
-          You set panel B to each angle when the screen asks. The bench does the rest.
-        </span>
-      )}
-      <span className={cn(recommended ? 'text-xl font-semibold' : 'text-sm text-muted-foreground')}>
+      <span className="font-medium">{protocol.title}</span>
+      <span className="text-sm text-muted-foreground">
         {protocol.run_count} measurements,{' '}
         {formatEstimate(lit ? (protocol.estimated_s_with_lamp ?? protocol.estimated_s) : protocol.estimated_s)}
         {lit && ' with the lamp'}
@@ -184,9 +173,27 @@ function ProtocolCard({
   )
 }
 
+/** A session that this page made and did not start, with the choices that made it. */
+type Draft = { key: string; session: ProtocolSession }
+
+// In storage, so that a reload or a visit to another tab does not forget it.
+const DRAFT_KEY = 'mpp.draft-session'
+
+function storedDraft(): Draft | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null
+  } catch {
+    return null
+  }
+}
+
+const stamp = (session: object) => (session as { updated_at?: string }).updated_at
+
 function SetupForm({
+  draftRef,
   onCreated,
 }: {
+  draftRef: RefObject<Draft | null>
   onCreated: (session: ProtocolSession, needsLamp: boolean) => void
 }) {
   const [protocols, setProtocols] = useState<ProtocolSummary[] | null>(null)
@@ -216,9 +223,8 @@ function SetupForm({
       .then((list) => {
         if (!current) return
         setProtocols(list)
-        // The recommended card, or the only choice, needs no click.
-        const first = list.find((p) => p.id === RECOMMENDED_ID) ?? (list.length === 1 ? list[0] : null)
-        if (first) setSelectedId(first.id)
+        // The only choice needs no click.
+        if (list.length === 1) setSelectedId(list[0].id)
       })
       .catch((e) => current && setLoadError(errorText(e)))
     return () => {
@@ -334,7 +340,7 @@ function SetupForm({
     setBusy(true)
     setError(null)
     try {
-      const session = await createProtocolSession({
+      const input = {
         protocol_id: selected.id,
         operator: operator.trim() || undefined,
         lamp: lampOn ? lampLevel() : undefined,
@@ -342,7 +348,24 @@ function SetupForm({
         b_angles: ownAnglesText !== null || byAngle ? planAngles : undefined,
         passes: passes ?? undefined,
         dimmed: dimmed || undefined,
-      })
+      }
+      const key = JSON.stringify(input)
+      const old = draftRef.current ?? storedDraft()
+      if (old) {
+        // Back and Next again must not leave one empty session each time.
+        const record = await fetchSession(old.session.id).catch(() => null)
+        if (record && Object.keys(record.results ?? {}).length === 0) {
+          if (old.key === key) {
+            onCreated({ ...record, setup_items: old.session.setup_items }, lampOn)
+            return
+          }
+          // Somebody else may have typed in it: then it stays.
+          if (stamp(record) === stamp(old.session)) await deleteSession(old.session.id).catch(() => {})
+        }
+      }
+      const session = await createProtocolSession(input)
+      draftRef.current = { key, session }
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draftRef.current))
       onCreated(session, lampOn)
     } catch (e) {
       setError(errorText(e))
@@ -351,19 +374,20 @@ function SetupForm({
     }
   }
 
-  const recommended = protocols?.find((p) => p.id === RECOMMENDED_ID)
-  const others = protocols?.filter((p) => p !== recommended) ?? []
+  const main = protocols?.filter((p) => MAIN_IDS.includes(p.id)) ?? []
+  const others = protocols?.filter((p) => !MAIN_IDS.includes(p.id)) ?? []
   const card = (p: ProtocolSummary) => (
     <ProtocolCard
       key={p.id}
       protocol={p}
       selected={p.id === selectedId}
-      recommended={p === recommended}
       useLamp={useLamp}
       onSelect={() => select(p.id)}
     />
   )
-  const otherCards = <div className="grid gap-3 sm:grid-cols-2">{others.map(card)}</div>
+  const grid = (list: ProtocolSummary[]) => (
+    <div className="grid gap-3 sm:grid-cols-2">{list.map(card)}</div>
+  )
 
   return (
     <Card>
@@ -376,20 +400,21 @@ function SetupForm({
         {protocols === null && !loadError && (
           <p className="text-sm text-muted-foreground">Loading...</p>
         )}
-        {recommended ? (
+        {main.length > 0 ? (
           <>
-            {card(recommended)}
+            <p className="text-sm font-medium">Pick by the angle panel B is at now.</p>
+            {grid(main)}
             {others.length > 0 && (
               <details>
                 <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">
                   Other measurements
                 </summary>
-                <div className="pt-2">{otherCards}</div>
+                <div className="pt-2">{grid(others)}</div>
               </details>
             )}
           </>
         ) : (
-          otherCards
+          grid(others)
         )}
 
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -581,168 +606,6 @@ function SetupForm({
   )
 }
 
-function StatusChip({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm',
-        ok ? 'border-emerald-500/40 text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground',
-      )}
-    >
-      {ok ? <Check className="size-4" /> : <Loader2 className="size-4 animate-spin" />}
-      {label}
-    </span>
-  )
-}
-
-function Checklist({
-  session,
-  needsLamp,
-  connected,
-  starting,
-  error,
-  onStart,
-  onCancel,
-}: {
-  session: ProtocolSession
-  needsLamp: boolean
-  connected: boolean
-  starting: boolean
-  error: string | null
-  onStart: () => void
-  onCancel: () => void
-}) {
-  const [ticked, setTicked] = useState<Set<string>>(new Set())
-  const [lamp, setLamp] = useState<LampStatus | null>(null)
-  const items = plainSetupItems(session.setup_items, needsLamp)
-  const all = ticked.size === items.length
-  // The Pi keeps the voltage range between sessions, so it can be left from
-  // another panel setup. Only warn: the operator changes it.
-  const needRange = session.setup_items.find((i) => i.id === 'adc-range')?.expected ?? null
-  const [pico, setPico] = useState<PicoConfig | null>(null)
-  const wrongRange =
-    needRange !== null &&
-    pico !== null &&
-    [pico.vin_range, pico.vout_range].some(
-      (r) => String(r).toLowerCase() !== needRange.toLowerCase(),
-    )
-  // The dimmer answers without mains too, so "link ok" alone would show it as ready.
-  const noMains = lamp !== null && lamp.available && lamp.link_ok && lamp.mains === false
-  const lampReady = lamp !== null && lamp.available && lamp.link_ok && !lamp.tripped && !noMains
-  const blocker = !connected
-    ? 'The board is not connected. Power it and plug in the probe.'
-    : needsLamp && noMains
-      ? 'The lamp dimmer has no mains power. Plug it in.'
-      : needsLamp && !lampReady
-      ? (lamp?.error ?? 'Waiting for the lamp dimmer.')
-      : !all
-        ? 'Tick every item above.'
-        : null
-
-  useEffect(() => {
-    if (!needsLamp) return
-    let current = true
-    const poll = () =>
-      fetchLamp()
-        .then((l) => current && setLamp(l))
-        .catch(() => current && setLamp(null))
-    poll()
-    const timer = setInterval(poll, 3000)
-    return () => {
-      current = false
-      clearInterval(timer)
-    }
-  }, [needsLamp])
-
-  useEffect(() => {
-    if (needRange === null) return
-    let current = true
-    Promise.resolve()
-      .then(() => fetchPicoConfig())
-      // Without an answer there is no warning: the checklist item still asks.
-      .then((r) => current && setPico(r.config))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [needRange])
-
-  function toggle(id: string) {
-    setTicked((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Check the bench</CardTitle>
-        <CardDescription>Do each item, then tick it.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <ul className="flex flex-col gap-2">
-          {items.map((item) => (
-            <li key={item.id}>
-              <label
-                className={cn(
-                  'flex cursor-pointer items-start gap-3 rounded-lg border p-3',
-                  ticked.has(item.id) && 'border-primary/40 bg-primary/5',
-                )}
-              >
-                <input
-                  type="checkbox"
-                  checked={ticked.has(item.id)}
-                  onChange={() => toggle(item.id)}
-                  className="mt-1 size-5 shrink-0"
-                />
-                <span className="flex flex-col gap-0.5 text-sm">
-                  <span className="font-medium">{item.title}</span>
-                  <span className="text-muted-foreground">{item.how}</span>
-                  <span className="text-muted-foreground">Good when: {item.pass_criteria}</span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-wrap gap-2">
-          <StatusChip ok={connected} label={connected ? 'Pico connected' : 'Pico not connected'} />
-          {needsLamp && (
-            <StatusChip ok={lampReady} label={lampReady ? 'Lamp dimmer ready' : 'Lamp dimmer not ready'} />
-          )}
-        </div>
-        {wrongRange && pico && (
-          <p role="alert" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
-            Wrong voltage range. The Pi has {upperFirst(String(pico.vin_range))} (input) and{' '}
-            {upperFirst(String(pico.vout_range))} (output). This measurement needs {needRange}. Change it in Tools,
-            Pico Config, then open Measure again.
-          </p>
-        )}
-        <ErrorLine text={error} />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="lg" className="min-h-11" disabled={blocker !== null || starting} onClick={onStart}>
-            {starting && <Loader2 className="animate-spin" />}
-            Start measuring
-          </Button>
-          {blocker && <span className="text-sm text-muted-foreground">{blocker}</span>}
-          <Button
-            size="lg" className="min-h-11"
-            variant="ghost"
-            onClick={() => setTicked(new Set(all ? [] : items.map((i) => i.id)))}
-          >
-            {all ? 'Clear all' : 'Tick all'}
-          </Button>
-          <Button size="lg" className="min-h-11" variant="ghost" onClick={onCancel}>
-            Back
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  )
-}
-
 /** Fetches the PDF and hands it to the browser. */
 function useReportDownload(sessionId: string, kind: 'pdf' | 'bundle' = 'pdf') {
   const [busy, setBusy] = useState(false)
@@ -827,8 +690,7 @@ function MeasureView({
   const eta = formatEta(status.eta_s)
   const off = busy || offline
   const waiting = state === 'waiting_operator'
-  // The server counts plan steps here, which differs from the measurement count below.
-  const line = currentLine(status).replace(/\s*\(step \d+ of \d+\)/, '')
+  const line = currentLine(status)
 
   // The operator must notice a card that waits for them.
   useEffect(() => {
@@ -897,6 +759,8 @@ function MeasureView({
             The workbench reports a state this page does not know. You can stop the session.
           </p>
         )}
+
+        <LightNote sessionId={sessionId} done={status.counts?.done ?? 0} />
 
         <ErrorLine text={error} />
         <ErrorLine text={report.error} />
@@ -1049,7 +913,7 @@ function Unfinished({ onOpen }: { onOpen: (id: string) => void }) {
         {list.map((s) => (
           <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm">
-              {s.title}, {formatCapturedAt(s.created_at)}, {s.auto?.done} of {s.auto?.total} steps done
+              {s.title}, {formatCapturedAt(s.created_at)}, {progressLabel(s)}
             </span>
             <Button size="lg" className="min-h-11" variant="outline" onClick={() => onOpen(s.id)}>
               Open
@@ -1145,6 +1009,11 @@ function isNotFound(e: unknown): boolean {
   return e instanceof ApiError && e.status === 404
 }
 
+function planStepsOf(record: unknown): PlanStep[] {
+  const items = (record as { plan?: { items?: PlanStep[] } } | null)?.plan?.items
+  return Array.isArray(items) ? items : []
+}
+
 export function MeasurementPage({ connected }: { connected: boolean }) {
   const [needsLamp, setNeedsLamp] = useState(false)
   const [session, setSession] = useState<ProtocolSession | null>(null)
@@ -1158,6 +1027,7 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
   const [visible, setVisible] = useState(document.visibilityState !== 'hidden')
   const inFlight = useRef(false)
   const planIds = useRef<string[] | null>(null)
+  const draft = useRef<Draft | null>(null)
 
   const sessionId = session?.id ?? null
 
@@ -1277,6 +1147,10 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
     setActionError(null)
     try {
       const next = await sendAutoAction(id, action)
+      if (action === 'start') {
+        draft.current = null
+        sessionStorage.removeItem(DRAFT_KEY)
+      }
       if (id === sessionId) setStatus(next)
       else setRunning(null)
     } catch (e) {
@@ -1289,6 +1163,13 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
 
   const state = status?.state ?? null
   const step = stepFor(state)
+  // A new step starts at the top, where the safety notes are.
+  const screen = state === 'idle' ? 'check' : step
+  const shownScreen = useRef(screen)
+  useEffect(() => {
+    if (shownScreen.current !== screen && visible) document.documentElement.scrollTop = 0
+    shownScreen.current = screen
+  }, [screen, visible])
 
   let body
   if (loading) {
@@ -1306,12 +1187,12 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
     body = (
       <>
         <Unfinished onOpen={openSession} />
-        <SetupForm onCreated={created} />
+        <SetupForm draftRef={draft} onCreated={created} />
       </>
     )
   } else if (state === 'idle') {
     body = (
-      <Checklist
+      <BeforeYouStart
         session={session}
         needsLamp={needsLamp}
         connected={connected}
@@ -1343,6 +1224,7 @@ export function MeasurementPage({ connected }: { connected: boolean }) {
       <Stepper step={step} />
       <ErrorLine text={pollError} />
       {body}
+      <LivePanel step={stepInfo(status, planStepsOf(session))} visible={visible} />
     </div>
   )
 }

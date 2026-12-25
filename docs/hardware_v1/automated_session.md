@@ -37,15 +37,64 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
 - Passes: default 10, from 1 to 20. Use 1 pass for a rehearsal.
 - Each pass runs P&O, InCond, Fuzzy, Scan&Track and PSO once, in random order, from start duty 0.5.
 - One sweep before the first pass and one after each pass.
-- On the bench server all trackers use a maximum duty step of 0.005, and Fuzzy
-  uses `e_scale` 0.1 (`BENCH_TUNING` in `harness/common.py`). The simulation
-  comparisons keep 0.002 and 0.5. Report these values with the bench results.
+- The bench server uses tuned settings for each tracker (`BENCH_TUNING["params"]` in
+  `harness/common.py`). `scripts/tune_trackers.py` chose them on simulated runs of measured curves:
+  240 settings for each tracker, most energy, and 96 % or more of the maximum on single-peak curves.
+  The values are not checked on the converter yet.
 - Each block starts with a step that asks for its angle.
 - The lamp is required, at 59 percent: about 1000 W, the board rating (estimate, not measured).
   The value is fixed for the whole plan. You can type up to the server cap.
 - Warning: above 59 percent the lamp takes more than the 1000 W board rating. The cap (about 1470 W and
   6.8 A) is also above the 6.3 A fuse. The thermal soak was not run. See `hardware/dimmer/README.md`.
-- Planned time for 3 angles and 10 passes: about 4.1 h, of which 1.8 h is lamp cooling. Not measured.
+- Planned time for 3 angles and 10 passes: about 2.6 h, of which 0.3 h is lamp cooling. Not measured.
+
+## Comparison session
+
+Preset `comparison` measures all seven trackers in one session: P&O, Adaptive P&O, InCond, Fuzzy,
+Scan&Track, PSO and AEE. Use `comparison-57` when panel B is at 57 degrees. Both have the same runs.
+
+Run `rehearsal` (or `rehearsal-57`) first. It has one static run and one changing lamp run of each
+tracker at one angle, about 15 minutes. Start the comparison only if it ends with no failed run.
+Its data is a check only.
+
+- Static light at 90 and at 57 degrees: 11 passes, 15 s runs. Ten passes are the minimum for a
+  corrected pair test with seven trackers to give p below 0.05. The eleventh is a spare for one
+  failed run.
+- The report calls two trackers equivalent when their steady-state efficiency differs by less than
+  1.0 percentage point. This margin was fixed before the first campaign data.
+- Changing lamp at 90 and at 57 degrees: plateaus of 1.0, 0.6, 0.42 and 1.0 of the lamp power,
+  12 s each, 3 runs for each tracker.
+- The local trackers start at duty 0.35, 0.5 and 0.7, rotating by pass. The others start at 0.5.
+- 196 runs. Planner estimate: 2.0 h of measurement, 2.1 h with lamp cooling. Not measured.
+- The operator tilts panel B once.
+- A stopped session can be resumed.
+
+## One-hour session
+
+Preset `one-hour` measures the static and the dynamic case in one session. Start it from its card in
+**Measure**, or with `scripts/bench.py campaign start --protocol one-hour`. Angles and passes are fixed.
+
+- Use `one-hour` when panel B is at 90 degrees, and `one-hour-57` when it is at 57 degrees.
+- Both presets have the same runs. `one-hour-57` does the 57 degree block first.
+
+| Block | Runs | Sweeps | Lamp on (min) | Cooling (min) | Total (min) |
+| --- | --- | --- | --- | --- | --- |
+| Panel B at 90 degrees, 3 passes, 15 s runs | 15 | 4 | 6.4 | 3.4 | 12.0 |
+| Dynamic lamp at 90 degrees, 4 plateaus of 12 s, 2 runs each | 10 | 6 | 11.3 | 8.7 | 21.9 |
+| Panel B at 57 degrees, 3 passes, 15 s runs | 15 | 4 | 6.4 | 3.4 | 12.0 |
+| Session | 40 | 14 | 24.0 | 19.0 | 48.3 |
+
+- These are planner estimates, not measurements. Each block row starts with a cold dimmer, so the
+  rows add up to less than the session. An operator step counts as 1 min.
+- The operator tilts panel B once. `one-hour` does 90 degrees (static, then dynamic), then 57.
+  `one-hour-57` does 57 degrees, then 90 (static, then dynamic).
+- P&O, InCond and Fuzzy start at duty 0.35, 0.5 and 0.7 in passes 1, 2 and 3. Scan&Track and PSO
+  start at 0.5.
+- Three passes are too few for a significant pair test. Use the result as a description. For
+  statistics, use the angle campaign.
+- The dynamic plateaus use 1.0, 0.6, 0.42 and 1.0 of the base lamp power. At base 0.59 the lowest
+  plateau is lamp power 0.25, about 0.75 W. Below a lamp power of about 0.19 the panel curve collapses
+  and the sweep aborts, so do not go lower.
 
 ## Operator alerts
 
@@ -77,8 +126,10 @@ python scripts/notify_operator.py http://<host>:8000
 | `GET /api/auto/current` | `{session_id, state}` of the running session, both null when none runs. |
 | `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. `estimated_s` is without a lamp unless the preset needs one; `estimated_s_with_lamp` is with it. |
 | `GET /api/protocols/{id}/estimate` | `run_count`, `sweep_count`, `estimated_s` for `b_angles`, `passes`, `use_lamp`. |
-| `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `passes`, `title`, `distance_cm`. The answer has `setup_items` (the checklist to show; not stored). |
+| `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `passes`, `title`, `distance_cm`. The server fills the panel and lamp position fields that you do not send from the last session with results. The answer has `setup_items` (the checklist to show; not stored). |
 | `GET /api/sessions/{id}/setup-items` | The setup checklist of the session protocol. 404 without a protocol. |
+| `GET /api/setup-checks` | `session_id` or `protocol_id`. `auto`: what the server read (status, value, source, note). `operator`: what only the operator knows. `last`: facts of the last session with results. Read-only, never blocks a start. |
+| `GET /api/sessions/{id}/light-check` | Peaks, Voc, Isc and Pmax per angle and lamp level, from the reference curves of the session. |
 | `GET /api/sessions/{id}/auto` | Progress: state, item index, current item, counts, `eta_s`, message. |
 | `POST .../auto/start` | Start, or resume. |
 | `POST .../auto/continue` | The operator did the step. |
@@ -113,7 +164,8 @@ python scripts/notify_operator.py http://<host>:8000
 
 ## Lamp heat budget
 
-- The dimmer heat counter rises while the lamp is on and falls while it is off. It trips at 120 s.
+- The dimmer heat counter rises 1 s per second on and falls 4 s per second off. It trips at 120 s.
+- Stay in the room during a long session and be able to cut the mains (no thermal test was run).
 - Before each item that uses the lamp, the runner waits with the lamp off.
 - It waits until the budget covers warm-up, duration and margin.
 - The state is `cooling`. The wait is part of `eta_s`.
@@ -136,6 +188,9 @@ python scripts/notify_operator.py http://<host>:8000
 - One automatic retry when the lamp was dark during the item, for example when
   the dimmer lost the mains lock for a moment. Only while the dimmer link is ok
   and not tripped. It is logged in `retries`.
+- A sweep that does not look like an I-V curve is not saved: the current drops and comes back, there is no
+  current, or Isc or Voc is far below the previous sweep at the same angle and lamp level. A run with a light
+  dropout is not accepted. Both count as a dark lamp: one retry, then the session pauses.
 - No automatic retry for: other lamp or dimmer problems, manual lamp OFF, dimmer trip,
   safety cutoff, abort or Stop.
 - Then a failed sweep or run pauses the session. The operator chooses retry, skip
@@ -153,11 +208,19 @@ python scripts/notify_operator.py http://<host>:8000
   skipped. Failed items run again.
 - A resume in the middle of an angle block asks for the panel B angle again.
 - The plan and the seed do not change, so the order stays the same.
+- From the command line: `scripts/bench.py campaign resume --session ID`. Without `--session` it
+  only prints the newest unfinished session. It never creates a session.
+- `campaign start` refuses when an unfinished session of the same protocol is less than 12 hours old.
+  `--new-session` overrides.
+- Before the first resumed measurement, the server sets the ADC range stored in the session
+  (a restarted server is at Low). If it cannot, the resume fails. Demo mode sets nothing.
 
 ## The web page
 
 - The page Measure in the workbench runs a whole session: Setup, Measure,
   Report (the PDF).
+- Setup ends with the box "Before you start". See "Setup items" in
+  `measurement_protocol.md`.
 - Recorded data is in Results. The manual pages are in Tools.
 
 ## Demo mode

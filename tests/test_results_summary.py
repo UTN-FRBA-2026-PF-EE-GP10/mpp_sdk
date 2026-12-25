@@ -13,12 +13,13 @@ def test_summary_matches_the_report():
     loaded = build("two-panel-static-passes")
     out = results_summary(*loaded)
     report = camp.analyse(*loaded)
-    assert [a["angle"] for a in out["angles"]] == [r.angle for r in report]
-    for angle, res in zip(out["angles"], report, strict=True):
-        assert angle["reference_w"] > 0
-        eff = [a["efficiency_pct"] for a in angle["algorithms"]]
-        assert eff == sorted(eff, reverse=True)
-        for a in angle["algorithms"]:
-            assert a["efficiency_pct"] == res.summaries[camp.PRIMARY, a["algorithm"]].median
-            assert a["n"] == res.hits[a["algorithm"]][1]
-            assert a["never_settled"] == a["n"] - res.settled[a["algorithm"]]
+    assert out["how_to_read"]
+    assert [s["angle"] for s in out["scenarios"]] == [r.angle for r in report]
+    for scenario, res in zip(out["scenarios"], report, strict=True):
+        assert scenario["reference_w"] > 0
+        energy = [a["energy_pct"]["median"] for a in scenario["algorithms"]]
+        assert energy == sorted(energy, reverse=True)
+        for a in scenario["algorithms"]:
+            kept = res.summaries[camp.PRIMARY, a["algorithm"]].median
+            assert a["kept_pct"]["median"] == pytest.approx(kept)
+            assert a["counted"] == res.hits[a["algorithm"]][1]

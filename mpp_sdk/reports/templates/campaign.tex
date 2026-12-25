@@ -13,8 +13,8 @@
 % #1 = key of the rows, #2 = angle title, #3 = sentence about passes and the Friedman test.
 \newcommand{\CampAngle}[3]{%
   \subsection{Results, #2}
-  \Explain{Each line is one algorithm. A cell is the median over the passes, with the interquartile
-    range (the middle half of the values) in brackets. Higher efficiency and more hits are better.
+  \Explain{Each line is one algorithm. A cell is the median over the passes, with the lowest
+    and the highest run in brackets. Higher efficiency and more hits are better.
     Lower time, loss and ripple are better. $\eta_{ss}$ is the primary result. Runs of one
     algorithm with different start duties are counted together. A run that never settles counts in the settling time as the longest run (worse
     than any settled time). (k/n) means that only k of n runs settled.}
@@ -50,7 +50,7 @@
   \Needspace{16\baselineskip}
   \subsection{All angles together}
   \Explain{Each line is one algorithm and each column one angle of panel B. A cell is the median
-    steady-state efficiency in percent, with the interquartile range in brackets and the number of
+    steady-state efficiency in percent, with the lowest and the highest run in brackets and the number of
     runs. Read along a line to see how an algorithm changes with the angle.}
   \IfRows{cross}{%
     \footnotesize

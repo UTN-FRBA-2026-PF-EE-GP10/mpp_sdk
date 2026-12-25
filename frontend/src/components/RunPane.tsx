@@ -309,14 +309,14 @@ function RunSetupForm({
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
           Algorithm
           <select
             value={algorithm}
             onChange={(e) => setAlgorithm(e.target.value)}
             disabled={algorithms.length === 0}
-            className="rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
+            className="w-full min-w-0 rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
           >
             {algorithms.length === 0 && <option value="">Loading...</option>}
             {algorithms.map((a) => (
@@ -327,12 +327,12 @@ function RunSetupForm({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+        <label className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
           Reference curve
           <select
             value={curveRef}
             onChange={(e) => setCurveRef(e.target.value)}
-            className="rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
+            className="w-full min-w-0 rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
           >
             <option value="">
               {simulated ? 'Built-in reference panel' : 'None - run ungraded'}
@@ -345,7 +345,7 @@ function RunSetupForm({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+        <label className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
           Duration (s)
           <input
             type="number"
@@ -353,11 +353,11 @@ function RunSetupForm({
             value={durationInput}
             onChange={(e) => setDurationInput(e.target.value)}
             placeholder={`default ${config?.defaultDurationS ?? '...'}, max ${config?.maxDurationS ?? '...'}`}
-            className="rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
+            className="w-full min-w-0 rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+        <label className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
           Starting duty cycle
           <input
             type="number"
@@ -366,7 +366,7 @@ function RunSetupForm({
             step={0.01}
             value={initialDuty ?? ''}
             onChange={(e) => setInitialDuty(Number(e.target.value))}
-            className="rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
+            className="w-full min-w-0 rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
           />
           <span className="text-xs">
             Where the algorithm starts hill-climbing from. On a curve with more than one
@@ -384,7 +384,7 @@ function RunSetupForm({
               type="number"
               value={vMax ?? ''}
               onChange={(e) => setVMax(Number(e.target.value))}
-              className="rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
+              className="w-full min-w-0 rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
             />
           </label>
           <label className="flex min-w-[90px] flex-1 flex-col gap-1 text-sm text-muted-foreground">
@@ -393,7 +393,7 @@ function RunSetupForm({
               type="number"
               value={iMax ?? ''}
               onChange={(e) => setIMax(Number(e.target.value))}
-              className="rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
+              className="w-full min-w-0 rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
             />
           </label>
           <label className="flex min-w-[90px] flex-1 flex-col gap-1 text-sm text-muted-foreground">
@@ -402,7 +402,7 @@ function RunSetupForm({
               type="number"
               value={vOutMax ?? ''}
               onChange={(e) => setVOutMax(Number(e.target.value))}
-              className="rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
+              className="w-full min-w-0 rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
             />
           </label>
         </div>

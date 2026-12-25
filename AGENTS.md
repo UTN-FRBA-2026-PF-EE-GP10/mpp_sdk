@@ -71,9 +71,11 @@ A new model needs a smoke test that pins its MPP (and, for arrays, the count and
 All implement `MPPTAlgorithm.step(V, I) -> D` and own their state.
 
 - Local: `PerturbAndObserve`, `AdaptivePerturbAndObserve`, `IncrementalConductance`, `FuzzyLogic`.
-- Global (escape local maxima under partial shading): `ScanAndTrack`, `ParticleSwarm`.
+- Global (escape local maxima under partial shading): `ScanAndTrack`, `ParticleSwarm`,
+  `AntExploreExploit` (remembers past peaks).
 - Planned: a model-informed candidate scan, later a data-driven baseline.
 - `firmware/mppt-po` is the `no_std` integer port of P&O. A fixture test cross-checks it against Python.
+- `quint/mppt/` holds models of the trackers. After a tracker change, update its model (`docs/quint.md`).
 
 **Algorithms must stay portable to a Pico-class MCU.**
 
@@ -135,6 +137,8 @@ Safety rules:
 - The lamp is open loop. Idle is OFF (180 degrees; 0 degrees is full on). It is on only inside a bounded window.
 - Every lamp-on call has a deadline (`max_on_s`, at most 120 s).
 - The dimmer firmware trips at 120 s of continuous on time. It needs an explicit OFF to re-arm.
+- The on-time counter cools 4 s per second off, so 30 s of rest empties it (long-run duty up to 80 percent).
+  No thermal test backs this: stay in the room during long sessions and be able to cut the mains.
 - The lamp is off after boot and turns off when commands stop.
 - The lamp is 1500 W. The dimmer never fires earlier than 30 degrees, also for full on:
   about 1470 W and 6.8 A at 220 V (P ~ Vrms^1.55 estimate, confirm with a meter).
@@ -145,7 +149,8 @@ Safety rules:
 - The bench procedure is `docs/hardware_v1/dimmer_bench.md`.
   The board switches mains: read `hardware/dimmer/README.md` before any bench work.
 - Bench status: the lamp has run on mains. The link, timeout and 120 s trip checks passed with mains
-  disconnected. The thermal soak and a lamp power measurement are not done.
+  disconnected. A measurement session of about 70 min ran as a rough soak, before the shorter rest.
+  The heatsink temperature and the lamp power are not measured.
 
 ## What not to commit
 

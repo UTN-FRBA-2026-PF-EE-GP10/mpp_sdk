@@ -149,21 +149,23 @@ Pi to Pico (the SPI frame of the OFF can be lost too):
 The lamp is open loop, so the dimmer limits how long it may be on.
 The limit lives on the dimmer, the last part before the mains.
 It does not depend on the Pico or the Pi.
-It does not cover a stalled dimmer main loop: that stops the limiter and the deadman too.
-A task watchdog for this is a later item.
+A stalled dimmer main loop stops the limiter and the deadman.
+The task watchdog then resets the chip, and the lamp is off after a reset.
 
 - The dimmer keeps a "heat" counter in milliseconds.
   It counts the time the lamp is *commanded* on, not the time it really fires.
   So it also runs with no mains, and you can test it on the bench with no mains.
 - The counter rises 1 ms per ms while the lamp is commanded on.
-  It falls 1 ms per ms while the lamp is off, and never goes below 0.
+  It falls `EXPOSURE_COOL_RATE` (4) ms per ms while the lamp is off, and never goes below 0.
+  So a full counter (120 s) is empty after 30 s of rest.
 - At `EXPOSURE_MAX_ON_MS` (120 s) the dimmer trips.
   It forces the lamp off at once (in its 10 ms loop) and latches the trip.
 - While tripped, every on-command is refused and the lamp stays off.
 - The trip clears only when both are true:
-  the counter is at or below `EXPOSURE_RESUME_MS` (60 s),
+  the counter is at or below `EXPOSURE_RESUME_MS` (0, so 30 s after the trip),
   and the host sent an explicit OFF after the trip (`SetAlpha(18000)`).
-  An OFF that arrives early is remembered.
+  An OFF that arrives early is remembered,
+  until a new on-command arrives (refused): then send OFF again.
   The deadman and the trip itself do not count as that OFF.
   So a host that keeps sending its old angle never restarts the lamp by itself.
   It must send OFF, then ask again.
@@ -172,11 +174,18 @@ A task watchdog for this is a later item.
   After a crashed or silent host, the latch stays until the host sends OFF.
 - The time between two loop ticks is counted when a command arrives,
   so fast on and off toggling does not hide the on time.
-- The long-run duty is at most 50 percent.
+- The long-run duty is at most 80 percent.
   Short windows (about 10 s) can repeat until the counter is full.
+- The fast cool-down is a choice to shorten measurement sessions. It is not backed by a
+  thermal test: at 59 percent the lamp takes about the 1000 W board rating (estimate).
+  Run long sessions only with a person in the room who can cut the mains.
+  A shorted triac keeps the lamp on, and no software can stop it.
 - The counter is in RAM only.
   A dimmer reset clears it and the trip.
-  The lamp is off after a reset, so this is safe.
+  The lamp is off after a reset.
+  But a reset shorter than about 2 s can go unseen by the Pico:
+  it then sends the old request again, with a fresh counter.
+  The lamp window of the Pi still ends it.
 - Status: flag bit 3 and `BUDGET_S`.
   The Pico copies them to the Pi (SPI reply flag bit 4 and byte 7).
 - Only the tripped bit says the lamp is blocked.

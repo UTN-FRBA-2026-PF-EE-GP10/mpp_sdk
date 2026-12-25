@@ -45,16 +45,19 @@ function DialogPopup({
         )}
         {...props}
       >
-        {children}
         {showClose && (
-          <DialogClose
-            data-slot="dialog-close-button"
-            className="absolute top-4 right-4 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <XIcon className="size-4" />
-            <span className="sr-only">Close</span>
-          </DialogClose>
+          // Sticky, so a long dialog can be closed from any scroll position.
+          <div className="sticky -top-3 z-10 -mt-3 -mr-3 -mb-4 flex h-0 justify-end">
+            <DialogClose
+              data-slot="dialog-close-button"
+              className="flex size-11 shrink-0 items-center justify-center rounded-md bg-card/90 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <XIcon className="size-5" />
+              <span className="sr-only">Close</span>
+            </DialogClose>
+          </div>
         )}
+        {children}
       </DialogPrimitive.Popup>
     </DialogPortal>
   )

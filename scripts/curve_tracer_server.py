@@ -98,6 +98,7 @@ except ModuleNotFoundError as exc:  # pragma: no cover
 # Re-exported: tests and other scripts import these names from here.
 from scripts.curve_tracer.auto_session import AutoSessionRunner
 from scripts.curve_tracer.cache import _ConfigCache, _Snapshot, _SweepCache
+from scripts.curve_tracer.camera import CameraHub
 from scripts.curve_tracer.lamp import _LampController, _LampHolder
 from scripts.curve_tracer.lamp_step import _LampStepRunner
 from scripts.curve_tracer.library_paths import (
@@ -138,6 +139,7 @@ from scripts.curve_tracer.routes_positions import register_position_routes
 from scripts.curve_tracer.routes_runs import register_run_routes
 from scripts.curve_tracer.routes_sessions import register_session_routes
 from scripts.curve_tracer.routes_status import register_status_routes
+from scripts.curve_tracer.routes_video import register_video_routes
 from scripts.curve_tracer.run_exec import _make_simulated_source, _run_live, _run_simulated
 
 __all__ = [
@@ -239,6 +241,7 @@ def create_app(
     stop_event: threading.Event | None = None,
     allowed_hosts: frozenset[str] | None = None,
     lamp: _LampController | None = None,
+    camera: CameraHub | None = None,
 ) -> FastAPI:
     """Build the FastAPI app against given cache/command objects - taken
     as parameters rather than module globals so tests can construct one
@@ -267,6 +270,9 @@ def create_app(
     `lamp` serves `/api/dimmer`. Without one, the lamp is unavailable (no
     board). Its refresh thread starts and stops with the app, and the lamp is
     switched off when the app shuts down.
+
+    `camera` serves `/api/video`. In demo mode there is none by default: a demo
+    must not switch on the webcam of the operator's laptop.
     """
     if auto_time_scale != 1.0 and not demo:
         raise ValueError("auto_time_scale other than 1.0 is for demo mode only")
@@ -276,6 +282,8 @@ def create_app(
     config_cache = config_cache if config_cache is not None else _ConfigCache()
     lamp = lamp if lamp is not None else _LampController()
     lamp_steps = _LampStepRunner(lamp)
+    if camera is None:
+        camera = CameraHub(find=lambda: None) if demo else CameraHub()
     specs = {s.label.lower(): s for s in algorithm_specs(**BENCH_TUNING)}
 
     # Seeded once, here, rather than per-request: this is "first use" of
@@ -304,6 +312,7 @@ def create_app(
             auto_runner.shutdown()
             lamp_steps.shutdown()
             lamp.shutdown_off()
+            camera.shutdown()
 
     app = FastAPI(title="curve-tracer", lifespan=lifespan)
 
@@ -341,6 +350,7 @@ def create_app(
     )
     register_hardware_routes(app, cache, commands, run_cache, config_cache, lamp_steps)
     register_lamp_routes(app, lamp)
+    register_video_routes(app, camera)
     register_auto_routes(
         app,
         runner=auto_runner,
@@ -352,6 +362,7 @@ def create_app(
         patch_lock=patch_lock,
         get_template=lambda template_id: get_session_template(template_id),
         demo=demo,
+        config_cache=config_cache,
     )
 
     if _WEB_ROOT.exists():
@@ -475,7 +486,15 @@ def main() -> None:
     mode = " [DEMO MODE - simulated sweeps, no hardware]" if args.demo else ""
     print(f"Serving curve-tracer UI on http://{args.host}:{args.port}/{mode} (Ctrl+C to stop)")
     try:
-        uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+        # Without a limit, uvicorn waits for an open video stream to end before it
+        # runs the shutdown code, and that code turns the lamp off.
+        uvicorn.run(
+            app,
+            host=args.host,
+            port=args.port,
+            log_level="warning",
+            timeout_graceful_shutdown=2,
+        )
     finally:
         # uvicorn.run returns once SIGINT/SIGTERM stops it, but poll_thread
         # is a daemon and would otherwise just be abandoned mid-run - its

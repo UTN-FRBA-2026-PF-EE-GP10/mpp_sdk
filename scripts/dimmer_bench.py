@@ -16,7 +16,7 @@ status says mains is present.
 
 Soak (Test 2b): `--mains --only mains-soak` runs the lamp as a duty cycle (ON window, then
 OFF) for a total time. It is not 20 minutes continuous because the dimmer limiter (120 s on,
-60 s to resume) and the host window (120 s) forbid that. Options: `--soak-angle` (30 to 153 deg),
+30 s to resume) and the host window (120 s) forbid that. Options: `--soak-angle` (30 to 153 deg),
 `--soak-on-s` (at most 90), `--soak-off-s`, `--soak-minutes`.
 
 Exit code: 0 all checks passed (or skipped), 1 a check failed, 2 a check was
@@ -41,7 +41,7 @@ from mpp_sdk.io.dimmer import VERSION_MISMATCH_ERROR, DimmerStatus
 PASS, FAIL, INCONCLUSIVE, SKIP = "PASS", "FAIL", "INCONCLUSIVE", "SKIP"
 
 # Values that mirror firmware/dimmer-link and the Pico (see docs/hardware_v1/dimmer_link.md).
-EXPOSURE_RESUME_S = 60.0
+EXPOSURE_COOL_RATE = 4.0
 PICO_HOST_TIMEOUT_S = 3.0
 # The Pico does not send OFF after a host timeout: the lamp goes off through the dimmer timeout.
 DIMMER_DEADMAN_S = 2.0
@@ -59,9 +59,9 @@ CONFIRM_TEXT = "mains on, lamp connected, supervised"
 ON_WINDOW_S = 30.0
 RENEW_S = 10.0
 
-# Soak (Test 2b). The limiter budget is 120 s. At 1:1 cooling each cycle adds (on - off) s of heat,
-# so the OFF time must be at least the ON window, and the window is capped at 60 s: one window
-# plus the margin below must always fit in a full budget.
+# Soak (Test 2b). The limiter budget is 120 s. The soak keeps the OFF time at least as long as the
+# ON window (a thermal rule, stricter than the limiter), and the window is capped at 60 s: one
+# window plus the margin below must always fit in a full budget.
 SOAK_ANGLE_DEG = 105.0
 SOAK_ON_S = 60.0
 SOAK_OFF_S = 60.0
@@ -202,7 +202,7 @@ def judge_timed_out_seen(reads: Sequence[Read]) -> Verdict:
 
 
 def judge_budget_slope(reads: Sequence[Read], direction: str) -> Verdict:
-    """`direction` is "fall" (lamp on) or "rise" (lamp off). Expect about 1 s per s."""
+    """`direction` is "fall" (lamp on, 1 s per s) or "rise" (lamp off, the cool rate)."""
     good = [(t, s) for t, s in _valid(reads) if s.link_ok and not s.tripped]
     if len(good) < 3 or good[-1][0] - good[0][0] < 5.0:
         return Verdict(FAIL, "not enough good reads over 5 s")
@@ -211,8 +211,11 @@ def judge_budget_slope(reads: Sequence[Read], direction: str) -> Verdict:
         return Verdict(INCONCLUSIVE, "budget was already full: run budget-fall first")
     change = (s1.budget_s - s0.budget_s) / (t1 - t0)
     rate = -change if direction == "fall" else change
-    if not 0.8 <= rate <= 1.2:
-        return Verdict(FAIL, f"budget {direction}s {rate:.2f} s per s (expect 0.8 to 1.2)")
+    expected = 1.0 if direction == "fall" else EXPOSURE_COOL_RATE
+    low, high = 0.8 * expected, 1.2 * expected
+    if not low <= rate <= high:
+        msg = f"budget {direction}s {rate:.2f} s per s (expect {low:.1f} to {high:.1f})"
+        return Verdict(FAIL, msg)
     return Verdict(PASS, f"budget {s0.budget_s} -> {s1.budget_s} s, {rate:.2f} s per s")
 
 
@@ -617,8 +620,11 @@ class Bench:
         return judge_budget_slope(self.poll(10.0, 1.0), "fall")
 
     def c_budget_rise(self) -> Verdict:
+        # The budget comes back fast, so first use enough of it to see it rise for some seconds.
+        self.hold_on(90.0, 40.0, read_each_s=1.0)
         self.source.dimmer_off()
-        return judge_budget_slope(self.poll(12.0, 1.0), "rise")
+        self.sleep(1.5)  # the Pico status is cached up to 1 s
+        return judge_budget_slope(self.poll(6.0, 1.0), "rise")
 
     def c_trip(self) -> Verdict:
         s0 = self.guard()
@@ -652,7 +658,7 @@ class Bench:
                 INCONCLUSIVE, "the dimmer is tripped or the link is down: wait and retry"
             )
         # No status read while streaming: a read that sees tripped makes the host send OFF.
-        stream_s = s0.budget_s + 10.0 + EXPOSURE_RESUME_S + 5.0
+        stream_s = s0.budget_s + 10.0 + 120.0 / EXPOSURE_COOL_RATE + 5.0
         self.hold_on(90.0, stream_s, read_each_s=None)
         _, status = self.read()
         first = judge_no_restart(status)
@@ -741,7 +747,7 @@ class Bench:
             return Verdict(
                 INCONCLUSIVE,
                 f"budget_s is {s0.budget_s}, the soak needs {need:g}: wait for the lamp to cool "
-                "(about 2 minutes) and retry",
+                "(about 30 seconds) and retry",
             )
         bad_start = freq = None
         if self.human:

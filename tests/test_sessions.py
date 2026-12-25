@@ -228,10 +228,10 @@ def test_shipped_templates_ask_for_repeated_curves_and_runs():
         assert runs, template.template_id
 
 
-def test_full_setup_template_defaults_to_the_hissuma_panels():
+def test_full_setup_template_defaults_to_the_bench_panels():
     fields = {f.key: f.default for f in get_template("full-setup-characterization").field_defs}
-    assert "Hissuma PSF10MONO" in fields["panel_a"]
-    assert "Hissuma PSF10MONO" in fields["panel_b"]
+    assert "Luxen LN-10P" in fields["panel_a"]
+    assert "Solartec SOL10-36-M" in fields["panel_b"]
 
 
 def test_full_setup_template_has_snapshot_fields_for_both_panels():

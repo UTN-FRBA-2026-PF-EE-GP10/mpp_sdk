@@ -1,0 +1,54 @@
+% ---- The result in plain words. Input before the Setup section. ---------------
+\section{Result}
+\newcommand{\PlainHead}{%
+  \toprule
+  \hd{Algorithm} & \hd{Time to reach 95\,\% of the best power [s]} &
+  \hd{Power kept in steady state [\% of best]} &
+  \hd{Energy harvested [\% of a perfect tracker]} & \hd{Runs counted} & \hd{Left out} \\
+  \midrule}
+
+\newcommand{\PlainFigure}[1]{%
+  \begin{center}
+    \includegraphics[width=0.92\linewidth]{#1.pdf}\\*
+    {\footnotesize The middle run of each algorithm, by energy harvested.}
+  \end{center}}
+
+% #1 = key of the rows, #2 = title, #3 = headline.
+\newcommand{\PlainStatic}[3]{%
+  \Needspace{16\baselineskip}
+  \subsection{#2}
+  \textbf{#3}\par
+  \Explain{Median of the counted runs, with the lowest and the highest run in brackets. The best
+    energy is at the top.}
+  \LTstart
+  \begin{longtable}[l]{@{}L{2.6cm}R{3.6cm}R{3.2cm}R{3.4cm}R{1.4cm}R{1.4cm}@{}}
+    \PlainHead \endfirsthead
+    \PlainHead \endhead
+    \bottomrule \endfoot
+    \Rows{#1_rows}
+  \end{longtable}
+  \endgroup
+  \PlainFigure{#1}}
+
+% #4 = column types of the light levels.
+\newcommand{\PlainDynamic}[4]{%
+  \Needspace{16\baselineskip}
+  \subsection{#2}
+  \textbf{#3}\par
+  \Explain{Energy harvested is against a perfect tracker that follows the best power of each light
+    level. The light columns give the time to be back at 95\,\% of the new best power after the
+    step. 0.0 means that the power never fell below it. Median of the counted runs, with the
+    lowest and the highest run in brackets.}
+  \LTstart
+  \begin{longtable}[l]{@{}L{2.2cm}R{2.4cm}#4R{1.3cm}R{1.2cm}@{}}
+    \toprule \Rows{#1_head} \midrule \endhead
+    \bottomrule \endfoot
+    \Rows{#1_rows}
+  \end{longtable}
+  \endgroup
+  \PlainFigure{#1}}
+
+\newcommand{\PlainNotes}[1]{%
+  \subsection{How to read these numbers}
+  \begin{itemize}\footnotesize #1\end{itemize}}
+

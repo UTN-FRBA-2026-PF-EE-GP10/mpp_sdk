@@ -1,3 +1,4 @@
+import { useBackToClose } from '@/hooks/useNavHistory'
 import { recordName } from '@/lib/recordName'
 import { Pause, Play, RotateCcw, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -52,6 +53,7 @@ export function RunPlayerDialog({
    * Only RunPane passes it, for the run it has just watched. */
   fallbackReferencePoints?: CurvePoint[]
 }) {
+  useBackToClose(run !== null, onClose)
   return (
     <Dialog
       open={run !== null}
@@ -141,7 +143,7 @@ function RunPlayerContent({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
+      <div className="flex flex-wrap items-start justify-between gap-2 pr-10">
         <div>
           <DialogTitle>{recordName(run, 'Untitled run')}</DialogTitle>
           <p className="text-sm text-muted-foreground">
@@ -196,7 +198,7 @@ function RunPlayerContent({
         </p>
       )}
 
-      <div className="flex flex-col items-end gap-1">
+      <div className="mt-4 flex flex-col items-end gap-1 border-t pt-4">
         <Button
           variant="destructive"
           size="sm"

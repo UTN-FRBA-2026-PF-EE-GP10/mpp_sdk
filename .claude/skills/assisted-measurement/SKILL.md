@@ -36,7 +36,7 @@ Two paths after Step 5:
 ## Step 0: ask the operator
 
 - The ssh alias for the Pi (`$PI`).
-- Setup: **Single** (one panel) or **Full** (two panels in series).
+- Setup: **One panel** or **Two panels** (in series). The header button switches them.
 - Which panels, the output load (ohm and watt rating), the light.
 - The ADC jumpers: all four shorted = `Low`, one per side shorted = `Mid`,
   none = `Full` (see `docs/hardware_v1/calibration.md`).
@@ -162,21 +162,30 @@ Tell the operator first:
 
 Then:
 
-1. `status`: the server answers, the lamp is off with mains and link ok, no
-   auto session runs.
-2. `config mid mid`, if the jumpers are Mid. A server restart sets the ranges
-   back to `low`.
-3. Light calibration (two panels, both at 90 degrees). Run `sweep --lamp 0.59`
-   (ask first) and check Voc, Isc, Pmax and the peaks. With two peaks, ask the
-   operator to move or aim the lamp toward one panel and sweep again, until
-   there is one peak. A smaller current step means the direction is right. The
-   operator can watch the curve in Tools, Manual measure, Capture a curve. See
-   `docs/hardware_v1/measurement_protocol.md`. Check `lamp: mains yes` before
-   each sweep: the operator unplugs the lamp to move it.
-4. `campaign start` (ask first). Defaults: panel B at 90 and 57, 10 passes,
+1. `status`. `auto ok` lines need nothing. Solve each `auto warn` line. An ADC range
+   warning is solved by step 3 if the jumpers are Mid. Do not ask the operator about a
+   value that an `auto` line shows.
+2. Ask the operator one time for what the `operator` lines list:
+   - `safety`: read it to the operator and wait for a yes. Never skip it.
+   - `remind`: say it in one sentence (wiring, diodes, load, jumpers at Mid).
+   - `fact`: distance, lamp position, panels cleaned. Offer the last value. Do not
+     guess: leave out what the operator does not know.
+   Optional, if the lamp or a panel moved: `sweep --lamp 0.59` (ask first) with both panels at
+   90 degrees. Two peaks: see "Light calibration" in `docs/hardware_v1/measurement_protocol.md`.
+3. `campaign start` (ask first). Defaults: panel B at 90 and 57, 10 passes,
    lamp 0.59. Options: `--angles`, `--passes`, `--title`, `--operator`,
-   `--distance-cm`. It sets the ranges to mid/mid and prints the session id
-   and the estimated time.
+   `--distance-cm`, `--lamp-position`, `--cleaned`, `--panel-a`, `--panel-b`. It sets the
+   ranges to mid/mid and prints the checks, the session id and the estimated time.
+   Before it, run `--protocol rehearsal` or `rehearsal-57` (about 15 min) and check that no run failed.
+   For the comparison of all seven trackers in one session (about 2 h), use `--protocol comparison`
+   (panel B at 90) or `--protocol comparison-57` (at 57).
+   For static and dynamic runs in less than one hour, use
+   `--protocol one-hour` (no `--angles` or `--passes`): panel B at 90 (static, then dynamic), then 57.
+   If panel B is at 57, use `--protocol one-hour-57`: 57 first, then 90. Ask the operator the angle.
+4. After the first sweeps, `status` shows the light check, and `watch` prints
+   `setup check warn:` without stopping. With `one-hour-57` the first 90 degree sweep is
+   about 13 minutes in. A second peak at 90 degrees: tell the operator, who decides to go
+   on or to abort and move the lamp.
 5. `watch`, with `run_in_background`. It prints nothing until it needs you.
    Do not poll in the meantime.
 6. On exit:
@@ -187,6 +196,11 @@ Then:
    - `0` finished: go to Step 8.
    - `12` stopped, `13` server unreachable, or an ssh error: check that the
      lamp is off, then run `status`.
+   After a server restart or a Pi reboot, or to go on after `abort`, run
+   `campaign resume --session ID` (ask first), then `watch`. Without `--session` it only prints the
+   newest unfinished session. Resume restores the ADC ranges of the session. Do not run
+   `campaign start`: it refuses when an unfinished session of the same protocol is less
+   than 12 hours old (`--new-session` overrides).
 7. To stop: `abort`, then `lamp-off`. If `lamp-off` fails, the operator
    unplugs the floodlight at the mains.
 

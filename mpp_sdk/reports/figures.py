@@ -133,6 +133,25 @@ def plot_power_time(
     _save(fig, path)
 
 
+def plot_plain(chart: dict, colors: dict[str, str], path: Path) -> None:
+    """The chart of one `plain.summarise` scenario: the middle run of each algorithm."""
+    fig = _new_figure(6.4, 2.5)
+    ax = fig.subplots()
+    for s in chart["series"]:
+        t, y = zip(*s["points"], strict=True)
+        name = s["algorithm"]
+        ax.plot(t, y, color=colors[name], linewidth=1.2, alpha=0.85, label=_plain(name))
+    t, y = zip(*chart["target"], strict=True)
+    ax.plot(t, y, color="#444444", linestyle="--", linewidth=1.0, label="95 % line")
+    ax.set_xlabel("Time [s]", fontsize=9)
+    ax.set_ylabel(chart["y_label"].replace(" [", "\n["), fontsize=9)
+    ax.set_ylim(bottom=0)
+    ax.legend(fontsize=7, frameon=False, ncol=3, loc="lower right")
+    _style(ax)
+    fig.tight_layout()
+    _save(fig, path)
+
+
 def plot_trajectories(
     curve: CurveRecord,
     runs: Sequence[tuple[str, RunRecord]],

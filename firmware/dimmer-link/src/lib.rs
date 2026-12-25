@@ -37,9 +37,12 @@ pub const HOST_TIMEOUT_MS: u32 = 3_000;
 /// The dimmer trips when the lamp was commanded on this long (net of cooling).
 /// Change it only after a bench thermal test.
 pub const EXPOSURE_MAX_ON_MS: u32 = 120_000;
+/// Off time counts this many times faster than on time: a full bucket empties in 30 s.
+/// The long-run duty is then at most 80 percent. No thermal test backs this yet.
+pub const EXPOSURE_COOL_RATE: u32 = 4;
 /// After a trip the bucket must fall to this level before the lamp may turn on again.
-/// With the 1:1 cool rate the long-run duty is at most 50 percent.
-pub const EXPOSURE_RESUME_MS: u32 = 60_000;
+/// Empty, so a trip is always followed by the whole 30 s of rest.
+pub const EXPOSURE_RESUME_MS: u32 = 0;
 // Resume at or above the trip level would give a duty of 100 percent.
 const _: () = assert!(EXPOSURE_RESUME_MS < EXPOSURE_MAX_ON_MS);
 /// The master repeats the last `SetAlpha` this often, also when nothing changed.

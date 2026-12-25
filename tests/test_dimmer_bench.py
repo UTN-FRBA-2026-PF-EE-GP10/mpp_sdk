@@ -90,7 +90,7 @@ def test_judge_budget_slope():
     assert b.judge_budget_slope(fall, "rise").status == b.FAIL
     flat = [(t, st(budget_s=100)) for t in range(0, 11)]
     assert b.judge_budget_slope(flat, "fall").status == b.FAIL
-    rise = [(t, st(budget_s=100 + t)) for t in range(0, 11)]
+    rise = [(t, st(budget_s=60 + 4 * t)) for t in range(0, 11)]
     assert b.judge_budget_slope(rise, "rise").status == b.PASS
     full = [(t, st(budget_s=120)) for t in range(0, 11)]
     assert b.judge_budget_slope(full, "rise").status == b.INCONCLUSIVE
@@ -286,8 +286,8 @@ class FakeDimmer:
             if self.heat >= 120.0:
                 self.tripped, self.off_seen = True, False
             dt -= on
-        self.heat = max(0.0, self.heat - dt)
-        if self.tripped and self.heat <= 60.0 and self.off_seen:
+        self.heat = max(0.0, self.heat - dt * 4.0)
+        if self.tripped and self.heat <= 0.0 and self.off_seen:
             self.tripped = False
 
     def set_dimmer_alpha(self, alpha, *, max_on_s):
@@ -310,7 +310,7 @@ class FakeDimmer:
 
     def dimmer_status(self):
         self._advance()
-        budget = math.ceil(max(0.0, self.heat - 60.0)) if self.tripped else int(120 - self.heat)
+        budget = math.ceil(max(0.0, self.heat / 4.0)) if self.tripped else int(120 - self.heat)
         fired = self.mains and self._commanded() and self.set_deg < 180.0
         status = st(
             mains=self.mains,

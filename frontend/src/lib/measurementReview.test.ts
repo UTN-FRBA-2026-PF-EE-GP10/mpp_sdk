@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentLine, formatEta, plainSetupItems } from './measurement'
+import { currentLine, formatEta, operatorSetupItems } from './measurement'
 import type { AutoStatus } from './autoApi'
 
 describe('formatEta', () => {
@@ -26,25 +26,20 @@ describe('currentLine for a stopped session', () => {
   })
 })
 
-describe('plainSetupItems', () => {
-  const items = [
-    { id: 'dimmer-safety', title: 'Dimmer safety', how: '', expected: null, pass_criteria: '' },
-    {
-      id: 'adc',
-      title: 'ADC range',
-      how: 'Check the ADC.',
-      expected: null,
-      pass_criteria: 'The PICO connected pill is shown.',
-    },
-  ]
-  it('hides lamp items without a lamp and uses plain words', () => {
-    const plain = plainSetupItems(items, false)
-    expect(plain.map((i) => i.id)).toEqual(['adc'])
-    expect(plain[0].title).toBe('Voltage range')
-    expect(plain[0].pass_criteria).not.toContain('PICO')
-    expect(plain[0].how).not.toContain('ADC')
+describe('operatorSetupItems', () => {
+  const item = (id: string, kind?: 'auto' | 'fact' | 'remind' | 'safety') => ({
+    id, kind, title: id, how: '', expected: null, pass_criteria: '',
   })
-  it('keeps lamp items for a lamp protocol', () => {
-    expect(plainSetupItems(items, true)).toHaveLength(2)
+  const items = [item('adc-range', 'auto'), item('clean', 'fact'), item('wiring', 'remind'), item('dimmer-safety', 'safety')]
+  it('leaves out what the server reads and what the form asks', () => {
+    const { safety, reminders } = operatorSetupItems(items, true)
+    expect(safety.map((i) => i.id)).toEqual(['dimmer-safety'])
+    expect(reminders.map((i) => i.id)).toEqual(['wiring'])
+  })
+  it('has no safety line without a lamp', () => {
+    expect(operatorSetupItems(items, false).safety).toEqual([])
+  })
+  it('keeps the safety line of an older server that sends no kind', () => {
+    expect(operatorSetupItems([item('dimmer-safety')], true).safety).toHaveLength(1)
   })
 })

@@ -67,9 +67,12 @@ function numberOrNull(text: string): number | null {
  */
 export function PanelModelPicker({
   label,
+  preferred = '',
   onPick,
 }: {
   label: string
+  /** The panel the checklist names, for example "Luxen LN-10P, 10 W". */
+  preferred?: string
   onPick: (panel: PanelModelRecord) => void
 }) {
   const readOnly = useReadOnly()
@@ -92,12 +95,12 @@ export function PanelModelPicker({
       .catch((e) => setLoadError(e instanceof Error ? e.message : String(e)))
   }, [readOnly.enabled])
 
-  // Preselect the first panel model once the list arrives - never fights
+  // Preselect the panel of the checklist, or else the first one, once the list arrives - never fights
   // a later, manual pick (only runs when the fetched list itself changes,
   // same pattern NewSessionPane uses to preselect a template).
   useEffect(() => {
     if (panels === null || panels.length === 0 || selectedId !== '') return
-    const first = panels[0]
+    const first = panels.find((p) => preferred.startsWith(p.name)) ?? panels[0]
     setSelectedId(first.id)
     onPick(first)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,15 +168,15 @@ export function PanelModelPicker({
 
   return (
     <div className="flex flex-col gap-2 rounded-md border p-3">
-      <div className="flex items-end gap-2">
-        <label className="flex flex-1 flex-col gap-1 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex min-w-0 basis-full flex-col sm:flex-1 sm:basis-0 gap-1 text-sm text-muted-foreground">
           {label}
           <select
             value={selectedId}
             onChange={(e) => pick(e.target.value)}
             disabled={readOnly.enabled || !panels || panels.length === 0}
             title={readOnlyTitle}
-            className="rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
+            className="w-full min-w-0 rounded-md border bg-transparent px-2 py-1.5 text-sm text-foreground"
           >
             {(!panels || panels.length === 0) && <option value="">Loading...</option>}
             {panels?.map((p) => (

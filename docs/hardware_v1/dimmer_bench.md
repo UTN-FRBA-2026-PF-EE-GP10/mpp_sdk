@@ -49,7 +49,7 @@ Read these before every session.
   Do not use the lamp with the panels (Test 3) before Test 2 passed.
 - If a check leaves the lamp on, or you do not know the lamp state: cut the mains first. Think after.
 - If the exposure limiter trips: the dimmer already switched the lamp off. Do not try to force it on.
-  Send OFF, wait for the cool-down (about 60 s), then continue.
+  Send OFF, wait for the cool-down (about 30 s), then continue.
 - If you smell something, see smoke, or see the fuse blow: cut the mains, wait, check by eye
   and do not power the board again before you know the cause.
 - The script always sends OFF at the end, on an error, on Ctrl-C and on SIGTERM.
@@ -80,7 +80,7 @@ How the script reads results:
 - Both processes share the SPI bus, so a status read can be split by a keepalive frame. The script retries.
 - If the script gets SIGKILL while the child holds an angle, the child keeps it for at most 40 s, then sends
   OFF. Cut the mains if the lamp is lit.
-- `no-restart` streams on-commands for the budget plus 75 s with no status reads. Only the dimmer trip bounds
+- `no-restart` streams on-commands for the budget plus the cool-down with no status reads. Only the dimmer trip bounds
   it. Run it only with no mains (Test 0).
 - `--out` writes every status read to a JSON file. Keep it with the session.
 
@@ -122,7 +122,7 @@ or one check at a time with `--only`.
 | `spi-unplug` | You unplug the SPI cable on a prompt. | After you plug it back, set angle is 180. | Stays 180 over 4 s. |
 | `deadman` | You unplug I2C for 4 s on a prompt. | `timed_out` seen after the plug-in. | Seen, or `INCONCLUSIVE` (see below). |
 | `budget-fall` | Commands 90 deg, polls 10 s. | `budget_s` falls about 1 per second. | Slope 0.8 to 1.2 s per s. |
-| `budget-rise` | Lamp off, polls 12 s. | `budget_s` rises about 1 per second. | Slope 0.8 to 1.2 s per s. |
+| `budget-rise` | Lamp off, polls 12 s. | `budget_s` rises about 4 per second. | Slope 3.2 to 4.8 s per s. |
 | `trip` | Commands on until the trip. | `tripped` after about `budget_s` seconds. | See the limiter steps below. |
 | `no-restart` | Streams on-commands past the cool-down. | Still `tripped` and `budget_s` 0. | Then clears after the OFF. |
 | `reset-clears` | You reset the dimmer on a prompt. | `budget_s` back to about 120. `tripped` clear. | Both true. |
@@ -154,7 +154,7 @@ commanded, never lit, so no mains is needed.
    The host sends OFF when it sees `tripped`. That OFF is the acknowledgment.
 3. `trip` then sends a new on-command. The dimmer must refuse it: `tripped` stays set.
 4. The OFF came before the cool-down. The dimmer must remember it. `tripped` must clear at about
-   the trip time plus the `budget_s` wait that the trip read showed (about 60 s). Not before.
+   the trip time plus the `budget_s` wait that the trip read showed (about 30 s). Not before.
 5. After the clear, a new on-command must be accepted: `tripped` false and `budget_s` falls.
 6. `no-restart`: it streams on-commands for the whole budget, plus the cool-down. It does not read the status
    (a read that sees `tripped` makes the host send OFF). Then one read must show `tripped` set with
@@ -283,10 +283,11 @@ the drift of the lamp power and the stability of the link over about 20 minutes.
 
 Why a duty cycle and not 20 minutes continuous:
 
-- The limiter allows 120 s of on time, then trips and needs about 60 s. `MAX_LAMP_WINDOW_S` is also 120 s.
+- The limiter allows 120 s of on time, then trips and needs about 30 s. `MAX_LAMP_WINDOW_S` is also 120 s.
   This test must not try to bypass them.
 - Default cycle: 60 s on, 60 s off, for 20 minutes (10 cycles, about 10 minutes of lamp on).
-- OFF must be at least as long as ON (the limiter cools at the rate it heats). The script refuses a shorter OFF.
+- OFF must be at least as long as ON. The script refuses a shorter OFF, so the soak duty is at most 50 percent
+  (the limiter allows 80 percent).
 - ON is at most 60 s, so a window plus a 20 s margin always fits in the budget.
 
 Preconditions:

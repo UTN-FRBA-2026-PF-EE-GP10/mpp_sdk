@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MeasurementPage } from './MeasurementPage'
 import * as autoApi from '@/lib/autoApi'
@@ -7,7 +7,7 @@ import * as api from '@/lib/api'
 vi.mock('@/lib/autoApi')
 vi.mock('@/lib/api')
 
-const session = { id: 's1', title: 'T', setup_items: [] }
+const session = { id: 's1', title: 'T', fields: {}, setup_items: [] }
 const items = [
   { id: 'a', title: 'Place panel', how: 'Put it flat', expected: null, pass_criteria: 'Flat' },
   { id: 'b', title: 'Wire load', how: 'Connect R', expected: null, pass_criteria: 'Tight' },
@@ -15,10 +15,13 @@ const items = [
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
     { id: 'single-panel', title: 'Single panel', run_count: 5, estimated_s: 1500, needs_lamp: false },
   ])
   vi.mocked(api.fetchLamp).mockRejectedValue(new Error('off'))
+  vi.mocked(api.fetchLiveSweep).mockReturnValue(new Promise(() => {}))
+  vi.mocked(api.fetchLiveRun).mockReturnValue(new Promise(() => {}))
 })
 afterEach(() => {
   cleanup()
@@ -46,24 +49,97 @@ describe('MeasurementPage setup', () => {
     fireEvent.click(await screen.findByText('Single panel'))
     fireEvent.click(screen.getByLabelText('Use the lamp around each measurement'))
     fireEvent.click(screen.getByText('Next: check the bench'))
-    await screen.findByText('Place panel')
+    await screen.findByText('Before you start')
   }
 
-  it('keeps Start disabled, with the reason, until every item is ticked', async () => {
+  const startButton = () =>
+    screen.getByRole('button', { name: 'Start measuring' }) as HTMLButtonElement
+
+  it('needs no tick without a lamp', async () => {
     await toChecklist(true)
-    const start = screen.getByRole('button', { name: 'Start measuring' })
-    expect((start as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('Tick every item above.')).toBeTruthy()
-    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
-    expect((start as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    expect(startButton().disabled).toBe(false)
   })
 
-  it('waits for the Pico even when the list is ticked', async () => {
+  it('waits for the Pico', async () => {
     await toChecklist(false)
-    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
-    const start = screen.getByRole('button', { name: 'Start measuring' })
-    expect((start as HTMLButtonElement).disabled).toBe(true)
+    expect(startButton().disabled).toBe(true)
     expect(screen.getByText('The board is not connected. Power it and plug in the probe.')).toBeTruthy()
+  })
+
+  it('reuses the session it did not start after Back and Next', async () => {
+    vi.mocked(api.fetchSession).mockResolvedValue(session as never)
+    await toChecklist(true)
+    fireEvent.click(screen.getByText('Back'))
+    fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByLabelText('Use the lamp around each measurement'))
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    await screen.findByText('Before you start')
+    expect(autoApi.createProtocolSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks before it starts with another ADC range', async () => {
+    vi.mocked(autoApi.fetchSetupChecks).mockResolvedValue({
+      auto: [
+        { id: 'adc-range', title: 'Range', status: 'warn', value: 'Low', source: 's', note: null, confirm: 'Start anyway?' },
+      ],
+      operator: [],
+      last: null,
+    })
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await toChecklist(true)
+    await screen.findByText('Range:')
+    fireEvent.click(startButton())
+    expect(ask).toHaveBeenCalledWith('Start anyway?')
+    expect(autoApi.sendAutoAction).not.toHaveBeenCalled()
+    ask.mockRestore()
+  })
+
+  async function withLamp(record: object) {
+    vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
+      { id: 'single-panel', title: 'Single panel', run_count: 5, estimated_s: 1500, needs_lamp: true },
+    ])
+    vi.mocked(api.fetchLamp).mockResolvedValue({
+      available: true, link_ok: true, mains: true, tripped: false, max_power: 0.98,
+    } as never)
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({
+      ...session,
+      setup_items: [
+        ...items,
+        { id: 'dimmer-safety', kind: 'safety', title: 'Dimmer safety', how: 'Keep away.', expected: null, pass_criteria: '' },
+      ],
+      ...record,
+    } as never)
+    render(<MeasurementPage connected />)
+    fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByText('Next: check the bench'))
+    await screen.findByText('Before you start')
+  }
+
+  it('keeps Start disabled until the lamp safety line is confirmed', async () => {
+    await withLamp({})
+    expect(await screen.findByText('Confirm the safety line above.')).toBeTruthy()
+    expect(startButton().disabled).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(startButton().disabled).toBe(false)
+  })
+
+  it('shows the facts stored in this session, not those of an older one', async () => {
+    vi.mocked(autoApi.fetchSetupChecks).mockResolvedValue({
+      auto: [], operator: [], last: { fields: { panel_a: 'Old A', lamp_position: 'mark 2' }, distance_cm: 40 },
+    })
+    vi.mocked(api.patchSession).mockResolvedValue({} as never)
+    vi.mocked(autoApi.sendAutoAction).mockResolvedValue({ state: 'running', session_id: 's1' })
+    await withLamp({ fields: { panel_a: 'Saved A', lamp_position: '', panels_cleaned: '' } })
+    await waitFor(() => expect(autoApi.fetchSetupChecks).toHaveBeenCalled())
+    await act(async () => {})
+    expect(screen.getByDisplayValue('Saved A')).toBeTruthy()
+    expect(screen.queryByDisplayValue('Old A')).toBeNull()
+    fireEvent.change(screen.getByLabelText(/Lamp position/), { target: { value: 'mark 3' } })
+    fireEvent.click(screen.getByLabelText(/Dimmer safety/))
+    fireEvent.click(startButton())
+    await waitFor(() => expect(autoApi.sendAutoAction).toHaveBeenCalledWith('s1', 'start'))
+    expect(api.patchSession).toHaveBeenCalledWith('s1', { fields: { lamp_position: 'mark 3' } })
   })
 
   it('says why Start is disabled when the lamp dimmer has no mains', async () => {
@@ -79,32 +155,55 @@ describe('MeasurementPage setup', () => {
   })
 })
 
-describe('MeasurementPage voltage range', () => {
-  it('warns when the Pi range differs from the one the protocol needs', async () => {
-    vi.mocked(api.fetchPicoConfig).mockResolvedValue({
-      config: { vin_range: 'low', vout_range: 'low' },
-    } as never)
-    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({
-      ...session,
-      setup_items: [{ id: 'adc-range', title: 'ADC range', how: '', expected: 'Mid', pass_criteria: '' }],
-    } as never)
+describe('MeasurementPage automatic checks', () => {
+  it('shows a wrong voltage range but does not block the start', async () => {
+    vi.mocked(autoApi.fetchSetupChecks).mockResolvedValue({
+      auto: [
+        { id: 'adc-range', title: 'ADC range', status: 'warn', value: 'Low', source: 'set', note: 'This measurement needs Mid.' },
+      ],
+      operator: [],
+      last: null,
+    })
+    vi.mocked(autoApi.createProtocolSession).mockResolvedValue({ ...session, setup_items: items } as never)
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Single panel'))
+    fireEvent.click(screen.getByLabelText('Use the lamp around each measurement'))
     fireEvent.click(screen.getByText('Next: check the bench'))
-    expect(await screen.findByText(/Wrong voltage range/)).toBeTruthy()
+    expect(await screen.findByText('This measurement needs Mid.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Start measuring' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('shows the second peak of a reference curve while it measures', async () => {
+    resume({ state: 'running' })
+    vi.mocked(autoApi.fetchLightCheck).mockResolvedValue({
+      status: 'warn',
+      levels: [
+        { b_angle: 90, lamp_power: 0.59, curve_id: 'c', peaks: 2, voc: 38, isc: 0.12, p_max: 3.1, note: 'Second power peak at 90 degrees.' },
+      ],
+    })
+    render(<MeasurementPage connected />)
+    expect(await screen.findByText('Second power peak at 90 degrees.')).toBeTruthy()
+    expect(screen.getByText(/2 peaks, Voc 38.0 V/)).toBeTruthy()
   })
 })
 
 describe('MeasurementPage start and progress', () => {
-  it('preselects the angle campaign and keeps the other protocols closed', async () => {
+  it('shows the rehearsal and comparison cards first and preselects none', async () => {
     vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
-      { id: 'single-panel', title: 'Single panel', run_count: 5, estimated_s: 1500, needs_lamp: false },
+      { id: 'rehearsal', title: 'Short check', run_count: 14, estimated_s: 920, needs_lamp: true },
+      { id: 'comparison', title: 'Hour at 90', run_count: 40, estimated_s: 3200, needs_lamp: true },
+      { id: 'comparison-57', title: 'Hour at 57', run_count: 40, estimated_s: 3200, needs_lamp: true },
       { id: 'two-panel-angles-passes', title: 'All angles', run_count: 150, estimated_s: 13000, needs_lamp: true },
     ])
     render(<MeasurementPage connected />)
-    const main = await screen.findByRole('button', { name: /All angles/ })
-    await waitFor(() => expect(main.getAttribute('aria-pressed')).toBe('true'))
-    expect(screen.getByText('Single panel').closest('details')?.open).toBe(false)
+    for (const name of [/Short check/, /Hour at 90/, /Hour at 57/]) {
+      const main = await screen.findByRole('button', { name })
+      expect(main.getAttribute('aria-pressed')).toBe('false')
+      expect(main.closest('details')).toBeNull()
+    }
+    expect(screen.getByText('Pick by the angle panel B is at now.')).toBeTruthy()
+    expect(screen.getByText('All angles').closest('details')?.open).toBe(false)
+    expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('counts measurement runs, not reference curves', async () => {
@@ -175,7 +274,7 @@ describe('MeasurementPage lamp and distance', () => {
     fireEvent.click(await screen.findByText('Single panel'))
     before()
     fireEvent.click(screen.getByText('Next: check the bench'))
-    await screen.findByText('Place panel')
+    await screen.findByText('Before you start')
     return vi.mocked(autoApi.createProtocolSession).mock.calls[0][0]
   }
 
@@ -196,7 +295,7 @@ describe('MeasurementPage lamp and distance', () => {
     fireEvent.click(await screen.findByText('Dynamic'))
     await waitFor(() => expect((screen.getByLabelText(/Lamp power/) as HTMLInputElement).value).toBe('39'))
     fireEvent.click(screen.getByText('Next: check the bench'))
-    await screen.findByText('Place panel')
+    await screen.findByText('Before you start')
     expect(vi.mocked(autoApi.createProtocolSession).mock.calls[0][0].lamp).toEqual({ power: 0.39 })
   })
 
@@ -250,7 +349,7 @@ describe('MeasurementPage angle campaign', () => {
     fireEvent.change(screen.getByLabelText('Passes'), { target: { value: '1' } })
     expect(await screen.findByText(/10 measurements and\s+4 reference curves/)).toBeTruthy()
     fireEvent.click(screen.getByText('Next: check the bench'))
-    await screen.findByText('Place panel')
+    await screen.findByText('Before you start')
     expect(vi.mocked(autoApi.createProtocolSession).mock.calls[0][0]).toMatchObject({
       b_angles: [88, 47],
       passes: 1,
@@ -276,7 +375,7 @@ describe('MeasurementPage angle campaign', () => {
     expect((screen.getByText('Next: check the bench').closest('button') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(power, { target: { value: '30' } })
     fireEvent.click(screen.getByText('Next: check the bench'))
-    await screen.findByText('Place panel')
+    await screen.findByText('Before you start')
     expect(vi.mocked(autoApi.createProtocolSession).mock.lastCall?.[0]).toMatchObject({
       dimmed: true,
       b_angles: [90, 60, 45],

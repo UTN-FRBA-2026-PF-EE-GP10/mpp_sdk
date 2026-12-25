@@ -1,51 +1,149 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ResultsSummary } from './ResultsSummary'
-import { fetchSessionResults, type AlgorithmResult } from '@/lib/api'
+import { ThemeProvider } from '@/components/ThemeProvider'
+import {
+  fetchSessionResults,
+  type DynamicScenario,
+  type Scenario,
+  type StaticRow,
+  type StaticScenario,
+} from '@/lib/api'
 
 vi.mock('@/lib/api', () => ({ fetchSessionResults: vi.fn() }))
+vi.mock('react-chartjs-2', () => ({
+  Line: ({ data }: { data: { datasets: { label: string }[] } }) => (
+    <div data-testid="chart">{data.datasets.map((d) => d.label).join('|')}</div>
+  ),
+}))
 
 afterEach(cleanup)
 
-function row(algorithm: string, eff: number, over: Partial<AlgorithmResult> = {}): AlgorithmResult {
+const spread = (median: number, n = 3) => ({ median, min: median - 0.5, max: median + 0.5, n })
+
+function row(algorithm: string, over: Partial<StaticRow> = {}): StaticRow {
   return {
     algorithm,
-    n: 3,
-    efficiency_pct: eff,
-    efficiency_q1_pct: eff - 0.2,
-    efficiency_q3_pct: eff + 0.2,
-    settling_s: 1.5,
-    never_settled: 0,
-    power_w: 2,
+    counted: 3,
+    left_out: 0,
+    reached: 3,
+    outcome_text: 'reached in all 3 runs',
+    time_s: spread(6),
+    kept_pct: spread(99),
+    energy_pct: spread(91),
+    by_duty: [],
+    fastest: false,
+    strongest: false,
     ...over,
   }
 }
 
-function show(...algorithms: AlgorithmResult[]) {
-  vi.mocked(fetchSessionResults).mockResolvedValue({
-    angles: [{ angle: 45, title: 'panel B at 45 degrees', reference_w: 2.9, algorithms }],
-  })
-  render(<ResultsSummary sessionId="s1" />)
+const base = {
+  title: 'Panel B at 57 degrees',
+  headline: 'Scan&Track is the fastest.',
+  reference_w: 2.9,
+  left_out: [],
+  warnings: [],
+  chart: {
+    y_label: 'Power [% of the best power]',
+    series: [{ algorithm: 'P&O', points: [[0, 10]] as [number, number][] }],
+    target: [[0, 95]] as [number, number][],
+  },
+}
+
+function staticScenario(algorithms: StaticRow[], over: Partial<StaticScenario> = {}): StaticScenario {
+  return { ...base, kind: 'static', peaks: 2, algorithms, ...over }
+}
+
+async function show(...scenarios: Scenario[]) {
+  vi.mocked(fetchSessionResults).mockResolvedValue({ scenarios, how_to_read: ['100 % is the best power.'] })
+  render(
+    <ThemeProvider>
+      <ResultsSummary sessionId="s1" />
+    </ThemeProvider>,
+  )
+  await screen.findByLabelText('Results')
 }
 
 describe('ResultsSummary', () => {
-  it('names the winner when the lead is clear', async () => {
-    show(row('Scan&Track', 98.2), row('P&O', 80, { settling_s: null, never_settled: 3 }))
-    expect(
-      await screen.findByText('Best at 45 degrees: Scan&Track, 98.2 % of the available power.'),
-    ).toBeTruthy()
-    expect(screen.getByText('Best')).toBeTruthy()
-    expect(screen.getByText(/did not settle in 3 of 3 runs/)).toBeTruthy()
+  it('shows the headline, the spread, the chart and the meaning of 100 %', async () => {
+    await show(staticScenario([row('Scan&Track', { fastest: true, time_s: spread(2.5) }), row('P&O')]))
+    expect(screen.getByText('Scan&Track is the fastest.')).toBeTruthy()
+    const best = screen.getByText('Fastest').closest('tr') as HTMLElement
+    expect(within(best).getByText('2.5')).toBeTruthy()
+    expect(within(best).getByText('2.0 - 3.0')).toBeTruthy()
+    expect(screen.getByTestId('chart').textContent).toBe('P&O|95 % line')
+    expect(screen.getByText('100 % is the best power.')).toBeTruthy()
   })
 
-  it('does not name a winner when the results overlap', async () => {
-    show(row('P&O', 82.1), row('InCond', 82.0))
-    expect(await screen.findByText('Too close to tell at 45 degrees: P&O, InCond.')).toBeTruthy()
-    expect(screen.queryByText('Best')).toBeNull()
+  it('shows a block without a reference curve', async () => {
+    await show(
+      staticScenario([], {
+        headline: 'Not measured.',
+        reference_w: null,
+        peaks: null,
+        chart: { y_label: 'Power', series: [], target: [] },
+      }),
+    )
+    expect(screen.getByText('Not measured.')).toBeTruthy()
+    expect(screen.queryByText(/Best power:/)).toBeNull()
   })
 
-  it('does not name a winner with too few runs', async () => {
-    show(row('P&O', 90, { n: 2 }), row('PSO', 50))
-    expect(await screen.findByText(/Too few runs at 45 degrees/)).toBeTruthy()
+  it('says "never" and why, instead of a time', async () => {
+    await show(
+      staticScenario([row('P&O', { reached: 0, time_s: null, outcome_text: 'stuck on a local peak in all 3 runs' })]),
+    )
+    expect(screen.getByText('never')).toBeTruthy()
+    expect(screen.getByText('stuck on a local peak in all 3 runs')).toBeTruthy()
+  })
+
+  it('names each run that is left out, with the reason', async () => {
+    const left_out = [{ algorithm: 'InCond', pass_no: 9, run: 'r9', reason: 'stopped early, after 26 of 40 s' }]
+    await show(staticScenario([row('InCond', { left_out: 1 })], { left_out }))
+    expect(screen.getByText('Left out: InCond, pass 9: stopped early, after 26 of 40 s.')).toBeTruthy()
+    expect(screen.getByText('1 left out')).toBeTruthy()
+  })
+
+  it('splits the time by start duty', async () => {
+    const duty = (d: number, t: number) => ({
+      duty: d,
+      counted: 1,
+      reached: 1,
+      time_s: { median: t, min: t, max: t, n: 1 },
+      outcome_text: '',
+    })
+    await show(staticScenario([row('P&O', { by_duty: [duty(0.35, 3.2), duty(0.7, 9.4)] }), row('PSO')]))
+    expect(screen.getByText('Start at 0.35')).toBeTruthy()
+    expect(screen.getByText('9.4')).toBeTruthy()
+    expect(screen.getAllByText('1 run')).toHaveLength(2)
+  })
+
+  it('shows the recovery after each change of light', async () => {
+    const s: DynamicScenario = {
+      ...base,
+      kind: 'dynamic',
+      title: 'Changing light',
+      steps: [
+        { index: 0, light: '100 %', change: 'start' },
+        { index: 1, light: '60 %', change: 'less light' },
+      ],
+      algorithms: [
+        {
+          algorithm: 'P&O',
+          counted: 2,
+          left_out: 0,
+          energy_pct: spread(93, 2),
+          strongest: false,
+          levels: [
+            { recovery_s: spread(5, 2), recovered: 2, counted: 2 },
+            { recovery_s: null, recovered: 0, counted: 2 },
+          ],
+        },
+      ],
+    }
+    await show(s)
+    expect(screen.getByText('Back at 95 % after the step to 60 % [s]')).toBeTruthy()
+    expect(screen.getByText('never')).toBeTruthy()
+    expect(screen.getByText('0 of 2 runs')).toBeTruthy()
   })
 })

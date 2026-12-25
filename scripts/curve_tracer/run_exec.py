@@ -6,6 +6,7 @@ import contextlib
 import math
 import random
 import threading
+from collections import deque
 
 import numpy as np
 
@@ -52,6 +53,7 @@ def _apply_seed(algorithm: object, seed: int | None) -> None:
 ALGORITHM_PARAM_KEYS = {
     "PSO": ("rescan_period", "restart_threshold", "restart_samples"),
     "SCAN&TRACK": ("rescan_period", "restart_threshold", "restart_samples"),
+    "AEE": ("rescan_period", "restart_threshold", "restart_samples"),
 }
 
 
@@ -85,9 +87,15 @@ def _apply_params(algorithm: object, params: dict) -> None:
     if "rescan_period" in params:
         algorithm._rescan_period = int(params["rescan_period"])
     if "restart_threshold" in params or "restart_samples" in params:
+        # A value that is not given keeps the tracker's own, not the class default.
+        current = algorithm._detector
         algorithm._detector = restart._make_restart_detector(
-            params.get("restart_threshold", 0.2), int(params.get("restart_samples", 3))
+            params.get("restart_threshold", getattr(current, "_threshold", 0.2)),
+            int(params.get("restart_samples", getattr(current, "_samples", 3))),
         )
+        # AEE sizes its history of readings by the sample count.
+        if "restart_samples" in params and hasattr(algorithm, "_history"):
+            algorithm._history = deque(maxlen=int(params["restart_samples"]) + 1)
 
 
 def _execute_run(

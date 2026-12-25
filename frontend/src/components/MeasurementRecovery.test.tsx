@@ -9,7 +9,7 @@ vi.mock('@/lib/autoApi')
 vi.mock('@/lib/api')
 
 const KEY = 'mpp-measurement-session'
-const session = { id: 's1', title: 'T', setup_items: [] }
+const session = { id: 's1', title: 'T', fields: {}, setup_items: [] }
 const items = [
   { id: 'a', title: 'Place panel', how: 'Put it flat', expected: null, pass_criteria: 'Flat' },
   { id: 'b', title: 'Wire load', how: 'Connect R', expected: null, pass_criteria: 'Tight' },
@@ -17,6 +17,7 @@ const items = [
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   vi.mocked(autoApi.fetchAutoCurrent).mockReset()
   vi.mocked(autoApi.sendAutoAction).mockReset()
   vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
@@ -84,6 +85,7 @@ describe('MeasurementPage recovery', () => {
   it('offers an unfinished session from the server when no id is stored', async () => {
     resume({ state: 'idle', results: { a: 'done', b: 'pending' } })
     localStorage.clear()
+    sessionStorage.clear()
     vi.mocked(api.fetchSessions).mockResolvedValue([
       { id: 's0', title: 'Finished', created_at: '2026-01-02T00:00:00Z', auto: { done: 4, total: 4, complete: true } },
       { id: 's1', title: 'Half campaign', created_at: '2026-01-01T00:00:00Z', auto: { done: 1, total: 4, complete: false } },
@@ -140,8 +142,7 @@ describe('MeasurementPage recovery', () => {
     fireEvent.click(await screen.findByText('Single panel'))
     fireEvent.click(screen.getByLabelText('Use the lamp around each measurement'))
     fireEvent.click(screen.getByText('Next: check the bench'))
-    await screen.findByText('Place panel')
-    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
+    await screen.findByText('Before you start')
     const start = screen.getByRole('button', { name: 'Start measuring' })
     fireEvent.click(start)
     fireEvent.click(start)
@@ -158,8 +159,7 @@ describe('MeasurementPage recovery', () => {
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Dynamic'))
     fireEvent.click(screen.getByText('Next: check the bench'))
-    await screen.findByText('Place panel')
-    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
+    await screen.findByText('Before you start')
     const start = screen.getByRole('button', { name: 'Start measuring' }) as HTMLButtonElement
     expect(start.disabled).toBe(true)
     expect(screen.getByText('Waiting for the lamp dimmer.')).toBeTruthy()
@@ -180,8 +180,7 @@ describe('MeasurementPage recovery', () => {
     render(<MeasurementPage connected />)
     fireEvent.click(await screen.findByText('Dynamic'))
     fireEvent.click(screen.getByText('Next: check the bench'))
-    await screen.findByText('Place panel')
-    screen.getAllByRole('checkbox').forEach((c) => fireEvent.click(c))
+    await screen.findByText('Before you start')
     expect(await screen.findByText('Dimmer link is down')).toBeTruthy()
   })
 
