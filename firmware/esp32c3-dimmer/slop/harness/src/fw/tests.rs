@@ -14,6 +14,8 @@ fn boot() -> std::sync::MutexGuard<'static, ()> {
         w.zc_high = false;
         w.rising.clear();
     }
+    // Not null, as after `esp_timer_create`: the mock has one timer and ignores the handle.
+    FIRE_TIMER.store(ptr::NonNull::dangling().as_ptr(), Relaxed);
     FRACTION.store(FRACTION_OFF, Relaxed);
     RAMP.store(FRACTION_OFF, Relaxed);
     *exposure() = Exposure::default();
@@ -79,6 +81,44 @@ fn a_dim_command_fires_late_in_every_half_cycle() {
     let pulses = pulses_after(last);
     assert_eq!(pulses.len(), 1, "{pulses:?}");
     assert!((pulses[0] - last - 8_500).abs() <= 100, "{pulses:?}");
+}
+
+/// A stray pulse 8.2 ms after a crossing is taken as a crossing. The next half-cycle then
+/// looks long, and its firing shot lands after the following real crossing.
+#[test]
+fn a_stray_pulse_never_makes_a_full_power_half_cycle() {
+    let _guard = boot();
+    set_alpha(17_000);
+    let last = lock(120); // past the soft start
+    zc_pulse(last + 8_200); // the stray
+    let mut early = Vec::new();
+    for n in 1..=8 {
+        let zero = last + n * HALF;
+        zc_pulse(zero);
+        run_until(zero + 1_400);
+        early.extend(pulses_after(zero).iter().map(|t| t - zero));
+    }
+    assert!(
+        early.is_empty(),
+        "gate pulse {early:?} us after a real crossing"
+    );
+    // And firing comes back.
+    let end = last + 8 * HALF;
+    run_until(end + HALF - 1);
+    assert_eq!(pulses_after(end).len(), 1);
+}
+
+/// The esp_timer task runs late: the shot is still pending at the next crossing.
+#[test]
+fn a_late_shot_never_fires_into_the_next_half_cycle() {
+    let _guard = boot();
+    set_alpha(17_000);
+    let last = lock(120);
+    run_until(last);
+    world().timer_due = Some(last + HALF + 300);
+    zc_pulse(last + HALF);
+    run_until(last + HALF + 1_400);
+    assert_eq!(pulses_after(last + HALF), Vec::<i64>::new());
 }
 
 /// The zero-cross jitter of the board (a few tens of us) never costs a pulse.
