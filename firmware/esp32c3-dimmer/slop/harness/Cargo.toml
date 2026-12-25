@@ -1,0 +1,13 @@
+[package]
+name = "dimmer-host-tests"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+# Own workspace: not part of the firmware build.
+[workspace]
+
+[dependencies]
+dimmer-link = { path = "../../../dimmer-link", features = ["ota"] }
+log = "0.4"
+anyhow = "1"
