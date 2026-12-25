@@ -57,9 +57,7 @@ CHECKS = [
         )
         for kind in ("bench", "fast", "chaos")
     ),
-    ("explore_exploit", "aee_bench", "no_zero_division", 1000, 200, True),
     ("explore_exploit", "aee_bench", "full_search_near_peak", 1000, 400, True),
-    ("explore_exploit", "aee_fast", "no_zero_division", 1000, 200, False),
     ("explore_exploit", "aee_fast", "dark_never_stored", 1000, 200, False),
     ("explore_exploit", "aee_bench", "recall_near_peak", 1000, 400, False),
     ("explore_exploit", "aee_bench", "settled_near_peak", 1000, 400, False),

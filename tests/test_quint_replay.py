@@ -158,7 +158,6 @@ def test_ant_explore_exploit(name):
     algo = _make_aee(states)
     for k, (_, after) in enumerate(_ticks(states)):
         want = after["s"]
-        assert not want["crash"], "pick a seed without the division by zero"
         got = algo.step(after["obs"]["v"], after["obs"]["i"])
         assert got * ONE == pytest.approx(want["duty"], abs=_AEE_TOL), k
         assert algo.searching == want["searching"], k

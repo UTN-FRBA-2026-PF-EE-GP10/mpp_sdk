@@ -1,7 +1,8 @@
 """Defects that the Quint models of ``quint/mppt`` found, shown on the real classes.
 
-Each test is a strict xfail: the trackers are frozen for a measurement
-campaign. Remove the mark when the tracker is fixed.
+An open defect is a strict xfail: the trackers are frozen for a measurement
+campaign. Remove the mark when the tracker is fixed. A test without the mark
+guards a fixed defect.
 """
 
 import numpy as np
@@ -68,14 +69,12 @@ _CRASH = [
 ]
 
 
-@pytest.mark.xfail(raises=ZeroDivisionError, strict=True, reason="_duty_for with va == vb")
 def test_aee_does_not_raise_on_two_equal_voltages():
     tracker = _bench("AEE")
     for v, i in _CRASH:
         tracker.step(v, i)
 
 
-@pytest.mark.xfail(strict=True, reason="first deposit into an empty memory has no floor")
 def test_aee_does_not_store_a_dark_panel():
     tracker = _bench("AEE")
     for _ in range(40):
@@ -84,24 +83,24 @@ def test_aee_does_not_store_a_dark_panel():
     assert all(v > 1.0 for v, _, _ in tracker.memory)
 
 
-@pytest.mark.xfail(strict=True, reason="a brighter light confirms any remembered point")
-@pytest.mark.parametrize(
-    ("before", "d0", "shape"),
-    # A dark entry, and a real peak of another shading in dimmer light.
-    [(None, 0.35, "best at low V"), (("best at low V", 0.42), 0.5, "best at high V")],
-    ids=["dark entry", "old shading"],
-)
-def test_aee_does_not_accept_a_stale_recall(before, d0, shape):
+def test_aee_does_not_accept_a_point_from_the_dark():
     tracker = AntExploreExploit(
-        initial_duty=d0, min_duty=0.1, max_duty=0.9, **BENCH_TUNING["params"]["AEE"]
+        initial_duty=0.35, min_duty=0.1, max_duty=0.9, **BENCH_TUNING["params"]["AEE"]
     )
-    if before is None:
-        for _ in range(40):
-            tracker.step(*DARK)
-    else:
-        _run(tracker, 60, *before)
-    duty = _run(tracker, 100, shape, 1.0)
-    assert _of_peak(duty, shape, 1.0) >= 0.85
+    for _ in range(40):
+        tracker.step(*DARK)
+    duty = _run(tracker, 100, "best at low V", 1.0)
+    assert _of_peak(duty, "best at low V", 1.0) >= 0.85
+
+
+@pytest.mark.xfail(strict=True, reason="a brighter light confirms any remembered point")
+def test_aee_does_not_accept_a_peak_of_another_shading():
+    tracker = AntExploreExploit(
+        initial_duty=0.5, min_duty=0.1, max_duty=0.9, **BENCH_TUNING["params"]["AEE"]
+    )
+    _run(tracker, 60, "best at low V", 0.42)
+    duty = _run(tracker, 100, "best at high V", 1.0)
+    assert _of_peak(duty, "best at high V", 1.0) >= 0.85
 
 
 @pytest.mark.xfail(strict=True, reason="the restart detector is blind during a search")

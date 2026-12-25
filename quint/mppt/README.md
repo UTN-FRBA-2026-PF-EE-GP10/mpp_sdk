@@ -53,15 +53,17 @@ Instances of each global model:
 | PSO keeps the best point it saw | holds |
 | AEE hands off to a duty that it measured in this search, the best one | holds |
 | AEE: a full search in steady light ends near the peak | holds |
-| AEE: no division by zero | **violated** |
-| AEE: a dark panel is never stored | **violated** |
+| AEE: a dark panel is never stored | **violated** (no harm, see below) |
 | AEE: an accepted recall ends near the peak | **violated** |
 | Global trackers: settled near the peak (85 %) | **violated** |
 | Local trackers: never stuck at a duty limit | **violated** (no noise) |
 
 "Holds" means that random simulation found no violation. It is not a proof.
 
-`tests/test_quint_findings.py` shows each defect on the real class, as a strict xfail.
+`tests/test_quint_findings.py` shows each open defect on the real class, as a strict xfail.
+Fixed in AEE, with a test that now passes: a division by zero on two readings at one
+voltage, and a point from the dark that confirmed a recall in full light. A restart from
+dark to dark can still store a dark point, but that point cannot confirm a recall.
 One violation is a known limit and has no test: the restart trigger sees only the
 power at the operating point. A shading change that keeps this power does not
 restart a search.
