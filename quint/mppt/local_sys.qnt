@@ -10,6 +10,8 @@ module local_sys {
   // equal-power and equal-voltage branches that a panel table rarely gives.
   const CHAOS: bool
   const STEP: int
+  // True: the light also changes in small steps.
+  const DRIFT: bool
 
   // Bench BENCH_TUNING values, in counts.
   pure val AP_CFG = { min_step: 354, max_step: 3080, gain_milli: 2,
@@ -82,9 +84,21 @@ module local_sys {
     }
   }
 
+  action drift_light = {
+    nondet new_light = oneOf(if (light.level > 0) near(light) else Set(light))
+    all {
+      DRIFT,
+      light.level > 0,
+      light' = new_light,
+      age' = 0,
+      po' = po, ic' = ic, ap' = ap, held' = held, obs' = obs, params' = params,
+    }
+  }
+
   action step = any {
     tick,
     change_light,
+    drift_light,
   }
 
   pure def in_range(d: int): bool = d >= MIN_DUTY and d <= MAX_DUTY
@@ -106,14 +120,18 @@ module local_sys {
 }
 
 module local_panel {
-  import local_sys(CHAOS = false, STEP = 786).* from "./local_sys"
+  import local_sys(CHAOS = false, STEP = 786, DRIFT = false).* from "./local_sys"
 }
 
 // A large step, so that both duty limits are hit often.
 module local_wide {
-  import local_sys(CHAOS = false, STEP = 6624).* from "./local_sys"
+  import local_sys(CHAOS = false, STEP = 6624, DRIFT = false).* from "./local_sys"
 }
 
 module local_chaos {
-  import local_sys(CHAOS = true, STEP = 786).* from "./local_sys"
+  import local_sys(CHAOS = true, STEP = 786, DRIFT = false).* from "./local_sys"
+}
+
+module local_drift {
+  import local_sys(CHAOS = false, STEP = 786, DRIFT = true).* from "./local_sys"
 }

@@ -9,7 +9,7 @@ For what this is and why, see [Model checking with Quint](../../docs/quint.md).
 
 | File | Tracker |
 | --- | --- |
-| `env.qnt` | Units, three integer panels (one peak, two peaks twice), light levels |
+| `env.qnt` | Units, integer panels (one peak, a shade moving between two peaks), light levels, small changes |
 | `po.qnt`, `incond.qnt`, `adaptive_po.qnt`, `local_sys.qnt` | Local trackers |
 | `restart.qnt` | Power change restart trigger |
 | `scan_and_track.qnt`, `particle_swarm.qnt`, `explore_exploit.qnt` | Global trackers |
@@ -23,14 +23,14 @@ The search and restart settings are the bench ones (`harness/common.py`, `BENCH_
 The replay does not need Quint:
 
 ```sh
-uv run pytest tests/test_quint_replay.py tests/test_quint_findings.py
+uv run pytest tests/test_quint_replay.py tests/test_quint_findings.py tests/test_tracker_invariants.py
 cargo test --manifest-path firmware/mppt-po/Cargo.toml
 ```
 
 These need `quint` (tested with 0.35.0):
 
 ```sh
-uv run python scripts/quint_mppt.py check    # all invariants, a few minutes
+uv run python scripts/quint_mppt.py check    # all invariants, about 6 minutes
 uv run python scripts/quint_mppt.py traces   # after a change to any .qnt file
 ```
 
@@ -42,6 +42,9 @@ Instances of each global model:
 - `fast`: the light can change every few steps.
 - `mid`: one light change, often during the first search.
 - `chaos`: any reading. Only the safety invariants apply.
+- `drift`: up to 40 small steps of level or shade, mixed with full changes, then the light holds.
+
+`local_drift` is the drift instance of the local trackers.
 
 ## Invariants
 
@@ -59,7 +62,7 @@ Instances of each global model:
 | Global trackers: settled near the peak (85 %) | **violated** |
 | Local trackers: never stuck at a duty limit | **violated** (no noise) |
 
-"Holds" means that random simulation found no violation. It is not a proof.
+These are results for the models. "Holds" means that random simulation found no violation. It is not a proof.
 
 `tests/test_quint_findings.py` shows each open defect on the real class, as a strict xfail.
 Fixed in AEE, with a test that now passes: a division by zero on two readings at one
@@ -85,11 +88,8 @@ The replay reads some private attributes of the classes. A rename breaks it.
 The trackers are for real PV systems, not only for the lamp bench. Count a violation as a
 defect even if the bench cannot trigger it.
 
-Before these models cover field use, they still need:
-
-- Light levels other than 100 % and 40 %, and light that changes in small steps (clouds, dawn).
-- A shade that moves while a search runs.
-- Long runs, so that stored points get old.
+The models do not cover noise or converter timing. Results on the Python classes under more scenarios are in
+[Model checking with Quint](../../docs/quint.md#invariants-by-tracker).
 
 ## Add a new algorithm
 

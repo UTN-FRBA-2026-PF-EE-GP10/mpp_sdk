@@ -67,6 +67,8 @@ module pso_sys {
   const CHAOS: bool
   const MIN_AGE: int
   const MAX_CHANGES: int
+  // True: the light also changes in small steps.
+  const DRIFT: bool
 
   // Bench settings in counts.
   pure val CFG = { n: 3, max_iter: 6, min_duty: MIN_DUTY, max_duty: MAX_DUTY,
@@ -135,9 +137,27 @@ module pso_sys {
     }
   }
 
+  action drift_light = {
+    nondet new_light = oneOf(if (light.level > 0) near(light) else Set(light))
+    all {
+      DRIFT,
+      not(CHAOS),
+      light.level > 0,
+      age >= MIN_AGE,
+      changes < MAX_CHANGES,
+      new_light != light,
+      light' = new_light,
+      age' = 0,
+      changes' = changes + 1,
+      changed' = true,
+      s' = s, obs' = obs, cfg' = cfg, spurious' = spurious, search_steps' = search_steps,
+    }
+  }
+
   action step = any {
     tick,
     change_light,
+    drift_light,
   }
 
   pure def in_range(d: int): bool = d >= MIN_DUTY and d <= MAX_DUTY
@@ -153,18 +173,23 @@ module pso_sys {
 }
 
 module pso_bench {
-  import pso_sys(CHAOS = false, MIN_AGE = 100, MAX_CHANGES = 1000).* from "./particle_swarm"
+  import pso_sys(CHAOS = false, MIN_AGE = 100, MAX_CHANGES = 1000, DRIFT = false).* from "./particle_swarm"
 }
 
 module pso_fast {
-  import pso_sys(CHAOS = false, MIN_AGE = 3, MAX_CHANGES = 1000).* from "./particle_swarm"
+  import pso_sys(CHAOS = false, MIN_AGE = 3, MAX_CHANGES = 1000, DRIFT = false).* from "./particle_swarm"
 }
 
 module pso_chaos {
-  import pso_sys(CHAOS = true, MIN_AGE = 3, MAX_CHANGES = 1000).* from "./particle_swarm"
+  import pso_sys(CHAOS = true, MIN_AGE = 3, MAX_CHANGES = 1000, DRIFT = false).* from "./particle_swarm"
 }
 
 // One light change while the first search runs.
 module pso_mid {
-  import pso_sys(CHAOS = false, MIN_AGE = 6, MAX_CHANGES = 1).* from "./particle_swarm"
+  import pso_sys(CHAOS = false, MIN_AGE = 6, MAX_CHANGES = 1, DRIFT = false).* from "./particle_swarm"
+}
+
+// Small steps of light and shade, then the light holds.
+module pso_drift {
+  import pso_sys(CHAOS = false, MIN_AGE = 2, MAX_CHANGES = 40, DRIFT = true).* from "./particle_swarm"
 }

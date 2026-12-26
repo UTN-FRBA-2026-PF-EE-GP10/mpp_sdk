@@ -58,6 +58,8 @@ module scan_sys {
   // Ticks a light stays before it can change.
   const MIN_AGE: int
   const MAX_CHANGES: int
+  // True: the light also changes in small steps.
+  const DRIFT: bool
 
   // Bench settings in counts. The scan step is rounded so that the last grid
   // point is clipped to the limit, as on the bench.
@@ -125,9 +127,27 @@ module scan_sys {
     }
   }
 
+  action drift_light = {
+    nondet new_light = oneOf(if (light.level > 0) near(light) else Set(light))
+    all {
+      DRIFT,
+      not(CHAOS),
+      light.level > 0,
+      age >= MIN_AGE,
+      changes < MAX_CHANGES,
+      new_light != light,
+      light' = new_light,
+      age' = 0,
+      changes' = changes + 1,
+      changed' = true,
+      s' = s, obs' = obs, cfg' = cfg, spurious' = spurious, search_steps' = search_steps,
+    }
+  }
+
   action step = any {
     tick,
     change_light,
+    drift_light,
   }
 
   val duty_in_bounds = s.duty >= MIN_DUTY and s.duty <= MAX_DUTY
@@ -140,18 +160,23 @@ module scan_sys {
 }
 
 module scan_bench {
-  import scan_sys(CHAOS = false, MIN_AGE = 100, MAX_CHANGES = 1000).* from "./scan_and_track"
+  import scan_sys(CHAOS = false, MIN_AGE = 100, MAX_CHANGES = 1000, DRIFT = false).* from "./scan_and_track"
 }
 
 module scan_fast {
-  import scan_sys(CHAOS = false, MIN_AGE = 3, MAX_CHANGES = 1000).* from "./scan_and_track"
+  import scan_sys(CHAOS = false, MIN_AGE = 3, MAX_CHANGES = 1000, DRIFT = false).* from "./scan_and_track"
 }
 
 module scan_chaos {
-  import scan_sys(CHAOS = true, MIN_AGE = 3, MAX_CHANGES = 1000).* from "./scan_and_track"
+  import scan_sys(CHAOS = true, MIN_AGE = 3, MAX_CHANGES = 1000, DRIFT = false).* from "./scan_and_track"
 }
 
 // One light change while the first search runs.
 module scan_mid {
-  import scan_sys(CHAOS = false, MIN_AGE = 6, MAX_CHANGES = 1).* from "./scan_and_track"
+  import scan_sys(CHAOS = false, MIN_AGE = 6, MAX_CHANGES = 1, DRIFT = false).* from "./scan_and_track"
+}
+
+// Small steps of light and shade, then the light holds.
+module scan_drift {
+  import scan_sys(CHAOS = false, MIN_AGE = 2, MAX_CHANGES = 40, DRIFT = true).* from "./scan_and_track"
 }

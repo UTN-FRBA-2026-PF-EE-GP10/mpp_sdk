@@ -14,23 +14,40 @@ module env {
   pure val AMPS = List(
     List(0, 80, 200, 400, 520, 560, 570, 575, 578),   // 0: one peak
     List(0, 100, 150, 165, 170, 300, 480, 500, 505),  // 1: two peaks, best at low V
-    List(0, 150, 270, 280, 285, 350, 480, 500, 505)   // 2: two peaks, best at high V
+    List(0, 150, 270, 280, 285, 350, 480, 500, 505),  // 2: two peaks, best at high V
+    // A shade that moves: 25 %, 50 % and 75 % of the way from panel 1 to panel 2.
+    List(0, 112, 180, 193, 198, 312, 480, 500, 505),  // 3
+    List(0, 125, 210, 222, 227, 325, 480, 500, 505),  // 4
+    List(0, 137, 240, 251, 256, 337, 480, 500, 505)   // 5
   )
 
   // level is the current in percent. 0 is dark, -1 is dark with sensor offset.
   type Light = { shape: int, level: int }
   type Reading = { v: int, i: int }
 
-  pure val LIGHTS = Set(
-    { shape: 0, level: 100 }, { shape: 0, level: 40 },
-    { shape: 1, level: 100 }, { shape: 1, level: 40 },
-    { shape: 2, level: 100 }, { shape: 2, level: 40 }
-  )
+  pure val LIGHTS = tuples(Set(0, 1, 2), Set(100, 60, 40, 20, 10))
+    .map(t => { shape: t._1, level: t._2 })
+
+  // The panels in the order that a moving shade goes through them.
+  pure val SHADE_PATH = List(1, 3, 4, 5, 2)
 
   pure def clampi(x: int, lo: int, hi: int): int =
     if (x < lo) lo else if (x > hi) hi else x
 
   pure def absi(x: int): int = if (x < 0) -x else x
+
+  // Lights one small step away: a cloud or dawn (5 points of level), or the
+  // shade one place further along. A dark panel has no neighbour.
+  pure def near(light: Light): Set[Light] = {
+    val brighter = { ...light, level: if (light.level >= 95) 100 else light.level + 5 }
+    val dimmer = { ...light, level: if (light.level <= 10) 5 else light.level - 5 }
+    val moved = SHADE_PATH.indices()
+      .filter(k => SHADE_PATH[k] == light.shape)
+      .map(k => Set(k - 1, k + 1).filter(j => SHADE_PATH.indices().contains(j))
+        .map(j => { ...light, shape: SHADE_PATH[j] }))
+      .flatten()
+    Set(brighter, dimmer).union(moved).filter(l => l != light)
+  }
 
   pure def maxi(a: int, b: int): int = if (a > b) a else b
 

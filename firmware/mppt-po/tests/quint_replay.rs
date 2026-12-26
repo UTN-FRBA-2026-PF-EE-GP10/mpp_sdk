@@ -41,3 +41,8 @@ fn wide_step_hits_the_limits() {
 fn arbitrary_readings() {
     replay("chaos", include_str!("fixtures/quint_local_chaos.csv"));
 }
+
+#[test]
+fn drifting_light() {
+    replay("drift", include_str!("fixtures/quint_local_drift.csv"));
+}

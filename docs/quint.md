@@ -11,6 +11,59 @@ This repo has Quint models of the MPPT trackers in
 A model is a second, smaller copy of a tracker: the same decisions, with integers and
 small panel tables instead of real curves. Fuzzy logic has no model.
 
+## What is checked, and how
+
+| Check | Runs on | Kind | In CI |
+| --- | --- | --- | --- |
+| `quint_mppt.py check` | the hand-written models | random simulation, fixed seed | no |
+| `tests/test_quint_replay.py` | Python classes (P&O also in Rust) | replay of 17 saved traces | yes |
+| `tests/test_quint_findings.py` | Python classes | hand-written cases from counterexamples | yes |
+| `tests/test_tracker_invariants.py` | Python classes | every case of small scenario sets, and seeded random long runs | yes |
+
+- The models are a hand-written copy of the trackers. A Quint result is a result about the model.
+- The replay links model and code only on the saved traces. It compares decisions, with small tolerances for AEE.
+- Counterexamples are **not** replayed automatically. A person writes a test on the Python class.
+- There is **no exhaustive model checking** (`quint verify` is not used).
+- "Exhaustive" below means every case of one small scenario set. It does not cover all states, panels or times.
+- None of this is a proof.
+
+## Invariants by tracker
+
+The results below are for the Python classes with the bench settings, from `tests/test_tracker_invariants.py`.
+Panels are the integer tables of the models. Scenario sets:
+
+- **Steps:** every change between 10 lights (3 shadings at 100, 60, 20 %, and dark), at each tick from 0 to 29.
+- **Ramps:** dawn and dusk in small steps, 4 lengths, 3 shadings, from the start or after 80 ticks.
+- **Moving shade:** the best peak moves from one voltage to the other, both ways, 3 levels, 4 speeds.
+- **Long:** 20 seeded random runs of about 5200 ticks or more (steps, drift, shade, dark).
+
+| Invariant | P&O | Adaptive P&O | InCond | Fuzzy | Scan&Track | PSO | AEE |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Duty stays within its limits | holds | holds | holds | holds | holds | holds | holds |
+| Step stays within its limits | - | holds | - | - | - | - | - |
+| A search ends in a bounded number of steps | - | - | - | - | holds | holds | holds |
+| Memory and point list stay bounded | - | - | - | - | - | - | holds |
+| No restart in steady light | - | - | - | - | holds | holds | holds |
+| Near the peak after light steps | holds (1) | holds (1) | holds (1) | holds (1) | fails 363/2430 | fails 415/2430 | fails 412/2430 |
+| Near the peak after ramps | holds (1) | holds (1) | holds (1) | holds (1) | fails 8/72 | fails 5/72 | fails 2/72 |
+| Near the peak after a moving shade | (2) | (2) | (2) | (2) | fails 24/24 | fails 24/24 | fails 24/24 |
+| Near the peak after a long run | holds (1) | holds (1) | holds (1) | holds (1) | holds | holds | fails 1/20 |
+| Leaves a duty limit (no noise) | fails (3) | fails (3) | fails (3) | not tested | - | - | - |
+
+"Near the peak" means at least 85 % of the best power in each of the last 20 of 200 ticks of steady light.
+"Holds" means no violation in these sets. The counts depend on the sets. They are not field failure rates.
+
+1. Judged only where the last light has one peak. A local tracker does not search for another peak.
+2. Not judged: the panel has two peaks.
+3. From `tests/test_quint_findings.py`, one case at the upper limit.
+
+Each "fails" is a strict xfail. The reasons seen:
+
+- Light steps: the change comes during a search, or the restart detector does not fire.
+  AEE also accepts a remembered point away from the peak.
+- Moving shade: no tracker starts a new search.
+- Long run: AEE accepts a remembered point away from the peak.
+
 ## Why we use it
 
 A unit test checks the sequences that a person thought of. A tracker fails on the
@@ -81,7 +134,7 @@ and the tests feed the same readings to the Python classes and to the Rust port 
 Both must take the same decisions. This replay runs in CI and does not need Quint:
 
 ```sh
-uv run pytest tests/test_quint_replay.py tests/test_quint_findings.py
+uv run pytest tests/test_quint_replay.py tests/test_quint_findings.py tests/test_tracker_invariants.py
 cargo test --manifest-path firmware/mppt-po/Cargo.toml
 ```
 
@@ -100,9 +153,10 @@ For a new algorithm, follow the steps in the
 ## Limits
 
 - "Holds" means that random runs found no violation. It is not a proof.
-- The panels are small integer tables, with two light levels.
+- The panels are small integer tables: one single peak, and a shade between two two-peak curves.
+- Light changes in levels of 5 points or more in the models.
 - No sensor noise, ripple, converter delay or float rounding.
-- A moving shade and very long runs are not modelled.
+- Long runs in the models are 3000 steps, for the safety invariants only.
 
 The trackers are meant for real PV systems, so these gaps matter. A result from the
 models does not replace a simulation on real curves or a bench measurement.
