@@ -39,6 +39,9 @@ comparison session. P&O also started from 0.12. The plan was written
   comparison session had the same order.
 - AEE against P&O on energy is not significant, because of the two runs from 0.12.
 
+One Scan&Track run stopped at the start of the session, because the Pi could not read the dimmer status. The
+session paused, the lamp turned off and the run was repeated. The cause is not known.
+
 ## What we may not say
 
 - This is not an independent setup: same night, same panels and same lamp. It only shows that the result
