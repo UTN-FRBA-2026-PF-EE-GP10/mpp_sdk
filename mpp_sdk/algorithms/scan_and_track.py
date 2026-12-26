@@ -59,7 +59,8 @@ class ScanAndTrack(MPPTAlgorithm):
         Consecutive out-of-band samples required before restarting (debounce
         against measurement noise).
     verify_tolerance :
-        Read the duty in use before a scan and again after it. Scan again if
+        Read one duty before a scan and again after it (mid range for the first scan,
+        which then ignores ``initial_duty``). Scan again if
         its power moved by more than this fraction, so the light changed
         during the scan. Costs a few steps for each scan at best, and three
         full scans at worst. It can search again in steady light: do not

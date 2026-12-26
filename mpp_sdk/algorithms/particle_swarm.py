@@ -44,6 +44,7 @@ class ParticleSwarm(MPPTAlgorithm):
         is seeded across the whole duty range, so the start point does not bias
         the search; it is merely the duty reported by ``duty`` before the first
         ``step``.
+        Not used with ``verify_tolerance``.
     n_particles :
         Swarm size. More ⇒ more reliable global search, longer per iteration.
     inertia, cognitive, social :
@@ -66,7 +67,8 @@ class ParticleSwarm(MPPTAlgorithm):
         cannot see: a new, higher peak appearing elsewhere while the tracked
         power barely moves.
     verify_tolerance :
-        Read the duty in use before a search and again after it. Search again if
+        Read one duty before a search and again after it (mid range for the first search,
+        which then ignores ``initial_duty``). Search again if
         its power moved by more than this fraction, so the light changed
         during the search. Costs a few steps for each search at best, and three
         full searches at worst. It can search again in steady light: do not

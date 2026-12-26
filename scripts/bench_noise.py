@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 START_S = 5.0
+# Fuzzy moves in steps far below this, so an exact match would drop all its runs.
+SAME_DUTY = 1e-3
 GAP_S = (1.5, 4.0)
 
 
@@ -30,7 +32,7 @@ def differences(samples: list[dict]) -> list[float]:
             if gap > GAP_S[1]:
                 break
             # A reading belongs to the duty of the sample before it.
-            if gap >= GAP_S[0] and abs(samples[m - 1]["d"] - samples[k - 1]["d"]) < 1e-9:
+            if gap >= GAP_S[0] and abs(samples[m - 1]["d"] - samples[k - 1]["d"]) < SAME_DUTY:
                 a, b = max(power[k], floor), max(power[m], floor)
                 found.append(abs(a - b) / max(a, b))
                 break

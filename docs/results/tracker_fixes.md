@@ -135,13 +135,13 @@ run here. With more noise or a slower converter, expect more false searches.
 
 ## Bench noise
 
-The false searches above come from the simulated noise (0.2 V, 1 mA) and settle times. In the published bench runs
-of 2026-12-26 with a fixed lamp (160 runs, 11416 pairs), two readings of one duty 1.5 to 4 s apart differ by more
-than 5 % in 0.39 % of the pairs, and by more than 10 % in none. `scripts/bench_noise.py` makes these numbers.
+In the published bench runs of 2026-12-26 with a fixed lamp (186 runs, 13740 pairs), two readings of one duty 1.5 to
+4 s apart differ by more than 5 % in 0.33 % of the pairs, and by more than 10 % in none.
+`scripts/bench_noise.py` makes these numbers.
 
-So the simulation probably counts more false searches than the bench would. This is not a test of the option: the
-readings are near the tracked duty, in one light and on one setup. They are not taken right after a search, when
-the converter settles from a large step, and not in very low light, where most false searches happen.
+This does **not** say how often the check would search again on the bench. The same count on simulated clear light
+also shows no pair above 10 %, while verify still searches again in some of those runs. The bench readings are near
+the tracked duty. They are not taken right after a search, or in very low light.
 
 ## What the numbers say
 
@@ -177,6 +177,8 @@ the converter settles from a large step, and not in very low light, where most f
 ## Not covered
 
 - No bench run. No Quint model of the new options.
+- The check cannot see a change below a tenth of the best power. At mid range on the 50 Ohm bench runs of
+  2026-12-26, the power was only about 0.2 of the best, so what the first check sees depends on load and light.
 - The options are not in the harness, the server or the session presets.
 - The verify tolerance was not swept. Other noise levels and settle times than those of `shade_sim.py` were not run.
 - The check after a restart reads the tracked duty. No other choice of that duty was tried.
