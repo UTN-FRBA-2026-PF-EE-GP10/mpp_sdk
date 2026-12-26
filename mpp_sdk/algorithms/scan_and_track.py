@@ -61,7 +61,9 @@ class ScanAndTrack(MPPTAlgorithm):
     verify_tolerance :
         Read the best duty again after a scan. Scan again if the power moved
         by more than this fraction, so the light changed during the scan.
-        Costs two steps per scan. ``None`` (default) disables it.
+        Costs two steps per scan at best, and three full scans at worst.
+        It often scans again in steady light: do not use it on the bench as it
+        is. ``None`` (default) disables it.
     """
 
     def __init__(
@@ -98,8 +100,7 @@ class ScanAndTrack(MPPTAlgorithm):
 
     def _build_scan_grid(self) -> list[float]:
         n = int(math.ceil((self._max - self._min) / self._scan_step)) + 1
-        grid = [min(self._max, self._min + k * self._scan_step) for k in range(n)]
-        return grid
+        return [min(self._max, self._min + k * self._scan_step) for k in range(n)]
 
     def _begin_scan(self) -> None:
         self._scanning = True
@@ -134,7 +135,7 @@ class ScanAndTrack(MPPTAlgorithm):
                 return d
 
             # Scan complete — pick the global-best duty and start tracking.
-            best_idx = max(range(len(self._scan_duties)), key=self._powers.__getitem__)
+            best_idx = max(range(len(self._powers)), key=self._powers.__getitem__)
             best_duty = self._scan_duties[best_idx]
             if self._verify is not None:
                 self._pending = None

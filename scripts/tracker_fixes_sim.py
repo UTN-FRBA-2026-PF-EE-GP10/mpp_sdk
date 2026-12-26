@@ -3,14 +3,20 @@
 Same plant, cases, noise and frozen ``BENCH_TUNING`` as ``scripts/shade_sim.py``.
 Each variant adds opt-in parameters to the frozen settings.
 
+It prints three tables: the invariant test families without noise, the shade cases
+with noise, and steady light with ``verify_tolerance``.
+
 Usage::
 
     uv run python scripts/tracker_fixes_sim.py
 """
 
+from concurrent.futures import ProcessPoolExecutor
+
 import numpy as np
 
 import mpp_sdk
+import tests.test_tracker_invariants as invariants
 from harness.common import BENCH_TUNING
 from mpp_sdk.io.simulated import SimulatedSource
 from mpp_sdk.models.base import PanelModel
@@ -137,7 +143,95 @@ def _switched(controller, segments, tick: int, load, seed: int) -> float:
     return float(np.mean(power[-tail:]) / after.mpp(4001)[2])
 
 
+# Start duty of the family runs: local trackers at the upper limit, searches mid-range.
+FAMILY_START = {label: 0.5 if label in SEARCH else 0.9 for label in CLASSES}
+
+
+def _family(job) -> str:
+    """One cell: runs that end below 85 % of the best power, out of the runs judged."""
+    label, extra, family = job
+    params = invariants.BENCH_TUNING["params"]
+    frozen = params[label]
+    # The invariant tests read the frozen dict; add the options for this cell only.
+    params[label] = {**frozen, **extra}
+    # The checks per step assume the default search length.
+    check, invariants._check_step = invariants._check_step, lambda *args: 0
+    try:
+        if label in invariants.LOCAL and family == "shade":
+            return "-"
+        bad, judged = invariants._judge(label, family, FAMILY_START[label])
+    finally:
+        params[label], invariants._check_step = frozen, check
+    return f"{bad}/{judged}"
+
+
+def families_table() -> None:
+    families = list(invariants.FAMILIES)
+    jobs = [(label, extra, family) for label, _, extra in VARIANTS for family in families]
+    with ProcessPoolExecutor() as pool:
+        cells = iter(pool.map(_family, jobs))
+    print("| Tracker | Variant | " + " | ".join(families) + " |")
+    print("|---" * (len(families) + 2) + "|")
+    for label, name, _ in VARIANTS:
+        row = [next(cells) for _ in families]
+        print(f"| {label} | {name} | " + " | ".join(row) + " |", flush=True)
+
+
+STEADY_SEEDS = tuple(range(30))
+STEADY_STEPS = 200
+
+
+def _steady(label: str, extra: dict, panel: PanelModel, load, seed: int) -> tuple[bool, float]:
+    """One run in steady light: did it search again in the check, and energy kept."""
+    controller = make(label, extra, 0.5, seed)
+    source = mpp_sdk.BenchLikeSource(
+        SimulatedSource(panel, _FittedSepic(*load), 1.0, initial_duty=0.5),
+        sample_period_s=0.1,
+        settle_tau_s=TAUS_S[seed % len(TAUS_S)],
+        exchange_period_s=PERIOD_S,
+        v_step=1e-3,
+        i_step=1e-3,
+    )
+    noise = np.random.default_rng(seed)
+    again, power = False, []
+    for _ in range(STEADY_STEPS):
+        v, i = source.read()
+        power.append(v * i)
+        source.write(
+            controller.step(
+                max(0.0, v + noise.normal(0.0, NOISE_V)), max(0.0, i + noise.normal(0.0, NOISE_I))
+            )
+        )
+        again = again or getattr(controller, "_rechecks", 0) > 0
+    return again, float(np.mean(power) / panel.mpp(4001)[2])
+
+
+def steady_table(load) -> None:
+    segments = scenarios()[0].segments
+    clear, shaded = segments[0][1], segments[1][1]
+    lights = [
+        ("clear 100 %", clear),
+        ("clear 40 %", _Dim(clear, 0.4)),
+        ("clear 10 %", _Dim(clear, 0.1)),
+        ("shaded 100 %", shaded),
+        ("shaded 20 %", _Dim(shaded, 0.2)),
+    ]
+    print("| Tracker | Light | Runs that search again | Energy default | Energy verify |")
+    print("|---" * 5 + "|")
+    for label in ("Scan&Track", "PSO", "AEE"):
+        for light, panel in lights:
+            base = [_steady(label, {}, panel, load, s) for s in STEADY_SEEDS]
+            fixed = [_steady(label, VERIFY, panel, load, s) for s in STEADY_SEEDS]
+            energy = [100 * np.mean([e for _, e in r]) for r in (base, fixed)]
+            print(
+                f"| {label} | {light} | {sum(a for a, _ in fixed)}/{len(fixed)} | "
+                f"{energy[0]:.1f} | {energy[1]:.1f} |",
+                flush=True,
+            )
+
+
 def main() -> None:
+    families_table()
     load = fit_load()
     cases = [*scenarios(), rising_light(), bench_case()]
     heads = [c.key for c in cases]
@@ -157,6 +251,7 @@ def main() -> None:
             cells.append(f"{energy:.1f}" + (f" ({sum(hits)}/{len(hits)})" if hits else ""))
         cells.append(f"{during_search(label, extra, load):.1f}")
         print(f"| {label} | {name} | " + " | ".join(cells) + " |", flush=True)
+    steady_table(load)
 
 
 if __name__ == "__main__":

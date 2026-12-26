@@ -15,6 +15,7 @@ from mpp_sdk.algorithms import (
     ScanAndTrack,
 )
 from tests.test_quint_findings import _of_peak, _read, _run
+from tests.test_tracker_invariants import _search_bound, _searching
 
 CLASSES = {
     "P&O": PerturbAndObserve,
@@ -104,3 +105,64 @@ def test_verify_search_ends_while_the_light_keeps_changing(label):
 def test_escape_limits_leaves_the_duty_limit(cls):
     tracker = cls(initial_duty=0.9, min_duty=0.1, max_duty=0.9, escape_limits=True)
     assert _run(tracker, 20, "best at low V", 1.0) < 0.9
+
+
+SEARCHERS = ["Scan&Track", "PSO", "AEE"]
+
+
+@pytest.mark.parametrize("label", SEARCHERS)
+def test_verify_bounds_the_search_length(label):
+    """Random light on every step: at most two searches again, then track."""
+    tracker = _bench(label, verify_tolerance=0.1)
+    rng = random.Random(0)
+    duty, length = tracker.duty, 0
+    for _ in range(2000):
+        duty = tracker.step(*_read(duty, "one peak", rng.uniform(0.2, 1.0)))
+        length = length + 1 if _searching(tracker) else 0
+        # Three searches, each with up to three steps of the check.
+        assert length <= 3 * (_search_bound(label) + 3)
+
+
+def _search_lengths(tracker, ticks):
+    duty, lengths, length = tracker.duty, [], 0
+    for _ in range(ticks):
+        duty = tracker.step(*_read(duty, "best at high V", 1.0))
+        if _searching(tracker):
+            length += 1
+        elif length:
+            lengths.append(length)
+            length = 0
+    return lengths
+
+
+def test_two_sided_accept_still_accepts_an_unchanged_point():
+    default = _search_lengths(_bench("AEE", rescan_period=50), 400)
+    fixed = _search_lengths(_bench("AEE", rescan_period=50, two_sided_accept=True), 400)
+    assert fixed == default
+    # A search that accepts a remembered point is much shorter than the first.
+    assert fixed[1] < fixed[0] / 2
+
+
+@pytest.mark.parametrize(
+    "cls", [PerturbAndObserve, IncrementalConductance, AdaptivePerturbAndObserve]
+)
+def test_escape_limits_leaves_the_lower_duty_limit(cls):
+    tracker = cls(initial_duty=0.1, min_duty=0.1, max_duty=0.9, escape_limits=True)
+    tracker.step(20.0, 0.5)
+    # Less power after the step up: back down to the limit.
+    assert tracker.step(19.0, 0.5) == pytest.approx(0.1)
+    assert tracker.step(19.0, 0.5) > 0.1
+
+
+@pytest.mark.parametrize("label", ["Scan&Track", "PSO"])
+def test_verify_lets_the_converter_settle_before_the_check(label):
+    """The first reading after the jump to the best duty is not used."""
+    tracker = _bench(label, verify_tolerance=0.1)
+    search = _search_bound(label)
+    duty = tracker.duty
+    for call in range(1, search + 4):
+        v, i = _read(duty, "one peak", 1.0)
+        if call == search + 2:
+            v, i = 0.0, 0.0  # not settled yet
+        duty = tracker.step(v, i)
+    assert not _searching(tracker)
