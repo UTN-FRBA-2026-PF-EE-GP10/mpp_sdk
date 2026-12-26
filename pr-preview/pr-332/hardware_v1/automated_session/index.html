@@ -865,6 +865,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#control-and-replication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Control and replication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#one-hour-session" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2210,6 +2221,8 @@
       
         
       
+        
+      
     
     
     
@@ -2279,6 +2292,34 @@
     
   
     Two-peak curve comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../results/shade_sim/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shade cases in simulation
   
 
     
@@ -2378,10 +2419,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_5" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_6" >
         
           
-          <label class="md-nav__link" for="__nav_6_5" id="__nav_6_5_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6_6" id="__nav_6_6_label" tabindex="0">
             
   
   
@@ -2399,8 +2440,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_5">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2601,6 +2642,17 @@
     <span class="md-ellipsis">
       
         Recall test
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#control-and-replication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Control and replication
       
     </span>
   </a>
@@ -2875,12 +2927,18 @@ Its data is a check only.</p>
 <li>The floor is in the plan (<code>min_duty</code>) and in each run record (<code>algorithm_params</code>).</li>
 <li>Analysis plan: the primary pair is AEE against AEE no memory, tested alone. The pairs of AEE against
   PSO, Scan&amp;Track and P&amp;O are secondary, with the Holm correction.</li>
+<li>A failed or left out run drops its whole round from every pair. A round counts only if every planned
+  arm has a valid run in it.</li>
 <li>The report shows the test as its own block. Do not compare or pool it with the other blocks.</li>
-<li>The report gives the recovery time of each tracker twice for each light level: first visit and return
-  visits. A shorter time on return shows memory. The first visit to full light is the start of the run.</li>
+<li>The report gives the recovery time of each tracker twice for the 60 % level: first visit and return
+  visits. A shorter time on return shows memory. The first visit to full light is the start of the run,
+  so full light is not compared.</li>
+<li>The report starts with AEE against each arm: energy over the run, paired by round, exact Wilcoxon.</li>
 <li>Recovery rule as in the other blocks: at or above 95 % of the best power for 2 s within the plateau.
   A recovery slower than about 3 s shows as "never". The lamp takes about 1 s to change, which is part of
   the time.</li>
+<li>Each run record keeps the time of every lamp command (<code>lamp_commands</code>), on the clock of its samples.
+  The report uses these times. Older records use a fixed shift of 1 s.</li>
 </ul>
 <p>Choose a preset (or <code>scripts/bench.py campaign start --protocol &lt;id&gt;</code>):</p>
 <table>
@@ -2902,19 +2960,19 @@ Its data is a check only.</p>
 <tr>
 <td><code>recall</code></td>
 <td>recall test only</td>
-<td>28, 4</td>
+<td>35, 4</td>
 <td>23 min</td>
 </tr>
 <tr>
 <td><code>comparison-recall-57</code></td>
 <td>both, panel B at 57 degrees now</td>
-<td>224, 40</td>
+<td>231, 40</td>
 <td>2.5 h</td>
 </tr>
 <tr>
 <td><code>comparison-recall</code></td>
 <td>both, panel B at 90 degrees now</td>
-<td>224, 40</td>
+<td>231, 40</td>
 <td>2.5 h</td>
 </tr>
 </tbody>
@@ -2923,6 +2981,39 @@ Its data is a check only.</p>
 <li>With both, the recall block runs while panel B is at 57 degrees, so you tilt it only once.</li>
 <li>The longest lamp-on time is one recall run: 25 s plus 3 s warm-up. The limits are 110 s and 120 s.</li>
 <li>The estimates are not measured.</li>
+</ul>
+<h2 id="control-and-replication">Control and replication<a class="headerlink" href="#control-and-replication" title="Permanent link">&para;</a></h2>
+<p>Start these from the command line (<code>scripts/bench.py campaign start --protocol &lt;id&gt;</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Content</th>
+<th>Runs, sweeps</th>
+<th>Planner estimate with cooling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>recall-new-57</code></td>
+<td>light that does not come back</td>
+<td>28, 10</td>
+<td>23 min</td>
+</tr>
+<tr>
+<td><code>replication-57</code></td>
+<td>static, by passes, panel B at 57 degrees</td>
+<td>32, 9</td>
+<td>18 min</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>recall-new-57</code> is the control of the recall test: 1.0, 0.6, 0.8, 0.5 and 0.7 of the lamp power,
+  5 s each. Arms: AEE, AEE no memory, PSO and Scan&amp;Track, 7 rounds, duty floor 0.05. Every level has
+  a sweep before and after.</li>
+<li><code>replication-57</code>: AEE, PSO, Scan&amp;Track and P&amp;O, 15 s runs, 8 passes, duty floor 0.10. P&amp;O takes
+  its start duty from 0.12, 0.35, 0.50 and 0.70 in turn.</li>
 </ul>
 <h2 id="one-hour-session">One-hour session<a class="headerlink" href="#one-hour-session" title="Permanent link">&para;</a></h2>
 <p>Preset <code>one-hour</code> measures the static and the dynamic case in one session. Start it from its card in
