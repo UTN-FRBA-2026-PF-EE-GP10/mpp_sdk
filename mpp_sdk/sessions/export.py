@@ -405,9 +405,12 @@ def _result_lines(summary: dict, spread_text, time_text) -> list[str]:
                     cells += [time_text(r["time_s"]), spread_text(r["kept_pct"])]
                 cells.append(spread_text(r["energy_pct"]))
                 if not static:
-                    cells += [
-                        time_text(x["recovery_s"]) if x["counted"] else "-" for x in r["levels"]
-                    ]
+                    for x in r["levels"]:
+                        cell = time_text(x["recovery_s"]) if x["counted"] else "-"
+                        # The time covers only the runs that got back: say how many.
+                        if x["counted"] and x["recovered"] < x["counted"]:
+                            cell += f", back in {x['recovered']} of {x['counted']}"
+                        cells.append(cell)
                 lines.append(
                     "| " + " | ".join([*cells, str(r["counted"]), str(r["left_out"])]) + " |"
                 )
@@ -484,6 +487,8 @@ def _readme(
     ]
     if results_text:
         lines.append("| `results.json` | The results of the web page, without the chart traces. |")
+    lines.append("| `metrics.csv` | The metrics of each run, one row for each run. |")
+    lines.append("| `stats.csv` | Paired statistics of the static runs; empty without them. |")
     for stem, c in curves.items():
         pts = c["points"]
         best = max((p["v"] * p["i"] for p in pts), default=0.0)

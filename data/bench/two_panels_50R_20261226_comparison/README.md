@@ -55,29 +55,29 @@ AEE, PSO and Scan&Track are the fastest to 95 % of the best power (0.9 to 1.2 s;
 
 When the light changes, AEE harvests the most energy (92.1 % of a perfect tracker; PSO, Scan&Track, Fuzzy, P&O, InCond and Adaptive P&O: 84.8 to 90.4 %). After the step to more light, AEE and P&O are back at 95 % first (0.9 to 1.1 s).
 
-| Algorithm | Energy harvested [% of a perfect tracker] | Back at 95 % after light 59 % [s] | Back at 95 % after light 35 % [s] | Back at 95 % after light 25 % [s] | Back at 95 % after light 59 % [s] | Runs counted | Runs left out |
+| Algorithm | Energy harvested [% of a perfect tracker] | Back at 95 % after light 59 %, start [s] | Back at 95 % after light 35 % [s] | Back at 95 % after light 25 % [s] | Back at 95 % after light 59 %, more light [s] | Runs counted | Runs left out |
 |---|---|---|---|---|---|---|---|
-| AEE | 92.1 (91.6 - 92.5) | 1.1 (1.1 - 1.2) | never | never | 1.1 (1.1 - 1.2) | 3 | 0 |
-| PSO | 90.4 (89.6 - 90.7) | 1.7 (1.5 - 1.9) | never | never | 2.8 (2.1 - 3.0) | 3 | 0 |
-| Scan&Track | 86.8 (86.5 - 87.9) | 1.7 (1.6 - 1.7) | never | never | 2.4 (1.9 - 3.0) | 3 | 0 |
-| Fuzzy | 85.8 (82.3 - 87.3) | never | never | never | 3.7 (1.0 - 3.7) | 3 | 0 |
-| P&O | 85.8 (85.2 - 86.9) | never | never | never | 0.9 (0.7 - 1.8) | 3 | 0 |
-| InCond | 85.1 (82.1 - 86.2) | never | never | never | 1.9 (0.9 - 1.9) | 3 | 0 |
-| Adaptive P&O | 84.8 (83.8 - 87.1) | never | never | never | 6.1 (1.6 - 8.0) | 3 | 0 |
+| AEE | 92.1 (91.6 - 92.5) | 1.1 (1.1 - 1.2) | never, back in 0 of 3 | never, back in 0 of 3 | 1.1 (1.1 - 1.2) | 3 | 0 |
+| PSO | 90.4 (89.6 - 90.7) | 1.7 (1.5 - 1.9) | never, back in 0 of 3 | never, back in 0 of 3 | 2.8 (2.1 - 3.0) | 3 | 0 |
+| Scan&Track | 86.8 (86.5 - 87.9) | 1.7 (1.6 - 1.7) | never, back in 0 of 3 | never, back in 0 of 3 | 2.4 (1.9 - 3.0) | 3 | 0 |
+| Fuzzy | 85.8 (82.3 - 87.3) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 3.7 (1.0 - 3.7), back in 2 of 3 | 3 | 0 |
+| P&O | 85.8 (85.2 - 86.9) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 0.9 (0.7 - 1.8) | 3 | 0 |
+| InCond | 85.1 (82.1 - 86.2) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 1.9 (0.9 - 1.9), back in 2 of 3 | 3 | 0 |
+| Adaptive P&O | 84.8 (83.8 - 87.1) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 6.1 (1.6 - 8.0) | 3 | 0 |
 
 ### Changing light, panel B at Perpendicular (about 90 degrees): lamp at 59 %, 35 %, 25 %, 59 %
 
 When the light changes, AEE harvests the most energy (92.9 % of a perfect tracker; PSO, Adaptive P&O, Fuzzy, Scan&Track, InCond and P&O: 79.0 to 91.5 %). After the step to more light, AEE, PSO, Adaptive P&O, Fuzzy and Scan&Track are back at 95 % first (1.8 to 2.7 s).
 
-| Algorithm | Energy harvested [% of a perfect tracker] | Back at 95 % after light 59 % [s] | Back at 95 % after light 35 % [s] | Back at 95 % after light 25 % [s] | Back at 95 % after light 59 % [s] | Runs counted | Runs left out |
+| Algorithm | Energy harvested [% of a perfect tracker] | Back at 95 % after light 59 %, start [s] | Back at 95 % after light 35 % [s] | Back at 95 % after light 25 % [s] | Back at 95 % after light 59 %, more light [s] | Runs counted | Runs left out |
 |---|---|---|---|---|---|---|---|
-| AEE | 92.9 (92.8 - 93.2) | 0.9 (0.9 - 0.9) | 1.6 (1.5 - 2.4) | never | 2.7 (2.7 - 3.6) | 3 | 0 |
-| PSO | 91.5 (91.3 - 92.2) | 2.1 (1.6 - 2.2) | 2.4 (1.5 - 3.6) | never | 2.1 (1.9 - 2.3) | 3 | 0 |
-| Adaptive P&O | 90.6 (81.9 - 90.7) | 2.4 (2.3 - 2.4) | 0.0 (0.0 - 0.0) | never | 2.6 (1.7 - 9.2) | 3 | 0 |
-| Fuzzy | 90.1 (81.4 - 91.1) | 2.5 (2.5 - 2.6) | 1.2 (0.0 - 1.2) | never | 2.1 (1.6 - 8.4) | 3 | 0 |
-| Scan&Track | 90.0 (89.7 - 91.6) | 1.6 (1.3 - 1.7) | 1.7 (1.6 - 2.2) | never | 1.8 (1.6 - 1.9) | 3 | 0 |
-| InCond | 88.0 (78.3 - 88.6) | 2.7 (2.7 - 3.7) | 1.2 (1.2 - 1.4) | never | 3.2 (2.8 - 9.8) | 3 | 0 |
-| P&O | 79.0 (74.6 - 86.9) | 2.7 (2.7 - 2.7) | 1.1 (0.0 - 1.4) | never | 10.5 (3.6 - 10.5) | 3 | 0 |
+| AEE | 92.9 (92.8 - 93.2) | 0.9 (0.9 - 0.9) | 1.6 (1.5 - 2.4) | never, back in 0 of 3 | 2.7 (2.7 - 3.6) | 3 | 0 |
+| PSO | 91.5 (91.3 - 92.2) | 2.1 (1.6 - 2.2) | 2.4 (1.5 - 3.6) | never, back in 0 of 3 | 2.1 (1.9 - 2.3) | 3 | 0 |
+| Adaptive P&O | 90.6 (81.9 - 90.7) | 2.4 (2.3 - 2.4) | 0.0 (0.0 - 0.0) | never, back in 0 of 3 | 2.6 (1.7 - 9.2) | 3 | 0 |
+| Fuzzy | 90.1 (81.4 - 91.1) | 2.5 (2.5 - 2.6) | 1.2 (0.0 - 1.2) | never, back in 0 of 3 | 2.1 (1.6 - 8.4) | 3 | 0 |
+| Scan&Track | 90.0 (89.7 - 91.6) | 1.6 (1.3 - 1.7) | 1.7 (1.6 - 2.2) | never, back in 0 of 3 | 1.8 (1.6 - 1.9) | 3 | 0 |
+| InCond | 88.0 (78.3 - 88.6) | 2.7 (2.7 - 3.7) | 1.2 (1.2 - 1.4) | never, back in 0 of 3 | 3.2 (2.8 - 9.8) | 3 | 0 |
+| P&O | 79.0 (74.6 - 86.9) | 2.7 (2.7 - 2.7) | 1.1 (0.0 - 1.4) | never, back in 0 of 3 | 10.5 (3.6 - 10.5), back in 2 of 3 | 3 | 0 |
 
 How to read the numbers:
 
@@ -116,6 +116,8 @@ How to read the numbers:
 |------|---------|
 | `session.json` | The session checklist, with the curves and runs linked. |
 | `results.json` | The results of the web page, without the chart traces. |
+| `metrics.csv` | The metrics of each run, one row for each run. |
+| `stats.csv` | Paired statistics of the static runs; empty without them. |
 | `curve_20261226_0018_2p_sweep_b57_before.json` | 20261226-0018-2p-sweep-b57-before. 40 points, best 1.64 W. |
 | `curve_20261226_0018_2p_sweep_b57_after_r1.json` | 20261226-0018-2p-sweep-b57-after-r1. 40 points, best 1.68 W. |
 | `curve_20261226_0018_2p_sweep_b57_after_r2.json` | 20261226-0018-2p-sweep-b57-after-r2. 40 points, best 1.65 W. |

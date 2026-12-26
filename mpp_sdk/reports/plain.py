@@ -790,9 +790,29 @@ def _dynamic(
     }
 
 
+def _recall_headline(rows: list[dict], light: str, step: int) -> str:
+    for r in rows:
+        r["strongest"] = False
+    every = [r["algorithm"] for r in rows]
+    back = ", ".join(
+        f"{r['algorithm']} {r['levels'][step]['recovered']} of {r['levels'][step]['counted']}"
+        for r in rows
+    )
+    energy = _range(every, rows, "energy_pct", 1, "%")
+    return (
+        f"With a light that repeats, the median energy was {energy} "
+        "of a perfect tracker. Only the paired tests compare the methods. "
+        f"Return visits to {light} that got back to 95 %: {back}."
+    )
+
+
 def _dynamic_headline(rows: list[dict], steps: list[dict]) -> str:
     if len(rows) == 1:
         return f"Only {rows[0]['algorithm']} has results, so there is nothing to compare."
+    # A recall test is decided by its paired tests: no ranking of medians here.
+    back_to = next((k for k, s in enumerate(steps) if s["change"] == "return visits"), None)
+    if back_to is not None:
+        return _recall_headline(rows, steps[back_to]["light"], back_to)
     best = _best(rows, "energy_pct", high=True, margin=TIE_PCT)
     few = min(r["counted"] for r in rows) < MIN_RUNS
     for r in rows:
@@ -812,10 +832,6 @@ def _dynamic_headline(rows: list[dict], steps: list[dict]) -> str:
         )
     up = next((k for k, s in enumerate(steps) if s["change"] == "more light"), None)
     after = "After the step to more light"
-    # Recall test: the question is the return to a light, here the first one in the table.
-    back_to = next((k for k, s in enumerate(steps) if s["change"] == "return visits"), None)
-    if back_to is not None:
-        up, after = back_to, f"On return visits to {steps[back_to]['light']}"
     if up is not None:
         back = [{"algorithm": r["algorithm"], "t": r["levels"][up]["recovery_s"]} for r in rows]
         fast = _best(back, "t", high=False, margin=TIE_TIME_S)

@@ -1070,3 +1070,33 @@ def test_recall_table_names_the_visit_of_a_repeated_light():
     assert "light 35 %, first visit [s]" in header(visits)
     assert "light 35 %, return visits [s]" in header(visits)
     assert "light 35 % [s]" in header([{"light": "35 %", "change": "less light"}])
+
+
+def test_recall_headline_counts_returns_and_ranks_nobody():
+    from mpp_sdk.reports.plain import _dynamic_headline
+
+    def row(name, energy, back):
+        levels = [{"recovered": back, "counted": 7}]
+        return {"algorithm": name, "counted": 7, "energy_pct": {"median": energy}, "levels": levels}
+
+    rows = [row("AEE", 87.0, 7), row("AEE no memory", 84.4, 4), row("PSO", 83.9, 4)]
+    text = _dynamic_headline(rows, [{"light": "35 %", "change": "return visits"}])
+
+    assert "83.9 to 87.0 %" in text
+    assert "AEE 7 of 7, AEE no memory 4 of 7, PSO 4 of 7" in text
+    assert "harvest the most" not in text and "all are back" not in text
+    assert not any(r["strongest"] for r in rows)
+
+
+def test_results_table_says_how_many_runs_got_back():
+    from mpp_sdk.sessions.export import _result_lines
+
+    level = {"counted": 7, "recovered": 4, "recovery_s": {"median": 2.0}}
+    row = {"algorithm": "PSO", "energy_pct": 1, "counted": 7, "left_out": 0, "levels": [level]}
+    scenario = {"kind": "dynamic", "title": "t", "headline": "h", "algorithms": [row]}
+    scenario |= {"steps": [{"light": "35 %", "change": "return visits"}]}
+    scenario |= {"left_out": [], "warnings": []}
+
+    lines = _result_lines({"scenarios": [scenario], "how_to_read": []}, str, lambda x: "2.0")
+
+    assert any("2.0, back in 4 of 7" in line for line in lines)
