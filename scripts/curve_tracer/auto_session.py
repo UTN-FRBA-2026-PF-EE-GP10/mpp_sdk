@@ -160,6 +160,8 @@ class AutoIO:
     load_session: Callable[[str], Any]
     save_results: Callable[[str, dict], None]
     set_lamp_check: Callable[[Callable[[], str | None]], None] = lambda _check: None
+    # (time.monotonic(), alpha_deg) of a light step, for the record of the running run
+    note_lamp: Callable[[float, float], None] = lambda _at, _alpha: None
     link_lost: Callable[[], bool] = lambda: False  # the Pico stopped answering
     restore_ranges: Callable[[Any], None] = lambda _record: None  # raises AutoError
     # (run id, ids of its reference curves) -> why the light spoiled the run, or None
@@ -928,6 +930,7 @@ class AutoSessionRunner:
                     p = plateaus[nxt[0]]
                     nxt[0] += 1
                     self._lamp_on(p["alpha_deg"], window(p))
+                    io.note_lamp(time.monotonic(), p["alpha_deg"])
 
             self._wait_run(item, hook)
         finally:

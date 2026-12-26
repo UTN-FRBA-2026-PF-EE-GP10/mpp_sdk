@@ -54,7 +54,7 @@ ALGORITHM_PARAM_KEYS = {
     "PSO": ("rescan_period", "restart_threshold", "restart_samples"),
     "SCAN&TRACK": ("rescan_period", "restart_threshold", "restart_samples"),
     "AEE": ("rescan_period", "restart_threshold", "restart_samples"),
-    "AEE no memory": ("rescan_period", "restart_threshold", "restart_samples"),
+    "AEE NO MEMORY": ("rescan_period", "restart_threshold", "restart_samples"),
 }
 
 
@@ -160,6 +160,11 @@ def _execute_run(
             settings["seed"] = request.seed
         if request.lamp is not None:
             settings["lamp"] = request.lamp
+        if (commands := run_cache.lamp_commands()) and "start" in run_info:
+            settings["lamp_commands"] = [
+                {"t": round(at - run_info["start"], 4), "alpha_deg": alpha}
+                for at, alpha in commands
+            ]
         record = RunRecord(
             captured_at=runs_now_utc(),
             label=request.label,

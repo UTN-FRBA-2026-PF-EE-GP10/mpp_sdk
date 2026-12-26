@@ -54,14 +54,18 @@ class Drift:
 
 
 def angle_of(block: str) -> int | None:
-    """Angle of panel B for a block id such as `b90`, `dyn57` or `rec57`, else None."""
-    prefix = next((p for p in ("rec", "dyn", "b") if block.startswith(p)), "")
+    """Angle of panel B for a block id such as `b90`, `dyn57`, `rec57` or `new57`, else None."""
+    prefix = next((p for p in ("rec", "new", "dyn", "b") if block.startswith(p)), "")
     digits = block.removeprefix(prefix)
     return int(digits) if digits != block and digits.isdigit() else None
 
 
 def is_recall(block: str) -> bool:
     return block.startswith("rec")
+
+
+def is_new_levels(block: str) -> bool:
+    return block.startswith("new")
 
 
 def block_title(block: str, positions: list | None = None) -> str:

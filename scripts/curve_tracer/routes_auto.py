@@ -268,6 +268,7 @@ def register_auto_routes(
             load_session=load_session,
             save_results=save_results,
             set_lamp_check=run_cache.set_lamp_check,
+            note_lamp=run_cache.add_lamp_command,
             link_lost=link_lost,
             restore_ranges=restore_ranges,
             run_fault=run_fault,

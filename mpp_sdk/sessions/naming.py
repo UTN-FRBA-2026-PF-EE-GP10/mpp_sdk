@@ -91,6 +91,9 @@ def readable_text(item: PlanItem, plan: Plan) -> str:
     elif block.startswith("rec"):
         parts.append(f"panel B at {block[3:]} degrees")
         parts.append("recall test")
+    elif block.startswith("new"):
+        parts.append(f"panel B at {block[3:]} degrees")
+        parts.append("new levels test")
     # One start duty is the same in every run of the algorithm, so it says
     # little. It is shown only when the plan uses more than one.
     if (

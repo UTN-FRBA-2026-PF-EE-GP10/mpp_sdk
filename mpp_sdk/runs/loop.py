@@ -134,7 +134,7 @@ def run_control_loop(
     `run_info`, if given, is filled at the end (also on an exception) with
     `step_period_mean_ms`, `step_period_max_ms` (None below two steps) and
     `bad_frames` (frames the source rejected during this run, None if the
-    source does not count them).
+    source does not count them), and `start`, the `clock()` value at t = 0.
 
     `period_s > 0` adds a `sleep()` pad between steps; 0 (default) runs as
     fast as `source.read()/write()` allow. `on_sample`, if given, is
@@ -255,6 +255,7 @@ def run_control_loop(
         with contextlib.suppress(Exception):
             source.write(0.0)
         if run_info is not None:
+            run_info["start"] = start  # `clock()` at t = 0 of the samples
             gaps = [(b - a) * 1000.0 for a, b in zip(step_starts, step_starts[1:], strict=False)]
             run_info["suspect_readings"] = suspect_total
             run_info["settle_failures"] = (

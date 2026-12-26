@@ -215,7 +215,7 @@ def test_start_records_the_ranges_in_use(tmp_path, monkeypatch):
         runner=SimpleNamespace(bind=lambda io: None, start=lambda sid: {}, active=lambda: False),
         cache=None,
         commands=None,
-        run_cache=SimpleNamespace(snapshot=None, set_lamp_check=None),
+        run_cache=SimpleNamespace(snapshot=None, set_lamp_check=None, add_lamp_command=None),
         lamp=None,
         lamp_steps=None,
         patch_lock=threading.Lock(),

@@ -141,6 +141,7 @@ class _LiveRunCache:
             self._abort_reason = None
             self._saved_run_id = None
             self._lamp_check = None
+            self._lamp_commands: list[tuple[float, float]] = []
             self._simulated = simulated
             self._reference_points = reference_points
             return True
@@ -153,6 +154,15 @@ class _LiveRunCache:
     def set_lamp_check(self, check: Callable[[], str | None]) -> None:
         with self._lock:
             self._lamp_check = check
+
+    def add_lamp_command(self, at: float, alpha_deg: float) -> None:
+        """A light step of the running run. `at` is a `time.monotonic()` value."""
+        with self._lock:
+            self._lamp_commands.append((at, alpha_deg))
+
+    def lamp_commands(self) -> list[tuple[float, float]]:
+        with self._lock:
+            return list(getattr(self, "_lamp_commands", ()))
 
     def lamp_check(self) -> str | None:
         """Why the lamp makes this run invalid, or None."""

@@ -33,7 +33,8 @@ mean are flagged. The lamp or the panels drifted during the block."""
 
 LAMP_STEP_LEAD_S = 1.0
 """On the bench, the light changes up to this long before the planned time in the
-run record: the runner starts its lamp clock before the first sample."""
+run record: the runner starts its lamp clock before the first sample. Only for
+records without the times of the lamp commands."""
 
 
 @dataclass(frozen=True)
@@ -252,11 +253,20 @@ def not_graded_reason(run: RunRecord) -> str | None:
 
 
 def run_plateaus(run: RunRecord, plateaus: tuple[Plateau, ...]) -> tuple[Plateau, ...]:
-    """The plateaus as they happened in `run`: on hardware, each step is early."""
-    if run.source != "hardware" or not plateaus:
+    """The plateaus as they happened in `run`: the recorded lamp command times,
+    else, on hardware, each step is early by a fixed shift."""
+    if not plateaus:
         return plateaus
-    starts = [plateaus[0].start_s]
-    starts += [max(p.start_s - LAMP_STEP_LEAD_S, 0.0) for p in plateaus[1:]]
+    times = [c.get("t") for c in (run.settings or {}).get("lamp_commands") or ()]
+    bounds = [plateaus[0].start_s, *times, plateaus[-1].end_s]
+    measured = len(times) == len(plateaus) - 1 and all(isinstance(b, (int, float)) for b in bounds)
+    if measured and all(a < b for a, b in zip(bounds, bounds[1:], strict=False)):
+        starts = bounds[:-1]
+    elif run.source != "hardware":
+        return plateaus
+    else:
+        starts = [plateaus[0].start_s]
+        starts += [max(p.start_s - LAMP_STEP_LEAD_S, 0.0) for p in plateaus[1:]]
     ends = [*starts[1:], plateaus[-1].end_s]
     return tuple(
         replace(p, start_s=a, duration_s=b - a)
