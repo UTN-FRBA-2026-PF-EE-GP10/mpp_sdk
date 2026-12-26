@@ -26,6 +26,7 @@
   the five algorithms on one and two peaks, and P&O by start duty.
 - `data/bench/two_panels_50R_20261226_comparison/` - the comparison session: seven trackers, 11 passes
   at 57 and 90 degrees, and changing light, with all sweeps, runs and statistics.
+  Read its `GUIDE.md` first.
 - `data/bench/no_light_checks_20261224/` - board checks without light or mains: dimmer Test 0 and
   the SPI watchdogs.
 - `data/curves/`, `data/runs/`, `data/sessions/`: operator data, git-ignored, one JSON file per record.

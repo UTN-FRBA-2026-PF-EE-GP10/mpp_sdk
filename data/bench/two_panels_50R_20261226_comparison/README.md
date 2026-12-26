@@ -3,6 +3,8 @@
 
 # comparison-57
 
+Context, file formats and column meanings: [GUIDE.md](GUIDE.md).
+
 36 curve-tracer sweeps, 196 closed-loop runs and the session checklist, from the session of 2026-12-26. Exported by `mpp-sdk session-export`.
 
 ## Setup
