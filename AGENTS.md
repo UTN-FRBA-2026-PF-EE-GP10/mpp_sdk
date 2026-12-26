@@ -76,6 +76,7 @@ All implement `MPPTAlgorithm.step(V, I) -> D` and own their state.
   `AntExploreExploit` (remembers past peaks).
 - Planned: a model-informed candidate scan, later a data-driven baseline.
 - `firmware/mppt-po` is the `no_std` integer port of P&O. A fixture test cross-checks it against Python.
+- `firmware/mppt-aee` is the same for AEE. After a change to AEE, rerun `scripts/gen_aee_traces.py`.
 - `quint/mppt/` holds models of the trackers. After a tracker change, update its model (`docs/quint.md`).
 
 **Algorithms must stay portable to a Pico-class MCU.**

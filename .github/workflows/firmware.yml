@@ -124,3 +124,35 @@ jobs:
 
       - name: Test
         run: cargo test --locked
+
+  mppt-aee:
+    name: mppt-aee unit tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware/mppt-aee
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@1.97.0
+        with:
+          targets: thumbv6m-none-eabi
+          components: rustfmt, clippy
+
+      - name: Cache cargo registry and build artefacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: firmware/mppt-aee
+
+      - name: Format check
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build for the Pico (no_std)
+        run: cargo build --release --locked --target thumbv6m-none-eabi
