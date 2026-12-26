@@ -13,7 +13,7 @@ use critical_section::Mutex;
 use embassy_time::{Duration, Ticker};
 use mppt_aee::{AntExploreExploit, Config, duty_ppm};
 use portable_atomic::Ordering;
-use safety_checks::{TrackerStop, tracker_stop};
+use safety_checks::{Misses, TrackerStop, tracker_stop};
 
 use crate::{
     CUTOFF_TRIPPED, DUTY, FIRMWARE_MODE, FirmwareMode, MEAS_I_MA, MEAS_TRIGGER_COUNT, MEAS_V_MV,
@@ -23,8 +23,6 @@ use crate::{
 /// The control period of the host loop, so the bench settings keep their
 /// meaning.
 const PERIOD: Duration = Duration::from_millis(100);
-/// Periods without a measurement before the tracker gives up.
-const MAX_MISSES: u8 = 3;
 
 /// The last step, for the status frame.
 #[derive(Clone, Copy)]
@@ -45,7 +43,7 @@ const SEARCHING: u8 = 0b10;
 struct Run {
     aee: AntExploreExploit,
     trigger: u32,
-    misses: u8,
+    misses: Misses,
 }
 
 struct State {
@@ -118,7 +116,7 @@ pub fn start(permille: u16) -> bool {
         state.run = Some(Run {
             aee,
             trigger: command(duty),
-            misses: 0,
+            misses: Misses::default(),
         });
         defmt::info!("tracker: started at {} permille", permille);
     });
@@ -132,7 +130,7 @@ pub fn stop(reason: TrackerStop) {
         if state.run.take().is_none() {
             return;
         }
-        if reason != TrackerStop::Host {
+        if reason.zeroes_duty() {
             DUTY.store(0, Ordering::Relaxed);
         }
         state.reply.flags = (reason as u8) << 2;
@@ -149,11 +147,11 @@ fn step() {
         let Some(run) = state.run.as_mut() else {
             return false;
         };
-        if MEASURED_TRIGGER.load(Ordering::Relaxed) != run.trigger {
-            run.misses += 1;
-            return run.misses >= MAX_MISSES;
+        let measured = MEASURED_TRIGGER.load(Ordering::Relaxed) == run.trigger;
+        let give_up = run.misses.tick(measured);
+        if !measured {
+            return give_up;
         }
-        run.misses = 0;
         let v_mv = MEAS_V_MV.load(Ordering::Relaxed);
         let i_ma = MEAS_I_MA.load(Ordering::Relaxed);
         let duty = run.aee.step(v_mv, i_ma);

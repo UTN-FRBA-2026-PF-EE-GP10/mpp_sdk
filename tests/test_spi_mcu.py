@@ -502,7 +502,7 @@ def _progress_frame(
     return [*data, checksum, 0, 0, 0]  # ack=0 (a progress reply never also acks a bulk request)
 
 
-def test_poll_sweep_progress_sends_stream_poll_then_a_plain_frame(spi_mcu_source):
+def test_poll_sweep_progress_never_sends_a_duty_frame(spi_mcu_source):
     """One-iteration-lag protocol: the poll command rides the first
     exchange, the response to it rides the second."""
     src = spi_mcu_source()
@@ -513,7 +513,7 @@ def test_poll_sweep_progress_sends_stream_poll_then_a_plain_frame(spi_mcu_source
     src.poll_sweep_progress()
     assert len(src._spi.sent) == 2
     assert src._spi.sent[0][3] == 0xB4  # CMD_STREAM_POLL
-    assert src._spi.sent[1][3] == 0x00  # plain duty frame
+    assert src._spi.sent[1][3] == 0x02  # read measurement
 
 
 def test_poll_sweep_progress_parses_a_mid_sweep_point(spi_mcu_source):

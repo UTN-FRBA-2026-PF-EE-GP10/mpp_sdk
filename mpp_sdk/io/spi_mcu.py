@@ -744,7 +744,8 @@ class SpiMcuSource(SignalSource):
         self.no_sweep_reported = False
         with self._lock:
             self._send_cmd(cmd=_CMD_STREAM_POLL)
-            result = self._xfer_checked(self._duty, cmd=0)
+            # Not a duty frame: that would stop the on-board tracker.
+            result = self._xfer_checked(self._duty, cmd=_CMD_READ_MEASUREMENT)
             status = self._status  # another thread can change it after the lock
         if result is None:
             return None

@@ -12,6 +12,7 @@ through the Python class. The exit code is 1 if the two do not agree.
 from __future__ import annotations
 
 import argparse
+import signal
 import sys
 import time
 from contextlib import nullcontext
@@ -70,6 +71,8 @@ def main() -> int:
     parser.add_argument("--device", type=int, default=0)
     parser.add_argument("--out", type=Path, help="directory for the run record")
     args = parser.parse_args()
+    # `timeout` and systemd send SIGTERM: run the same cleanup as Ctrl-C.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
 
     with SpiMcuSource(bus=args.bus, device=args.device) as source:
         source.configure(vin_range="mid", vout_range="mid")
