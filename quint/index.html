@@ -2020,6 +2020,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-is-checked-and-how" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is checked, and how
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#invariants-by-tracker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Invariants by tracker
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#why-we-use-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2545,6 +2567,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#what-is-checked-and-how" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is checked, and how
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#invariants-by-tracker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Invariants by tracker
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#why-we-use-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2715,6 +2759,235 @@ events and looks for one that breaks a statement. That sequence is a <strong>cou
 <a href="https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/tree/main/quint/mppt"><code>quint/mppt/</code></a>.
 A model is a second, smaller copy of a tracker: the same decisions, with integers and
 small panel tables instead of real curves. Fuzzy logic has no model.</p>
+<h2 id="what-is-checked-and-how">What is checked, and how<a class="headerlink" href="#what-is-checked-and-how" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Runs on</th>
+<th>Kind</th>
+<th>In CI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>quint_mppt.py check</code></td>
+<td>the hand-written models</td>
+<td>random simulation, fixed seed</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>tests/test_quint_replay.py</code></td>
+<td>Python classes (P&amp;O also in Rust)</td>
+<td>replay of 17 saved traces</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>tests/test_quint_findings.py</code></td>
+<td>Python classes</td>
+<td>hand-written cases from counterexamples</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>tests/test_tracker_invariants.py</code></td>
+<td>Python classes</td>
+<td>every case of small scenario sets, and seeded random long runs</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The models are a hand-written copy of the trackers. A Quint result is a result about the model.</li>
+<li>The replay links model and code only on the saved traces. It compares decisions, with small tolerances for AEE.</li>
+<li>Counterexamples are <strong>not</strong> replayed automatically. A person writes a test on the Python class.</li>
+<li>There is <strong>no exhaustive model checking</strong> (<code>quint verify</code> is not used).</li>
+<li>"Exhaustive" below means every case of one small scenario set. It does not cover all states, panels or times.</li>
+<li>None of this is a proof.</li>
+</ul>
+<h2 id="invariants-by-tracker">Invariants by tracker<a class="headerlink" href="#invariants-by-tracker" title="Permanent link">&para;</a></h2>
+<p>The results below are for the Python classes with the bench settings, from <code>tests/test_tracker_invariants.py</code>.
+Panels are the integer tables of the models. Scenario sets:</p>
+<ul>
+<li><strong>Steps:</strong> every change from one of 10 lights (3 shadings at 100, 60, 20 %, and dark) to another lit one, at each
+  tick from 0 to 29. Changes into dark are left out, because a dark panel has no peak.</li>
+<li><strong>Ramps:</strong> dawn and dusk in small steps, 4 lengths, 3 shadings, from the start or after 80 ticks.</li>
+<li><strong>Moving shade:</strong> the best peak moves from one voltage to the other, both ways, 3 levels, 4 speeds.</li>
+<li><strong>Long:</strong> 20 seeded random runs of 5200 ticks or more (steps, drift, shade, dark).</li>
+</ul>
+<p>Global trackers start at duty 0.5. Local trackers start at 0.1, 0.3, 0.5, 0.7 and 0.9, and are judged only where
+the last light has one peak: 810 step cases, 24 ramp cases and 10 long runs for each start.</p>
+<p>"No restart in steady light" uses 9 lit lights, 5 starts and 600 ticks each.
+"Duty stays within its limits" also has a made-up source that pushes each local tracker to each limit.
+From 0.9 it cannot reach the lower limit, for the reason given below (strict xfail).</p>
+<table>
+<thead>
+<tr>
+<th>Invariant</th>
+<th>P&amp;O</th>
+<th>Adaptive P&amp;O</th>
+<th>InCond</th>
+<th>Fuzzy</th>
+<th>Scan&amp;Track</th>
+<th>PSO</th>
+<th>AEE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Duty stays within its limits</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+</tr>
+<tr>
+<td>Step stays within its limits</td>
+<td>-</td>
+<td>holds</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+</tr>
+<tr>
+<td>A search ends in a bounded number of steps</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+</tr>
+<tr>
+<td>Memory and point list stay bounded</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>holds</td>
+</tr>
+<tr>
+<td>No restart in steady light</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>-</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+</tr>
+<tr>
+<td>Near the peak after light steps</td>
+<td>(1)</td>
+<td>(1)</td>
+<td>(1)</td>
+<td>(1)</td>
+<td>fails 363/2430</td>
+<td>fails 415/2430</td>
+<td>fails 412/2430</td>
+</tr>
+<tr>
+<td>Near the peak after ramps</td>
+<td>(1)</td>
+<td>(1)</td>
+<td>(1)</td>
+<td>(1)</td>
+<td>fails 8/72</td>
+<td>fails 5/72</td>
+<td>fails 2/72</td>
+</tr>
+<tr>
+<td>Near the peak after a moving shade</td>
+<td>(2)</td>
+<td>(2)</td>
+<td>(2)</td>
+<td>(2)</td>
+<td>fails 24/24</td>
+<td>fails 24/24</td>
+<td>fails 24/24</td>
+</tr>
+<tr>
+<td>Near the peak after a long run</td>
+<td>(1)</td>
+<td>(1)</td>
+<td>(1)</td>
+<td>(1)</td>
+<td>holds</td>
+<td>holds</td>
+<td>fails 1/20</td>
+</tr>
+</tbody>
+</table>
+<p>(1) See the next table. (2) Not judged: the panel has two peaks.</p>
+<p>Local trackers, one peak:</p>
+<table>
+<thead>
+<tr>
+<th>Scenario set and start</th>
+<th>P&amp;O</th>
+<th>Adaptive P&amp;O</th>
+<th>InCond</th>
+<th>Fuzzy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Steps, start 0.1 to 0.7</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+</tr>
+<tr>
+<td>Steps, start 0.9</td>
+<td>fails 723/810</td>
+<td>fails 723/810</td>
+<td>fails 288/810</td>
+<td>fails 723/810</td>
+</tr>
+<tr>
+<td>Ramps, start 0.1 to 0.7</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+</tr>
+<tr>
+<td>Ramps, start 0.9</td>
+<td>fails 24/24</td>
+<td>fails 24/24</td>
+<td>fails 8/24</td>
+<td>fails 24/24</td>
+</tr>
+<tr>
+<td>Long, all 5 starts</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+<td>holds</td>
+</tr>
+</tbody>
+</table>
+<p>"Near the peak" means at least 85 % of the best power in each of the last 20 of 200 ticks of steady light.
+"Holds" means no violation in these sets. The counts depend on the sets. They are not field failure rates.
+The tests assert each count.</p>
+<p>Each "fails" is a strict xfail. The reasons seen:</p>
+<ul>
+<li>Local trackers, start 0.9: the first step is clamped to the start, so the power does not change (dP = 0)
+  and the duty never moves. No sensor noise is modelled.</li>
+<li>Light steps: the change comes during a search, or the restart detector does not fire.
+  AEE also accepts a remembered point away from the peak.</li>
+<li>Ramps: light in small steps is missed. Some failed runs start no new search, some start one.</li>
+<li>Moving shade: no tracker starts a new search.</li>
+<li>Long run: AEE accepts a remembered point away from the peak.</li>
+</ul>
 <h2 id="why-we-use-it">Why we use it<a class="headerlink" href="#why-we-use-it" title="Permanent link">&para;</a></h2>
 <p>A unit test checks the sequences that a person thought of. A tracker fails on the
 sequences that nobody thought of: the light changes during a search, two readings give
@@ -2783,7 +3056,7 @@ remove the mark.</p>
 <p>A model that drifts from the code proves nothing. So traces from the models are saved,
 and the tests feed the same readings to the Python classes and to the Rust port of P&amp;O.
 Both must take the same decisions. This replay runs in CI and does not need Quint:</p>
-<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>tests/test_quint_replay.py<span class="w"> </span>tests/test_quint_findings.py
+<div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>tests/test_quint_replay.py<span class="w"> </span>tests/test_quint_findings.py<span class="w"> </span>tests/test_tracker_invariants.py
 cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--manifest-path<span class="w"> </span>firmware/mppt-po/Cargo.toml
 </code></pre></div>
 <p>The invariant <code>check</code> does <strong>not</strong> run in CI. Run it after a change to a tracker or a model.</p>
@@ -2799,9 +3072,11 @@ cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span
 <h2 id="limits">Limits<a class="headerlink" href="#limits" title="Permanent link">&para;</a></h2>
 <ul>
 <li>"Holds" means that random runs found no violation. It is not a proof.</li>
-<li>The panels are small integer tables, with two light levels.</li>
+<li>The panels are small integer tables: one single peak, and a shade between two two-peak curves.</li>
+<li>Light changes in levels of 5 points or more in the models.</li>
 <li>No sensor noise, ripple, converter delay or float rounding.</li>
-<li>A moving shade and very long runs are not modelled.</li>
+<li>Long runs in the models are 3000 steps, for the safety invariants only. The light changes at most 40 times
+  (<code>MAX_CHANGES</code>) and then holds, so most of each run is in steady light.</li>
 </ul>
 <p>The trackers are meant for real PV systems, so these gaps matter. A result from the
 models does not replace a simulation on real curves or a bench measurement.</p>
