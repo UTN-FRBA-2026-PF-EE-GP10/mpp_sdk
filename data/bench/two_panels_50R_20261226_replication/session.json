@@ -1496,7 +1496,7 @@
     {
       "id": "unexpected-behaviour",
       "text": "Was there any unexpected behaviour during the session?",
-      "answer": ""
+      "answer": "- One Scan&Track run paused the session: the Pi could not read the dimmer status (dimmer status unreadable). The lamp turned off, the link was fine after, and the retry worked. Cause unknown."
     }
   ]
 }
