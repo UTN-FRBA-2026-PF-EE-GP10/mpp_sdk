@@ -312,6 +312,7 @@ def register_run_routes(
             control_period_ms=body.control_period_ms,
             lamp=lamp_plan.settings() if lamp_plan is not None else None,
             seed=body.seed,
+            min_duty=body.min_duty,
             algorithm_params=dict(body.algorithm_params or {}),
             title=body.title,
         )

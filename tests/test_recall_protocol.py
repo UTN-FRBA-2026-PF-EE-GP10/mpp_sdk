@@ -1,0 +1,74 @@
+from datetime import UTC, datetime
+
+import pytest
+
+from mpp_sdk.reports import passes as ps
+from mpp_sdk.reports import plain
+from mpp_sdk.sessions import naming
+from mpp_sdk.sessions.protocol import Plan, get_protocol, plan_session
+
+LAMP = {"power": 0.59}
+
+
+def _plan(protocol_id):
+    return plan_session(get_protocol(protocol_id), seed=7, lamp=LAMP)
+
+
+def _runs(plan, block):
+    return [i for i in plan.items if i.kind == "run" and i.block == block]
+
+
+@pytest.mark.parametrize(
+    ("protocol_id", "blocks"),
+    [
+        ("recall", ["rec57"]),
+        ("comparison-recall-57", ["b57", "dyn57", "rec57", "b90", "dyn90"]),
+        ("comparison-recall", ["b90", "dyn90", "b57", "dyn57", "rec57"]),
+    ],
+)
+def test_recall_presets_order_and_duty_floor(protocol_id, blocks):
+    plan = _plan(protocol_id)
+    assert list(dict.fromkeys(i.block for i in plan.items if i.kind != "operator")) == blocks
+    assert len({i.id for i in plan.items}) == len(plan.items)
+    for item in plan.items:
+        assert item.min_duty == (0.05 if item.kind == "run" and item.block == "rec57" else None)
+        assert ("min_duty" in item.to_dict()) == (item.min_duty is not None)
+    assert Plan.from_dict(plan.to_dict()) == plan
+
+
+def test_recall_runs():
+    runs = _runs(_plan("recall"), "rec57")
+    assert len(runs) == 14
+    assert {r.duration_s for r in runs} == {60.0}
+    levels = [p["power"] for p in runs[0].lamp_profile]
+    assert levels[0] == levels[2] > levels[1] == levels[3]
+    refs = [p["curve_ref"] for p in runs[0].lamp_profile]
+    assert refs[0] == refs[2] != refs[1] == refs[3]
+    assert ps.angle_of("rec57") == 57
+
+
+def test_comparison_recall_keeps_every_comparison_item():
+    def key(plan, skip):
+        return sorted(
+            (i.id.split("-run-")[0], i.algorithm or i.kind) for i in plan.items if i.block != skip
+        )
+
+    assert key(_plan("comparison-recall-57"), "rec57") == key(_plan("comparison-57"), None)
+
+
+@pytest.mark.parametrize("protocol_id", ["recall", "comparison-recall", "comparison-recall-57"])
+def test_record_labels_fit(protocol_id):
+    prefix = naming.session_prefix(protocol_id, datetime(2026, 12, 25, 23, 59, tzinfo=UTC))
+    for item in _plan(protocol_id).items:
+        naming.record_label(prefix, item)
+
+
+def test_recall_table_splits_first_and_return_visits():
+    steps = [{"light": light, "change": "x"} for light in ("59 %", "35 %") * 6]
+    columns = plain._visits(steps)
+    assert [(s["light"], s["change"], ks) for s, ks in columns] == [
+        ("59 %", "first visit", [0]),
+        ("35 %", "first visit", [1]),
+        ("59 %", "return visits", [2, 4, 6, 8, 10]),
+        ("35 %", "return visits", [3, 5, 7, 9, 11]),
+    ]

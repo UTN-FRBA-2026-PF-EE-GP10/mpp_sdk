@@ -109,6 +109,8 @@ class Scenario:
     # treatment (algorithm and start duty) in random order, between two sweeps.
     # 0 keeps one shuffle of all the runs between two sweeps.
     passes: int = 0
+    # Duty floor of the runs of this scenario. None keeps the floor of the server.
+    min_duty: float | None = None
 
     def __post_init__(self) -> None:
         if self.passes < 0:
@@ -451,6 +453,17 @@ ONE_HOUR_DYNAMIC_REPEATS = 2
 ONE_HOUR_FRACTIONS = (1.0, 0.6, 0.42, 1.0)
 
 
+# Recall test: the light comes back to a level that was seen before, so a tracker
+# that remembers its old peaks has a use for them. In dim light at 57 degrees the
+# best peak needs a duty near 0.06 to 0.08, below the usual floor of 0.10.
+RECALL_ID = "S4"
+RECALL_ANGLE = 57
+RECALL_FRACTIONS = (1.0, 0.6) * 6
+RECALL_PLATEAU_S = 5.0
+RECALL_REPEATS = 2
+RECALL_MIN_DUTY = 0.05
+
+
 def angle_blocks(
     angles: tuple[int | None, ...],
     passes: int,
@@ -513,7 +526,20 @@ COMPARISON_RUN_S = 15.0
 COMPARISON_DYNAMIC_REPEATS = 3
 
 
-def _comparison_blocks(first_angle: int = 90) -> tuple[Block, ...]:
+def _recall_block() -> Block:
+    scenario = _dynamic_scenario(
+        RECALL_PLATEAU_S,
+        RECALL_REPEATS,
+        RECALL_FRACTIONS,
+        (*COMPARISON_LOCAL, *COMPARISON_SEARCH),
+    )
+    return Block(
+        RECALL_ANGLE,
+        replace(scenario, id=RECALL_ID, title="Recall test", min_duty=RECALL_MIN_DUTY),
+    )
+
+
+def _comparison_blocks(first_angle: int = 90, recall: bool = False) -> tuple[Block, ...]:
     static = angle_blocks(
         ONE_HOUR_ANGLES,
         COMPARISON_PASSES,
@@ -531,6 +557,9 @@ def _comparison_blocks(first_angle: int = 90) -> tuple[Block, ...]:
     # The changing light is measured at both angles: a memory of old peaks can
     # only matter when there is more than one peak. Each angle stays together.
     at = {s.b_angle: (s, Block(s.b_angle, dynamic)) for s in static}
+    if recall:
+        # While panel B is still at this angle, so it is tilted only once.
+        at[RECALL_ANGLE] = (*at[RECALL_ANGLE], _recall_block())
     other = next(a for a in ONE_HOUR_ANGLES if a != first_angle)
     return (*at[first_angle], *at[other])
 
@@ -621,6 +650,25 @@ _PROTOCOLS = {
             )
             for protocol_id, angle in (("comparison", 90), ("comparison-57", 57))
         ),
+        Protocol(
+            "recall",
+            f"Two panels in series, recall test only, panel B at {RECALL_ANGLE} degrees",
+            1,
+            TWO_PANEL_SETUP,
+            (_recall_block(),),
+            lamp={"power": BOARD_LAMP_POWER},
+        ),
+        *(
+            Protocol(
+                protocol_id,
+                f"Two panels in series, all seven trackers and recall test, {angle} degrees first",
+                1,
+                TWO_PANEL_SETUP,
+                _comparison_blocks(angle, recall=True),
+                lamp={"power": BOARD_LAMP_POWER},
+            )
+            for protocol_id, angle in (("comparison-recall", 90), ("comparison-recall-57", 57))
+        ),
         *(
             Protocol(
                 protocol_id,
@@ -680,12 +728,14 @@ class PlanItem:
     # Tilt of panel B in the block of this item. None for a single panel, and
     # in plans stored before this field existed.
     b_angle: int | None = None
+    # Duty floor of a run. None keeps the floor of the server.
+    min_duty: float | None = None
 
     def to_dict(self) -> dict:
         d = dict(self.__dict__)
         # Left out when not set, so a plan without passes has the same JSON as
         # before and an older version of this code can still read it.
-        for key in ("pass_no", "curve_ref_after", "b_angle"):
+        for key in ("pass_no", "curve_ref_after", "b_angle", "min_duty"):
             if d[key] is None:
                 del d[key]
         if self.lamp_profile is not None:
@@ -892,6 +942,7 @@ def _dynamic_block(
                 lamp={"alpha_deg": levels[0]["alpha_deg"], "warmup_s": warm},
                 curve_ref=profile[0]["curve_ref"],
                 lamp_profile=profile,
+                min_duty=sc.min_duty,
             )
         )
     items.extend(sweep(lv, "after") for lv in distinct.values())
@@ -1001,7 +1052,10 @@ def plan_session(
     for n, blk in enumerate(protocol.blocks):
         angle = b_angles[n] if b_angles is not None else blk.b_angle
         dyn = blk.scenario.dynamic
-        if dyn:
+        if blk.scenario.id == RECALL_ID:
+            # Never `dyn`: the reports group by block and must keep it apart.
+            bid = f"rec{angle}"  # short: record labels have a length limit
+        elif dyn:
             # Two changing light blocks need their own item names.
             bid = f"dyn{angle}" if several_dynamic else "dyn"
         else:

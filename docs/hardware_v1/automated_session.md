@@ -69,6 +69,36 @@ Its data is a check only.
 - The operator tilts panel B once.
 - A stopped session can be resumed.
 
+## Recall test
+
+This test shows if a tracker profits from its memory when a light level comes back.
+
+- The test is designed for repeating light. It favours trackers that remember old peaks.
+- Changing lamp at 57 degrees: 12 plateaus of 5 s, 1.0 and 0.6 of the lamp power in turn (60 s).
+- All seven trackers of the comparison, 2 runs each, start duty 0.5, in random order.
+- The duty floor is 0.05, the same for all seven. In dim light the best peak needs about 0.06 to 0.08.
+  All other runs keep 0.10. No tracker parameter changes.
+- The floor is in the plan (`min_duty`) and in each run record (`algorithm_params`).
+- The report shows the test as its own block. Do not compare or pool it with the other blocks.
+- The report gives the recovery time of each tracker twice for each light level: first visit and return
+  visits. A shorter time on return shows memory. The first visit to full light is the start of the run.
+- Recovery rule as in the other blocks: at or above 95 % of the best power for 2 s within the plateau.
+  A recovery slower than about 3 s shows as "never". The lamp takes about 1 s to change, which is part of
+  the time.
+
+Choose a preset (or `scripts/bench.py campaign start --protocol <id>`):
+
+| Preset | Content | Runs, sweeps | Planner estimate with cooling |
+| --- | --- | --- | --- |
+| `comparison-57` | comparison only | 196, 36 | 2.1 h |
+| `recall` | recall test only | 14, 4 | 21 min |
+| `comparison-recall-57` | both, panel B at 57 degrees now | 210, 40 | 2.4 h |
+| `comparison-recall` | both, panel B at 90 degrees now | 210, 40 | 2.4 h |
+
+- With both, the recall block runs while panel B is at 57 degrees, so you tilt it only once.
+- The longest lamp-on time is one recall run: 60 s plus 3 s warm-up. The limits are 110 s and 120 s.
+- The estimates are not measured.
+
 ## One-hour session
 
 Preset `one-hour` measures the static and the dynamic case in one session. Start it from its card in

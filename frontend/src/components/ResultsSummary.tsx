@@ -141,7 +141,9 @@ function DynamicTable({ s }: { s: DynamicScenario }) {
           <TableHead className={HEAD}>Energy harvested [% of a perfect tracker]</TableHead>
           {s.steps.map((step) => (
             <TableHead key={step.index} className={HEAD}>
-              Back at 95 % after the {step.change === 'start' ? 'start' : 'step'} to {step.light} [s]
+              {step.change.includes('visit')
+                ? `Back at 95 % at ${step.light}, ${step.change} [s]`
+                : `Back at 95 % after the ${step.change === 'start' ? 'start' : 'step'} to ${step.light} [s]`}
             </TableHead>
           ))}
           <TableHead className={`${HEAD} ${WIDE_ONLY}`}>Runs counted</TableHead>
@@ -163,7 +165,11 @@ function DynamicTable({ s }: { s: DynamicScenario }) {
                 key={s.steps[k].index}
                 x={l.recovery_s}
                 none={l.counted > 0 ? 'never' : '-'}
-                note={l.recovered < l.counted ? `${l.recovered} of ${l.counted} runs` : undefined}
+                note={
+                  l.recovered < l.counted
+                    ? `${l.recovered} of ${l.counted} ${s.steps[k].change.includes('visit') ? 'visits' : 'runs'}`
+                    : undefined
+                }
               />
             ))}
             <Runs counted={r.counted} leftOut={r.left_out} />

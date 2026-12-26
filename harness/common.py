@@ -23,7 +23,7 @@ class AlgorithmSpec(NamedTuple):
 
     label: str
     color: str
-    make: Callable[[float], object]
+    make: Callable[..., object]  # make(initial_duty, **constructor_overrides)
 
 
 # The bench string gives about 3 W. With the simulation settings the local
@@ -97,7 +97,9 @@ def algorithm_specs(
 
     def _spec(label: str, color: str, cls: type, **kwargs: object) -> AlgorithmSpec:
         settings = {**kwargs, **params.get(label, {}), "min_duty": 0.1, "max_duty": 0.9}
-        return AlgorithmSpec(label, color, lambda d: cls(initial_duty=d, **settings))
+        return AlgorithmSpec(
+            label, color, lambda d, **over: cls(initial_duty=d, **{**settings, **over})
+        )
 
     return [
         _spec("P&O", "tab:blue", mpp_sdk.PerturbAndObserve, step_size=step),
