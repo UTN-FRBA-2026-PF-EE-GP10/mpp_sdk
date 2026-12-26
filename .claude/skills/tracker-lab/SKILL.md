@@ -34,10 +34,17 @@ Search for prior work. Say what is already published. Do not claim "first".
 uv run pytest tests/test_tracker_invariants.py tests/test_quint_replay.py tests/test_quint_findings.py
 ```
 
-- Add the tracker to `CLASSES` in `tests/test_tracker_invariants.py`. It covers
-  several start duties, duty limits, steps, ramps, moving shade and long runs.
-- For a new search or state machine, add a model in `quint/mppt/`, then run
-  `scripts/quint_mppt.py traces` and `check` (needs `quint`). Read
+- First add its default settings to `BENCH_TUNING["params"]` in
+  `harness/common.py`. Step 4 replaces them.
+- Add the tracker to `CLASSES` and to `LOCAL` or `GLOBAL` in
+  `tests/test_tracker_invariants.py`. A global one also needs a branch in
+  `_search_bound`. The test covers several start duties, duty limits, steps,
+  ramps, moving shade and long runs.
+- For a new search or state machine, add a model in `quint/mppt/`. List it in
+  `TRACES` and `CHECKS` of `scripts/quint_mppt.py` and add its replay to
+  `tests/test_quint_replay.py`, or nothing checks it. Then run
+  `uv run python scripts/quint_mppt.py traces` and
+  `uv run python scripts/quint_mppt.py check` (needs `quint`). Read
   `quint/mppt/README.md`.
 - A defect that you do not fix gets a strict xfail test and a box in the issue.
 - "Holds" means that no violation was found. It is not a proof.
@@ -57,6 +64,8 @@ uv run pytest tests/test_tracker_invariants.py tests/test_quint_replay.py tests/
 uv run python scripts/tune_trackers.py --tune A.json B.json --test C.json D.json
 ```
 
+- Add the tracker to `SPACES` (and to `SEARCH` if it is global) in
+  `scripts/tune_trackers.py`. Without this it is skipped.
 - Same budget for every tracker that you compare. If the new one gets a new
   search, the others get one too.
 - Tune curves and test curves are different files. Never pick settings from the
