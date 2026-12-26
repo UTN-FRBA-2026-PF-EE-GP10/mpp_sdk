@@ -146,3 +146,43 @@ def test_a_missing_run_drops_its_round_from_every_pair():
 
     assert plain._paired_sentences(good, good).count("over 2 paired rounds") == 2
     assert plain._paired_sentences(good, [*good, "P&O"]) == ""
+
+
+def test_aee_v2_keeps_the_frozen_settings_but_the_two_changes():
+    server = {s.label: s for s in algorithm_specs(**BENCH_TUNING, ablation=True)}
+    old, new = server["AEE"].make(0.5), server["AEE v2"].make(0.5)
+    step = BENCH_TUNING["params"]["AEE"]["track_step"]
+
+    assert (old._two_sided, new._two_sided) == (False, True)
+    assert (old._track_step, new._track_step) == (step, 2 * step)
+    assert _algorithm_params(new) == _algorithm_params(old) | {
+        "two_sided_accept": True,
+        "track_step": 2 * step,
+    }
+    check_algorithm_params("AEE v2", {"restart_threshold": 0.3, "restart_samples": 3})
+
+
+def test_aee_v2_preset_takes_turns_with_the_frozen_one():
+    plan = _plan("aee-v2-57")
+
+    for block, rounds, duration in (("b57", 11, 15.0), ("rec57", 7, 25.0)):
+        runs = _runs(plan, block)
+        assert len(runs) == 2 * rounds
+        assert {r.duration_s for r in runs} == {duration}
+        for k in range(rounds):
+            assert {r.algorithm for r in runs[2 * k : 2 * k + 2]} == {"AEE", "AEE v2"}
+    prefix = naming.session_prefix("aee-v2-57", datetime(2026, 12, 25, 23, 59, tzinfo=UTC))
+    for item in plan.items:
+        naming.record_label(prefix, item)
+
+
+def test_the_new_version_against_the_old_one_is_the_main_test():
+    def arm(*values):
+        return [{"round": str(k), "energy_pct": v} for k, v in enumerate(values, 1)]
+
+    good = {"AEE": arm(90, 91, 92), "AEE v2": arm(92, 93.5, 95)}
+
+    text = plain._paired_sentences(good, good)
+
+    assert "AEE v2 minus AEE: median +2.5 points" in text
+    assert "main test" in text and "Holm" not in text

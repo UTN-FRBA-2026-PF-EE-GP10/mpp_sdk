@@ -73,6 +73,15 @@ BENCH_TUNING = {
 AEE_NO_MEMORY = "AEE no memory"
 """AEE with its frozen settings and nothing remembered."""
 
+AEE_V2 = "AEE v2"
+"""AEE that also rejects a remembered peak that gives much more power than before
+(the light is another one), and tracks with twice the step. Chosen from simulation,
+docs/results/tracker_fixes.md; the factor of 2 was picked by hand, not tuned."""
+AEE_V2_CHANGES = {
+    "two_sided_accept": True,
+    "track_step": 2 * BENCH_TUNING["params"]["AEE"]["track_step"],
+}
+
 
 def algorithm_specs(
     rescan_period: int | None = None,
@@ -151,6 +160,17 @@ def algorithm_specs(
                 tuned_as="AEE",
                 track_step=step,
                 forced={"memory_size": 0},
+                **rescan,
+            )
+        )
+        specs.append(
+            _spec(
+                AEE_V2,
+                "tab:olive",
+                mpp_sdk.AntExploreExploit,
+                tuned_as="AEE",
+                track_step=step,
+                forced=AEE_V2_CHANGES,
                 **rescan,
             )
         )

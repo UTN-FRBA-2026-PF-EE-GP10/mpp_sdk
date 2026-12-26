@@ -548,6 +548,24 @@ NEW_LEVELS_ID = "S5"
 NEW_LEVELS_FRACTIONS = (1.0, 0.6, 0.8, 0.5, 0.7)
 NEW_LEVELS_ARMS = ("AEE", "AEE no memory", "PSO", "Scan&Track")
 
+# The new AEE against the frozen one, taking turns: static light and the recall test.
+AEE_V2_ARMS = ("AEE v2", "AEE")
+
+
+def _aee_v2_blocks() -> tuple[Block, ...]:
+    static = angle_blocks(
+        (RECALL_ANGLE,),
+        COMPARISON_PASSES,
+        duration_s=COMPARISON_RUN_S,
+        local=(),
+        search=AEE_V2_ARMS,
+    )
+    recall = _recall_block()
+    arms = _dynamic_scenario(RECALL_PLATEAU_S, RECALL_REPEATS, RECALL_FRACTIONS, AEE_V2_ARMS)
+    scenario = replace(recall.scenario, algorithms=arms.algorithms)
+    return (*static, replace(recall, scenario=scenario))
+
+
 REPLICATION_PASSES = 8
 REPLICATION_D0 = (0.12, 0.35, 0.50, 0.70)
 
@@ -685,6 +703,14 @@ _PROTOCOLS = {
             1,
             TWO_PANEL_SETUP,
             (_new_levels_block(),),
+            lamp={"power": BOARD_LAMP_POWER},
+        ),
+        Protocol(
+            "aee-v2-57",
+            f"Two panels in series, AEE v2 against AEE, panel B at {RECALL_ANGLE} degrees",
+            1,
+            TWO_PANEL_SETUP,
+            _aee_v2_blocks(),
             lamp={"power": BOARD_LAMP_POWER},
         ),
         Protocol(

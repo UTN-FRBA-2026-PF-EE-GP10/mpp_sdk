@@ -17,7 +17,7 @@ from itertools import product
 import numpy as np
 import pytest
 
-from harness.common import BENCH_TUNING
+from harness.common import AEE_V2, AEE_V2_CHANGES, BENCH_TUNING
 from mpp_sdk.algorithms import (
     AdaptivePerturbAndObserve,
     AntExploreExploit,
@@ -36,9 +36,14 @@ CLASSES = {
     "Scan&Track": ScanAndTrack,
     "PSO": ParticleSwarm,
     "AEE": AntExploreExploit,
+    AEE_V2: AntExploreExploit,
 }
 LOCAL = ("P&O", "Adaptive P&O", "InCond", "Fuzzy")
-GLOBAL = ("Scan&Track", "PSO", "AEE")
+GLOBAL = ("Scan&Track", "PSO", "AEE", AEE_V2)
+PARAMS = {
+    **BENCH_TUNING["params"],
+    AEE_V2: {**BENCH_TUNING["params"]["AEE"], **AEE_V2_CHANGES},
+}
 
 MIN_D, MAX_D = 0.1, 0.9
 VOLTS = (39.0, 36.0, 34.0, 30.0, 24.0, 17.0, 15.0, 9.0, 3.0)
@@ -78,9 +83,7 @@ def _peak(light):
 
 
 def _make(label, start):
-    return CLASSES[label](
-        initial_duty=start, min_duty=MIN_D, max_duty=MAX_D, **BENCH_TUNING["params"][label]
-    )
+    return CLASSES[label](initial_duty=start, min_duty=MIN_D, max_duty=MAX_D, **PARAMS[label])
 
 
 def _searching(t):
@@ -92,7 +95,7 @@ def _searching(t):
 
 
 def _search_bound(label):
-    p = BENCH_TUNING["params"][label]
+    p = PARAMS[label]
     if label == "Scan&Track":
         return math.ceil((MAX_D - MIN_D) / p["scan_step"]) + 1
     if label == "PSO":
@@ -105,13 +108,13 @@ def _check_step(label, t, duty, run):
     """Invariants that must hold after every step, in any light."""
     assert MIN_D <= duty <= MAX_D
     if label == "Adaptive P&O":
-        p = BENCH_TUNING["params"][label]
+        p = PARAMS[label]
         assert p["min_step"] <= t.last_step <= p["max_step"]
     if label in GLOBAL:
         run = run + 1 if _searching(t) else 0
         assert run <= _search_bound(label)
-    if label == "AEE":
-        assert len(t.memory) <= BENCH_TUNING["params"][label]["memory_size"]
+    if label in ("AEE", AEE_V2):
+        assert len(t.memory) <= PARAMS[label]["memory_size"]
         assert len(t._points) <= 20
     return run
 
@@ -292,6 +295,9 @@ BAD: dict[tuple[str, str, float], tuple[int, str]] = {
     ("PSO", "shade", 0.5): (24, _SHADE),
     ("AEE", "shade", 0.5): (24, _SHADE),
     ("AEE", "long", 0.5): (1, _RECALL),
+    (AEE_V2, "steps", 0.5): (318, _STEP),
+    (AEE_V2, "ramps", 0.5): (3, _RAMP),
+    (AEE_V2, "shade", 0.5): (24, _SHADE),
 }
 
 

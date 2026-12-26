@@ -25,6 +25,7 @@ executes the plan step by step.
 | `comparison-recall`, `comparison-recall-57` | two in series | `comparison` plus the recall test; needs a lamp |
 | `recall-new-57` | two in series | control of the recall test: no light level comes back; needs a lamp |
 | `replication-57` | two in series | AEE, PSO, Scan&Track and P&O by passes at 57 degrees; needs a lamp |
+| `aee-v2-57` | two in series | `AEE v2` against the frozen `AEE` at 57 degrees; needs a lamp |
 
 Get one with `get_protocol(id)`. List them with `list_protocols()`.
 
@@ -273,6 +274,7 @@ preset uses 15 s runs (150 steps) with the bench tuning.
 | `comparison-recall`, `comparison-recall-57` | 231 | 40 | 2 | about 2.5 h (with lamp warm-up and cooling) |
 | `recall-new-57` | 28 | 10 | 1 | about 23 min (with lamp warm-up and cooling) |
 | `replication-57` | 32 | 9 | 1 | about 18 min (with lamp warm-up and cooling) |
+| `aee-v2-57` | 36 | 16 | 1 | about 25 min (with lamp warm-up and cooling) |
 | `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.23 h with a lamp at 60 degrees) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not

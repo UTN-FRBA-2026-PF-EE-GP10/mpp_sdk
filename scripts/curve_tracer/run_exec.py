@@ -55,6 +55,7 @@ ALGORITHM_PARAM_KEYS = {
     "SCAN&TRACK": ("rescan_period", "restart_threshold", "restart_samples"),
     "AEE": ("rescan_period", "restart_threshold", "restart_samples"),
     "AEE NO MEMORY": ("rescan_period", "restart_threshold", "restart_samples"),
+    "AEE V2": ("rescan_period", "restart_threshold", "restart_samples"),
 }
 
 

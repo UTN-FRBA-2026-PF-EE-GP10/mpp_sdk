@@ -174,12 +174,22 @@ the tracked duty. They are not taken right after a search, or in very low light.
 - A larger step is a tuning choice. The frozen settings stay. A new value needs tuning on tune curves,
   with the same budget for every tracker.
 
+## AEE v2
+
+`AEE v2` is the frozen AEE with `two_sided_accept` on and `track_step` x2 (0.0112).
+The frozen `AEE` does not change. The factor of 2 was picked by hand, from the results above.
+The `aee-v2-57` preset runs both arms in turns on the bench.
+
+A retune of the other parameters, with `two_sided_accept` fixed on and the same curves, seed and budget as
+the frozen tuning, was also done. It failed 265 step runs, but it did worse than the frozen AEE in the
+changing, reversed and low-voltage cases, and it kept the slow climb. It was not chosen.
+
 ## Not covered
 
 - No bench run. No Quint model of the new options.
 - The check cannot see a change below a tenth of the best power. At mid range on the 50 Ohm bench runs of
   2026-12-26, the power was only about 0.2 of the best, so what the first check sees depends on load and light.
-- The options are not in the harness, the server or the session presets.
+- The options are not in the session presets, except as the two settings of `AEE v2`.
 - The verify tolerance was not swept. Other noise levels and settle times than those of `shade_sim.py` were not run.
 - The check after a restart reads the tracked duty. No other choice of that duty was tried.
 - The families are not a proof. The checks per step were off when the family counts were made.

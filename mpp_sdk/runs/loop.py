@@ -306,6 +306,9 @@ def _algorithm_params(algorithm) -> dict:
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 params[name] = value
                 break
+    # A switch is recorded only when it is on, so older records keep the same keys.
+    if getattr(algorithm, "_two_sided", False):
+        params["two_sided_accept"] = True
     # The restart thresholds live on the detector, not on the algorithm.
     detector = getattr(algorithm, "_detector", None)
     if detector is not None:
