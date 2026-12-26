@@ -22,7 +22,7 @@ def script(monkeypatch):
 
 def test_replay_uses_the_harness_settings(script):
     specs = algorithm_specs(params=script.BENCH_TUNING["params"])
-    harness = next(s for s in specs if s.label == "AEE").factory(0.5)
+    harness = next(s for s in specs if s.label == "AEE").make(0.5)
     ours = AntExploreExploit(**script._SETTINGS)
     for name in ("_min", "_max", "_track_step", "_accept", "_memory_size"):
         assert getattr(harness, name) == getattr(ours, name)
