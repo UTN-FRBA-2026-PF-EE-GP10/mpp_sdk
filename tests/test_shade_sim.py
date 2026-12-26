@@ -48,6 +48,17 @@ class _Linear(PanelModel):
         return 1.0
 
 
+class _Half(_Linear):
+    """Half the current: Pmax = 1.25 W."""
+
+    def current(self, voltage):
+        return 0.5 * super().current(voltage)
+
+    @property
+    def short_circuit_current(self) -> float:
+        return 0.5
+
+
 class _Hold:
     def step(self, v, i):
         return 0.5
@@ -55,11 +66,13 @@ class _Hold:
 
 def test_kept_and_energy_of_a_known_run():
     # At D = 0.5 the panel sees the load itself. 30 Ohm gives 7.5 V and 1.875 W: 75 %.
-    case = m.Scenario("known", "", [("lin", _Linear())] * 2, 2.0)
+    # The half-current panel has Rmp = 20 Ohm: 30 Ohm gives 6 V and 1.2 W, 96 %.
+    case = m.Scenario("known", "", [("lin", _Linear()), ("half", _Half())], 2.0)
     load = (np.array([0.1, 0.9]), np.array([30.0, 30.0]))
     result = m.run(case, _Hold(), 0.5, 0, load, noise_v=0.0, noise_i=0.0)
-    assert result["kept"] == pytest.approx([0.75, 0.75], abs=1e-3)
-    assert result["energy"] == pytest.approx(0.75, abs=1e-3)
+    assert result["kept"] == pytest.approx([0.75, 0.96], abs=1e-3)
+    # (1.875 + 1.2) / (2.5 + 1.25), less the lag of the one change.
+    assert result["energy"] == pytest.approx(0.82, abs=0.01)
     assert result["hits"] == [None, None]
 
 

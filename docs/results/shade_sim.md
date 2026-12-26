@@ -123,3 +123,22 @@ Run length: 15 s. Local trackers start at duty 0.10, 0.12, 0.35, 0.50, 0.70.
 - The tuner also makes shaded curves with the same half-panel method. So the low-voltage case
   is not a fully independent test of the frozen settings.
 - Temperature is not modelled. The lamp watts are not comparable with sunlight.
+- Differences of a few percent between the global trackers are within the model
+  uncertainty. For AEE it is more: with the load scaled by 0.9 to 1.1 it gets
+  84 to 90 % of the energy (clear first),
+  and keeps 69 to 80 % in the low-voltage case.
+- The load fit has no points between duty 0.110 and 0.158.
+
+## Why AEE is weak in some cases
+
+The main measured cause is the small `track_step` (0.0056) with sensor noise.
+In a trace, AEE started no new search when the light rose: P&O walked to the new peak.
+A lower `restart_threshold` alone did not fix the result.
+Measured in this simulation (AEE, mean energy of the seeds):
+
+| Case | Frozen settings | `track_step` 0.0112 | `restart_threshold` 0.15 | No sensor noise |
+|---|---|---|---|---|
+| Low-voltage peak | 81.7 | 93.2 | 81.7 | 95.4 |
+| Shaded first | 82.7 | 94.1 | 83.6 | - |
+
+These are checks only. The frozen settings are unchanged.

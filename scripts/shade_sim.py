@@ -318,6 +318,61 @@ def bench_check(load: tuple[np.ndarray, np.ndarray]) -> list[str]:
     return lines
 
 
+def aee_checks(cases: list[Scenario], load: tuple[np.ndarray, np.ndarray]) -> list[str]:
+    """Page lines: how much AEE moves with the load, its track step and the sensor noise."""
+    _, reverse, low = cases
+    changing = cases[0]
+
+    frozen = BENCH_TUNING["params"]["AEE"]
+
+    def mean(case, fit=load, change=None, **noise) -> tuple[float, float]:
+        """(energy, kept) of AEE in percent, mean of the seeds. `change` replaces settings."""
+        runs = []
+        for seed in SEEDS:
+            controller = mpp_sdk.AntExploreExploit(
+                initial_duty=0.5, min_duty=0.1, max_duty=0.9, **{**frozen, **(change or {})}
+            )
+            runs.append(run(case, controller, 0.5, seed, fit, **noise))
+        return (
+            100 * float(np.mean([r["energy"] for r in runs])),
+            100 * float(np.mean([r["kept"] for r in runs])),
+        )
+
+    scaled = [(load[0], load[1] * factor) for factor in (0.9, 1.0, 1.1)]
+    energy = [mean(changing, fit)[0] for fit in scaled]
+    kept = [mean(low, fit)[1] for fit in scaled]
+    wide = 2 * frozen["track_step"]
+    changes = ({}, {"track_step": wide}, {"restart_threshold": 0.15})
+    quiet = mean(low, noise_v=0.0, noise_i=0.0)[0]
+    table_rows = []
+    for name, case in (("Low-voltage peak", low), ("Shaded first", reverse)):
+        cells = [f"{mean(case, change=change)[0]:.1f}" for change in changes]
+        cells.append(f"{quiet:.1f}" if case is low else "-")
+        table_rows.append(f"| {name} | " + " | ".join(cells) + " |")
+    return [
+        "- Differences of a few percent between the global trackers are within the model",
+        "  uncertainty. For AEE it is more: with the load scaled by 0.9 to 1.1 it gets",
+        f"  {min(energy):.0f} to {max(energy):.0f} % of the energy (clear first),",
+        f"  and keeps {min(kept):.0f} to {max(kept):.0f} % in the low-voltage case.",
+        f"- The load fit has no points between duty {load[0][1]:.3f} and {load[0][2]:.3f}.",
+        "",
+        "## Why AEE is weak in some cases",
+        "",
+        "The main measured cause is the small `track_step`"
+        f" ({frozen['track_step']}) with sensor noise.",
+        "In a trace, AEE started no new search when the light rose: P&O walked to the new peak.",
+        "A lower `restart_threshold` alone did not fix the result.",
+        "Measured in this simulation (AEE, mean energy of the seeds):",
+        "",
+        f"| Case | Frozen settings | `track_step` {wide:.4f} | `restart_threshold` 0.15 "
+        "| No sensor noise |",
+        "|---|---|---|---|---|",
+        *table_rows,
+        "",
+        "These are checks only. The frozen settings are unchanged.",
+    ]
+
+
 def report(cases: list[Scenario], rows: list[dict], load: tuple[np.ndarray, np.ndarray]) -> str:
     changing, reverse, low = cases
     (lv, lp), (hv, hp) = peaks(low.segments[0][1])
@@ -438,6 +493,7 @@ def report(cases: list[Scenario], rows: list[dict], load: tuple[np.ndarray, np.n
             "So the low-voltage case",
             "  is not a fully independent test of the frozen settings.",
             "- Temperature is not modelled. The lamp watts are not comparable with sunlight.",
+            *aee_checks(cases, load),
             "",
         ]
     )
