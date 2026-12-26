@@ -898,6 +898,16 @@ def test_automatic_labels_are_clean_and_keep_readable_names(tmp_path):
     assert any("20261129_1423_1p_fuzzy" in n for n in names if n.startswith("run_"))
 
 
+def test_runs_of_an_algorithm_with_a_version_in_its_name_export(tmp_path):
+    session, curves, runs = _library()
+    runs = {
+        k: replace(r, algorithm="AEE v2", label=f"20261129-1423-2p-aeev2-b57-r{i}")
+        for i, (k, r) in enumerate(runs.items(), 1)
+    }
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    assert any(p.name.startswith("run_AEE_v2_20261129") for p in out.iterdir())
+
+
 def test_private_titles_are_scrubbed_and_not_used_in_names(tmp_path):
     session, curves, runs = _library()
     title = "bench at /home/fd/secret_dir 192.168.1.5"

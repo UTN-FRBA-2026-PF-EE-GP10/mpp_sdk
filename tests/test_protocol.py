@@ -133,6 +133,7 @@ def test_registry():
         "comparison-recall",
         "comparison-recall-57",
         "recall-new-57",
+        "aee-v2-57",
         "replication-57",
     }
     with pytest.raises(KeyError, match="unknown protocol"):

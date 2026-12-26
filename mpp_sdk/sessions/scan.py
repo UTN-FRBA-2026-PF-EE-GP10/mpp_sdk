@@ -155,7 +155,7 @@ def _ok_ipv6(s: str) -> bool:
 # `mpp_sdk.sessions.naming` and `protocol.run_label` write, nothing else: a
 # free digit group would let `192-168-1-5` pass as a label.
 _AUTO_TOKEN = (
-    r"(?:sweep|operator|single|dyn\d{0,2}|rec\d{0,2}|new\d{0,2}|before|after|po|apo|incond|fuzzy|pso|scan|aee|aeenm"
+    r"(?:sweep|operator|single|dyn\d{0,2}|rec\d{0,2}|new\d{0,2}|before|after|po|apo|incond|fuzzy|pso|scan|aee|aeenm|aeev2"
     r"|b\d{1,3}|d\d{3}|r\d{1,3}|l\d{3})"
 )
 # The library adds "-2" and so on when a retried or redone measurement reuses a name.
@@ -181,7 +181,7 @@ def _is_label_like(frag: str) -> bool:
     if not m:
         return False
     head = text[: m.start()]
-    if head and not re.fullmatch(r"(?:(?:curve|run|[A-Za-z]{1,12})-){1,4}", head):
+    if head and not re.fullmatch(r"(?:(?:curve|run|[A-Za-z]{1,12}|v\d)-){1,4}", head):
         return False
     tail = re.sub(r"-\d{1,3}$", "", text[m.start() :].split(".")[0]) if head else text[m.start() :]
     return is_auto_label(tail) or is_auto_label(text[m.start() :].split(".")[0])

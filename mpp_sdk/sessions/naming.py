@@ -35,6 +35,7 @@ _ALGORITHMS = {
     "Adaptive P&O": "Adaptive Perturb & Observe",
     "AEE": "Ant explore-exploit",
     "AEE no memory": "Ant explore-exploit without memory",
+    "AEE v2": "Ant explore-exploit, version 2",
 }
 
 

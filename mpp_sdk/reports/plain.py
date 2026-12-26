@@ -591,20 +591,23 @@ PAIR_FIRST = "AEE no memory"
 
 
 def _paired_sentences(good: Mapping[str, list[dict]], planned: Iterable[str]) -> str:
-    """AEE against the other arms, energy over the run, paired by round. The pair with
-    its own no memory copy is the planned test and stands alone; the others share a
-    Holm correction. A round counts only if every planned arm has a valid run in it."""
+    """One arm against the others, energy over the run, paired by round. The planned
+    test stands alone; the others share a Holm correction. A round counts only if
+    every planned arm has a valid run in it.
+
+    The planned test is AEE against its no memory copy, or AEE v2 against AEE."""
+    new, first = ("AEE v2", "AEE") if "AEE v2" in planned else ("AEE", PAIR_FIRST)
     complete = set.intersection(*({m["round"] for m in good.get(n, [])} for n in planned))
-    base = {m["round"]: m["energy_pct"] for m in good.get("AEE", []) if m["round"] in complete}
+    base = {m["round"]: m["energy_pct"] for m in good.get(new, []) if m["round"] in complete}
     tests = []
-    for name in [PAIR_FIRST, *(n for n in good if n not in ("AEE", PAIR_FIRST))]:
+    for name in [first, *(n for n in good if n not in (new, first))]:
         diff = [
             base[m["round"]] - m["energy_pct"] for m in good.get(name, []) if m["round"] in base
         ]
         if diff:
             w = npt.wilcoxon_signed_rank(diff, decimals=3, method="exact")
             tests.append((name, statistics.median(diff), w.p_value, len(diff)))
-    others = [t for t in tests if t[0] != PAIR_FIRST]
+    others = [t for t in tests if t[0] != first]
     adjusted = dict(
         zip((t[0] for t in others), npt.holm([t[2] for t in others]).adjusted, strict=True)
         if others
@@ -612,9 +615,9 @@ def _paired_sentences(good: Mapping[str, list[dict]], planned: Iterable[str]) ->
     )
     out = []
     for name, median, p, n in tests:
-        kind = "main test" if name == PAIR_FIRST else "secondary, Holm"
+        kind = "main test" if name == first else "secondary, Holm"
         out.append(
-            f"AEE minus {name}: median {median:+.1f} points of energy over {n} paired rounds, "
+            f"{new} minus {name}: median {median:+.1f} points of energy over {n} paired rounds, "
             f"exact Wilcoxon p = {adjusted.get(name, p):.3f} ({kind})."
         )
     return " ".join(out)

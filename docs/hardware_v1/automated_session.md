@@ -117,6 +117,7 @@ Start these from the command line (`scripts/bench.py campaign start --protocol <
 | --- | --- | --- | --- |
 | `recall-new-57` | light that does not come back | 28, 10 | 23 min |
 | `replication-57` | static, by passes, panel B at 57 degrees | 32, 9 | 18 min |
+| `aee-v2-57` | `AEE v2` against `AEE`, static and recall, panel B at 57 degrees | 36, 16 | 25 min |
 
 - `recall-new-57` is the control of the recall test: 1.0, 0.6, 0.8, 0.5 and 0.7 of the lamp power,
   5 s each. Arms: AEE, AEE no memory, PSO and Scan&Track, 7 rounds, duty floor 0.05. Every level has

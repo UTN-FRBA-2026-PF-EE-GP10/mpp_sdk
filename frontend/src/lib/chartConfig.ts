@@ -175,6 +175,7 @@ const ALGORITHM_COLORS: Record<string, [light: string, dark: string]> = {
   'Adaptive P&O': ['#8b5cf6', '#9270ea'],
   AEE: ['#c62f3b', '#e0505a'],
   'AEE no memory': ['#7a5230', '#b08968'],
+  'AEE v2': ['#6b7a0f', '#a3b52a'],
 }
 
 export function algorithmColor(algorithm: string, dark: boolean): string {
