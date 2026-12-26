@@ -61,8 +61,9 @@ class ScanAndTrack(MPPTAlgorithm):
     verify_tolerance :
         Read the duty in use before a scan and again after it. Scan again if
         its power moved by more than this fraction, so the light changed
-        during the scan. Costs about five steps per scan at best, and three
-        full scans at worst. ``None`` (default) disables it.
+        during the scan. Costs a few steps for each scan at best, and three
+        full scans at worst. It can search again in steady light: do not
+        use it on the bench as it is. ``None`` (default) disables it.
     """
 
     def __init__(

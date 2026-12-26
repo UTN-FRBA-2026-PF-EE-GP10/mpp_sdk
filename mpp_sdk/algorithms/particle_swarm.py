@@ -68,8 +68,9 @@ class ParticleSwarm(MPPTAlgorithm):
     verify_tolerance :
         Read the duty in use before a search and again after it. Search again if
         its power moved by more than this fraction, so the light changed
-        during the search. Costs about five steps per search at best, and three
-        full searches at worst. ``None`` (default) disables it.
+        during the search. Costs a few steps for each search at best, and three
+        full searches at worst. It can search again in steady light: do not
+        use it on the bench as it is. ``None`` (default) disables it.
     """
 
     def __init__(

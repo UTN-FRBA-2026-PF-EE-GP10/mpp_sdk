@@ -202,8 +202,39 @@ def _steady(label: str, extra: dict, panel: PanelModel, load, seed: int) -> tupl
                 max(0.0, v + noise.normal(0.0, NOISE_V)), max(0.0, i + noise.normal(0.0, NOISE_I))
             )
         )
-        again = again or getattr(controller, "_rechecks", 0) > 0
+        # No default: a moved field must fail here, not count as zero.
+        check = controller._check
+        again = again or (check is not None and check._rechecks > 0)
     return again, float(np.mean(power) / panel.mpp(4001)[2])
+
+
+def start_table() -> None:
+    """The step family from other start duties: verify depends on the duty it checks."""
+    # Imported here: the invariant tests are the definition of the family.
+    from tests.test_tracker_invariants import FAMILIES, _fraction, _read
+
+    lights = list(FAMILIES["steps"]())
+    print("| Start duty | Scan&Track | PSO | AEE, two-sided |")
+    print("|---" * 4 + "|")
+    for start in (0.1, 0.3, 0.5, 0.7, 0.9):
+        cells = []
+        for label, extra in (("Scan&Track", {}), ("PSO", {}), ("AEE", TWO)):
+            counts = []
+            for fix in ({}, VERIFY):
+                bad = 0
+                for run_lights in lights:
+                    params = {**BENCH_TUNING["params"][label], **extra, **fix}
+                    controller = CLASSES[label](
+                        initial_duty=start, min_duty=0.1, max_duty=0.9, **params
+                    )
+                    duty, tail = controller.duty, []
+                    for light in run_lights:
+                        duty = controller.step(*_read(duty, light))
+                        tail.append(_fraction(duty, light))
+                    bad += min(tail[-20:]) < 0.85
+                counts.append(bad)
+            cells.append(f"{counts[0]} to {counts[1]}")
+        print(f"| {start} | " + " | ".join(cells) + " |", flush=True)
 
 
 def steady_table(load) -> None:
@@ -232,6 +263,7 @@ def steady_table(load) -> None:
 
 def main() -> None:
     families_table()
+    start_table()
     load = fit_load()
     cases = [*scenarios(), rising_light(), bench_case()]
     heads = [c.key for c in cases]

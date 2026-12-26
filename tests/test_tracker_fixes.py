@@ -187,6 +187,26 @@ def test_verify_sees_a_light_step_in_the_first_search(label):
     assert rechecks == 1
 
 
+@pytest.mark.parametrize("label", SEARCHERS)
+def test_verify_starts_fresh_at_a_second_search(label):
+    """A restart takes a new first reading, and keeps both retries for itself."""
+    tracker = _bench(label, start=0.5, verify_tolerance=0.1)
+    _run(tracker, 200, "one peak", 1.0)
+    check = tracker._check
+    old = check.before
+
+    duty, befores, rechecks = tracker.duty, [], 0
+    for _ in range(200):
+        duty = tracker.step(*_read(duty, "one peak", 0.4))
+        befores.append(check.before)
+        rechecks = max(rechecks, check._rechecks)
+
+    assert None in befores  # begin() ran again
+    assert check.before < 0.6 * old
+    assert rechecks <= 2
+    assert check._rechecks == 0
+
+
 def test_two_sided_accept_fails_only_where_no_memory_fails():
     """A sample of the step family: no run is lost because of a remembered point."""
     lights = list(FAMILIES["steps"]())[::7]
