@@ -251,12 +251,14 @@ def run_metrics(
     last_n = tail_length(power.size)
     times = [s.t for s in run.samples]
     volts = [s.voltage for s in run.samples]
-    steps = metrics.settling_time_steps(power, p_mpp, SETTLING_BAND)
     try:
-        t_settle = metrics.settling_time(power, p_mpp, band=SETTLING_BAND, times=times)
-        e_loss = metrics.transient_energy_loss(power, p_mpp, times, SETTLING_BAND)
+        # Held for 2 s, not until the end: one dip late in a run must not move the time.
+        t_settle = metrics.time_to_hold(power, times, (1.0 - SETTLING_BAND) * p_mpp)
+        steps = None if t_settle is None else times.index(t_settle)
+        end = power.size - 1 if steps is None else steps
+        e_loss = float(np.trapezoid(p_mpp - power[: end + 1], times[: end + 1]))
     except ValueError:  # timestamps not strictly increasing
-        t_settle, e_loss = None, None
+        t_settle, steps, e_loss = None, None, None
     try:
         eta_run = metrics.staircase_energy_efficiency(power, times, [0.0], [p_mpp])
     except ValueError:  # one sample, or timestamps not strictly increasing
