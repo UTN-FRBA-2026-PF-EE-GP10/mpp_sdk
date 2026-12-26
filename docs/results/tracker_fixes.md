@@ -16,7 +16,8 @@ before this change (`tests/test_tracker_fixes.py`).
 | 4. AEE climbs slowly and is weak with a low-voltage peak | no new code: a larger `track_step` | AEE |
 
 - `two_sided_accept` also rejects a remembered point that gives more than `1 / accept` of its old power.
-- `verify_tolerance` reads one duty before a search and again after it: the duty in use when the search starts.
+- `verify_tolerance` reads one duty before a search and again after it. The first search reads mid range.
+  A restart reads the duty in use when it starts.
   A reading counts when two in a row differ by less than half the tolerance (at most 10 steps), so a converter
   that is still settling does not look like a change of light. If the power moved by more than the tolerance,
   the tracker searches again, at most two times in a row. Powers below a tenth of the best one are compared as
@@ -50,23 +51,24 @@ Adaptive P&O start at 0.9, at the upper limit. A local tracker is judged only wh
 | AEE | verify | 250/2430 | 0/72 | 24/24 | 1/20 |
 | AEE | two-sided + verify | 169/2430 | 0/72 | 24/24 | 0/20 |
 | AEE | `track_step` x2 | 411/2430 | **3/72** | 24/24 | **4/20** |
+| AEE | two-sided + x2 | 318/2430 | **3/72** | 24/24 | 0/20 |
 | AEE | two-sided + verify + x2 | 168/2430 | 0/72 | 24/24 | 0/20 |
 
 ## Verify and the start duty
 
-Step runs below 85 %, default to verify, of 2430. The check reads the duty that is in use when the search starts.
-Near open circuit that duty gives almost no power, so the check cannot see the light change. From start 0.1
-verify is **worse** than the default.
+Step runs below 85 %, default to verify, of 2430. The first check reads mid range, so the result with verify does
+not depend on the start duty. An earlier version read the start duty: from 0.1, near open circuit, it could not
+see the light change and was worse than the default.
 
 | Start duty | Scan&Track | PSO | AEE, two-sided |
 | --- | --- | --- | --- |
-| 0.1 | 363 to 402 | 415 to 433 | 310 to 354 |
-| 0.3 | 363 to 164 | 415 to 141 | 372 to 154 |
+| 0.1 | 363 to 168 | 415 to 148 | 310 to 169 |
+| 0.3 | 363 to 168 | 415 to 148 | 372 to 169 |
 | 0.5 | 363 to 168 | 415 to 148 | 319 to 169 |
-| 0.7 | 363 to 203 | 415 to 204 | 412 to 186 |
-| 0.9 | 363 to 203 | 415 to 204 | 324 to 183 |
+| 0.7 | 363 to 168 | 415 to 148 | 412 to 169 |
+| 0.9 | 363 to 168 | 415 to 148 | 324 to 169 |
 
-These are totals. At start 0.5 verify also fails some runs that passed by default.
+These are totals. Verify also fails some runs that passed by default.
 
 ## Shade cases with noise
 
@@ -99,6 +101,7 @@ uv run python scripts/tracker_fixes_sim.py
 | AEE | verify | 88.3 (20/20) | 83.2 (20/20) | 76.7 (8/10) | 77.0 | 92.6 (10/10) | 94.9 |
 | AEE | two-sided + verify | 88.2 (20/20) | 83.2 (20/20) | 76.7 (8/10) | 86.1 | 92.6 (10/10) | 94.9 |
 | AEE | `track_step` x2 | 93.1 (20/20) | 93.5 (20/20) | 93.3 (10/10) | 91.4 | 94.9 (10/10) | 98.0 |
+| AEE | two-sided + x2 | 93.0 (20/20) | 93.3 (20/20) | 93.3 (10/10) | 91.8 | 94.9 (10/10) | 98.0 |
 | AEE | two-sided + verify + x2 | 90.7 (20/20) | 92.4 (20/20) | 90.9 (10/10) | 89.0 | 92.3 (10/10) | 98.0 |
 
 ## Steady light with verify
@@ -130,18 +133,28 @@ checks: the run has one search, so the cost is a large part of a 21 s run and a 
 **Do not use `verify_tolerance` on the bench as it is.** Only the noise and settle times of `shade_sim.py` were
 run here. With more noise or a slower converter, expect more false searches.
 
+## Bench noise
+
+The false searches above come from the simulated noise (0.2 V, 1 mA) and settle times. In the published bench runs
+of 2026-12-26 with a fixed lamp (160 runs, 11416 pairs), two readings of one duty 1.5 to 4 s apart differ by more
+than 5 % in 0.39 % of the pairs, and by more than 10 % in none. `scripts/bench_noise.py` makes these numbers.
+
+So the simulation probably counts more false searches than the bench would. This is not a test of the option: the
+readings are near the tracked duty, in one light and on one setup. They are not taken right after a search, when
+the converter settles from a large step, and not in very low light, where most false searches happen.
+
 ## What the numbers say
 
 - **Limit escape** removes the failures at the duty limit in the families. It changes nothing in the noisy cases,
   because noise already moves the duty. It matters only for very quiet readings. Fuzzy has no such option.
 - **Two-sided accept** passes the test for a peak of another shading and helps when the light rises
   (78.5 to 88.1). It changes nothing in the other noisy cases.
-- **Verify** finds most light changes during a search in the noise-free family from start 0.5. Step cases below
+- **Verify** finds most light changes during a search in the noise-free family. Step cases below
   85 % go from 363 to 168 (Scan&Track), 415 to 148 (PSO) and 319 to 169 (AEE with two-sided accept), of 2430.
   The step runs that still fail with a change during a search read powers within the tolerance at the checked
   duty, so this check cannot see them. The other failures are changes outside a search that the power-change
   detector does not see.
-- **Verify has a price, and is not ready for the bench.** It searches again in 56 of 450 steady-light runs. It
+- **Verify has a price, and was not tested on the bench.** It searches again in 56 of 450 steady-light runs. It
   loses 2 to 6 points of energy in steady light, and most noisy shade cases are lower with it. In the noisy
   "change in search" column Scan&Track gains nothing. PSO goes from 0 to 1 failed long run. It does not help the
   moving shade.
@@ -149,8 +162,11 @@ run here. With more noise or a slower converter, expect more false searches.
   without noise**: in the step family AEE with it fails exactly the same runs as AEE with no memory (319 of 2430
   from start 0.5, against 412 by default). With noise, or with other `accept` or `rescan_period` values, a few
   runs differ.
-- **Both fixes on top of `track_step` x2 are worse** than `track_step` x2 alone in most noisy cases, because of the
-  cost of the check.
+- **Two-sided accept with `track_step` x2** is the candidate for the slow climb of AEE. Without the check it keeps
+  the noisy results of x2 alone (within 0.4 points), has no failed long run (4 of 20 for x2 alone), and fails 318
+  step runs against 412 by default. It fails one more ramp run than the default (3 against 2 of 72).
+- **Adding verify to it is worse** in most noisy cases, because of the cost of the check, but it cuts the failed
+  step runs from 318 to 168.
 - **AEE step size:** a step that doubles while the direction repeats was tried (up to 4 times `track_step`).
   It was dropped: a plain `track_step` x2 did better in the changing, shaded first, low-voltage and rising cases.
   The plain larger step has a cost in the noise-free families (long runs 1 to 4 of 20) unless two-sided accept
@@ -163,5 +179,5 @@ run here. With more noise or a slower converter, expect more false searches.
 - No bench run. No Quint model of the new options.
 - The options are not in the harness, the server or the session presets.
 - The verify tolerance was not swept. Other noise levels and settle times than those of `shade_sim.py` were not run.
-- A check of a duty with more power was not tried.
+- The check after a restart reads the tracked duty. No other choice of that duty was tried.
 - The families are not a proof. The checks per step were off when the family counts were made.

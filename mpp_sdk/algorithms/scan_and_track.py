@@ -94,8 +94,8 @@ class ScanAndTrack(MPPTAlgorithm):
         self._duty = self._scan_duties[0]
         self._steps_since_scan = 0
         if verify_tolerance is not None:
-            # The first check reads the start duty, not the first search duty.
-            self._duty = max(min_duty, min(max_duty, initial_duty))
+            # The first check reads mid range: a start near a limit gives no power.
+            self._duty = 0.5 * (min_duty + max_duty)
         self._check = restart._make_light_check(verify_tolerance, self._duty)
 
     def _build_scan_grid(self) -> list[float]:
