@@ -2149,6 +2149,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#load-of-the-plant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Load of the plant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-against-the-bench" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check against the bench
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#changing-shade" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2156,6 +2178,34 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Changing shade">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#clear-first-panel-b-at-90-57-90-57-degrees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clear first: panel B at 90, 57, 90, 57 degrees
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#shaded-first-panel-b-at-57-90-57-90-degrees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shaded first: panel B at 57, 90, 57, 90 degrees
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2462,6 +2512,28 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#load-of-the-plant" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Load of the plant
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#check-against-the-bench" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check against the bench
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#changing-shade" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2469,6 +2541,34 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="Changing shade">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#clear-first-panel-b-at-90-57-90-57-degrees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Clear first: panel B at 90, 57, 90, 57 degrees
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#shaded-first-panel-b-at-57-90-57-90-degrees" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shaded first: panel B at 57, 90, 57, 90 degrees
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2570,22 +2670,132 @@
 <p>Remake the figures, the CSV and this page:</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>scripts/shade_sim.py
 </code></pre></div>
-<p>Data: <code>data/bench/two_panels_50R_20261226_comparison</code>. Every run: <a href="../shade_sim.csv">shade_sim.csv</a>.
+<p>Data: <code>data/bench/two_panels_50R_20261226_comparison</code>.
+Every run of the three cases: <a href="../shade_sim.csv">shade_sim.csv</a>.
 Trackers use the frozen <code>BENCH_TUNING</code> of <code>harness/common.py</code>. Noise seeds: 0 to 4.
-Local trackers start at duty 0.35, 0.50 and 0.70. Global trackers start at 0.50.</p>
+In the changing cases local trackers start at duty 0.35, 0.50 and 0.70.
+Global trackers always start at 0.50.</p>
 <ul>
 <li><strong>Energy</strong>: energy of the whole run against a perfect tracker.</li>
-<li><strong>Kept</strong>: mean power of the last 30% of a segment, against the best power.</li>
-<li><strong>Hits</strong>: runs that keep at least 95% of the best power.</li>
+<li><strong>Kept</strong>: mean power of the last 30% of a segment, against the best power.
+  It includes the loss from ripple.</li>
+<li><strong>Hits</strong>: runs whose mean voltage in that window is on the side of the best peak.
+  A curve with one peak has no hit count.</li>
 </ul>
+<h2 id="load-of-the-plant">Load of the plant<a class="headerlink" href="#load-of-the-plant" title="Permanent link">&para;</a></h2>
+<p>The load that the converter shows is not constant. It comes from the bench runs:
+<code>R = V/I * (D/(1-D))^2</code>, median per duty bin, linear between the points.
+Only the 90 degree static runs are used, so the 57 degree runs can check the result.</p>
+<table>
+<thead>
+<tr>
+<th>Duty</th>
+<th>0.100</th>
+<th>0.110</th>
+<th>0.158</th>
+<th>0.178</th>
+<th>0.206</th>
+<th>0.219</th>
+<th>0.232</th>
+<th>0.280</th>
+<th>0.320</th>
+<th>0.373</th>
+<th>0.425</th>
+<th>0.474</th>
+<th>0.520</th>
+<th>0.575</th>
+<th>0.648</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ohm</td>
+<td>10.3</td>
+<td>12.1</td>
+<td>19.2</td>
+<td>21.6</td>
+<td>24.8</td>
+<td>26.1</td>
+<td>27.5</td>
+<td>30.3</td>
+<td>32.9</td>
+<td>35.7</td>
+<td>38.1</td>
+<td>39.9</td>
+<td>41.6</td>
+<td>43.6</td>
+<td>45.9</td>
+</tr>
+</tbody>
+</table>
+<h2 id="check-against-the-bench">Check against the bench<a class="headerlink" href="#check-against-the-bench" title="Permanent link">&para;</a></h2>
+<p>Static run, panel B at 57 degrees. Median of the power kept, and hits.
+The last column uses a constant load of 26.3 Ohm.
+The bench values use the power available at the time of each run.</p>
+<table>
+<thead>
+<tr>
+<th>Tracker</th>
+<th>Bench kept [%] (hits)</th>
+<th>Sim, fitted load</th>
+<th>Sim, constant load</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P&amp;O</td>
+<td>82.5 (0/11)</td>
+<td>82.9 (1/15)</td>
+<td>82.4 (0/15)</td>
+</tr>
+<tr>
+<td>Adaptive P&amp;O</td>
+<td>83.2 (0/11)</td>
+<td>82.6 (4/15)</td>
+<td>82.5 (5/15)</td>
+</tr>
+<tr>
+<td>InCond</td>
+<td>82.7 (0/11)</td>
+<td>83.0 (1/15)</td>
+<td>82.4 (0/15)</td>
+</tr>
+<tr>
+<td>Fuzzy</td>
+<td>82.3 (0/11)</td>
+<td>82.8 (3/15)</td>
+<td>82.2 (1/15)</td>
+</tr>
+<tr>
+<td>Scan&amp;Track</td>
+<td>99.6 (11/11)</td>
+<td>98.7 (5/5)</td>
+<td>82.7 (0/5)</td>
+</tr>
+<tr>
+<td>PSO</td>
+<td>99.4 (11/11)</td>
+<td>98.3 (4/5)</td>
+<td>97.6 (5/5)</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>100.6 (11/11)</td>
+<td>99.3 (5/5)</td>
+<td>97.7 (5/5)</td>
+</tr>
+</tbody>
+</table>
+<p>The frozen settings were tuned with the constant load, not with the fitted one.</p>
 <h2 id="changing-shade">Changing shade<a class="headerlink" href="#changing-shade" title="Permanent link">&para;</a></h2>
-<p>Four segments of 12 s: panel B at 90, 57, 90 and 57 degrees.
-Each segment is one measured sweep of the two panels in series (the first static sweep of its block).</p>
+<p>Four segments of 12 s. Each segment is one measured sweep of the two
+panels in series (the first static sweep of its block). The order matters, so both are shown.</p>
 <ul>
 <li>B90: one peak, 2.98 W at 32.4 V.</li>
 <li>B57: two peaks, 1.38 W at 15.2 V and 1.64 W at 33.8 V.</li>
 </ul>
-<p><img alt="Power of each tracker while the shade changes" src="../shade_sim_changing.png" /></p>
+<h3 id="clear-first-panel-b-at-90-57-90-57-degrees">Clear first: panel B at 90, 57, 90, 57 degrees<a class="headerlink" href="#clear-first-panel-b-at-90-57-90-57-degrees" title="Permanent link">&para;</a></h3>
+<p><img alt="Power of each tracker, clear first" src="../shade_sim_changing.png" /></p>
 <table>
 <thead>
 <tr>
@@ -2602,65 +2812,145 @@ Each segment is one measured sweep of the two panels in series (the first static
 <tr>
 <td>P&amp;O</td>
 <td>15</td>
-<td>89.8</td>
-<td>96.5 (15/15)</td>
-<td>94.9 (8/15)</td>
-<td>96.2 (15/15)</td>
-<td>94.9 (7/15)</td>
+<td>91.3</td>
+<td>97.7</td>
+<td>97.4 (15/15)</td>
+<td>97.5</td>
+<td>97.5 (15/15)</td>
 </tr>
 <tr>
 <td>Adaptive P&amp;O</td>
 <td>15</td>
-<td>91.4</td>
-<td>97.2 (15/15)</td>
-<td>92.6 (0/15)</td>
-<td>97.2 (15/15)</td>
-<td>91.8 (1/15)</td>
+<td>92.5</td>
+<td>98.2</td>
+<td>97.8 (15/15)</td>
+<td>98.4</td>
+<td>97.6 (15/15)</td>
 </tr>
 <tr>
 <td>InCond</td>
 <td>15</td>
-<td>89.9</td>
-<td>96.5 (15/15)</td>
-<td>95.3 (8/15)</td>
-<td>96.4 (15/15)</td>
-<td>95.1 (8/15)</td>
+<td>91.3</td>
+<td>97.7</td>
+<td>97.8 (15/15)</td>
+<td>97.7</td>
+<td>97.7 (15/15)</td>
 </tr>
 <tr>
 <td>Fuzzy</td>
 <td>15</td>
-<td>90.2</td>
-<td>96.6 (15/15)</td>
-<td>94.3 (10/15)</td>
-<td>96.4 (15/15)</td>
-<td>95.4 (12/15)</td>
+<td>91.7</td>
+<td>98.0</td>
+<td>97.9 (15/15)</td>
+<td>97.9</td>
+<td>98.1 (15/15)</td>
 </tr>
 <tr>
 <td>Scan&amp;Track</td>
 <td>5</td>
-<td>87.8</td>
-<td>97.8 (5/5)</td>
-<td>82.2 (0/5)</td>
-<td>97.8 (5/5)</td>
-<td>84.8 (0/5)</td>
+<td>91.5</td>
+<td>98.0</td>
+<td>98.3 (5/5)</td>
+<td>98.1</td>
+<td>94.9 (4/5)</td>
 </tr>
 <tr>
 <td>PSO</td>
 <td>5</td>
-<td>92.1</td>
-<td>98.0 (5/5)</td>
-<td>96.8 (4/5)</td>
-<td>97.3 (5/5)</td>
-<td>93.9 (4/5)</td>
+<td>93.5</td>
+<td>98.2</td>
+<td>98.5 (5/5)</td>
+<td>98.6</td>
+<td>99.1 (5/5)</td>
 </tr>
 <tr>
 <td>AEE</td>
 <td>5</td>
-<td>92.1</td>
-<td>97.9 (5/5)</td>
-<td>97.8 (5/5)</td>
-<td>98.1 (5/5)</td>
+<td>89.9</td>
+<td>98.7</td>
+<td>99.1 (5/5)</td>
+<td>92.6</td>
+<td>98.9 (5/5)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="shaded-first-panel-b-at-57-90-57-90-degrees">Shaded first: panel B at 57, 90, 57, 90 degrees<a class="headerlink" href="#shaded-first-panel-b-at-57-90-57-90-degrees" title="Permanent link">&para;</a></h3>
+<p><img alt="Power of each tracker, shaded first" src="../shade_sim_reversed.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Tracker</th>
+<th>Runs</th>
+<th>Energy [%]</th>
+<th>Kept 1: B57 [%] (hits)</th>
+<th>Kept 2: B90 [%] (hits)</th>
+<th>Kept 3: B57 [%] (hits)</th>
+<th>Kept 4: B90 [%] (hits)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P&amp;O</td>
+<td>15</td>
+<td>91.7</td>
+<td>83.5 (1/15)</td>
+<td>97.6</td>
+<td>97.6 (15/15)</td>
+<td>97.5</td>
+</tr>
+<tr>
+<td>Adaptive P&amp;O</td>
+<td>15</td>
+<td>91.8</td>
+<td>85.3 (4/15)</td>
+<td>98.2</td>
+<td>97.4 (15/15)</td>
+<td>98.5</td>
+</tr>
+<tr>
+<td>InCond</td>
+<td>15</td>
+<td>91.7</td>
+<td>83.5 (1/15)</td>
+<td>97.7</td>
+<td>97.5 (15/15)</td>
+<td>97.5</td>
+</tr>
+<tr>
+<td>Fuzzy</td>
+<td>15</td>
+<td>91.9</td>
+<td>84.0 (3/15)</td>
+<td>97.8</td>
+<td>98.0 (15/15)</td>
+<td>97.8</td>
+</tr>
+<tr>
+<td>Scan&amp;Track</td>
+<td>5</td>
+<td>90.3</td>
 <td>98.3 (5/5)</td>
+<td>98.3</td>
+<td>97.8 (5/5)</td>
+<td>97.8</td>
+</tr>
+<tr>
+<td>PSO</td>
+<td>5</td>
+<td>90.4</td>
+<td>95.4 (4/5)</td>
+<td>98.5</td>
+<td>98.6 (5/5)</td>
+<td>98.5</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>5</td>
+<td>82.7</td>
+<td>98.7 (5/5)</td>
+<td>81.3</td>
+<td>98.9 (5/5)</td>
+<td>86.2</td>
 </tr>
 </tbody>
 </table>
@@ -2668,7 +2958,8 @@ Each segment is one measured sweep of the two panels in series (the first static
 <p>No curve of the session has its best point at low voltage, so this curve is <strong>made</strong>.
 The voltage of the 90 degree sweep is halved to get one half panel.
 Two half panels are put in series. The second one gets 30% of the current.
-Best points: 1.43 W at 15.5 V (best), 0.98 W at 35.1 V. Run length: 15 s.</p>
+Best points: 1.43 W at 15.5 V (best), 0.98 W at 35.1 V.
+Run length: 15 s. Local trackers start at duty 0.10, 0.12, 0.35, 0.50, 0.70.</p>
 <p><img alt="Power of each tracker on the made curve" src="../shade_sim_low_peak.png" /></p>
 <table>
 <thead>
@@ -2682,45 +2973,45 @@ Best points: 1.43 W at 15.5 V (best), 0.98 W at 35.1 V. Run length: 15 s.</p>
 <tbody>
 <tr>
 <td>P&amp;O</td>
-<td>15</td>
-<td>87.3</td>
-<td>96.7 (14/15)</td>
+<td>25</td>
+<td>74.0</td>
+<td>79.1 (15/25)</td>
 </tr>
 <tr>
 <td>Adaptive P&amp;O</td>
-<td>15</td>
-<td>90.0</td>
-<td>95.0 (14/15)</td>
+<td>25</td>
+<td>73.9</td>
+<td>76.4 (15/25)</td>
 </tr>
 <tr>
 <td>InCond</td>
-<td>15</td>
-<td>87.4</td>
-<td>96.8 (15/15)</td>
+<td>25</td>
+<td>74.0</td>
+<td>79.1 (15/25)</td>
 </tr>
 <tr>
 <td>Fuzzy</td>
-<td>15</td>
-<td>88.0</td>
-<td>97.1 (15/15)</td>
+<td>25</td>
+<td>74.2</td>
+<td>78.6 (15/25)</td>
 </tr>
 <tr>
 <td>Scan&amp;Track</td>
 <td>5</td>
-<td>91.7</td>
-<td>96.8 (4/5)</td>
+<td>83.9</td>
+<td>87.2 (4/5)</td>
 </tr>
 <tr>
 <td>PSO</td>
 <td>5</td>
-<td>90.8</td>
-<td>97.3 (5/5)</td>
+<td>89.1</td>
+<td>94.9 (5/5)</td>
 </tr>
 <tr>
 <td>AEE</td>
 <td>5</td>
-<td>88.3</td>
-<td>90.7 (3/5)</td>
+<td>81.7</td>
+<td>80.1 (5/5)</td>
 </tr>
 </tbody>
 </table>
@@ -2729,14 +3020,14 @@ Best points: 1.43 W at 15.5 V (best), 0.98 W at 35.1 V. Run length: 15 s.</p>
 <li>A shade change is an instant switch between two measured curves. No curve between them is made up.
   A real shadow moves gradually, and this does not show that.</li>
 <li>The shade is a tilt of panel B (less light on it), not an object that covers cells.</li>
-<li>The best point of both measured curves is at high voltage. The changing case moves the peaks,
+<li>The best point of both measured curves is at high voltage. The changing cases move the peaks,
   but the best one does not jump to low voltage.</li>
 <li>The made curve assumes two identical panels that share the voltage equally. The real panels are
   different models. It also assumes that current scales with light, that Voc does not change,
   and an ideal bypass diode of 0.7 V.</li>
-<li>Plant: ideal SEPIC with a 26.3 Ohm load seen by the converter, 105 ms per step,
-  a first-order lag of 50 or 100 ms and sensor noise. These values come from <code>scripts/tune_trackers.py</code>.
-  The bench load was 50 Ohm; the lower value was fitted to bench runs.</li>
+<li>Plant: ideal SEPIC with the fitted load, 105 ms per step,
+  a first-order lag of 50 or 100 ms and sensor noise (from <code>scripts/tune_trackers.py</code>).</li>
+<li>The load depends only on the duty here. On the bench it can also depend on the power.</li>
 <li>The tuner also makes shaded curves with the same half-panel method. So the low-voltage case
   is not a fully independent test of the frozen settings.</li>
 <li>Temperature is not modelled. The lamp watts are not comparable with sunlight.</li>
