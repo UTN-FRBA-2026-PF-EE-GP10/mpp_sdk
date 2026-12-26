@@ -185,6 +185,8 @@ def test_verify_sees_a_light_step_in_the_first_search(label):
         rechecks = max(rechecks, tracker._check._rechecks)
 
     assert rechecks == 1
+    # A finished check gives the next search both retries again.
+    assert tracker._check._rechecks == 0
 
 
 @pytest.mark.parametrize("label", SEARCHERS)
