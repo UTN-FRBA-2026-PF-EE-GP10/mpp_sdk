@@ -36,13 +36,21 @@ block has only 3 runs for each tracker. So we added a test made for the question
 ## What we may not say
 
 - We may not say that the memory of AEE helps. This test did not show it.
-- We may not say that AEE comes back to a known light at once. In 21 returns, AEE was back at 95 % in 18 (1.6
-  to 3.0 s), and AEE without memory in 13 (0 to 3.4 s). This was counted after the data was seen, so it does
-  not show that the memory helps.
+- We may not say that AEE comes back to a known light at once, or more often than without its memory. The count
+  of returns depends on the assumed lamp timing (see Limits). On return visits to 35 %, AEE got back to 95 % in
+  7 of 7 runs and AEE without memory in 4 with the assumed 1 s, and 6 of 7 for both with 0 s.
 - Do not compare these numbers with the other datasets: the runs, the light and the duty floor differ.
 - The result stays in the repository because it was a planned test. A negative result is a result.
 
 ## Limits
 
-- The lamp command times were not recorded. The analysis assumes that each light change is 1 s early.
+- The lamp command times were not recorded. The analysis assumes that each light change is 1 s early. The real
+  lead may be smaller, so recovery times are uncertain by up to about 1 s. The energy result of the main test
+  stays at +2.6 points for any lead from 0 to 1 s.
+- A known weakness of AEE was not fixed before the runs: it can accept a remembered point from another light if
+  it is brighter now.
+- **The test does not show whether AEE recognises a known light.** A replay of the 7 AEE runs (same duties as
+  recorded) shows that AEE accepted a remembered peak 4 times, always on a return to 59 % with a point stored in
+  the dim light. It never did so on a return to 35 %. The memory could still change the order of a search.
+- P&O had 46 bad frames in its runs. The other variants had 2 to 9.
 - The lamp needs about 1 s to change, and each light lasts only 5 s.

@@ -711,10 +711,15 @@ def _plain_dynamic_rows(s: dict) -> list[list[str]]:
         cells = [_stack(_two_lines(plain.spread_text(r["energy_pct"])))]
         if r["strongest"]:
             cells[0] = f"\\textbf{{{cells[0]}}}"
-        cells += [
-            _stack(_two_lines(plain.time_text(x["recovery_s"]))) if x["counted"] else "--"
-            for x in r["levels"]
-        ]
+        for x in r["levels"]:
+            if not x["counted"]:
+                cells.append("--")
+                continue
+            lines = _two_lines(plain.time_text(x["recovery_s"]))
+            # The time covers only the runs that got back: say how many.
+            if x["recovered"] < x["counted"]:
+                lines.append(f"back in {x['recovered']} of {x['counted']}")
+            cells.append(_stack(lines))
         out.append([_esc(r["algorithm"]), *cells, str(r["counted"]), str(r["left_out"])])
     return out
 

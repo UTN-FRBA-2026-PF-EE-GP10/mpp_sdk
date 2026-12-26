@@ -704,6 +704,28 @@ def test_dynamic_run_lamp_sequence_and_windows(rig):
     assert rig.source.calls[-1] == ("off",) and rig.source.alpha is None
 
 
+def test_recall_run_gets_the_lower_duty_floor(rig):
+    from dataclasses import replace
+
+    from mpp_sdk.runs import library as runs
+    from mpp_sdk.sessions import library
+    from scripts.curve_tracer.library_paths import _run_path, _session_path
+
+    sid = rig.create("recall", lamp={"alpha_deg": 90, "warmup_s": 3}).json()["id"]
+    rec = library.load(_session_path(sid))
+    plan = dict(rec.plan)
+    sweep = next(i for i in plan["items"] if i["kind"] == "sweep")
+    dyn = next(i for i in plan["items"] if i["lamp_profile"])
+    sweep["id"] = dyn["lamp_profile"][0].get("curve_ref") or dyn["curve_ref"]
+    plan["items"] = [sweep, dyn]
+    library.update(replace(rec, plan=plan))
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("done", "paused", "failed"))
+    assert s["state"] == "done", s
+    run_id = library.load(_session_path(sid)).results[dyn["id"]]["run_id"]
+    assert runs.load(_run_path(run_id)).settings["algorithm_params"]["min_duty"] == 0.05
+
+
 def test_lamp_off_on_exception(rig, monkeypatch):
     sid = small_plan(rig, "two-panel-full", keep=3, lamp={"alpha_deg": 90, "warmup_s": 3})
     import scripts.curve_tracer.auto_session as mod
@@ -1125,6 +1147,7 @@ class HeatSource(FakeLampSource):
 
     def set_dimmer_alpha(self, alpha, *, max_on_s):
         self._tick()
+        self.windows = [*getattr(self, "windows", []), max_on_s]
         super().set_dimmer_alpha(alpha, max_on_s=max_on_s)
 
     def dimmer_off(self):
@@ -1205,6 +1228,9 @@ def test_dynamic_plan_keeps_heat_headroom(monkeypatch):
     assert source.trips == 0
     assert runner._cooled  # the plan is hot enough that the cooling wait has to act
     assert source.max_heat <= HEAT_LIMIT_S - COOL_HEADROOM_S
+    # Each lamp step's deadline covers only what is left of its run, plus 5 s of margin.
+    asked = {round(w) for w in source.windows}
+    assert {25, 45, 65} <= asked, asked
 
 
 def test_auto_current_follows_the_session(rig):

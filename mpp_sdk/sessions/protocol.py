@@ -542,8 +542,8 @@ def _recall_block() -> Block:
     )
 
 
-# The control of the recall test: no light level comes back, so a memory of old
-# peaks cannot help.
+# The control of the recall test: no light level comes back. AEE can still accept a
+# peak remembered from another light, because its acceptance check passes in brighter light.
 NEW_LEVELS_ID = "S5"
 NEW_LEVELS_FRACTIONS = (1.0, 0.6, 0.8, 0.5, 0.7)
 NEW_LEVELS_ARMS = ("AEE", "AEE no memory", "PSO", "Scan&Track")
