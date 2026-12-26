@@ -27,6 +27,8 @@ from mpp_sdk.runs import RunRecord, RunSample, default_dir, save
 
 _POLL_S = 0.02
 _TRACKER_PERIOD_S = 0.1
+# The settings of Config::BENCH in firmware/mppt-aee. The harness adds the limits.
+_SETTINGS = BENCH_TUNING["params"]["AEE"] | {"min_duty": 0.1, "max_duty": 0.9}
 # Duties travel as a u16.
 _DUTY_TOLERANCE = 2 / 65535
 
@@ -54,7 +56,7 @@ def record(source: SpiMcuSource, duration_s: float) -> tuple[list, int, str | No
 
 def disagreements(samples: list, initial_duty: float) -> int:
     """Steps where the Python AEE commands another duty than the Pico did."""
-    python = AntExploreExploit(**BENCH_TUNING["params"]["AEE"], initial_duty=initial_duty)
+    python = AntExploreExploit(**_SETTINGS, initial_duty=initial_duty)
     return sum(abs(python.step(s.voltage, s.current) - s.duty) > _DUTY_TOLERANCE for s in samples)
 
 
@@ -98,7 +100,7 @@ def main() -> int:
             notes=f"stopped: {stopped}" if stopped else "",
             source="hardware",
             settings={
-                "algorithm_params": BENCH_TUNING["params"]["AEE"],
+                "algorithm_params": _SETTINGS,
                 "initial_duty": args.initial_duty,
                 "control_period_ms": _TRACKER_PERIOD_S * 1000,
                 "lamp_power": args.lamp_power,

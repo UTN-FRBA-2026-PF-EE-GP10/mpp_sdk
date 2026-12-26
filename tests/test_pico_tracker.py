@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from harness.common import algorithm_specs
 from mpp_sdk.algorithms import AntExploreExploit
 from mpp_sdk.runs import RunSample
 
@@ -19,8 +20,16 @@ def script(monkeypatch):
     return module
 
 
+def test_replay_uses_the_harness_settings(script):
+    specs = algorithm_specs(params=script.BENCH_TUNING["params"])
+    harness = next(s for s in specs if s.label == "AEE").factory(0.5)
+    ours = AntExploreExploit(**script._SETTINGS)
+    for name in ("_min", "_max", "_track_step", "_accept", "_memory_size"):
+        assert getattr(harness, name) == getattr(ours, name)
+
+
 def test_replay_finds_a_duty_that_python_would_not_command(script):
-    python = AntExploreExploit(**script.BENCH_TUNING["params"]["AEE"], initial_duty=0.5)
+    python = AntExploreExploit(**script._SETTINGS, initial_duty=0.5)
     samples = [
         RunSample(0.1 * n, 20.0 - n, 0.03 * n, python.step(20.0 - n, 0.03 * n)) for n in range(1, 8)
     ]
