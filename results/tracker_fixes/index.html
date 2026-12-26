@@ -2205,6 +2205,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#verify-and-the-start-duty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify and the start duty
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#shade-cases-with-noise" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2607,6 +2618,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#verify-and-the-start-duty" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify and the start duty
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#shade-cases-with-noise" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2757,11 +2779,17 @@ before this change (<code>tests/test_tracker_fixes.py</code>).</p>
 </table>
 <ul>
 <li><code>two_sided_accept</code> also rejects a remembered point that gives more than <code>1 / accept</code> of its old power.</li>
-<li><code>verify_tolerance</code> reads the best duty of a search again at its end. If the power moved by more than the
-  tolerance, the tracker searches again, at most two times in a row. The check costs two steps at best.
-  The worst case is three full searches.</li>
-<li><strong>Do not use <code>verify_tolerance</code> on the bench as it is.</strong> It often searches again in steady light (see below).</li>
-<li>The value 0.1 was chosen before the runs and was not tuned.</li>
+<li><code>verify_tolerance</code> reads one duty before a search and again after it: the duty in use when the search starts.
+  A reading counts when two in a row differ by less than half the tolerance (at most 10 steps), so a converter
+  that is still settling does not look like a change of light. If the power moved by more than the tolerance,
+  the tracker searches again, at most two times in a row. Powers below a tenth of the best one are compared as
+  that tenth.</li>
+<li>The check costs energy: about 8 to 13 steps (about 1 s) for each search in the noisy cases.</li>
+<li>It cannot see a change that moves the power of the checked duty by less than the tolerance.</li>
+<li>It can search again in steady light. Do not use it on the bench as it is.</li>
+<li>The value 0.1 was chosen before the runs. The agreement limit was changed once, from 3 % to 5 %, to lower
+  the cost. The first version of this check read the best duty of the search and often searched again in steady
+  light. This version replaced it after that result.</li>
 </ul>
 <h2 id="invariant-test-families">Invariant test families<a class="headerlink" href="#invariant-test-families" title="Permanent link">&para;</a></h2>
 <p>Runs that end below 85 % of the best power (lower is better). Panels are the integer tables of
@@ -2823,8 +2851,8 @@ Adaptive P&amp;O start at 0.9, at the upper limit. A local tracker is judged onl
 <tr>
 <td>Scan&amp;Track</td>
 <td>verify</td>
-<td>244/2430</td>
-<td>3/72</td>
+<td>168/2430</td>
+<td>0/72</td>
 <td>24/24</td>
 <td>0/20</td>
 </tr>
@@ -2839,10 +2867,10 @@ Adaptive P&amp;O start at 0.9, at the upper limit. A local tracker is judged onl
 <tr>
 <td>PSO</td>
 <td>verify</td>
-<td>296/2430</td>
-<td>3/72</td>
+<td>148/2430</td>
+<td>2/72</td>
 <td>24/24</td>
-<td><strong>2/20</strong></td>
+<td>1/20</td>
 </tr>
 <tr>
 <td>AEE</td>
@@ -2863,15 +2891,15 @@ Adaptive P&amp;O start at 0.9, at the upper limit. A local tracker is judged onl
 <tr>
 <td>AEE</td>
 <td>verify</td>
-<td>340/2430</td>
+<td>250/2430</td>
 <td>0/72</td>
 <td>24/24</td>
-<td><strong>2/20</strong></td>
+<td>1/20</td>
 </tr>
 <tr>
 <td>AEE</td>
 <td>two-sided + verify</td>
-<td>259/2430</td>
+<td>169/2430</td>
 <td>0/72</td>
 <td>24/24</td>
 <td>0/20</td>
@@ -2887,13 +2915,60 @@ Adaptive P&amp;O start at 0.9, at the upper limit. A local tracker is judged onl
 <tr>
 <td>AEE</td>
 <td>two-sided + verify + x2</td>
-<td>258/2430</td>
+<td>168/2430</td>
 <td>0/72</td>
 <td>24/24</td>
 <td>0/20</td>
 </tr>
 </tbody>
 </table>
+<h2 id="verify-and-the-start-duty">Verify and the start duty<a class="headerlink" href="#verify-and-the-start-duty" title="Permanent link">&para;</a></h2>
+<p>Step runs below 85 %, default to verify, of 2430. The check reads the duty that is in use when the search starts.
+Near open circuit that duty gives almost no power, so the check cannot see the light change. From start 0.1
+verify is <strong>worse</strong> than the default.</p>
+<table>
+<thead>
+<tr>
+<th>Start duty</th>
+<th>Scan&amp;Track</th>
+<th>PSO</th>
+<th>AEE, two-sided</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>363 to 402</td>
+<td>415 to 433</td>
+<td>310 to 354</td>
+</tr>
+<tr>
+<td>0.3</td>
+<td>363 to 164</td>
+<td>415 to 141</td>
+<td>372 to 154</td>
+</tr>
+<tr>
+<td>0.5</td>
+<td>363 to 168</td>
+<td>415 to 148</td>
+<td>319 to 169</td>
+</tr>
+<tr>
+<td>0.7</td>
+<td>363 to 203</td>
+<td>415 to 204</td>
+<td>412 to 186</td>
+</tr>
+<tr>
+<td>0.9</td>
+<td>363 to 203</td>
+<td>415 to 204</td>
+<td>324 to 183</td>
+</tr>
+</tbody>
+</table>
+<p>These are totals. At start 0.5 verify also fails some runs that passed by default.</p>
 <h2 id="shade-cases-with-noise">Shade cases with noise<a class="headerlink" href="#shade-cases-with-noise" title="Permanent link">&para;</a></h2>
 <p>Energy against a perfect tracker [%], mean of 10 noise seeds (hits: runs on the side of the best peak).
 The plant, the cases and the start duties are those of <a href="../shade_sim/">shade_sim.md</a>.</p>
@@ -2991,12 +3066,12 @@ The plant, the cases and the start duties are those of <a href="../shade_sim/">s
 <tr>
 <td>Scan&amp;Track</td>
 <td>verify</td>
-<td>92.1 (20/20)</td>
-<td>90.8 (20/20)</td>
-<td>88.1 (9/10)</td>
-<td>88.7</td>
-<td>93.4 (10/10)</td>
-<td>98.2</td>
+<td>89.7 (17/20)</td>
+<td>89.6 (18/20)</td>
+<td>87.0 (10/10)</td>
+<td>86.8</td>
+<td>90.2 (10/10)</td>
+<td>98.1</td>
 </tr>
 <tr>
 <td>PSO</td>
@@ -3011,12 +3086,12 @@ The plant, the cases and the start duties are those of <a href="../shade_sim/">s
 <tr>
 <td>PSO</td>
 <td>verify</td>
-<td>93.4 (19/20)</td>
-<td>90.5 (18/20)</td>
-<td>90.1 (10/10)</td>
-<td>90.6</td>
-<td>91.8 (9/10)</td>
-<td>97.7</td>
+<td>91.0 (18/20)</td>
+<td>89.8 (18/20)</td>
+<td>84.3 (9/10)</td>
+<td>88.0</td>
+<td>89.8 (10/10)</td>
+<td>98.5</td>
 </tr>
 <tr>
 <td>AEE</td>
@@ -3041,22 +3116,22 @@ The plant, the cases and the start duties are those of <a href="../shade_sim/">s
 <tr>
 <td>AEE</td>
 <td>verify</td>
-<td>89.4 (20/20)</td>
-<td>82.7 (20/20)</td>
-<td>84.2 (10/10)</td>
-<td>78.1</td>
-<td>95.2 (10/10)</td>
-<td>93.4</td>
+<td>88.3 (20/20)</td>
+<td>83.2 (20/20)</td>
+<td>76.7 (8/10)</td>
+<td>77.0</td>
+<td>92.6 (10/10)</td>
+<td>94.9</td>
 </tr>
 <tr>
 <td>AEE</td>
 <td>two-sided + verify</td>
-<td>89.4 (20/20)</td>
-<td>82.7 (20/20)</td>
-<td>84.2 (10/10)</td>
-<td>88.0</td>
-<td>95.2 (10/10)</td>
-<td>93.4</td>
+<td>88.2 (20/20)</td>
+<td>83.2 (20/20)</td>
+<td>76.7 (8/10)</td>
+<td>86.1</td>
+<td>92.6 (10/10)</td>
+<td>94.9</td>
 </tr>
 <tr>
 <td>AEE</td>
@@ -3071,11 +3146,11 @@ The plant, the cases and the start duties are those of <a href="../shade_sim/">s
 <tr>
 <td>AEE</td>
 <td>two-sided + verify + x2</td>
-<td>92.3 (20/20)</td>
-<td>93.3 (20/20)</td>
-<td>93.3 (10/10)</td>
-<td>91.5</td>
-<td>94.9 (10/10)</td>
+<td>90.7 (20/20)</td>
+<td>92.4 (20/20)</td>
+<td>90.9 (10/10)</td>
+<td>89.0</td>
+<td>92.3 (10/10)</td>
 <td>98.0</td>
 </tr>
 </tbody>
@@ -3097,125 +3172,136 @@ run against the best power [%].</p>
 <tr>
 <td>Scan&amp;Track</td>
 <td>clear 100 %</td>
-<td>0/30</td>
+<td>4/30</td>
 <td>94.0</td>
-<td>94.1</td>
+<td>90.4</td>
 </tr>
 <tr>
 <td>Scan&amp;Track</td>
 <td>clear 40 %</td>
-<td>20/30</td>
+<td>0/30</td>
 <td>90.7</td>
-<td>87.9</td>
+<td>86.3</td>
 </tr>
 <tr>
 <td>Scan&amp;Track</td>
 <td>clear 10 %</td>
-<td>27/30</td>
+<td>15/30</td>
 <td>23.2</td>
-<td>21.2</td>
+<td>20.7</td>
 </tr>
 <tr>
 <td>Scan&amp;Track</td>
 <td>shaded 100 %</td>
-<td>0/30</td>
+<td>4/30</td>
 <td>94.7</td>
-<td>94.7</td>
+<td>91.4</td>
 </tr>
 <tr>
 <td>Scan&amp;Track</td>
 <td>shaded 20 %</td>
-<td>22/30</td>
+<td>1/30</td>
 <td>77.8</td>
-<td>74.7</td>
+<td>71.9</td>
 </tr>
 <tr>
 <td>PSO</td>
 <td>clear 100 %</td>
-<td>0/30</td>
+<td>1/30</td>
 <td>95.3</td>
-<td>95.3</td>
+<td>92.2</td>
 </tr>
 <tr>
 <td>PSO</td>
 <td>clear 40 %</td>
-<td>0/30</td>
+<td>1/30</td>
 <td>92.0</td>
-<td>92.0</td>
+<td>86.6</td>
 </tr>
 <tr>
 <td>PSO</td>
 <td>clear 10 %</td>
-<td>24/30</td>
+<td>7/30</td>
 <td>25.1</td>
-<td>24.2</td>
+<td>22.9</td>
 </tr>
 <tr>
 <td>PSO</td>
 <td>shaded 100 %</td>
-<td>2/30</td>
+<td>3/30</td>
 <td>94.2</td>
-<td>93.8</td>
+<td>92.0</td>
 </tr>
 <tr>
 <td>PSO</td>
 <td>shaded 20 %</td>
-<td>9/30</td>
+<td>0/30</td>
 <td>79.0</td>
-<td>78.3</td>
+<td>73.3</td>
 </tr>
 <tr>
 <td>AEE</td>
 <td>clear 100 %</td>
-<td>14/30</td>
+<td>5/30</td>
 <td>94.6</td>
+<td>90.9</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>clear 40 %</td>
+<td>0/30</td>
+<td>93.1</td>
+<td>88.7</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>clear 10 %</td>
+<td>11/30</td>
+<td>26.1</td>
+<td>23.8</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>shaded 100 %</td>
+<td>4/30</td>
+<td>96.1</td>
 <td>93.3</td>
 </tr>
 <tr>
 <td>AEE</td>
-<td>clear 40 %</td>
-<td>3/30</td>
-<td>93.1</td>
-<td>93.0</td>
-</tr>
-<tr>
-<td>AEE</td>
-<td>clear 10 %</td>
-<td>24/30</td>
-<td>26.1</td>
-<td>26.1</td>
-</tr>
-<tr>
-<td>AEE</td>
-<td>shaded 100 %</td>
-<td>0/30</td>
-<td>96.1</td>
-<td>96.1</td>
-</tr>
-<tr>
-<td>AEE</td>
 <td>shaded 20 %</td>
-<td>9/30</td>
+<td>0/30</td>
 <td>79.8</td>
-<td>79.5</td>
+<td>74.1</td>
 </tr>
 </tbody>
 </table>
-<p>These are false alarms: the light is steady. For Scan&amp;Track and AEE they also occur with zero noise. The first
-reading of a search is taken before the converter settles, so the settling looks like a light change.
-For PSO the cause is noise: with zero noise it does not search again.</p>
+<p>The check sometimes searches again in steady light: 56 of 450 runs, most of them at clear 10 %. Noise and a
+converter that is still settling can move the checked duty by more than 10 %. The energy loss is the time of the
+checks: the run has one search, so the cost is a large part of a 21 s run and a smaller part of a longer one.
+<strong>Do not use <code>verify_tolerance</code> on the bench as it is.</strong> Only the noise and settle times of <code>shade_sim.py</code> were
+run here. With more noise or a slower converter, expect more false searches.</p>
 <h2 id="what-the-numbers-say">What the numbers say<a class="headerlink" href="#what-the-numbers-say" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Limit escape</strong> removes the failures at the duty limit in the families. It changes nothing in the noisy cases,
   because noise already moves the duty. It matters only for very quiet readings. Fuzzy has no such option.</li>
 <li><strong>Two-sided accept</strong> passes the test for a peak of another shading and helps when the light rises
   (78.5 to 88.1). It changes nothing in the other noisy cases.</li>
-<li><strong>Verify</strong> helps some light changes and not others. It does not help the moving shade at all.
-  It makes some things worse: PSO long runs (0 to 2 of 20), AEE long runs without two-sided accept (1 to 2),
-  AEE with changing shade (90.2 to 89.4), Scan&amp;Track with rising light (89.2 to 88.7).
-  For AEE alone, the gain is small. It cannot see a change that happens before the best point is measured.</li>
-<li><strong>Two-sided plus verify on top of <code>track_step</code> x2 is worse</strong> than <code>track_step</code> x2 alone in the noisy cases:
-  changing 93.1 to 92.3, shaded first 93.5 to 93.3. Only rising light is higher (91.4 to 91.5).</li>
+<li><strong>Verify</strong> finds most light changes during a search in the noise-free family from start 0.5. Step cases below
+  85 % go from 363 to 168 (Scan&amp;Track), 415 to 148 (PSO) and 319 to 169 (AEE with two-sided accept), of 2430.
+  The step runs that still fail with a change during a search read powers within the tolerance at the checked
+  duty, so this check cannot see them. The other failures are changes outside a search that the power-change
+  detector does not see.</li>
+<li><strong>Verify has a price, and is not ready for the bench.</strong> It searches again in 56 of 450 steady-light runs. It
+  loses 2 to 6 points of energy in steady light, and most noisy shade cases are lower with it. In the noisy
+  "change in search" column Scan&amp;Track gains nothing. PSO goes from 0 to 1 failed long run. It does not help the
+  moving shade.</li>
+<li><strong>Two-sided accept</strong> removes every failure that comes from a remembered point <strong>with the frozen settings and
+  without noise</strong>: in the step family AEE with it fails exactly the same runs as AEE with no memory (319 of 2430
+  from start 0.5, against 412 by default). With noise, or with other <code>accept</code> or <code>rescan_period</code> values, a few
+  runs differ.</li>
+<li><strong>Both fixes on top of <code>track_step</code> x2 are worse</strong> than <code>track_step</code> x2 alone in most noisy cases, because of the
+  cost of the check.</li>
 <li><strong>AEE step size:</strong> a step that doubles while the direction repeats was tried (up to 4 times <code>track_step</code>).
   It was dropped: a plain <code>track_step</code> x2 did better in the changing, shaded first, low-voltage and rising cases.
   The plain larger step has a cost in the noise-free families (long runs 1 to 4 of 20) unless two-sided accept
@@ -3228,6 +3314,7 @@ For PSO the cause is noise: with zero noise it does not search again.</p>
 <li>No bench run. No Quint model of the new options.</li>
 <li>The options are not in the harness, the server or the session presets.</li>
 <li>The verify tolerance was not swept. Other noise levels and settle times than those of <code>shade_sim.py</code> were not run.</li>
+<li>A check of a duty with more power was not tried.</li>
 <li>The families are not a proof. The checks per step were off when the family counts were made.</li>
 </ul>
 
