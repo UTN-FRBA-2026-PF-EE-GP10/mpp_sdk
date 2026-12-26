@@ -32,9 +32,13 @@ TRACES = {
     "pso_fast": ("particle_swarm", "pso_fast", 2, 100),
     "pso_chaos": ("particle_swarm", "pso_chaos", 3, 150),
     "aee_bench": ("explore_exploit", "aee_bench", 1, 160),
-    "aee_fast": ("explore_exploit", "aee_fast", 11, 150),
+    "aee_fast": ("explore_exploit", "aee_fast", 9, 150),
     "aee_mid": ("explore_exploit", "aee_mid", 4, 100),
     "aee_chaos": ("explore_exploit", "aee_chaos", 3, 150),
+    "local_drift": ("local_sys", "local_drift", 4, 150),
+    "scan_drift": ("scan_and_track", "scan_drift", 4, 160),
+    "pso_drift": ("particle_swarm", "pso_drift", 4, 160),
+    "aee_drift": ("explore_exploit", "aee_drift", 4, 160),
 }
 # Trace state variables that the replay reads.
 KEEP = ("cfg", "light", "obs", "params", "po", "ic", "ap", "s")
@@ -45,7 +49,7 @@ _AEE_SAFE = f"{_SAFE} handoff_was_measured"
 CHECKS = [
     *(
         ("local_sys", m, "duty_in_bounds adaptive_step_in_bounds", 1000, 150, True)
-        for m in ("local_panel", "local_wide", "local_chaos")
+        for m in ("local_panel", "local_wide", "local_chaos", "local_drift")
     ),
     ("local_sys", "local_wide", "not_frozen_at_limit", 5000, 150, False),
     *(
@@ -55,7 +59,16 @@ CHECKS = [
             ("particle_swarm", "pso", f"{_SAFE} best_is_kept"),
             ("explore_exploit", "aee", _AEE_SAFE),
         )
-        for kind in ("bench", "fast", "chaos")
+        for kind in ("bench", "fast", "chaos", "drift")
+    ),
+    # Long runs: stored points get old.
+    *(
+        (f, f"{n}_drift", inv, 20, 3000, True)
+        for f, n, inv in (
+            ("scan_and_track", "scan", _SAFE),
+            ("particle_swarm", "pso", f"{_SAFE} best_is_kept"),
+            ("explore_exploit", "aee", _AEE_SAFE),
+        )
     ),
     ("explore_exploit", "aee_bench", "full_search_near_peak", 1000, 400, True),
     ("explore_exploit", "aee_fast", "dark_never_stored", 1000, 200, False),
