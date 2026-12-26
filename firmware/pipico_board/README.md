@@ -412,6 +412,35 @@ This checks a model, not the firmware binary. The model is written by hand and c
 It does not cover timing inside one tick, the SPI link, the sweep or the lamp. The host tests of the gate loop
 and INA229 logic are in `../safety-checks` (`cargo test`).
 
+## On-board tracker (`src/mode_tracker.rs`)
+
+The Pico can run the AEE itself (`firmware/mppt-aee`, harness bench
+settings). It takes one step every 100 ms. The host starts it and watches.
+
+| Command | Meaning |
+| --- | --- |
+| `0xCA` | Start. Payload: first duty in permille. Acked like a config command. |
+| `0xE2` | Status: step counter, duty, V, I, running, searching, stop reason. |
+
+It stops, and does not restart, when:
+
+- the host sends a duty (`write()`);
+- the SPI link is silent or bad for 500 ms;
+- a cutoff trips, the INA229 goes stale, a sweep takes the panel or
+  PowerSupply mode starts;
+- no measurement arrives for 3 periods.
+
+Except for a host duty, the gate then goes to 0.
+
+Run it from the Pi with the workbench server stopped:
+
+```bash
+sudo systemctl stop mpp-workbench
+uv run python scripts/pico_tracker.py --duration 25 --lamp-power 0.59
+```
+
+The script saves the run and compares each duty with the Python AEE.
+
 ## Status indicators
 
 - **GPIO14 (`Blinky`):** toggles at about 1 Hz from the main loop. A frozen LED means a hung firmware.

@@ -22,13 +22,14 @@ __all__ = [
     "BenchLikeSource",
     "SpiMcuSource",
     "SweepProgress",
+    "TrackerStatus",
     "SweepSource",
     "SweepProgressLike",
 ]
 
 
 def __getattr__(name: str):
-    if name in ("SpiMcuSource", "SweepProgress"):
+    if name in ("SpiMcuSource", "SweepProgress", "TrackerStatus"):
         from . import spi_mcu  # noqa: PLC0415
 
         return getattr(spi_mcu, name)

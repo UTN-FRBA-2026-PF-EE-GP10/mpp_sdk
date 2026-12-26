@@ -53,6 +53,21 @@ _TEMP_NOT_AVAILABLE_CC = -32768
 # MPPT synchronous measurement protocol commands (matching spi_slave_pio.rs)
 _CMD_SET_DUTY = 0x01
 _CMD_READ_MEASUREMENT = 0x02
+# The on-board AEE: see firmware/pipico_board/src/mode_tracker.rs.
+_CMD_START_TRACKER = 0xCA
+_CMD_TRACKER_STATUS = 0xE2
+_TRACKER_MAGIC = 0xE2
+# In the order of the firmware's TrackerStop.
+_TRACKER_STOPS = (
+    "never started",
+    "host duty",
+    "link lost",
+    "cutoff",
+    "sensor stale",
+    "panel taken",
+    "supply mode",
+    "no measurement",
+)
 
 # Dynamic configuration protocol commands (matching spi_slave_pio.rs)
 _CMD_SET_CONFIG_JUMPERS = 0xC1
@@ -204,6 +219,27 @@ class OutputState:
 
     gate_off: bool
     relay_released: bool
+
+
+@dataclass(frozen=True)
+class TrackerStatus:
+    """The last step of the tracker that runs on the Pico.
+
+    ``duty`` is the command that followed ``voltage`` and ``current``.
+    ``seq`` counts the steps of one run, modulo 256. ``stop_reason`` is None
+    while it runs.
+    """
+
+    seq: int
+    duty: float
+    voltage: float
+    current: float
+    searching: bool
+    stop_reason: str | None
+
+    @property
+    def running(self) -> bool:
+        return self.stop_reason is None
 
 
 class SpiMcuSource(SignalSource):
@@ -708,7 +744,8 @@ class SpiMcuSource(SignalSource):
         self.no_sweep_reported = False
         with self._lock:
             self._send_cmd(cmd=_CMD_STREAM_POLL)
-            result = self._xfer_checked(self._duty, cmd=0)
+            # Not a duty frame: that would stop the on-board tracker.
+            result = self._xfer_checked(self._duty, cmd=_CMD_READ_MEASUREMENT)
             status = self._status  # another thread can change it after the lock
         if result is None:
             return None
@@ -755,6 +792,40 @@ class SpiMcuSource(SignalSource):
             current=i_raw * self._i_scale + self._i_offset,
             active=bool(flags & _PROGRESS_FLAG_ACTIVE),
             final_point=final_point,
+        )
+
+    def start_tracker(self, initial_duty: float = 0.5) -> None:
+        """Start the AEE on the Pico, with the harness bench settings.
+
+        The Pico then sets the duty by itself. ``write()`` stops it, and so
+        does half a second without SPI traffic, so keep calling
+        ``tracker_status()``. Raises ``ConfigNotApplied`` if the Pico refuses
+        or the firmware is too old.
+        """
+        if not 0.0 <= initial_duty <= 1.0:
+            raise ValueError("initial_duty must be in [0, 1]")
+        if not self._send_config_cmd(_CMD_START_TRACKER, round(initial_duty * 1000)):
+            raise ConfigNotApplied("this firmware cannot run the tracker, flash it again")
+
+    def tracker_status(self) -> TrackerStatus | None:
+        """Last step of the on-board tracker, or None if the reply was lost."""
+        with self._lock:
+            self._exchange(round(self._duty * 65535), _CMD_TRACKER_STATUS)
+            time.sleep(_SPI_GAP_S)
+            result = self._xfer_checked(self._duty, _CMD_READ_MEASUREMENT)
+            status = self._status
+        # Telemetry always has a status byte, this frame never does.
+        if result is None or status != 0 or result[0][0] != _TRACKER_MAGIC:
+            return None
+        payload, flags = result
+        duty, v_raw, i_raw = ((payload[n] << 8) | payload[n + 1] for n in (2, 4, 6))
+        return TrackerStatus(
+            seq=payload[1],
+            duty=duty / 65535,
+            voltage=v_raw * self._v_scale + self._v_offset,
+            current=i_raw * self._i_scale + self._i_offset,
+            searching=bool(flags & 0b10),
+            stop_reason=None if flags & 0b01 else _TRACKER_STOPS[(flags >> 2) & 0b111],
         )
 
     def start_sweep(self) -> None:
@@ -1429,7 +1500,8 @@ class SpiMcuSource(SignalSource):
                 time.sleep(_SPI_GAP_S)
                 early = self._exchange(0, _CMD_DIMMER_STATUS)
                 time.sleep(_SPI_GAP_S)
-                rx = self._exchange(round(self._duty * 65535), 0)
+                # Not a duty frame: that would stop the on-board tracker.
+                rx = self._exchange(round(self._duty * 65535), _CMD_READ_MEASUREMENT)
             status = parse_status_frame(early) or parse_status_frame(rx)
             if status is not None:
                 if status.tripped:

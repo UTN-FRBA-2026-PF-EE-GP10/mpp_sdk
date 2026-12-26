@@ -150,9 +150,107 @@ pub fn gate(holds_panel: bool, tripped: bool, ina_stale: bool, supply_mode: bool
     }
 }
 
+/// Why the on-board tracker stopped. The values are part of the SPI status
+/// frame: `mpp_sdk/io/spi_mcu.py` names them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum TrackerStop {
+    NeverStarted = 0,
+    Host = 1,
+    LinkLost = 2,
+    Cutoff = 3,
+    SensorStale = 4,
+    PanelTaken = 5,
+    SupplyMode = 6,
+    NoMeasurement = 7,
+}
+
+impl TrackerStop {
+    /// Only a host duty takes over the gate. Every other stop sets it to 0.
+    pub fn zeroes_duty(self) -> bool {
+        self != TrackerStop::Host
+    }
+}
+
+/// Periods without a measurement before the tracker gives up.
+pub const TRACKER_MAX_MISSES: u8 = 3;
+
+/// Counts the periods in a row without a measurement.
+#[derive(Default)]
+pub struct Misses(u8);
+
+impl Misses {
+    /// Call once per period. True when the tracker must stop.
+    pub fn tick(&mut self, measured: bool) -> bool {
+        self.0 = if measured {
+            0
+        } else {
+            self.0.saturating_add(1)
+        };
+        self.0 >= TRACKER_MAX_MISSES
+    }
+}
+
+/// A tracker may only run while the gate follows `DUTY`. The reason to stop it
+/// when [`gate`] takes the gate away, in the same order of priority.
+pub fn tracker_stop(
+    holds_panel: bool,
+    tripped: bool,
+    ina_stale: bool,
+    supply_mode: bool,
+) -> Option<TrackerStop> {
+    if holds_panel {
+        Some(TrackerStop::PanelTaken)
+    } else if tripped {
+        Some(TrackerStop::Cutoff)
+    } else if ina_stale {
+        Some(TrackerStop::SensorStale)
+    } else if supply_mode {
+        Some(TrackerStop::SupplyMode)
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tracker_runs_only_while_the_host_duty_drives_the_gate() {
+        for bits in 0..16u8 {
+            let [panel, tripped, stale, supply] = [1, 2, 4, 8].map(|bit| bits & bit != 0);
+            let drives = gate(panel, tripped, stale, supply).drive == Drive::Host;
+            assert_eq!(
+                tracker_stop(panel, tripped, stale, supply).is_none(),
+                drives,
+                "{bits:04b}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_host_duty_keeps_the_duty() {
+        use TrackerStop::*;
+        assert!(!Host.zeroes_duty());
+        for stop in [
+            LinkLost,
+            Cutoff,
+            SensorStale,
+            PanelTaken,
+            SupplyMode,
+            NoMeasurement,
+        ] {
+            assert!(stop.zeroes_duty(), "{stop:?}");
+        }
+    }
+
+    #[test]
+    fn three_missed_measurements_in_a_row_stop_the_tracker() {
+        let mut misses = Misses::default();
+        let seen = [false, false, true, false, false, false].map(|m| misses.tick(m));
+        assert_eq!(seen, [false, false, false, false, false, true]);
+    }
 
     #[test]
     fn under_both_thresholds_does_not_breach() {

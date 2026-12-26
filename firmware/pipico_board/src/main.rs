@@ -7,6 +7,7 @@ mod ina229;
 mod max31865;
 mod mode_curve_tracer;
 mod mode_power_supply;
+mod mode_tracker;
 mod spi_slave_pio;
 
 use embassy_executor::Spawner;
@@ -24,7 +25,8 @@ use ina229::Ina229;
 use max31865::Max31865;
 use portable_atomic::{AtomicBool, AtomicI16, AtomicU8, AtomicU16, AtomicU32, Ordering};
 use safety_checks::{
-    Drive, INA_STALE_TICKS, InaWatch, detect_divider_range, gate, vout_cutoff_mv, vout_trips,
+    Drive, INA_STALE_TICKS, InaWatch, detect_divider_range, gate, tracker_stop, vout_cutoff_mv,
+    vout_trips,
 };
 use smart_leds::RGB8;
 use {defmt_rtt as _, panic_probe as _};
@@ -151,6 +153,9 @@ pub static ADC_RAW_IIN: AtomicU16 = AtomicU16::new(0);
 // NeoPixel packet heartbeat.
 pub static PACKET_COUNT: AtomicU32 = AtomicU32::new(0);
 pub static DUTY_SETTLED: AtomicBool = AtomicBool::new(false);
+// The last `MEAS_TRIGGER_COUNT` with a finished measurement. `DUTY_SETTLED`
+// cannot tell the on-board tracker that: a bad SPI frame clears it.
+pub static MEASURED_TRIGGER: AtomicU32 = AtomicU32::new(0);
 pub static MEAS_TRIGGER_COUNT: AtomicU32 = AtomicU32::new(0);
 pub static SETTLED_TRIGGER: AtomicU32 = AtomicU32::new(0);
 // Bumped once per onchip_adc_task poll (~100 ms). mode_power_supply's
@@ -172,6 +177,20 @@ pub static TRACER_ACTIVE: AtomicBool = AtomicBool::new(false);
 // gate must not be driven while this is true either, or the SEPIC would
 // switch with its input disconnected.
 pub static RELAY_ENGAGED: AtomicBool = AtomicBool::new(false);
+
+/// Drops the held measurement and asks for one at the duty now in `DUTY`.
+pub fn request_measurement() {
+    DUTY_SETTLED.store(false, Ordering::Relaxed);
+    SETTLED_TRIGGER.store(0, Ordering::Relaxed);
+
+    // Erase old measurements so stale data is never reported to the host.
+    MEAS_V_MV.store(0, Ordering::Relaxed);
+    MEAS_I_MA.store(0, Ordering::Relaxed);
+    MEAS_ADC_VOUT_MV.store(0, Ordering::Relaxed);
+    MEAS_ADC_PWR_MV.store(0, Ordering::Relaxed);
+    MEAS_ADC_IIN_MV.store(0, Ordering::Relaxed);
+    MEAS_TRIGGER_COUNT.fetch_add(1, Ordering::Relaxed);
+}
 
 /// Polls the INA229 over SPI0 at the SDK's control period
 /// (`CONTROL_PERIOD_MS = 1.0`) and publishes `(V, I)` for the SPI-slave link.
@@ -275,6 +294,7 @@ async fn sensors_task(
             MEAS_V_MV.store(v_mean, Ordering::Relaxed);
             MEAS_I_MA.store(i_mean, Ordering::Relaxed);
             DUTY_SETTLED.store(true, Ordering::Relaxed);
+            MEASURED_TRIGGER.store(trigger, Ordering::Relaxed);
             mode_curve_tracer::INA_SAMPLE_COUNT.fetch_add(1, Ordering::Relaxed);
             defmt::info!("settled INA: V={} mV I={} mA", v_mean, i_mean);
             continue;
@@ -710,6 +730,8 @@ async fn main(spawner: Spawner) {
     spawner.spawn(neopixel_task(ws2812).unwrap());
     spawner.spawn(mode_curve_tracer::curve_tracer_task(curve_tracer).unwrap());
 
+    spawner.spawn(mode_tracker::tracker_task().unwrap());
+
     // I2C_SDA (GPIO5) and I2C_SCL (GPIO6) to the lamp dimmer, bit-banged.
     spawner.spawn(dimmer::dimmer_task(Flex::new(p.PIN_5), Flex::new(p.PIN_6)).unwrap());
 
@@ -778,6 +800,11 @@ async fn main(spawner: Spawner) {
             // closed loop must not resume from its stale ps_duty - see
             // ClosedLoopState::reset()'s doc comment.
             psu_closed_loop.reset();
+        }
+        if let Some(reason) =
+            tracker_stop(tracer_holds_panel, cutoff_tripped, ina_stale, supply_mode)
+        {
+            mode_tracker::stop(reason);
         }
         let duty = match decision.drive {
             Drive::Off => 0,

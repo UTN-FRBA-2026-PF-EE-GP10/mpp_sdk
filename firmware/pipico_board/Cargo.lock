@@ -828,12 +828,17 @@ dependencies = [
  "embassy-rp",
  "embassy-sync",
  "embassy-time",
+ "mppt-aee",
  "panic-probe",
  "portable-atomic",
  "safety-checks",
  "smart-leds",
  "static_cell",
 ]
+
+[[package]]
+name = "mppt-aee"
+version = "0.1.0"
 
 [[package]]
 name = "nb"
