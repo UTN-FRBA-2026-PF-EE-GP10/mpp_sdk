@@ -1,6 +1,6 @@
 <div align="center">
 
-# mpp-sdk
+# <img src="docs/assets/banner.svg" alt="mpp-sdk" width="480">
 
 [![Hardware preview](https://img.shields.io/badge/hardware-open%20in%20KiCanvas-2b6cb0?logo=kicad&logoColor=white)](https://kicanvas.org/?github=https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/tree/main/hardware)
 
