@@ -181,7 +181,7 @@ def _is_label_like(frag: str) -> bool:
     if not m:
         return False
     head = text[: m.start()]
-    if head and not re.fullmatch(r"(?:(?:curve|run|[A-Za-z]{1,12})-){1,4}", head):
+    if head and not re.fullmatch(r"(?:(?:curve|run|[A-Za-z]{1,12}|v\d)-){1,4}", head):
         return False
     tail = re.sub(r"-\d{1,3}$", "", text[m.start() :].split(".")[0]) if head else text[m.start() :]
     return is_auto_label(tail) or is_auto_label(text[m.start() :].split(".")[0])
