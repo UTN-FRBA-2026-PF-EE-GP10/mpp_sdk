@@ -1,0 +1,200 @@
+{
+  "scenarios": [
+    {
+      "kind": "static",
+      "angle": 57,
+      "name": "Full tilt",
+      "title": "Panel B at Full tilt (about 57 degrees)",
+      "headline": "AEE and Scan&Track are the fastest to 95 % of the best power (1.1 to 1.8 s; PSO: 2.4 s). The time of P&O depends on the start duty: 0.12 needs 0.2 s. AEE and Scan&Track keep the most power afterwards (98.4 to 99.9 % of the best; PSO and P&O: 74.6 to 98.6 %). P&O often stopped on a lower peak.",
+      "peaks": 2,
+      "reference_w": 1.7707148124999998,
+      "run_s": 14.95064432999061,
+      "algorithms": [
+        {
+          "algorithm": "AEE",
+          "counted": 8,
+          "left_out": 0,
+          "reached": 8,
+          "outcomes": {
+            "reached": 8,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 1.117902869504178,
+            "min": 1.0945514499908313,
+            "max": 1.2795006690139417,
+            "n": 8
+          },
+          "kept_pct": {
+            "median": 99.89604998705876,
+            "min": 98.59429984862462,
+            "max": 100.75670701994181,
+            "n": 8
+          },
+          "energy_pct": {
+            "median": 96.22947219595315,
+            "min": 95.00947193488389,
+            "max": 97.11272607601653,
+            "n": 8
+          },
+          "by_duty": [],
+          "fastest": true,
+          "strongest": true
+        },
+        {
+          "algorithm": "PSO",
+          "counted": 8,
+          "left_out": 0,
+          "reached": 8,
+          "outcomes": {
+            "reached": 8,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 2.3637146029941505,
+            "min": 1.7353172050206922,
+            "max": 2.447456483991118,
+            "n": 8
+          },
+          "kept_pct": {
+            "median": 98.63689702221049,
+            "min": 98.35466532773897,
+            "max": 99.4939290515075,
+            "n": 8
+          },
+          "energy_pct": {
+            "median": 94.40021444280251,
+            "min": 93.75062850505054,
+            "max": 94.95379667143541,
+            "n": 8
+          },
+          "by_duty": [],
+          "fastest": false,
+          "strongest": false
+        },
+        {
+          "algorithm": "Scan&Track",
+          "counted": 8,
+          "left_out": 0,
+          "reached": 8,
+          "outcomes": {
+            "reached": 8,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 1.761891973525053,
+            "min": 1.726211378001608,
+            "max": 2.744855055003427,
+            "n": 8
+          },
+          "kept_pct": {
+            "median": 98.3539739965629,
+            "min": 97.34541751298093,
+            "max": 99.96957723600634,
+            "n": 8
+          },
+          "energy_pct": {
+            "median": 92.70325632949076,
+            "min": 91.73607780852535,
+            "max": 93.67489649835349,
+            "n": 8
+          },
+          "by_duty": [],
+          "fastest": true,
+          "strongest": true
+        },
+        {
+          "algorithm": "P&O",
+          "counted": 8,
+          "left_out": 0,
+          "reached": 2,
+          "outcomes": {
+            "reached": 2,
+            "local peak": 6,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "stuck on a local peak near 15 V in 6 of 8 runs",
+          "time_s": {
+            "median": null,
+            "min": 0.15869800798827782,
+            "max": 0.16356241499306634,
+            "n": 2
+          },
+          "kept_pct": {
+            "median": 74.57749705176444,
+            "min": 73.87341038602915,
+            "max": 98.80635086239329,
+            "n": 8
+          },
+          "energy_pct": {
+            "median": 71.97324544684753,
+            "min": 62.23909922305355,
+            "max": 98.70870084669123,
+            "n": 8
+          },
+          "by_duty": [
+            {
+              "duty": 0.12,
+              "counted": 2,
+              "reached": 2,
+              "time_s": {
+                "median": 0.16113021149067208,
+                "min": 0.15869800798827782,
+                "max": 0.16356241499306634,
+                "n": 2
+              },
+              "outcome_text": ""
+            },
+            {
+              "duty": 0.35,
+              "counted": 2,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 2 of 2 runs"
+            },
+            {
+              "duty": 0.5,
+              "counted": 2,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 2 of 2 runs"
+            },
+            {
+              "duty": 0.7,
+              "counted": 2,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 2 of 2 runs"
+            }
+          ],
+          "fastest": false,
+          "strongest": false
+        }
+      ],
+      "left_out": [],
+      "not_measured": 0,
+      "warnings": []
+    }
+  ],
+  "how_to_read": [
+    "100 % is the best power the panels could give: the best point of the reference curve. The curve is measured before and after each group of runs, and the value is taken between the two at the time of the run.",
+    "More than 100 % does not mean a better method. The light was a little brighter in the run than when the curve was measured.",
+    "Time to 95 %: from the start until the power stays at 95 % of the best power, or more, for 2 s. Dips shorter than 0.25 s are ignored. A scan that only passes over the peak does not count. A run that stays on a lower peak has no time, even if that peak gives 95 % or more.",
+    "Power kept: the mean of the last 30 % of the run (4.5 s of a 15 s run).",
+    "Energy harvested: the energy of the whole run, start included, against a perfect tracker. A longer run hides a slow start, so compare only runs of the same length.",
+    "When the light changes, the time to be back at 95 % includes the time that the lamp itself needs to change. That part is the same for all methods.",
+    "Each number is the median of the counted runs, with the lowest and the highest run.",
+    "Methods are too close to tell apart if their medians differ by less than 1 point (power, energy) or 1 s (time). They also tie if the best run of one method reaches the median of the leader and the medians differ by less than 5 points or 5 s. This second rule does not apply to a method with runs from different start duties.",
+    "A run is left out if it was stopped early, had no light, or had a dropout: for 0.3 s or longer the panels gave less than half of the current that the curve has at that voltage. No algorithm can cause that."
+  ]
+}
