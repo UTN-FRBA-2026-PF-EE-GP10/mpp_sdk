@@ -2260,6 +2260,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#aee-v2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AEE v2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#not-covered" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2677,6 +2688,17 @@
     <span class="md-ellipsis">
       
         What the numbers say
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#aee-v2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AEE v2
       
     </span>
   </a>
@@ -3360,12 +3382,19 @@ the tracked duty. They are not taken right after a search, or in very low light.
 <li>A larger step is a tuning choice. The frozen settings stay. A new value needs tuning on tune curves,
   with the same budget for every tracker.</li>
 </ul>
+<h2 id="aee-v2">AEE v2<a class="headerlink" href="#aee-v2" title="Permanent link">&para;</a></h2>
+<p><code>AEE v2</code> is the frozen AEE with <code>two_sided_accept</code> on and <code>track_step</code> x2 (0.0112).
+The frozen <code>AEE</code> does not change. The factor of 2 was picked by hand, from the results above.
+The <code>aee-v2-57</code> preset runs both arms in turns on the bench.</p>
+<p>A retune of the other parameters, with <code>two_sided_accept</code> fixed on and the same curves, seed and budget as
+the frozen tuning, was also done. It failed 265 step runs, but it did worse than the frozen AEE in the
+changing, reversed and low-voltage cases, and it kept the slow climb. It was not chosen.</p>
 <h2 id="not-covered">Not covered<a class="headerlink" href="#not-covered" title="Permanent link">&para;</a></h2>
 <ul>
 <li>No bench run. No Quint model of the new options.</li>
 <li>The check cannot see a change below a tenth of the best power. At mid range on the 50 Ohm bench runs of
   2026-12-26, the power was only about 0.2 of the best, so what the first check sees depends on load and light.</li>
-<li>The options are not in the harness, the server or the session presets.</li>
+<li>The options are not in the session presets, except as the two settings of <code>AEE v2</code>.</li>
 <li>The verify tolerance was not swept. Other noise levels and settle times than those of <code>shade_sim.py</code> were not run.</li>
 <li>The check after a restart reads the tracked duty. No other choice of that duty was tried.</li>
 <li>The families are not a proof. The checks per step were off when the family counts were made.</li>
