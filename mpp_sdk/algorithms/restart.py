@@ -112,11 +112,74 @@ class PowerChangeDetector:
 
 # A light that never stops changing must not keep a controller searching.
 _MAX_RECHECKS = 2
+# Two readings of a held duty that agree this well are settled.
+_SETTLED = 0.03
+_MAX_SETTLE_STEPS = 10
 
 
 def _light_moved(before: float, after: float, tolerance: float) -> bool:
     """True if two readings of the same duty differ by more than ``tolerance``."""
     return abs(after - before) > tolerance * max(before, after)
+
+
+class _LightCheck:
+    """Reads one duty before and after a search, to see if the light moved.
+
+    A reading counts only when two in a row agree, so a converter that is still
+    settling does not look like a change of light.
+    """
+
+    def __init__(self, tolerance: float, duty: float) -> None:
+        self._tolerance = tolerance
+        self._rechecks = 0
+        self.begin(duty)
+
+    def begin(self, duty: float) -> None:
+        """Start the check of a new search. ``duty`` is the duty in use now."""
+        self.duty = duty
+        self.before: float | None = None
+        self.ending = False
+        self.power = 0.0
+        self._last: float | None = None
+        self._reads = 0
+
+    def read(self, power: float) -> bool:
+        """Feed a reading of the held duty. True when ``self.power`` is settled."""
+        last, self._last = self._last, power
+        self._reads += 1
+        if last is None or (
+            _light_moved(last, power, 0.5 * self._tolerance) and self._reads < _MAX_SETTLE_STEPS
+        ):
+            return False
+        self.power = 0.5 * (power + last)
+        self._last = None
+        self._reads = 0
+        return True
+
+    def again(self, best: float) -> bool:
+        """After the second reading: True if the search must be done again.
+
+        ``best`` is the largest power that the search read.
+        """
+        # A duty with very little power gives large relative changes from
+        # noise alone, so compare with a tenth of the best power at least.
+        floor = 0.1 * best
+        moved = _light_moved(max(self.before, floor), max(self.power, floor), self._tolerance)
+        if not moved or self._rechecks >= _MAX_RECHECKS:
+            self._rechecks = 0
+            return False
+        # The reading just taken is the first one of the next search.
+        self._rechecks += 1
+        self.before = self.power
+        self.ending = False
+        return True
+
+
+def _make_light_check(tolerance: float | None, duty: float) -> _LightCheck | None:
+    if tolerance is None:
+        return None
+    _validate_finite_positive("verify_tolerance", tolerance)
+    return _LightCheck(tolerance, duty)
 
 
 def _validate_duty_range(min_duty: float, max_duty: float) -> None:

@@ -15,7 +15,13 @@ from mpp_sdk.algorithms import (
     ScanAndTrack,
 )
 from tests.test_quint_findings import _of_peak, _read, _run
-from tests.test_tracker_invariants import _search_bound, _searching
+from tests.test_tracker_invariants import (
+    FAMILIES,
+    _fraction,
+    _search_bound,
+    _searching,
+)
+from tests.test_tracker_invariants import _read as _family_read
 
 CLASSES = {
     "P&O": PerturbAndObserve,
@@ -119,8 +125,8 @@ def test_verify_bounds_the_search_length(label):
     for _ in range(2000):
         duty = tracker.step(*_read(duty, "one peak", rng.uniform(0.2, 1.0)))
         length = length + 1 if _searching(tracker) else 0
-        # Three searches, each with up to three steps of the check.
-        assert length <= 3 * (_search_bound(label) + 3)
+        # Three searches and four checks; a check can wait 10 steps to settle.
+        assert length <= 3 * (_search_bound(label) + 2) + 4 * 10
 
 
 def _search_lengths(tracker, ticks):
@@ -154,15 +160,93 @@ def test_escape_limits_leaves_the_lower_duty_limit(cls):
     assert tracker.step(19.0, 0.5) > 0.1
 
 
-@pytest.mark.parametrize("label", ["Scan&Track", "PSO"])
-def test_verify_lets_the_converter_settle_before_the_check(label):
-    """The first reading after the jump to the best duty is not used."""
+@pytest.mark.parametrize("label", SEARCHERS)
+def test_verify_ignores_readings_that_are_still_settling(label):
+    """A lagging converter in steady light does not look like a light change."""
     tracker = _bench(label, verify_tolerance=0.1)
-    search = _search_bound(label)
-    duty = tracker.duty
-    for call in range(1, search + 4):
-        v, i = _read(duty, "one peak", 1.0)
-        if call == search + 2:
-            v, i = 0.0, 0.0  # not settled yet
+    # Each reading moves half of the way to the new point.
+    duty, v, i, rechecks = tracker.duty, 0.0, 0.0, 0
+    for _ in range(300):
+        v_end, i_end = _read(duty, "one peak", 1.0)
+        v, i = v + 0.5 * (v_end - v), i + 0.5 * (i_end - i)
         duty = tracker.step(v, i)
-    assert not _searching(tracker)
+        rechecks = max(rechecks, tracker._check._rechecks)
+
+    assert rechecks == 0
+
+
+@pytest.mark.parametrize("label", SEARCHERS)
+def test_verify_sees_a_light_step_in_the_first_search(label):
+    """The first check reads the start duty, not the first duty of the search."""
+    tracker = _bench(label, verify_tolerance=0.1)
+    duty, rechecks = tracker.duty, 0
+    for tick in range(300):
+        duty = tracker.step(*_read(duty, "one peak", 1.0 if tick < 5 else 0.3))
+        rechecks = max(rechecks, tracker._check._rechecks)
+
+    assert rechecks == 1
+    # A finished check gives the next search both retries again.
+    assert tracker._check._rechecks == 0
+
+
+@pytest.mark.parametrize("label", SEARCHERS)
+def test_verify_starts_fresh_at_a_second_search(label):
+    """A restart takes a new first reading, and keeps both retries for itself."""
+    tracker = _bench(label, start=0.5, verify_tolerance=0.1)
+    _run(tracker, 200, "one peak", 1.0)
+    check = tracker._check
+    old = check.before
+
+    duty, befores, rechecks = tracker.duty, [], 0
+    for _ in range(200):
+        duty = tracker.step(*_read(duty, "one peak", 0.4))
+        befores.append(check.before)
+        rechecks = max(rechecks, check._rechecks)
+
+    assert None in befores  # begin() ran again
+    assert check.before < 0.6 * old
+    assert rechecks <= 2
+    assert check._rechecks == 0
+
+
+def test_two_sided_accept_fails_only_where_no_memory_fails():
+    """A sample of the step family: no run is lost because of a remembered point."""
+    lights = list(FAMILIES["steps"]())[::7]
+
+    def bad(**extra):
+        lost = set()
+        for n, run in enumerate(lights):
+            params = {**BENCH_TUNING["params"]["AEE"], **extra}
+            tracker = AntExploreExploit(initial_duty=0.5, min_duty=0.1, max_duty=0.9, **params)
+            duty, tail = tracker.duty, []
+            for light in run:
+                duty = tracker.step(*_family_read(duty, light))
+                tail.append(_fraction(duty, light))
+            if min(tail[-20:]) < 0.85:
+                lost.add(n)
+        return lost
+
+    no_memory = bad(memory_size=0)
+    assert bad(two_sided_accept=True) == no_memory
+    assert bad() > no_memory
+
+
+@pytest.mark.parametrize("label", SEARCHERS)
+def test_verify_ignores_a_change_of_a_duty_with_almost_no_power(label):
+    """At open circuit any reading is noise: it must not start a second search."""
+    reads = []
+
+    tracker = _bench(label, start=0.1, verify_tolerance=0.1)
+    duty, rechecks = tracker.duty, 0
+    for _ in range(200):
+        v, i = _read(duty, "one peak", 1.0)
+        if duty == pytest.approx(0.1):
+            reads.append(duty)
+            # Little power, in pairs that agree, and different each time.
+            v, i = 20.0, 0.001 * (1 + len(reads) // 2)
+        duty = tracker.step(v, i)
+        rechecks = max(rechecks, tracker._check._rechecks)
+
+    # The check duty was read before the search and after it.
+    assert len(reads) >= 4
+    assert rechecks == 0
