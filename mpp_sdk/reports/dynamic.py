@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -30,6 +30,10 @@ from . import analysis as an
 CALIBRATION_TOLERANCE = 0.05
 """A before and an after sweep that differ by more than this fraction of their
 mean are flagged. The lamp or the panels drifted during the block."""
+
+LAMP_STEP_LEAD_S = 1.0
+"""On the bench, the light changes up to this long before the planned time in the
+run record: the runner starts its lamp clock before the first sample."""
 
 
 @dataclass(frozen=True)
@@ -247,6 +251,19 @@ def not_graded_reason(run: RunRecord) -> str | None:
     return None
 
 
+def run_plateaus(run: RunRecord, plateaus: tuple[Plateau, ...]) -> tuple[Plateau, ...]:
+    """The plateaus as they happened in `run`: on hardware, each step is early."""
+    if run.source != "hardware" or not plateaus:
+        return plateaus
+    starts = [plateaus[0].start_s]
+    starts += [max(p.start_s - LAMP_STEP_LEAD_S, 0.0) for p in plateaus[1:]]
+    ends = [*starts[1:], plateaus[-1].end_s]
+    return tuple(
+        replace(p, start_s=a, duration_s=b - a)
+        for p, a, b in zip(plateaus, starts, ends, strict=True)
+    )
+
+
 def analyse_run(
     run_id: str,
     item_id: str,
@@ -258,6 +275,7 @@ def analyse_run(
     reason = not_graded_reason(run)
     if reason is not None:
         return reason
+    plateaus = run_plateaus(run, plateaus)
     refs = [c.p_ref if c.p_ref is not None and c.p_ref > 0 else None for c in calibration]
     if all(r is None for r in refs):
         return "no calibration sweep"

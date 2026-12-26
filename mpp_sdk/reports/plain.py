@@ -88,7 +88,7 @@ def curve_peaks(curve: CurveRecord) -> list[tuple[float, float]]:
     pts = an.sorted_points(curve)
     pts = pts[np.all(np.isfinite(pts), axis=1)]
     power = pts[:, 0] * pts[:, 1]
-    return [(float(pts[k, 0]), float(power[k])) for k in an.local_maxima(power)]
+    return [(float(pts[k, 0]), float(power[k])) for k in an.local_maxima(power, pts[:, 0])]
 
 
 def _arrays(run: RunRecord) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -551,7 +551,7 @@ def _dynamic_fault(
 ) -> str | None:
     t, v, i = _arrays(run)
     before = None
-    for pl, cal in zip(group.plateaus, group.calibration, strict=True):
+    for pl, cal in zip(dyn.run_plateaus(run, group.plateaus), group.calibration, strict=True):
         res = session.results.get(pl.curve_ref or "")
         curve = dyn._get(curves, res.get("curve_id")) if isinstance(res, dict) else None
         settled = pl.start_s + min(_LAMP_LAG_S, pl.duration_s / 2)
@@ -599,12 +599,13 @@ def _dynamic(
             continue
         t, v, i = _arrays(run)
         levels = []
-        for pl, res in zip(group.plateaus, e.result.plateaus, strict=True):
+        plateaus = dyn.run_plateaus(run, group.plateaus)
+        for pl, res in zip(plateaus, e.result.plateaus, strict=True):
             if res.status != "ok":
                 levels.append(None)
                 continue
             # Up to the next step only: the next level has another best power.
-            here = (t >= pl.start_s) & ((t < pl.end_s) | (pl is group.plateaus[-1]))
+            here = (t >= pl.start_s) & ((t < pl.end_s) | (pl is plateaus[-1]))
             back = metrics.recovery_time(
                 (v * i)[here], t[here], pl.start_s, TARGET * res.p_ref, HOLD_S
             )

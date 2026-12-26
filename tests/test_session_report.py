@@ -238,3 +238,13 @@ def test_not_graded_reasons():
     assert an.not_graded_reason(run, curves["curve_B90"]) is None
     assert an.not_graded_reason(replace(run, samples=()), curves["curve_B90"]) == "no samples"
     assert an.run_metrics("x", replace(run, samples=()), curves["curve_B90"]) is None
+
+
+def test_a_dip_of_less_than_one_current_step_is_not_a_peak():
+    import numpy as np
+
+    v = np.array([20.0, 26.0, 27.0, 28.0, 30.0])
+    p = np.array([0.40, 0.719, 0.704, 0.719, 0.40])
+    assert an.count_local_maxima(p) == 2
+    assert an.count_local_maxima(p, v) == 1
+    assert an.count_local_maxima(np.array([0.40, 0.719, 0.60, 0.719, 0.40]), v) == 2
