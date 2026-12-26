@@ -83,6 +83,7 @@ nav:
   - Results:
       - results/README.md
       - Two-peak curve comparison: results/two_peak_compare.md
+      - Shade cases in simulation: results/shade_sim.md
       - Hardware vs Simulation: hardware_v1/hardware_vs_simulation.md
       - Bench Session Metrics: hardware_v1/bench_session_metrics.md
       - Metrics:

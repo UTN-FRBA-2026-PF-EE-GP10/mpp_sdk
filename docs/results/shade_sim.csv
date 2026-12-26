@@ -1,0 +1,376 @@
+scenario,algorithm,start_duty,seed,segment,curve,power_kept_pct,peak_hit,run_energy_pct
+changing,P&O,0.35,0,1,B90,96.37,1,93.26
+changing,P&O,0.35,0,2,B57,95.08,1,93.26
+changing,P&O,0.35,0,3,B90,95.83,1,93.26
+changing,P&O,0.35,0,4,B57,95.33,1,93.26
+changing,P&O,0.35,1,1,B90,95.85,1,92.51
+changing,P&O,0.35,1,2,B57,93.94,0,92.51
+changing,P&O,0.35,1,3,B90,95.9,1,92.51
+changing,P&O,0.35,1,4,B57,93.95,0,92.51
+changing,P&O,0.35,2,1,B90,96.36,1,93.33
+changing,P&O,0.35,2,2,B57,95.07,1,93.33
+changing,P&O,0.35,2,3,B90,96.29,1,93.33
+changing,P&O,0.35,2,4,B57,95.09,1,93.33
+changing,P&O,0.35,3,1,B90,96.09,1,92.1
+changing,P&O,0.35,3,2,B57,94.63,0,92.1
+changing,P&O,0.35,3,3,B90,96.09,1,92.1
+changing,P&O,0.35,3,4,B57,93.91,0,92.1
+changing,P&O,0.35,4,1,B90,96.44,1,92.74
+changing,P&O,0.35,4,2,B57,95.1,1,92.74
+changing,P&O,0.35,4,3,B90,95.99,1,92.74
+changing,P&O,0.35,4,4,B57,94.86,0,92.74
+changing,P&O,0.5,0,1,B90,97.01,1,90.81
+changing,P&O,0.5,0,2,B57,95.05,1,90.81
+changing,P&O,0.5,0,3,B90,96.57,1,90.81
+changing,P&O,0.5,0,4,B57,95.05,1,90.81
+changing,P&O,0.5,1,1,B90,96.72,1,90.34
+changing,P&O,0.5,1,2,B57,94.34,0,90.34
+changing,P&O,0.5,1,3,B90,95.9,1,90.34
+changing,P&O,0.5,1,4,B57,94.41,0,90.34
+changing,P&O,0.5,2,1,B90,97.0,1,90.83
+changing,P&O,0.5,2,2,B57,94.7,0,90.83
+changing,P&O,0.5,2,3,B90,96.65,1,90.83
+changing,P&O,0.5,2,4,B57,94.59,0,90.83
+changing,P&O,0.5,3,1,B90,97.11,1,90.24
+changing,P&O,0.5,3,2,B57,94.64,0,90.24
+changing,P&O,0.5,3,3,B90,95.91,1,90.24
+changing,P&O,0.5,3,4,B57,95.82,1,90.24
+changing,P&O,0.5,4,1,B90,96.57,1,90.75
+changing,P&O,0.5,4,2,B57,95.05,1,90.75
+changing,P&O,0.5,4,3,B90,97.0,1,90.75
+changing,P&O,0.5,4,4,B57,94.59,0,90.75
+changing,P&O,0.7,0,1,B90,96.65,1,86.53
+changing,P&O,0.7,0,2,B57,96.13,1,86.53
+changing,P&O,0.7,0,3,B90,96.31,1,86.53
+changing,P&O,0.7,0,4,B57,96.13,1,86.53
+changing,P&O,0.7,1,1,B90,96.14,1,85.28
+changing,P&O,0.7,1,2,B57,94.66,0,85.28
+changing,P&O,0.7,1,3,B90,95.72,1,85.28
+changing,P&O,0.7,1,4,B57,93.94,0,85.28
+changing,P&O,0.7,2,1,B90,96.31,1,86.51
+changing,P&O,0.7,2,2,B57,95.8,1,86.51
+changing,P&O,0.7,2,3,B90,96.83,1,86.51
+changing,P&O,0.7,2,4,B57,96.13,1,86.51
+changing,P&O,0.7,3,1,B90,95.98,1,85.48
+changing,P&O,0.7,3,2,B57,92.91,0,85.48
+changing,P&O,0.7,3,3,B90,95.9,1,85.48
+changing,P&O,0.7,3,4,B57,93.48,0,85.48
+changing,P&O,0.7,4,1,B90,96.65,1,85.93
+changing,P&O,0.7,4,2,B57,96.25,1,85.93
+changing,P&O,0.7,4,3,B90,96.54,1,85.93
+changing,P&O,0.7,4,4,B57,95.66,1,85.93
+changing,Adaptive P&O,0.35,0,1,B90,97.56,1,93.78
+changing,Adaptive P&O,0.35,0,2,B57,94.83,0,93.78
+changing,Adaptive P&O,0.35,0,3,B90,96.93,1,93.78
+changing,Adaptive P&O,0.35,0,4,B57,92.59,0,93.78
+changing,Adaptive P&O,0.35,1,1,B90,97.62,1,93.21
+changing,Adaptive P&O,0.35,1,2,B57,92.81,0,93.21
+changing,Adaptive P&O,0.35,1,3,B90,97.24,1,93.21
+changing,Adaptive P&O,0.35,1,4,B57,91.92,0,93.21
+changing,Adaptive P&O,0.35,2,1,B90,96.68,1,93.9
+changing,Adaptive P&O,0.35,2,2,B57,93.12,0,93.9
+changing,Adaptive P&O,0.35,2,3,B90,96.95,1,93.9
+changing,Adaptive P&O,0.35,2,4,B57,93.5,0,93.9
+changing,Adaptive P&O,0.35,3,1,B90,98.36,1,92.28
+changing,Adaptive P&O,0.35,3,2,B57,93.05,0,92.28
+changing,Adaptive P&O,0.35,3,3,B90,97.5,1,92.28
+changing,Adaptive P&O,0.35,3,4,B57,89.05,0,92.28
+changing,Adaptive P&O,0.35,4,1,B90,97.04,1,93.45
+changing,Adaptive P&O,0.35,4,2,B57,91.68,0,93.45
+changing,Adaptive P&O,0.35,4,3,B90,97.17,1,93.45
+changing,Adaptive P&O,0.35,4,4,B57,90.8,0,93.45
+changing,Adaptive P&O,0.5,0,1,B90,97.42,1,91.69
+changing,Adaptive P&O,0.5,0,2,B57,93.58,0,91.69
+changing,Adaptive P&O,0.5,0,3,B90,98.02,1,91.69
+changing,Adaptive P&O,0.5,0,4,B57,89.22,0,91.69
+changing,Adaptive P&O,0.5,1,1,B90,97.73,1,91.1
+changing,Adaptive P&O,0.5,1,2,B57,88.21,0,91.1
+changing,Adaptive P&O,0.5,1,3,B90,97.46,1,91.1
+changing,Adaptive P&O,0.5,1,4,B57,88.16,0,91.1
+changing,Adaptive P&O,0.5,2,1,B90,96.51,1,91.83
+changing,Adaptive P&O,0.5,2,2,B57,92.68,0,91.83
+changing,Adaptive P&O,0.5,2,3,B90,96.94,1,91.83
+changing,Adaptive P&O,0.5,2,4,B57,91.13,0,91.83
+changing,Adaptive P&O,0.5,3,1,B90,97.18,1,91.34
+changing,Adaptive P&O,0.5,3,2,B57,94.74,0,91.34
+changing,Adaptive P&O,0.5,3,3,B90,96.23,1,91.34
+changing,Adaptive P&O,0.5,3,4,B57,93.86,0,91.34
+changing,Adaptive P&O,0.5,4,1,B90,96.49,1,92.41
+changing,Adaptive P&O,0.5,4,2,B57,92.95,0,92.41
+changing,Adaptive P&O,0.5,4,3,B90,97.59,1,92.41
+changing,Adaptive P&O,0.5,4,4,B57,92.98,0,92.41
+changing,Adaptive P&O,0.7,0,1,B90,97.52,1,89.98
+changing,Adaptive P&O,0.7,0,2,B57,93.62,0,89.98
+changing,Adaptive P&O,0.7,0,3,B90,97.73,1,89.98
+changing,Adaptive P&O,0.7,0,4,B57,92.52,0,89.98
+changing,Adaptive P&O,0.7,1,1,B90,97.37,1,87.35
+changing,Adaptive P&O,0.7,1,2,B57,91.81,0,87.35
+changing,Adaptive P&O,0.7,1,3,B90,97.45,1,87.35
+changing,Adaptive P&O,0.7,1,4,B57,90.79,0,87.35
+changing,Adaptive P&O,0.7,2,1,B90,96.72,1,90.1
+changing,Adaptive P&O,0.7,2,2,B57,92.63,0,90.1
+changing,Adaptive P&O,0.7,2,3,B90,96.93,1,90.1
+changing,Adaptive P&O,0.7,2,4,B57,95.08,1,90.1
+changing,Adaptive P&O,0.7,3,1,B90,97.21,1,89.32
+changing,Adaptive P&O,0.7,3,2,B57,92.28,0,89.32
+changing,Adaptive P&O,0.7,3,3,B90,96.5,1,89.32
+changing,Adaptive P&O,0.7,3,4,B57,92.66,0,89.32
+changing,Adaptive P&O,0.7,4,1,B90,96.77,1,89.74
+changing,Adaptive P&O,0.7,4,2,B57,91.39,0,89.74
+changing,Adaptive P&O,0.7,4,3,B90,97.17,1,89.74
+changing,Adaptive P&O,0.7,4,4,B57,92.99,0,89.74
+changing,InCond,0.35,0,1,B90,96.54,1,93.42
+changing,InCond,0.35,0,2,B57,95.81,1,93.42
+changing,InCond,0.35,0,3,B90,96.06,1,93.42
+changing,InCond,0.35,0,4,B57,95.8,1,93.42
+changing,InCond,0.35,1,1,B90,95.9,1,92.68
+changing,InCond,0.35,1,2,B57,94.57,0,92.68
+changing,InCond,0.35,1,3,B90,95.9,1,92.68
+changing,InCond,0.35,1,4,B57,93.95,0,92.68
+changing,InCond,0.35,2,1,B90,96.36,1,93.36
+changing,InCond,0.35,2,2,B57,95.31,1,93.36
+changing,InCond,0.35,2,3,B90,96.29,1,93.36
+changing,InCond,0.35,2,4,B57,95.1,1,93.36
+changing,InCond,0.35,3,1,B90,96.11,1,92.11
+changing,InCond,0.35,3,2,B57,94.39,0,92.11
+changing,InCond,0.35,3,3,B90,96.17,1,92.11
+changing,InCond,0.35,3,4,B57,94.32,0,92.11
+changing,InCond,0.35,4,1,B90,96.36,1,92.82
+changing,InCond,0.35,4,2,B57,94.86,0,92.82
+changing,InCond,0.35,4,3,B90,96.38,1,92.82
+changing,InCond,0.35,4,4,B57,94.86,0,92.82
+changing,InCond,0.5,0,1,B90,97.02,1,90.81
+changing,InCond,0.5,0,2,B57,95.38,1,90.81
+changing,InCond,0.5,0,3,B90,96.57,1,90.81
+changing,InCond,0.5,0,4,B57,95.52,1,90.81
+changing,InCond,0.5,1,1,B90,96.72,1,90.45
+changing,InCond,0.5,1,2,B57,94.99,0,90.45
+changing,InCond,0.5,1,3,B90,96.35,1,90.45
+changing,InCond,0.5,1,4,B57,95.11,1,90.45
+changing,InCond,0.5,2,1,B90,97.0,1,90.89
+changing,InCond,0.5,2,2,B57,94.7,0,90.89
+changing,InCond,0.5,2,3,B90,96.65,1,90.89
+changing,InCond,0.5,2,4,B57,94.59,0,90.89
+changing,InCond,0.5,3,1,B90,97.11,1,90.55
+changing,InCond,0.5,3,2,B57,95.44,1,90.55
+changing,InCond,0.5,3,3,B90,95.91,1,90.55
+changing,InCond,0.5,3,4,B57,96.0,1,90.55
+changing,InCond,0.5,4,1,B90,97.02,1,90.82
+changing,InCond,0.5,4,2,B57,94.7,0,90.82
+changing,InCond,0.5,4,3,B90,97.0,1,90.82
+changing,InCond,0.5,4,4,B57,94.59,0,90.82
+changing,InCond,0.7,0,1,B90,96.46,1,86.68
+changing,InCond,0.7,0,2,B57,96.13,1,86.68
+changing,InCond,0.7,0,3,B90,96.65,1,86.68
+changing,InCond,0.7,0,4,B57,96.13,1,86.68
+changing,InCond,0.7,1,1,B90,96.43,1,85.53
+changing,InCond,0.7,1,2,B57,95.21,1,85.53
+changing,InCond,0.7,1,3,B90,96.43,1,85.53
+changing,InCond,0.7,1,4,B57,94.6,0,85.53
+changing,InCond,0.7,2,1,B90,96.01,1,86.66
+changing,InCond,0.7,2,2,B57,96.36,1,86.66
+changing,InCond,0.7,2,3,B90,96.83,1,86.66
+changing,InCond,0.7,2,4,B57,96.13,1,86.66
+changing,InCond,0.7,3,1,B90,96.16,1,85.87
+changing,InCond,0.7,3,2,B57,94.91,0,85.87
+changing,InCond,0.7,3,3,B90,95.9,1,85.87
+changing,InCond,0.7,3,4,B57,93.48,0,85.87
+changing,InCond,0.7,4,1,B90,96.65,1,86.05
+changing,InCond,0.7,4,2,B57,96.25,1,86.05
+changing,InCond,0.7,4,3,B90,96.83,1,86.05
+changing,InCond,0.7,4,4,B57,96.36,1,86.05
+changing,Fuzzy,0.35,0,1,B90,96.86,1,93.48
+changing,Fuzzy,0.35,0,2,B57,94.84,0,93.48
+changing,Fuzzy,0.35,0,3,B90,96.51,1,93.48
+changing,Fuzzy,0.35,0,4,B57,95.51,1,93.48
+changing,Fuzzy,0.35,1,1,B90,96.68,1,93.46
+changing,Fuzzy,0.35,1,2,B57,94.39,0,93.46
+changing,Fuzzy,0.35,1,3,B90,96.18,1,93.46
+changing,Fuzzy,0.35,1,4,B57,95.2,1,93.46
+changing,Fuzzy,0.35,2,1,B90,96.68,1,93.96
+changing,Fuzzy,0.35,2,2,B57,95.39,1,93.96
+changing,Fuzzy,0.35,2,3,B90,96.25,1,93.96
+changing,Fuzzy,0.35,2,4,B57,95.86,1,93.96
+changing,Fuzzy,0.35,3,1,B90,96.89,1,93.45
+changing,Fuzzy,0.35,3,2,B57,95.27,1,93.45
+changing,Fuzzy,0.35,3,3,B90,95.7,1,93.45
+changing,Fuzzy,0.35,3,4,B57,95.55,1,93.45
+changing,Fuzzy,0.35,4,1,B90,96.39,1,93.33
+changing,Fuzzy,0.35,4,2,B57,94.99,0,93.33
+changing,Fuzzy,0.35,4,3,B90,96.85,1,93.33
+changing,Fuzzy,0.35,4,4,B57,95.28,1,93.33
+changing,Fuzzy,0.5,0,1,B90,96.97,1,88.9
+changing,Fuzzy,0.5,0,2,B57,82.79,0,88.9
+changing,Fuzzy,0.5,0,3,B90,96.64,1,88.9
+changing,Fuzzy,0.5,0,4,B57,96.17,1,88.9
+changing,Fuzzy,0.5,1,1,B90,96.32,1,90.7
+changing,Fuzzy,0.5,1,2,B57,94.0,0,90.7
+changing,Fuzzy,0.5,1,3,B90,96.58,1,90.7
+changing,Fuzzy,0.5,1,4,B57,94.65,0,90.7
+changing,Fuzzy,0.5,2,1,B90,96.78,1,91.35
+changing,Fuzzy,0.5,2,2,B57,95.39,1,91.35
+changing,Fuzzy,0.5,2,3,B90,96.26,1,91.35
+changing,Fuzzy,0.5,2,4,B57,96.21,1,91.35
+changing,Fuzzy,0.5,3,1,B90,96.58,1,90.46
+changing,Fuzzy,0.5,3,2,B57,95.25,1,90.46
+changing,Fuzzy,0.5,3,3,B90,95.48,1,90.46
+changing,Fuzzy,0.5,3,4,B57,94.61,0,90.46
+changing,Fuzzy,0.5,4,1,B90,96.48,1,91.21
+changing,Fuzzy,0.5,4,2,B57,96.1,1,91.21
+changing,Fuzzy,0.5,4,3,B90,96.73,1,91.21
+changing,Fuzzy,0.5,4,4,B57,95.5,1,91.21
+changing,Fuzzy,0.7,0,1,B90,96.9,1,87.23
+changing,Fuzzy,0.7,0,2,B57,95.18,1,87.23
+changing,Fuzzy,0.7,0,3,B90,96.48,1,87.23
+changing,Fuzzy,0.7,0,4,B57,95.64,1,87.23
+changing,Fuzzy,0.7,1,1,B90,96.31,1,85.84
+changing,Fuzzy,0.7,1,2,B57,95.06,1,85.84
+changing,Fuzzy,0.7,1,3,B90,96.53,1,85.84
+changing,Fuzzy,0.7,1,4,B57,95.07,1,85.84
+changing,Fuzzy,0.7,2,1,B90,96.25,1,87.08
+changing,Fuzzy,0.7,2,2,B57,95.39,1,87.08
+changing,Fuzzy,0.7,2,3,B90,96.17,1,87.08
+changing,Fuzzy,0.7,2,4,B57,94.67,0,87.08
+changing,Fuzzy,0.7,3,1,B90,96.83,1,86.62
+changing,Fuzzy,0.7,3,2,B57,95.08,1,86.62
+changing,Fuzzy,0.7,3,3,B90,96.31,1,86.62
+changing,Fuzzy,0.7,3,4,B57,95.15,1,86.62
+changing,Fuzzy,0.7,4,1,B90,96.75,1,85.78
+changing,Fuzzy,0.7,4,2,B57,95.7,1,85.78
+changing,Fuzzy,0.7,4,3,B90,96.88,1,85.78
+changing,Fuzzy,0.7,4,4,B57,95.35,1,85.78
+changing,Scan&Track,0.5,0,1,B90,97.76,1,87.72
+changing,Scan&Track,0.5,0,2,B57,82.65,0,87.72
+changing,Scan&Track,0.5,0,3,B90,97.89,1,87.72
+changing,Scan&Track,0.5,0,4,B57,83.16,0,87.72
+changing,Scan&Track,0.5,1,1,B90,97.86,1,88.08
+changing,Scan&Track,0.5,1,2,B57,82.43,0,88.08
+changing,Scan&Track,0.5,1,3,B90,96.97,1,88.08
+changing,Scan&Track,0.5,1,4,B57,94.55,0,88.08
+changing,Scan&Track,0.5,2,1,B90,98.13,1,87.82
+changing,Scan&Track,0.5,2,2,B57,82.57,0,87.82
+changing,Scan&Track,0.5,2,3,B90,97.94,1,87.82
+changing,Scan&Track,0.5,2,4,B57,82.87,0,87.82
+changing,Scan&Track,0.5,3,1,B90,97.81,1,87.58
+changing,Scan&Track,0.5,3,2,B57,81.25,0,87.58
+changing,Scan&Track,0.5,3,3,B90,97.6,1,87.58
+changing,Scan&Track,0.5,3,4,B57,80.99,0,87.58
+changing,Scan&Track,0.5,4,1,B90,97.66,1,87.62
+changing,Scan&Track,0.5,4,2,B57,81.95,0,87.62
+changing,Scan&Track,0.5,4,3,B90,98.45,1,87.62
+changing,Scan&Track,0.5,4,4,B57,82.22,0,87.62
+changing,PSO,0.5,0,1,B90,98.25,1,93.61
+changing,PSO,0.5,0,2,B57,97.55,1,93.61
+changing,PSO,0.5,0,3,B90,98.01,1,93.61
+changing,PSO,0.5,0,4,B57,96.56,1,93.61
+changing,PSO,0.5,1,1,B90,97.95,1,92.29
+changing,PSO,0.5,1,2,B57,97.69,1,92.29
+changing,PSO,0.5,1,3,B90,97.24,1,92.29
+changing,PSO,0.5,1,4,B57,96.45,1,92.29
+changing,PSO,0.5,2,1,B90,97.51,1,90.86
+changing,PSO,0.5,2,2,B57,97.18,1,90.86
+changing,PSO,0.5,2,3,B90,97.35,1,90.86
+changing,PSO,0.5,2,4,B57,83.19,0,90.86
+changing,PSO,0.5,3,1,B90,98.11,1,91.01
+changing,PSO,0.5,3,2,B57,97.06,1,91.01
+changing,PSO,0.5,3,3,B90,96.38,1,91.01
+changing,PSO,0.5,3,4,B57,96.41,1,91.01
+changing,PSO,0.5,4,1,B90,98.04,1,92.73
+changing,PSO,0.5,4,2,B57,94.76,0,92.73
+changing,PSO,0.5,4,3,B90,97.44,1,92.73
+changing,PSO,0.5,4,4,B57,96.9,1,92.73
+changing,AEE,0.5,0,1,B90,98.26,1,92.17
+changing,AEE,0.5,0,2,B57,98.17,1,92.17
+changing,AEE,0.5,0,3,B90,98.38,1,92.17
+changing,AEE,0.5,0,4,B57,98.71,1,92.17
+changing,AEE,0.5,1,1,B90,96.54,1,92.31
+changing,AEE,0.5,1,2,B57,97.29,1,92.31
+changing,AEE,0.5,1,3,B90,96.6,1,92.31
+changing,AEE,0.5,1,4,B57,97.99,1,92.31
+changing,AEE,0.5,2,1,B90,98.57,1,93.08
+changing,AEE,0.5,2,2,B57,97.3,1,93.08
+changing,AEE,0.5,2,3,B90,98.49,1,93.08
+changing,AEE,0.5,2,4,B57,98.16,1,93.08
+changing,AEE,0.5,3,1,B90,98.16,1,90.33
+changing,AEE,0.5,3,2,B57,97.73,1,90.33
+changing,AEE,0.5,3,3,B90,98.08,1,90.33
+changing,AEE,0.5,3,4,B57,98.31,1,90.33
+changing,AEE,0.5,4,1,B90,97.82,1,92.82
+changing,AEE,0.5,4,2,B57,98.45,1,92.82
+changing,AEE,0.5,4,3,B90,98.74,1,92.82
+changing,AEE,0.5,4,4,B57,98.58,1,92.82
+low_peak,P&O,0.35,0,1,made,97.64,1,95.98
+low_peak,P&O,0.35,1,1,made,93.95,0,93.84
+low_peak,P&O,0.35,2,1,made,97.62,1,96.1
+low_peak,P&O,0.35,3,1,made,97.21,1,94.71
+low_peak,P&O,0.35,4,1,made,97.39,1,95.86
+low_peak,P&O,0.5,0,1,made,96.65,1,88.51
+low_peak,P&O,0.5,1,1,made,95.34,1,88.43
+low_peak,P&O,0.5,2,1,made,96.09,1,89.36
+low_peak,P&O,0.5,3,1,made,97.34,1,86.91
+low_peak,P&O,0.5,4,1,made,96.85,1,89.33
+low_peak,P&O,0.7,0,1,made,96.96,1,78.06
+low_peak,P&O,0.7,1,1,made,95.76,1,78.06
+low_peak,P&O,0.7,2,1,made,96.97,1,78.17
+low_peak,P&O,0.7,3,1,made,96.51,1,78.03
+low_peak,P&O,0.7,4,1,made,97.68,1,78.3
+low_peak,Adaptive P&O,0.35,0,1,made,96.2,1,96.0
+low_peak,Adaptive P&O,0.35,1,1,made,97.66,1,95.58
+low_peak,Adaptive P&O,0.35,2,1,made,69.61,0,88.1
+low_peak,Adaptive P&O,0.35,3,1,made,96.8,1,90.21
+low_peak,Adaptive P&O,0.35,4,1,made,95.94,1,95.45
+low_peak,Adaptive P&O,0.5,0,1,made,96.2,1,90.51
+low_peak,Adaptive P&O,0.5,1,1,made,98.06,1,89.18
+low_peak,Adaptive P&O,0.5,2,1,made,95.47,1,91.82
+low_peak,Adaptive P&O,0.5,3,1,made,95.2,1,90.47
+low_peak,Adaptive P&O,0.5,4,1,made,97.14,1,93.01
+low_peak,Adaptive P&O,0.7,0,1,made,97.52,1,87.68
+low_peak,Adaptive P&O,0.7,1,1,made,97.99,1,84.27
+low_peak,Adaptive P&O,0.7,2,1,made,97.35,1,87.97
+low_peak,Adaptive P&O,0.7,3,1,made,96.66,1,83.38
+low_peak,Adaptive P&O,0.7,4,1,made,97.48,1,86.76
+low_peak,InCond,0.35,0,1,made,97.68,1,95.99
+low_peak,InCond,0.35,1,1,made,96.34,1,94.62
+low_peak,InCond,0.35,2,1,made,97.85,1,96.11
+low_peak,InCond,0.35,3,1,made,96.76,1,94.58
+low_peak,InCond,0.35,4,1,made,97.39,1,95.99
+low_peak,InCond,0.5,0,1,made,96.84,1,88.55
+low_peak,InCond,0.5,1,1,made,95.34,1,88.96
+low_peak,InCond,0.5,2,1,made,97.28,1,89.7
+low_peak,InCond,0.5,3,1,made,97.34,1,86.98
+low_peak,InCond,0.5,4,1,made,97.11,1,89.41
+low_peak,InCond,0.7,0,1,made,96.96,1,78.06
+low_peak,InCond,0.7,1,1,made,95.76,1,78.06
+low_peak,InCond,0.7,2,1,made,96.75,1,78.1
+low_peak,InCond,0.7,3,1,made,95.32,1,77.63
+low_peak,InCond,0.7,4,1,made,97.68,1,78.3
+low_peak,Fuzzy,0.35,0,1,made,96.75,1,95.71
+low_peak,Fuzzy,0.35,1,1,made,96.74,1,95.05
+low_peak,Fuzzy,0.35,2,1,made,96.38,1,95.62
+low_peak,Fuzzy,0.35,3,1,made,96.9,1,95.21
+low_peak,Fuzzy,0.35,4,1,made,97.6,1,95.74
+low_peak,Fuzzy,0.5,0,1,made,96.8,1,89.12
+low_peak,Fuzzy,0.5,1,1,made,97.36,1,89.53
+low_peak,Fuzzy,0.5,2,1,made,97.35,1,89.76
+low_peak,Fuzzy,0.5,3,1,made,97.48,1,89.08
+low_peak,Fuzzy,0.5,4,1,made,97.12,1,89.7
+low_peak,Fuzzy,0.7,0,1,made,97.35,1,80.35
+low_peak,Fuzzy,0.7,1,1,made,96.07,1,78.21
+low_peak,Fuzzy,0.7,2,1,made,97.83,1,80.33
+low_peak,Fuzzy,0.7,3,1,made,97.01,1,78.94
+low_peak,Fuzzy,0.7,4,1,made,97.59,1,78.19
+low_peak,Scan&Track,0.5,0,1,made,97.89,1,92.6
+low_peak,Scan&Track,0.5,1,1,made,96.99,1,91.53
+low_peak,Scan&Track,0.5,2,1,made,96.76,1,92.07
+low_peak,Scan&Track,0.5,3,1,made,94.29,0,90.18
+low_peak,Scan&Track,0.5,4,1,made,98.24,1,92.24
+low_peak,PSO,0.5,0,1,made,97.72,1,92.56
+low_peak,PSO,0.5,1,1,made,96.4,1,91.74
+low_peak,PSO,0.5,2,1,made,96.79,1,92.74
+low_peak,PSO,0.5,3,1,made,97.25,1,85.47
+low_peak,PSO,0.5,4,1,made,98.12,1,91.73
+low_peak,AEE,0.5,0,1,made,98.81,1,92.23
+low_peak,AEE,0.5,1,1,made,98.17,1,87.9
+low_peak,AEE,0.5,2,1,made,92.15,0,91.83
+low_peak,AEE,0.5,3,1,made,67.3,0,77.61
+low_peak,AEE,0.5,4,1,made,96.94,1,91.93
