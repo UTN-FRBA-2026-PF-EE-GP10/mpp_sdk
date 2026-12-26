@@ -180,6 +180,12 @@ Then:
    Before it, run `--protocol rehearsal` or `rehearsal-57` (about 15 min) and check that no run failed.
    For the comparison of all seven trackers in one session (about 2 h), use `--protocol comparison`
    (panel B at 90) or `--protocol comparison-57` (at 57).
+   Ask what to run: comparison, recall test, or both. Start each with `--protocol <id>`.
+   - Comparison only: `comparison` or `comparison-57`.
+   - Recall only (about 23 min): `recall`. Panel B at 57.
+   - Both (about 2.5 h): `comparison-recall-57` (B at 57 now) or `comparison-recall` (B at 90 now).
+   The recall test uses repeating light (it favours trackers that remember) and a 0.05 duty floor.
+   Its numbers are not comparable with the other blocks. Tell the operator this.
    For static and dynamic runs in less than one hour, use
    `--protocol one-hour` (no `--angles` or `--passes`): panel B at 90 (static, then dynamic), then 57.
    If panel B is at 57, use `--protocol one-hour-57`: 57 first, then 90. Ask the operator the angle.

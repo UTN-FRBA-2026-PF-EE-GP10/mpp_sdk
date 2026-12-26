@@ -191,6 +191,7 @@ def register_auto_routes(
             lamp=_LampOption(**item.lamp) if use_lamp and item.lamp else None,
             seed=item.seed,
             algorithm_params=item.algorithm_params or None,
+            min_duty=item.min_duty,
         )
         endpoint("/api/runs/start", "POST")(body)
 

@@ -54,6 +54,7 @@ ALGORITHM_PARAM_KEYS = {
     "PSO": ("rescan_period", "restart_threshold", "restart_samples"),
     "SCAN&TRACK": ("rescan_period", "restart_threshold", "restart_samples"),
     "AEE": ("rescan_period", "restart_threshold", "restart_samples"),
+    "AEE no memory": ("rescan_period", "restart_threshold", "restart_samples"),
 }
 
 
@@ -118,7 +119,9 @@ def _execute_run(
     Reuses `run_control_loop` (`mpp_sdk/runs/loop.py`) unchanged - one
     control loop and one abort path for the CLI and every caller here.
     """
-    algorithm = request.spec.make(request.initial_duty)
+    # A constructor argument: PSO and Scan&Track place their search from it.
+    limits = {} if request.min_duty is None else {"min_duty": request.min_duty}
+    algorithm = request.spec.make(request.initial_duty, **limits)
     _apply_params(algorithm, request.algorithm_params)
     _apply_seed(algorithm, request.seed)
     # Passed into run_control_loop as its own `samples` list (rather than

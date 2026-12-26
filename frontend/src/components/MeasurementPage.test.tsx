@@ -193,10 +193,12 @@ describe('MeasurementPage start and progress', () => {
       { id: 'rehearsal', title: 'Short check', run_count: 14, estimated_s: 920, needs_lamp: true },
       { id: 'comparison', title: 'Hour at 90', run_count: 40, estimated_s: 3200, needs_lamp: true },
       { id: 'comparison-57', title: 'Hour at 57', run_count: 40, estimated_s: 3200, needs_lamp: true },
+      { id: 'comparison-recall-57', title: 'Hour and recall', run_count: 54, estimated_s: 4500, needs_lamp: true },
+      { id: 'recall', title: 'Recall only', run_count: 14, estimated_s: 1200, needs_lamp: true },
       { id: 'two-panel-angles-passes', title: 'All angles', run_count: 150, estimated_s: 13000, needs_lamp: true },
     ])
     render(<MeasurementPage connected />)
-    for (const name of [/Short check/, /Hour at 90/, /Hour at 57/]) {
+    for (const name of [/Short check/, /Hour at 90/, /Hour at 57/, /Hour and recall/, /Recall only/]) {
       const main = await screen.findByRole('button', { name })
       expect(main.getAttribute('aria-pressed')).toBe('false')
       expect(main.closest('details')).toBeNull()

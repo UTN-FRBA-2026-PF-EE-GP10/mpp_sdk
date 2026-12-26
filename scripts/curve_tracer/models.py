@@ -187,6 +187,9 @@ class _StartRunRequest(BaseModel):
     lamp: _LampOption | None = None
     # Seed of a stochastic algorithm (PSO). Ignored by the others.
     seed: StrictInt | None = Field(default=None, ge=0, le=2**31 - 1)
+    # Duty floor for this run only; None keeps the floor of the server. The lower
+    # bound is the floor of the converter and the controller defaults.
+    min_duty: StrictFloat | None = Field(default=None, ge=0.05, le=0.5)
     # Restart settings of PSO and Scan&Track; unknown keys are refused (422).
     algorithm_params: dict[str, StrictFloat | StrictInt] | None = None
     # Plain-words name for people, set by the automatic session.

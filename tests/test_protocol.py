@@ -129,6 +129,9 @@ def test_registry():
         "comparison-57",
         "rehearsal",
         "rehearsal-57",
+        "recall",
+        "comparison-recall",
+        "comparison-recall-57",
     }
     with pytest.raises(KeyError, match="unknown protocol"):
         get_protocol("nope")

@@ -395,6 +395,9 @@ def _write_dynamic(
             by_algo.setdefault(e.result.algorithm, []).append(e.result)
         angle = ps.angle_of(g.block)
         block = g.block if angle is None else f"dynamic lamp at {angle} degrees"
+        if ps.is_recall(g.block):
+            # Said in the title: these numbers must not be read beside the other blocks.
+            block = f"recall test at {angle} degrees (repeating light, duty floor 0.05)"
         title = f"Block {block}: {len(g.plateaus)} plateaus, {len(g.entries)} planned runs"
         calls.append(f"\\ReportDynamic{{{key}}}{{{_esc(title)}}}\n")
         store[f"{key}_plateaus"] = _rows(_plateau_rows(g))
@@ -738,7 +741,12 @@ def _write_plain(
                     f"\\PlainStatic{{{key}}}{{{_esc(s['title'])}}}{{{_esc(s['headline'])}}}\n"
                 )
             else:
-                steps = [f"\\hd{{Light {_esc(x['light'])} [s]}}" for x in s["steps"]]
+                steps = [
+                    f"\\hd{{{_esc(x['light'])}, {x['change']} [s]}}"
+                    if "visit" in x["change"]
+                    else f"\\hd{{Light {_esc(x['light'])} [s]}}"
+                    for x in s["steps"]
+                ]
                 head = ["\\hd{Algorithm}", "\\hd{Energy harvested [\\%]}", *steps]
                 head += ["\\hd{Runs counted}", "\\hd{Left out}"]
                 store[f"{key}_head"] = _rows([head])

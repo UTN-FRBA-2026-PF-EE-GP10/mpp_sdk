@@ -21,6 +21,8 @@ executes the plan step by step.
 | `one-hour-57` | two in series | the same runs as `one-hour`, with 57 degrees first |
 | `rehearsal`, `rehearsal-57` | two in series | short check of the seven trackers at one angle; run it before the comparison |
 | `comparison`, `comparison-57` | two in series | seven trackers, static and changing lamp at 90 and 57 degrees; needs a lamp ([details](automated_session.md#comparison-session)) |
+| `recall` | two in series | recall test at 57 degrees: repeating light, duty floor 0.05; needs a lamp ([details](automated_session.md#recall-test)) |
+| `comparison-recall`, `comparison-recall-57` | two in series | `comparison` plus the recall test; needs a lamp |
 
 Get one with `get_protocol(id)`. List them with `list_protocols()`.
 
@@ -265,6 +267,8 @@ preset uses 15 s runs (150 steps) with the bench tuning.
 | `one-hour`, `one-hour-57` | 40 | 14 | 2 | about 0.5 h (with lamp warm-up and cooling) |
 | `rehearsal`, `rehearsal-57` | 14 | 8 | 1 | about 15 min (with lamp warm-up and cooling) |
 | `comparison`, `comparison-57` | 196 | 36 | 2 | about 2.1 h (with lamp warm-up and cooling) |
+| `recall` | 35 | 4 | 1 | about 23 min (with lamp warm-up and cooling) |
+| `comparison-recall`, `comparison-recall-57` | 231 | 40 | 2 | about 2.5 h (with lamp warm-up and cooling) |
 | `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.23 h with a lamp at 60 degrees) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not

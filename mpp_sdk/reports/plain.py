@@ -571,6 +571,25 @@ def _dynamic_fault(
     return None
 
 
+RECALL_NOTE = (
+    "Recall test: the light repeats on purpose, which favours trackers that remember. "
+    "The duty floor is 0.05. Do not compare these numbers with the other blocks. "
+    "Each light lasts 5 s, so a recovery slower than about 3 s shows as never. "
+    "First visit is the first time a run sees a light level (for full light, the run start). "
+    "Return visits pool all later times."
+)
+
+
+def _visits(steps: list[dict]) -> list[tuple[dict, list[int]]]:
+    """The columns of a recall table: each light level, first visit apart from the returns."""
+    seen: dict[str, list[int]] = {}
+    for k, s in enumerate(steps):
+        seen.setdefault(s["light"], []).append(k)
+    firsts = [({**steps[ks[0]], "change": "first visit"}, ks[:1]) for ks in seen.values()]
+    returns = [({**steps[ks[1]], "change": "return visits"}, ks[1:]) for ks in seen.values()]
+    return firsts + returns
+
+
 def _dynamic(
     group: dyn.DynGroup, session: SessionRecord, curves: Mapping[str, CurveRecord]
 ) -> dict:
@@ -630,11 +649,20 @@ def _dynamic(
         )
     angle = ps.angle_of(group.block)
     where = "" if angle is None else f", panel B at {angle_text(angle, session.positions)}"
+    recall = ps.is_recall(group.block)
+    if recall:
+        light = f"{' and '.join(dict.fromkeys(s['light'] for s in steps))} in turn, "
+        light += f"{group.plateaus[0].duration_s:g} s each"
+        columns = _visits(steps)
+    else:
+        light = ", ".join(s["light"] for s in steps)
+        columns = [(s, [k]) for k, s in enumerate(steps)]
+    steps = [s for s, _ in columns]
     head = {
         "kind": "dynamic",
         "angle": angle,
         "name": None,
-        "title": f"Changing light{where}: lamp at " + ", ".join(s["light"] for s in steps),
+        "title": f"{'Recall test' if recall else 'Changing light'}{where}: lamp at {light}",
     }
     known = [r for r in refs if r is not None]
     if not good:
@@ -644,8 +672,8 @@ def _dynamic(
     rows = []
     for name, members in good.items():
         levels = []
-        for k in range(len(steps)):
-            have = [m["levels"][k] for m in members if m["levels"][k] is not None]
+        for _, ks in columns:
+            have = [m["levels"][k] for m in members for k in ks if m["levels"][k] is not None]
             levels.append(
                 {
                     "recovery_s": _time_spread([x["recovery_s"] for x in have]),
@@ -678,6 +706,8 @@ def _dynamic(
         for c in group.calibration
         if c.differs
     ]
+    if recall:
+        warnings.insert(0, RECALL_NOTE)
     return {
         **head,
         "headline": _dynamic_headline(rows, steps),
@@ -725,22 +755,27 @@ def _dynamic_headline(rows: list[dict], steps: list[dict]) -> str:
             f"{_names(rest)}: {_range(rest, rows, 'energy_pct', 1, '%')})."
         )
     up = next((k for k, s in enumerate(steps) if s["change"] == "more light"), None)
+    after = "After the step to more light"
+    # Recall test: the question is the return to a light, here the first one in the table.
+    back_to = next((k for k, s in enumerate(steps) if s["change"] == "return visits"), None)
+    if back_to is not None:
+        up, after = back_to, f"On return visits to {steps[back_to]['light']}"
     if up is not None:
         back = [{"algorithm": r["algorithm"], "t": r["levels"][up]["recovery_s"]} for r in rows]
         fast = _best(back, "t", high=False, margin=TIE_TIME_S)
         if fast and len(fast) < len(rows):
             verb = "is" if len(fast) == 1 else "are"
             text += (
-                f" After the step to more light, {_names(fast)} {verb} back at 95 % first "
+                f" {after}, {_names(fast)} {verb} back at 95 % first "
                 f"({_range(fast, back, 't', 1, 's')})."
             )
         elif fast:
             text += (
-                " After the step to more light, all are back at 95 % in about the same time "
+                f" {after}, all are back at 95 % in about the same time "
                 f"({_range(fast, back, 't', 1, 's')})."
             )
         else:
-            text += " After the step to more light, no method got back to 95 % in most runs."
+            text += f" {after}, no method got back to 95 % in most runs."
     if few:
         text += " Few runs: read this as a first indication."
     return text
