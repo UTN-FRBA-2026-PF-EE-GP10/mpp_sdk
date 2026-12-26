@@ -182,8 +182,8 @@ Then:
    (panel B at 90) or `--protocol comparison-57` (at 57).
    Ask what to run: comparison, recall test, or both. Start each with `--protocol <id>`.
    - Comparison only: `comparison` or `comparison-57`.
-   - Recall only (about 69 min): `recall`. Panel B at 57.
-   - Both (about 3.2 h): `comparison-recall-57` (B at 57 now) or `comparison-recall` (B at 90 now).
+   - Recall only (about 23 min): `recall`. Panel B at 57.
+   - Both (about 2.5 h): `comparison-recall-57` (B at 57 now) or `comparison-recall` (B at 90 now).
    The recall test uses repeating light (it favours trackers that remember) and a 0.05 duty floor.
    Its numbers are not comparable with the other blocks. Tell the operator this.
    For static and dynamic runs in less than one hour, use

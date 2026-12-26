@@ -41,12 +41,12 @@ def test_recall_presets_order_and_duty_floor(protocol_id, blocks):
 def test_recall_runs():
     runs = _runs(_plan("recall"), "rec57")
     arms = {"AEE", "AEE no memory", "PSO", "Scan&Track", "P&O"}
-    assert len(runs) == 50
-    for k in range(10):
+    assert len(runs) == 35
+    for k in range(7):
         turn = runs[5 * k : 5 * k + 5]
         assert {r.algorithm for r in turn} == arms
         assert all(r.name.endswith(f"-r{k + 1}") for r in turn)
-    assert {r.duration_s for r in runs} == {60.0}
+    assert {r.duration_s for r in runs} == {25.0}
     levels = [p["power"] for p in runs[0].lamp_profile]
     assert levels[0] == levels[2] > levels[1] == levels[3]
     refs = [p["curve_ref"] for p in runs[0].lamp_profile]

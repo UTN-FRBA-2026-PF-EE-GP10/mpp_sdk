@@ -460,9 +460,9 @@ ONE_HOUR_FRACTIONS = (1.0, 0.6, 0.42, 1.0)
 # best peak needs a duty near 0.06 to 0.08, below the usual floor of 0.10.
 RECALL_ID = "S4"
 RECALL_ANGLE = 57
-RECALL_FRACTIONS = (1.0, 0.6) * 6
+RECALL_FRACTIONS = (1.0, 0.6, 1.0, 0.6, 1.0)
 RECALL_PLATEAU_S = 5.0
-RECALL_REPEATS = 10
+RECALL_REPEATS = 7
 RECALL_ARMS = ("AEE", "AEE no memory", "PSO", "Scan&Track", "P&O")
 RECALL_MIN_DUTY = 0.05
 
