@@ -150,9 +150,58 @@ pub fn gate(holds_panel: bool, tripped: bool, ina_stale: bool, supply_mode: bool
     }
 }
 
+/// Why the on-board tracker stopped. The values are part of the SPI status
+/// frame: `mpp_sdk/io/spi_mcu.py` names them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
+pub enum TrackerStop {
+    NeverStarted = 0,
+    Host = 1,
+    LinkLost = 2,
+    Cutoff = 3,
+    SensorStale = 4,
+    PanelTaken = 5,
+    SupplyMode = 6,
+    NoMeasurement = 7,
+}
+
+/// A tracker may only run while the gate follows `DUTY`. The reason to stop it
+/// when [`gate`] takes the gate away, in the same order of priority.
+pub fn tracker_stop(
+    holds_panel: bool,
+    tripped: bool,
+    ina_stale: bool,
+    supply_mode: bool,
+) -> Option<TrackerStop> {
+    if holds_panel {
+        Some(TrackerStop::PanelTaken)
+    } else if tripped {
+        Some(TrackerStop::Cutoff)
+    } else if ina_stale {
+        Some(TrackerStop::SensorStale)
+    } else if supply_mode {
+        Some(TrackerStop::SupplyMode)
+    } else {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tracker_runs_only_while_the_host_duty_drives_the_gate() {
+        for bits in 0..16u8 {
+            let [panel, tripped, stale, supply] = [1, 2, 4, 8].map(|bit| bits & bit != 0);
+            let drives = gate(panel, tripped, stale, supply).drive == Drive::Host;
+            assert_eq!(
+                tracker_stop(panel, tripped, stale, supply).is_none(),
+                drives,
+                "{bits:04b}"
+            );
+        }
+    }
 
     #[test]
     fn under_both_thresholds_does_not_breach() {

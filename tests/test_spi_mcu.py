@@ -1233,3 +1233,52 @@ def test_poll_sweep_progress_rejects_telemetry_when_the_request_was_lost(spi_mcu
     ]
 
     assert src.poll_sweep_progress() is None
+
+
+def _tracker_frame(seq: int, duty: int, v_mv: int, i_ma: int, flags: int) -> list[int]:
+    from mpp_sdk.io.spi_mcu import crc8
+
+    data = [0xE2, seq]
+    for value in (duty, v_mv, i_ma):
+        data += [value >> 8, value & 0xFF]
+    return [*data, crc8([*data, flags, 0]), flags, 0, 0]
+
+
+@pytest.mark.parametrize(
+    ("flags", "searching", "stop_reason"),
+    [(0b11, True, None), (0b01, False, None), (2 << 2, False, "link lost")],
+)
+def test_tracker_status_decodes_the_pico_reply(spi_mcu_source, flags, searching, stop_reason):
+    source = spi_mcu_source()
+    source._spi.responses = [[0] * 12, _tracker_frame(7, 32768, 18_600, 540, flags)]
+
+    status = source.tracker_status()
+
+    assert (status.seq, status.voltage, status.current) == (7, 18.6, 0.54)
+    assert status.duty == pytest.approx(0.5, abs=1e-4)
+    assert (status.searching, status.stop_reason) == (searching, stop_reason)
+    # A duty frame (cmd 0 or 1) would stop the tracker on the Pico.
+    assert [tx[3] for tx in source._spi.sent] == [0xE2, 0x02]
+
+
+def test_tracker_status_rejects_a_telemetry_frame(spi_mcu_source):
+    source = spi_mcu_source()
+    source._spi.responses = [[0] * 12, _miso_frame(0xE207, 540, 0, 0)]
+
+    assert source.tracker_status() is None
+
+
+@pytest.mark.parametrize("ack", [0x4A, 0x6A])
+def test_start_tracker_needs_the_ack(spi_mcu_source, ack):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    source = spi_mcu_source()
+    source._spi.responses = [[0] * 12, _miso_frame(0, 0, 0, 0, ack=ack, settled=3)]
+
+    if ack & 0x20:
+        with pytest.raises(ConfigNotApplied):
+            source.start_tracker(0.5)
+    else:
+        source.start_tracker(0.5)
+    assert source._spi.sent[0][:2] == [500 >> 8, 500 & 0xFF]
+    assert source._spi.sent[0][3] == 0xCA

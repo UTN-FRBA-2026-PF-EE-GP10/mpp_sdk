@@ -35,11 +35,13 @@ use embassy_rp::pio::{Config, Direction, InterruptHandler, Pio, ShiftDirection, 
 use embassy_rp::{Peri, bind_interrupts};
 use embassy_time::{Duration, Instant, with_timeout};
 use portable_atomic::Ordering;
+use safety_checks::TrackerStop;
 
 use crate::dimmer::{self, StatusReply};
 use crate::mode_curve_tracer::{
     self, SweepProgress, SweepResult, TRACER_SWEEP_POINTS, TracerCommand,
 };
+use crate::mode_tracker::{self, TrackerReply};
 use crate::{
     DUTY, FIRMWARE_MODE, FirmwareMode, MEAS_ADC_VOUT_MV, MEAS_I_MA, MEAS_T_CC, MEAS_V_MV,
     PACKET_COUNT,
@@ -72,6 +74,13 @@ pub const CMD_SET_CONFIG_PSU_TARGET: u8 = 0xC6;
 pub const CMD_SET_CONFIG_FIXED_DUTY: u8 = 0xC7;
 pub const CMD_SET_CONFIG_RON: u8 = 0xC8;
 pub const CMD_RESET_CUTOFF: u8 = 0xC9;
+/// Starts the on-board AEE. The payload is the first duty in permille.
+/// Acked like the config commands.
+const CMD_START_TRACKER: u8 = 0xCA;
+/// Asks for the last step of the on-board tracker.
+const CMD_TRACKER_STATUS: u8 = 0xE2;
+/// First byte of the `CMD_TRACKER_STATUS` reply.
+const TRACKER_MAGIC: u8 = 0xE2;
 
 /// Bits of MISO byte 10, covered by the frame checksum. Old hosts read only
 /// bit 0, so the others are safe to add.
@@ -442,6 +451,36 @@ fn build_dimmer_tx_frame(reply: &StatusReply) -> [u32; FRAME_LEN] {
     words
 }
 
+/// Build a tracker status TX frame: `[ 0xE2 | SEQ | D_H | D_L | V_H | V_L |
+/// I_H | I_L | CHECKSUM | FLAGS | 0 x 2 ]`. `FLAGS` sits in the ack byte, which
+/// the checksum covers; bit 7 stays clear there.
+fn build_tracker_tx_frame(reply: &TrackerReply) -> [u32; FRAME_LEN] {
+    let duty = reply.duty.to_be_bytes();
+    let v = reply.v_mv.to_be_bytes();
+    let i = reply.i_ma.to_be_bytes();
+    let bytes = [
+        TRACKER_MAGIC,
+        reply.seq,
+        duty[0],
+        duty[1],
+        v[0],
+        v[1],
+        i[0],
+        i[1],
+    ];
+    let checksum = miso_checksum(&bytes, reply.flags, 0);
+
+    let mut words = [0u32; FRAME_LEN];
+    let all = bytes
+        .iter()
+        .chain(core::iter::once(&checksum))
+        .chain(core::iter::once(&reply.flags));
+    for (word, byte) in words.iter_mut().zip(all) {
+        *word = (*byte as u32) << 24;
+    }
+    words
+}
+
 /// How long the first PowerSupply request stays armed, waiting for the
 /// confirming second one.
 const PSU_ARM_WINDOW: Duration = Duration::from_millis(1000);
@@ -566,6 +605,7 @@ enum BulkState {
     DoBulk(SweepResult),
     SendProgress(SweepProgress),
     SendDimmer(StatusReply),
+    SendTracker(TrackerReply),
 }
 
 /// A host frame has a valid CRC and zeros in bytes 4-11. A frame that slipped by
@@ -603,19 +643,12 @@ fn apply_duty_frame(
         dimmer::set_link_lost(false);
 
         if cmd == 0 || cmd == CMD_SET_DUTY {
+            // A duty from the host takes the gate back from the tracker.
+            mode_tracker::stop(TrackerStop::Host);
             let old_duty = DUTY.swap(duty, Ordering::Relaxed);
 
             if duty != old_duty || cmd == CMD_SET_DUTY {
-                crate::DUTY_SETTLED.store(false, Ordering::Relaxed);
-                crate::SETTLED_TRIGGER.store(0, Ordering::Relaxed);
-
-                // Erase old measurements so stale data is never reported to the BBB
-                crate::MEAS_V_MV.store(0, Ordering::Relaxed);
-                crate::MEAS_I_MA.store(0, Ordering::Relaxed);
-                crate::MEAS_ADC_VOUT_MV.store(0, Ordering::Relaxed);
-                crate::MEAS_ADC_PWR_MV.store(0, Ordering::Relaxed);
-                crate::MEAS_ADC_IIN_MV.store(0, Ordering::Relaxed);
-                crate::MEAS_TRIGGER_COUNT.fetch_add(1, Ordering::Relaxed);
+                crate::request_measurement();
             }
 
             // Log only on change - at the Pi's control period this would
@@ -647,6 +680,7 @@ fn apply_duty_frame(
         }
         if Instant::now() - health.last_valid >= MOSI_INVALID_LINK_LOST {
             DUTY.store(0, Ordering::Relaxed);
+            mode_tracker::stop(TrackerStop::LinkLost);
             if !health.duty_forced_off {
                 defmt::error!("spi_pio_task: no valid MOSI frame for 500 ms, forcing duty to 0");
                 health.duty_forced_off = true;
@@ -673,6 +707,9 @@ fn build_tx_buf_for_state(state: &BulkState, config_ack: u8) -> [u32; MAX_FRAME_
         }
         BulkState::SendDimmer(reply) => {
             buf[..FRAME_LEN].copy_from_slice(&build_dimmer_tx_frame(reply));
+        }
+        BulkState::SendTracker(reply) => {
+            buf[..FRAME_LEN].copy_from_slice(&build_tracker_tx_frame(reply));
         }
         BulkState::SendAck(sweep) => {
             let v = MEAS_V_MV.load(Ordering::Relaxed);
@@ -781,7 +818,8 @@ pub async fn spi_pio_task(
             BulkState::Idle
             | BulkState::SendAck(_)
             | BulkState::SendProgress(_)
-            | BulkState::SendDimmer(_) => (FRAME_LEN, FRAME_TIMEOUT),
+            | BulkState::SendDimmer(_)
+            | BulkState::SendTracker(_) => (FRAME_LEN, FRAME_TIMEOUT),
         };
 
         let mut rx = [0u32; MAX_FRAME_LEN];
@@ -843,6 +881,7 @@ pub async fn spi_pio_task(
             }
             if consecutive_timeouts >= LINK_LOST_TIMEOUTS {
                 DUTY.store(0, Ordering::Relaxed);
+                mode_tracker::stop(TrackerStop::LinkLost);
                 dimmer::set_link_lost(true);
             }
             // A torn/aborted frame mid bulk-read handshake must not leave
@@ -863,7 +902,10 @@ pub async fn spi_pio_task(
                 // Nothing to restore: `peek_progress()` doesn't consume,
                 // so a dropped `SendProgress` frame just means the next
                 // poll re-reads the same (still-current) snapshot.
-                BulkState::Idle | BulkState::SendProgress(_) | BulkState::SendDimmer(_) => {}
+                BulkState::Idle
+                | BulkState::SendProgress(_)
+                | BulkState::SendDimmer(_)
+                | BulkState::SendTracker(_) => {}
             }
             tx_buf = build_tx_buf_for_state(&bulk_state, config_ack);
             continue;
@@ -887,7 +929,7 @@ pub async fn spi_pio_task(
                 apply_duty_frame(&rx, &mut last_logged_duty, &mut mosi_health);
                 BulkState::DoBulk(sweep)
             }
-            BulkState::SendDimmer(_) => {
+            BulkState::SendDimmer(_) | BulkState::SendTracker(_) => {
                 apply_duty_frame(&rx, &mut last_logged_duty, &mut mosi_health);
                 BulkState::Idle
             }
@@ -943,6 +985,15 @@ pub async fn spi_pio_task(
                         BulkState::Idle
                     }
                     Some(CMD_DIMMER_STATUS) => BulkState::SendDimmer(dimmer::status_reply()),
+                    Some(CMD_TRACKER_STATUS) => BulkState::SendTracker(mode_tracker::reply()),
+                    Some(CMD_START_TRACKER) => {
+                        let permille = ((rx[0] as u16) << 8) | (rx[1] as u16);
+                        config_ack = CONFIG_ACK | (CMD_START_TRACKER & 0x0F);
+                        if !mode_tracker::start(permille) {
+                            config_ack |= CONFIG_ACK_REFUSED;
+                        }
+                        BulkState::Idle
+                    }
                     Some(CMD_SET_CONFIG_JUMPERS) => {
                         let duty_h = rx[0] as u8;
                         let duty_l = rx[1] as u8;
