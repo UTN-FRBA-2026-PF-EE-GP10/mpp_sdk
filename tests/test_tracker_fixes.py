@@ -233,14 +233,15 @@ def test_two_sided_accept_fails_only_where_no_memory_fails():
 
 @pytest.mark.parametrize("label", SEARCHERS)
 def test_verify_ignores_a_change_of_a_duty_with_almost_no_power(label):
-    """At open circuit any reading is noise: it must not start a second search."""
+    """A duty that reads almost no power is noise: it must not start a second search."""
     reads = []
 
     tracker = _bench(label, start=0.1, verify_tolerance=0.1)
     duty, rechecks = tracker.duty, 0
     for _ in range(200):
         v, i = _read(duty, "one peak", 1.0)
-        if duty == pytest.approx(0.1):
+        # The first check reads mid range, whatever the start duty.
+        if duty == pytest.approx(0.5):
             reads.append(duty)
             # Little power, in pairs that agree, and different each time.
             v, i = 20.0, 0.001 * (1 + len(reads) // 2)

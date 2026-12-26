@@ -64,6 +64,7 @@ VARIANTS = [
     ("AEE", "verify", VERIFY),
     ("AEE", "two-sided + verify", {**TWO, **VERIFY}),
     ("AEE", "track_step x2", WIDE),
+    ("AEE", "two-sided + x2", {**TWO, **WIDE}),
     ("AEE", "two fixes + x2", {**TWO, **VERIFY, **WIDE}),
 ]
 # Ticks of the light change in the "change during a search" cases.

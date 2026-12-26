@@ -59,7 +59,8 @@ class ScanAndTrack(MPPTAlgorithm):
         Consecutive out-of-band samples required before restarting (debounce
         against measurement noise).
     verify_tolerance :
-        Read the duty in use before a scan and again after it. Scan again if
+        Read one duty before a scan and again after it (mid range for the first scan,
+        which then ignores ``initial_duty``). Scan again if
         its power moved by more than this fraction, so the light changed
         during the scan. Costs a few steps for each scan at best, and three
         full scans at worst. It can search again in steady light: do not
@@ -94,8 +95,8 @@ class ScanAndTrack(MPPTAlgorithm):
         self._duty = self._scan_duties[0]
         self._steps_since_scan = 0
         if verify_tolerance is not None:
-            # The first check reads the start duty, not the first search duty.
-            self._duty = max(min_duty, min(max_duty, initial_duty))
+            # The first check reads mid range: a start near a limit gives no power.
+            self._duty = 0.5 * (min_duty + max_duty)
         self._check = restart._make_light_check(verify_tolerance, self._duty)
 
     def _build_scan_grid(self) -> list[float]:
