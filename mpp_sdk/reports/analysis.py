@@ -110,9 +110,10 @@ def local_maxima(power: np.ndarray, voltage: np.ndarray | None = None) -> list[i
     out = []
     for i in np.flatnonzero((q[1:-1] > q[:-2]) & (q[1:-1] > q[2:])) + 1:
         # The lowest point on each side, up to the next higher sample.
-        higher = np.flatnonzero(q > q[i])
-        left = higher[higher < i].max(initial=0)
-        right = higher[higher > i].min(initial=q.size - 1)
+        # Of two equal tops, only the first is measured to the far side.
+        left = np.flatnonzero(q[:i] >= q[i]).max(initial=0)
+        right = i + 1 + np.flatnonzero(q[i + 1 :] > q[i])
+        right = right.min(initial=q.size - 1)
         dip = max(q[left : i + 1].min(), q[i : right + 1].min())
         step = 0.0 if voltage is None else CURRENT_STEP_A * abs(float(voltage[where[i]]))
         if q[i] - dip >= floor and q[i] - dip > step:
