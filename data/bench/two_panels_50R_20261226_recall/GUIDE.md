@@ -44,9 +44,9 @@ block has only 3 runs for each tracker. So we added a test made for the question
 
 ## Limits
 
-- The lamp command times were not recorded. The analysis assumes that each light change is 1 s early. The run
-  data suggests less (about 0.3 s, median of an estimate made later), so recovery times are uncertain by up to
-  about 1 s. The energy result of the main test stays at +2.5 to +2.7 points for 0 to 1 s.
+- The lamp command times were not recorded. The analysis assumes that each light change is 1 s early. The real
+  lead may be smaller, so recovery times are uncertain by up to about 1 s. The energy result of the main test
+  stays at +2.6 points for any lead from 0 to 1 s.
 - A known weakness of AEE was not fixed before the runs: it can accept a remembered point from another light if
   it is brighter now.
 - P&O had 46 bad frames in its runs. The other variants had 2 to 9.

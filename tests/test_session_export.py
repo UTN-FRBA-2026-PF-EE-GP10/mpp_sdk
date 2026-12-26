@@ -1088,6 +1088,17 @@ def test_recall_headline_counts_returns_and_ranks_nobody():
     assert not any(r["strongest"] for r in rows)
 
 
+def test_pdf_table_says_how_many_runs_got_back():
+    from mpp_sdk.reports.report import _plain_dynamic_rows
+
+    level = {"counted": 7, "recovered": 4, "recovery_s": {"median": 2.0, "min": 1.0, "n": 4}}
+    level["recovery_s"]["max"] = 3.0
+    row = {"algorithm": "PSO", "energy_pct": None, "strongest": False, "counted": 7, "left_out": 0}
+    row["levels"] = [level]
+
+    assert "back in 4 of 7" in _plain_dynamic_rows({"algorithms": [row]})[0][2]
+
+
 def test_results_table_says_how_many_runs_got_back():
     from mpp_sdk.sessions.export import _result_lines
 

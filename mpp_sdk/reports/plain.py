@@ -801,8 +801,9 @@ def _recall_headline(rows: list[dict], light: str, step: int) -> str:
     energy = _range(every, rows, "energy_pct", 1, "%")
     return (
         f"With a light that repeats, the median energy was {energy} "
-        "of a perfect tracker. Only the paired tests compare the methods. "
-        f"Return visits to {light} that got back to 95 %: {back}."
+        "of a perfect tracker. The medians alone do not compare the methods. "
+        f"Return visits to {light} that got back to 95 %: {back}. "
+        "These counts depend on the assumed lamp timing."
     )
 
 

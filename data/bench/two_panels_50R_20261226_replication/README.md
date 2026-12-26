@@ -48,6 +48,8 @@ How to read the numbers:
 |------|---------|
 | `session.json` | The session checklist, with the curves and runs linked. |
 | `results.json` | The results of the web page, without the chart traces. |
+| `metrics.csv` | The metrics of each run, one row for each run. |
+| `stats.csv` | Paired statistics of the static runs; empty without them. |
 | `curve_20261226_0412_2p_sweep_b57_before.json` | 20261226-0412-2p-sweep-b57-before. 40 points, best 1.78 W. |
 | `curve_20261226_0412_2p_sweep_b57_after_r1.json` | 20261226-0412-2p-sweep-b57-after-r1. 40 points, best 1.81 W. |
 | `curve_20261226_0412_2p_sweep_b57_after_r2.json` | 20261226-0412-2p-sweep-b57-after-r2. 40 points, best 1.79 W. |
