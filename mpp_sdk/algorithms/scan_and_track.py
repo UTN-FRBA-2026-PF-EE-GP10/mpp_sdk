@@ -59,11 +59,10 @@ class ScanAndTrack(MPPTAlgorithm):
         Consecutive out-of-band samples required before restarting (debounce
         against measurement noise).
     verify_tolerance :
-        Read the best duty again after a scan. Scan again if the power moved
-        by more than this fraction, so the light changed during the scan.
-        Costs two steps per scan at best, and three full scans at worst.
-        It often scans again in steady light: do not use it on the bench as it
-        is. ``None`` (default) disables it.
+        Read the duty in use before a scan and again after it. Scan again if
+        its power moved by more than this fraction, so the light changed
+        during the scan. Costs about five steps per scan at best, and three
+        full scans at worst. ``None`` (default) disables it.
     """
 
     def __init__(
@@ -82,10 +81,6 @@ class ScanAndTrack(MPPTAlgorithm):
         restart._validate_finite_positive("scan_step", scan_step)
         restart._validate_finite_positive("track_step", track_step)
         restart._validate_rescan_period(rescan_period)
-        if verify_tolerance is not None:
-            restart._validate_finite_positive("verify_tolerance", verify_tolerance)
-        self._verify = verify_tolerance
-        self._rechecks = 0
         self._min = min_duty
         self._max = max_duty
         self._scan_step = scan_step
@@ -97,6 +92,10 @@ class ScanAndTrack(MPPTAlgorithm):
         self._begin_scan()
         self._duty = self._scan_duties[0]
         self._steps_since_scan = 0
+        if verify_tolerance is not None:
+            # The first check reads the start duty, not the first search duty.
+            self._duty = max(min_duty, min(max_duty, initial_duty))
+        self._check = restart._make_light_check(verify_tolerance, self._duty)
 
     def _build_scan_grid(self) -> list[float]:
         n = int(math.ceil((self._max - self._min) / self._scan_step)) + 1
@@ -105,13 +104,22 @@ class ScanAndTrack(MPPTAlgorithm):
     def _begin_scan(self) -> None:
         self._scanning = True
         self._scan_idx = 0
-        # Steps since the best duty was commanded for the check; 0 before it.
-        self._check = 0
         self._pending: float | None = None
         self._powers: list[float] = []
         self._tracker: PerturbAndObserve | None = None
         if self._detector is not None:
             self._detector.reset()
+
+    def _hand_off(self) -> float:
+        best_idx = max(range(len(self._powers)), key=self._powers.__getitem__)
+        best_duty = self._scan_duties[best_idx]
+        self._tracker = restart._make_local_tracker(
+            best_duty, self._track_step, self._min, self._max
+        )
+        self._scanning = False
+        self._steps_since_scan = 0
+        self._duty = best_duty
+        return best_duty
 
     def step(self, voltage: float, current: float) -> float:
         self._steps_since_scan += 1
@@ -120,8 +128,23 @@ class ScanAndTrack(MPPTAlgorithm):
             self._detector, self._rescan_period, self._steps_since_scan, voltage * current
         ):
             self._begin_scan()
+            if self._check is not None:
+                self._check.begin(self._duty)
 
         if self._scanning:
+            check = self._check
+            if check is not None:
+                if check.ending:
+                    if not check.read(voltage * current):
+                        return self._duty
+                    if not check.again(max(self._powers)):
+                        return self._hand_off()
+                    self._begin_scan()
+                elif check.before is None:
+                    if not check.read(voltage * current):
+                        return self._duty
+                    check.before = check.power
+
             # The measurement we just received belongs to the previously
             # commanded duty (`_pending`); record its power.
             if self._pending is not None:
@@ -135,30 +158,13 @@ class ScanAndTrack(MPPTAlgorithm):
                 return d
 
             # Scan complete — pick the global-best duty and start tracking.
-            best_idx = max(range(len(self._powers)), key=self._powers.__getitem__)
-            best_duty = self._scan_duties[best_idx]
-            if self._verify is not None:
+            if check is not None:
+                # Back to the duty read before the scan: did the light move?
+                check.ending = True
                 self._pending = None
-                self._check += 1
-                if self._check < 3:
-                    # One period to settle after the jump, then one reading.
-                    self._duty = best_duty
-                    return best_duty
-                moved = restart._light_moved(
-                    self._powers[best_idx], voltage * current, self._verify
-                )
-                if moved and self._rechecks < restart._MAX_RECHECKS:
-                    self._rechecks += 1
-                    self._begin_scan()
-                    return self.step(voltage, current)
-                self._rechecks = 0
-            self._tracker = restart._make_local_tracker(
-                best_duty, self._track_step, self._min, self._max
-            )
-            self._scanning = False
-            self._steps_since_scan = 0
-            self._duty = best_duty
-            return best_duty
+                self._duty = check.duty
+                return self._duty
+            return self._hand_off()
 
         self._duty = self._tracker.step(voltage, current)
         return self._duty
