@@ -4,6 +4,7 @@
 | --- | --- |
 | [Two-peak curve comparison](../results/two_peak_compare.md) | Trackers on a curve with two peaks. |
 | [Shade cases in simulation](../results/shade_sim.md) | Changing shade and a low-voltage best peak. |
+| [Figures and tables of the paper](../results/paper/README.md) | Built from the committed bench data. |
 | [Hardware vs simulation](../hardware_v1/hardware_vs_simulation.md) | How far the bench is from the model. |
 | [Bench session metrics](../hardware_v1/bench_session_metrics.md) | Metrics from bench sessions. |
 | [Metrics summary](../metrics/metrics_summary.md) | Start here for the metrics. |
