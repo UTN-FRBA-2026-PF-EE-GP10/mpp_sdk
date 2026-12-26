@@ -87,6 +87,8 @@ All implement `MPPTAlgorithm.step(V, I) -> D` and own their state.
 
 ### Add an algorithm
 
+To propose, change or retune a tracker, follow the `tracker-lab` skill (`.claude/skills/tracker-lab/SKILL.md`).
+
 Register it in all of these places:
 
 - `mpp_sdk/algorithms/__init__.py` and `mpp_sdk/__init__.py`: export.
