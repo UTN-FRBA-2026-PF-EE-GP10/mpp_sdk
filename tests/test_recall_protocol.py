@@ -8,6 +8,7 @@ from mpp_sdk.reports import plain
 from mpp_sdk.runs.loop import _algorithm_params
 from mpp_sdk.sessions import naming
 from mpp_sdk.sessions.protocol import Plan, get_protocol, plan_session
+from scripts.curve_tracer.run_exec import check_algorithm_params
 
 LAMP = {"power": 0.59}
 
@@ -74,9 +75,7 @@ def test_recall_table_splits_first_and_return_visits():
     steps = [{"light": light, "change": "x"} for light in ("59 %", "35 %") * 6]
     columns = plain._visits(steps)
     assert [(s["light"], s["change"], ks) for s, ks in columns] == [
-        ("59 %", "first visit", [0]),
         ("35 %", "first visit", [1]),
-        ("59 %", "return visits", [2, 4, 6, 8, 10]),
         ("35 %", "return visits", [3, 5, 7, 9, 11]),
     ]
 
@@ -91,3 +90,59 @@ def test_no_memory_arm_reaches_the_tracker_and_the_record():
     )
     assert aee | {"memory_size": 0} == none
     assert "AEE no memory" not in {s.label for s in algorithm_specs(**BENCH_TUNING)}
+
+
+def test_new_levels_block_is_balanced_and_does_not_repeat_a_level():
+    plan = _plan("recall-new-57")
+    runs = _runs(plan, "new57")
+
+    assert len(runs) == 28
+    for k in range(7):
+        turn = runs[4 * k : 4 * k + 4]
+        assert {r.algorithm for r in turn} == {"AEE", "AEE no memory", "PSO", "Scan&Track"}
+    levels = [p["power"] for p in runs[0].lamp_profile]
+    assert len(set(levels)) == 5
+    assert {(r.duration_s, r.min_duty) for r in runs} == {(25.0, 0.05)}
+    assert sum(i.kind == "sweep" for i in plan.items) == 10
+
+
+def test_replication_cycles_the_start_duty_of_p_and_o():
+    runs = _runs(_plan("replication-57"), "b57")
+
+    assert len(runs) == 32
+    d0 = [r.initial_duty for r in runs if r.algorithm == "P&O"]
+    assert sorted(d0) == sorted((0.12, 0.35, 0.50, 0.70) * 2)
+    assert {(r.duration_s, r.min_duty) for r in runs} == {(15.0, None)}
+
+
+def test_pairs_are_by_round_and_only_the_others_share_holm():
+    def arm(*values):
+        return [{"round": str(k), "energy_pct": v} for k, v in enumerate(values, 1)]
+
+    base = (90, 91, 92, 93, 94, 95, 96)
+    good = {
+        "AEE": arm(*base),
+        "AEE no memory": arm(*(v - 1 - 0.1 * k for k, v in enumerate(base))),
+        "PSO": list(reversed(arm(*(v - 2 - 0.1 * k for k, v in enumerate(base))))),
+        "Scan&Track": arm(*(v - 3 - 0.1 * k for k, v in enumerate(base))),
+    }
+    first, second, _ = plain._paired_sentences(good, good).split(". AEE minus ")
+
+    assert "AEE no memory: median +1.3 points" in first
+    assert "p = 0.016" in first and "main test" in first
+    assert "PSO: median +2.3 points" in second
+    assert "p = 0.031" in second and "Holm" in second
+
+
+def test_no_memory_arm_accepts_restart_parameters():
+    check_algorithm_params("AEE no memory", {"restart_threshold": 0.3, "restart_samples": 3})
+
+
+def test_a_missing_run_drops_its_round_from_every_pair():
+    def arm(*rounds):
+        return [{"round": str(k), "energy_pct": 90 + k} for k in rounds]
+
+    good = {"AEE": arm(1, 2, 3), "AEE no memory": arm(1, 2, 3), "PSO": arm(1, 3)}
+
+    assert plain._paired_sentences(good, good).count("over 2 paired rounds") == 2
+    assert plain._paired_sentences(good, [*good, "P&O"]) == ""

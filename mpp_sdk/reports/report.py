@@ -398,6 +398,8 @@ def _write_dynamic(
         if ps.is_recall(g.block):
             # Said in the title: these numbers must not be read beside the other blocks.
             block = f"recall test at {angle} degrees (repeating light, duty floor 0.05)"
+        elif ps.is_new_levels(g.block):
+            block = f"new levels test at {angle} degrees (duty floor 0.05)"
         title = f"Block {block}: {len(g.plateaus)} plateaus, {len(g.entries)} planned runs"
         calls.append(f"\\ReportDynamic{{{key}}}{{{_esc(title)}}}\n")
         store[f"{key}_plateaus"] = _rows(_plateau_rows(g))

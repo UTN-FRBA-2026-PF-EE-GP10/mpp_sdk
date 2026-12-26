@@ -1,6 +1,7 @@
 """Dynamic lamp scenario in the session report: reference staircase, metrics, build."""
 
 import shutil
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -239,3 +240,14 @@ def test_aggregate_mean_and_spread():
     assert agg.eta_dyn.mean == pytest.approx(0.95, rel=0.01)
     assert agg.eta_dyn.std == pytest.approx(0.0707, rel=0.02)
     assert agg.hits == 2 and agg.n_evaluated == 4
+
+
+def test_recorded_lamp_commands_set_the_steps():
+    pl, _ = _stairs()
+    run = replace(
+        _run_of(np.ones(5), source="hardware"),
+        settings={"lamp_commands": [{"t": 10.2, "alpha_deg": 90.0}]},
+    )
+
+    assert [p.start_s for p in dyn.run_plateaus(run, pl)] == [0.0, 10.2]
+    assert dyn.run_plateaus(replace(run, settings={}), pl)[1].start_s == 9.0

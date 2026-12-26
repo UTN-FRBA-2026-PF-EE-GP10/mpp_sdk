@@ -19,11 +19,12 @@ from __future__ import annotations
 
 import math
 import statistics
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 import numpy as np
 
 from .. import metrics
+from .. import nonparametric as npt
 from ..curves.record import CurveRecord
 from ..runs.record import RunRecord
 from ..sessions.positions import angle_text, position_name
@@ -575,16 +576,56 @@ RECALL_NOTE = (
     "Recall test: the light repeats on purpose, which favours trackers that remember. "
     "The duty floor is 0.05. Do not compare these numbers with the other blocks. "
     "Each light lasts 5 s, so a recovery slower than about 3 s shows as never. "
-    "First visit is the first time a run sees a light level (for full light, the run start). "
-    "Return visits pool all later times."
+    "Only the lower light is compared: first visit is the first time a run sees it, "
+    "return visits pool all later times."
 )
+
+NEW_LEVELS_NOTE = (
+    "New levels test: no light level comes back, so a memory cannot help. The duty floor "
+    "is 0.05. Do not compare these numbers with the other blocks. Each light lasts 5 s, "
+    "so a recovery slower than about 3 s shows as never."
+)
+
+PAIR_FIRST = "AEE no memory"
+
+
+def _paired_sentences(good: Mapping[str, list[dict]], planned: Iterable[str]) -> str:
+    """AEE against the other arms, energy over the run, paired by round. The pair with
+    its own no memory copy is the planned test and stands alone; the others share a
+    Holm correction. A round counts only if every planned arm has a valid run in it."""
+    complete = set.intersection(*({m["round"] for m in good.get(n, [])} for n in planned))
+    base = {m["round"]: m["energy_pct"] for m in good.get("AEE", []) if m["round"] in complete}
+    tests = []
+    for name in [PAIR_FIRST, *(n for n in good if n not in ("AEE", PAIR_FIRST))]:
+        diff = [
+            base[m["round"]] - m["energy_pct"] for m in good.get(name, []) if m["round"] in base
+        ]
+        if diff:
+            w = npt.wilcoxon_signed_rank(diff, decimals=3, method="exact")
+            tests.append((name, statistics.median(diff), w.p_value, len(diff)))
+    others = [t for t in tests if t[0] != PAIR_FIRST]
+    adjusted = dict(
+        zip((t[0] for t in others), npt.holm([t[2] for t in others]).adjusted, strict=True)
+        if others
+        else ()
+    )
+    out = []
+    for name, median, p, n in tests:
+        kind = "main test" if name == PAIR_FIRST else "secondary, Holm"
+        out.append(
+            f"AEE minus {name}: median {median:+.1f} points of energy over {n} paired rounds, "
+            f"exact Wilcoxon p = {adjusted.get(name, p):.3f} ({kind})."
+        )
+    return " ".join(out)
 
 
 def _visits(steps: list[dict]) -> list[tuple[dict, list[int]]]:
-    """The columns of a recall table: each light level, first visit apart from the returns."""
+    """The columns of a recall table: first visit and returns of each light level that
+    does not start the run. The first visit of the start level is the run start."""
     seen: dict[str, list[int]] = {}
     for k, s in enumerate(steps):
-        seen.setdefault(s["light"], []).append(k)
+        if s["light"] != steps[0]["light"]:
+            seen.setdefault(s["light"], []).append(k)
     firsts = [({**steps[ks[0]], "change": "first visit"}, ks[:1]) for ks in seen.values()]
     returns = [({**steps[ks[1]], "change": "return visits"}, ks[1:]) for ks in seen.values()]
     return firsts + returns
@@ -630,7 +671,13 @@ def _dynamic(
             )
             levels.append({"recovery_s": back, "kept_pct": 100 * res.ratio})
         good.setdefault(run.algorithm, []).append(
-            {"energy_pct": 100 * e.result.eta_dyn, "levels": levels, "t": t, "p": v * i}
+            {
+                "energy_pct": 100 * e.result.eta_dyn,
+                "levels": levels,
+                "t": t,
+                "p": v * i,
+                "round": item.name.rsplit("-r", 1)[-1],
+            }
         )
     steps = []
     for k, pl in enumerate(group.plateaus):
@@ -658,11 +705,13 @@ def _dynamic(
         light = ", ".join(s["light"] for s in steps)
         columns = [(s, [k]) for k, s in enumerate(steps)]
     steps = [s for s, _ in columns]
+    new_levels = ps.is_new_levels(group.block)
+    title = "Recall test" if recall else "New levels test" if new_levels else "Changing light"
     head = {
         "kind": "dynamic",
         "angle": angle,
         "name": None,
-        "title": f"{'Recall test' if recall else 'Changing light'}{where}: lamp at {light}",
+        "title": f"{title}{where}: lamp at {light}",
     }
     known = [r for r in refs if r is not None]
     if not good:
@@ -708,9 +757,16 @@ def _dynamic(
     ]
     if recall:
         warnings.insert(0, RECALL_NOTE)
+    if new_levels:
+        warnings.insert(0, NEW_LEVELS_NOTE)
+    headline = _dynamic_headline(rows, steps)
+    if (recall or new_levels) and (
+        paired := _paired_sentences(good, {items[e.item_id].algorithm for e in group.entries})
+    ):
+        headline = f"{paired} {headline}"
     return {
         **head,
-        "headline": _dynamic_headline(rows, steps),
+        "headline": headline,
         "peaks": None,
         "reference_w": top,
         "run_s": end,

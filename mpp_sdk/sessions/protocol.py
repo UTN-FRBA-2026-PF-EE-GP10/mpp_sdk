@@ -542,6 +542,32 @@ def _recall_block() -> Block:
     )
 
 
+# The control of the recall test: no light level comes back, so a memory of old
+# peaks cannot help.
+NEW_LEVELS_ID = "S5"
+NEW_LEVELS_FRACTIONS = (1.0, 0.6, 0.8, 0.5, 0.7)
+NEW_LEVELS_ARMS = ("AEE", "AEE no memory", "PSO", "Scan&Track")
+
+REPLICATION_PASSES = 8
+REPLICATION_D0 = (0.12, 0.35, 0.50, 0.70)
+
+
+def _new_levels_block() -> Block:
+    scenario = _dynamic_scenario(
+        RECALL_PLATEAU_S, RECALL_REPEATS, NEW_LEVELS_FRACTIONS, NEW_LEVELS_ARMS
+    )
+    return Block(
+        RECALL_ANGLE,
+        replace(
+            scenario,
+            id=NEW_LEVELS_ID,
+            title="New levels test",
+            min_duty=RECALL_MIN_DUTY,
+            rounds=True,
+        ),
+    )
+
+
 def _comparison_blocks(first_angle: int = 90, recall: bool = False) -> tuple[Block, ...]:
     static = angle_blocks(
         ONE_HOUR_ANGLES,
@@ -652,6 +678,29 @@ _PROTOCOLS = {
                 lamp={"power": BOARD_LAMP_POWER},
             )
             for protocol_id, angle in (("comparison", 90), ("comparison-57", 57))
+        ),
+        Protocol(
+            "recall-new-57",
+            f"Two panels in series, new light levels only, panel B at {RECALL_ANGLE} degrees",
+            1,
+            TWO_PANEL_SETUP,
+            (_new_levels_block(),),
+            lamp={"power": BOARD_LAMP_POWER},
+        ),
+        Protocol(
+            "replication-57",
+            "Two panels in series, AEE, PSO, Scan&Track and P&O by passes, panel B at 57 degrees",
+            1,
+            TWO_PANEL_SETUP,
+            angle_blocks(
+                (57,),
+                REPLICATION_PASSES,
+                duration_s=COMPARISON_RUN_S,
+                local_d0=REPLICATION_D0,
+                local=("P&O",),
+                search=("AEE", "PSO", "Scan&Track"),
+            ),
+            lamp={"power": BOARD_LAMP_POWER},
         ),
         Protocol(
             "recall",
@@ -1063,6 +1112,8 @@ def plan_session(
         if blk.scenario.id == RECALL_ID:
             # Never `dyn`: the reports group by block and must keep it apart.
             bid = f"rec{angle}"  # short: record labels have a length limit
+        elif blk.scenario.id == NEW_LEVELS_ID:
+            bid = f"new{angle}"
         elif dyn:
             # Two changing light blocks need their own item names.
             bid = f"dyn{angle}" if several_dynamic else "dyn"

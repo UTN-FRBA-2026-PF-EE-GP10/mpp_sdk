@@ -690,6 +690,16 @@ def test_dynamic_run_lamp_sequence_and_windows(rig):
     profile = [p["alpha_deg"] for p in dyn["lamp_profile"]]
     # the sweep adds its own ON first; the run then follows the profile in order
     assert alphas[-len(profile) :] == pytest.approx(profile)
+    # The record keeps when each step was commanded, on the clock of its samples.
+    from mpp_sdk.runs import library as runs
+    from scripts.curve_tracer.library_paths import _run_path
+
+    run_id = library.load(_session_path(sid)).results[dyn["id"]]["run_id"]
+    commands = runs.load(_run_path(run_id)).settings["lamp_commands"]
+    assert [c["alpha_deg"] for c in commands] == pytest.approx(profile[1:])
+    times = [c["t"] for c in commands]
+    planned = [p["start_s"] * SCALE for p in dyn["lamp_profile"][1:]]
+    assert times == pytest.approx(planned, abs=0.15)
     assert all(c[2] < 110.0 for c in rig.source.calls if c[0] == "alpha")
     assert rig.source.calls[-1] == ("off",) and rig.source.alpha is None
 

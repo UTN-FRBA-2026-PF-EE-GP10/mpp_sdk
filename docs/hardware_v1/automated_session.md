@@ -83,25 +83,46 @@ This test shows if a tracker profits from its memory when a light level comes ba
 - The floor is in the plan (`min_duty`) and in each run record (`algorithm_params`).
 - Analysis plan: the primary pair is AEE against AEE no memory, tested alone. The pairs of AEE against
   PSO, Scan&Track and P&O are secondary, with the Holm correction.
+- A failed or left out run drops its whole round from every pair. A round counts only if every planned
+  arm has a valid run in it.
 - The report shows the test as its own block. Do not compare or pool it with the other blocks.
-- The report gives the recovery time of each tracker twice for each light level: first visit and return
-  visits. A shorter time on return shows memory. The first visit to full light is the start of the run.
+- The report gives the recovery time of each tracker twice for the 60 % level: first visit and return
+  visits. A shorter time on return shows memory. The first visit to full light is the start of the run,
+  so full light is not compared.
+- The report starts with AEE against each arm: energy over the run, paired by round, exact Wilcoxon.
 - Recovery rule as in the other blocks: at or above 95 % of the best power for 2 s within the plateau.
   A recovery slower than about 3 s shows as "never". The lamp takes about 1 s to change, which is part of
   the time.
+- Each run record keeps the time of every lamp command (`lamp_commands`), on the clock of its samples.
+  The report uses these times. Older records use a fixed shift of 1 s.
 
 Choose a preset (or `scripts/bench.py campaign start --protocol <id>`):
 
 | Preset | Content | Runs, sweeps | Planner estimate with cooling |
 | --- | --- | --- | --- |
 | `comparison-57` | comparison only | 196, 36 | 2.1 h |
-| `recall` | recall test only | 28, 4 | 23 min |
-| `comparison-recall-57` | both, panel B at 57 degrees now | 224, 40 | 2.5 h |
-| `comparison-recall` | both, panel B at 90 degrees now | 224, 40 | 2.5 h |
+| `recall` | recall test only | 35, 4 | 23 min |
+| `comparison-recall-57` | both, panel B at 57 degrees now | 231, 40 | 2.5 h |
+| `comparison-recall` | both, panel B at 90 degrees now | 231, 40 | 2.5 h |
 
 - With both, the recall block runs while panel B is at 57 degrees, so you tilt it only once.
 - The longest lamp-on time is one recall run: 25 s plus 3 s warm-up. The limits are 110 s and 120 s.
 - The estimates are not measured.
+
+## Control and replication
+
+Start these from the command line (`scripts/bench.py campaign start --protocol <id>`).
+
+| Preset | Content | Runs, sweeps | Planner estimate with cooling |
+| --- | --- | --- | --- |
+| `recall-new-57` | light that does not come back | 28, 10 | 23 min |
+| `replication-57` | static, by passes, panel B at 57 degrees | 32, 9 | 18 min |
+
+- `recall-new-57` is the control of the recall test: 1.0, 0.6, 0.8, 0.5 and 0.7 of the lamp power,
+  5 s each. Arms: AEE, AEE no memory, PSO and Scan&Track, 7 rounds, duty floor 0.05. Every level has
+  a sweep before and after.
+- `replication-57`: AEE, PSO, Scan&Track and P&O, 15 s runs, 8 passes, duty floor 0.10. P&O takes
+  its start duty from 0.12, 0.35, 0.50 and 0.70 in turn.
 
 ## One-hour session
 
