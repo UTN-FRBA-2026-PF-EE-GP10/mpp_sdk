@@ -2927,6 +2927,8 @@ Its data is a check only.</p>
 <li>The floor is in the plan (<code>min_duty</code>) and in each run record (<code>algorithm_params</code>).</li>
 <li>Analysis plan: the primary pair is AEE against AEE no memory, tested alone. The pairs of AEE against
   PSO, Scan&amp;Track and P&amp;O are secondary, with the Holm correction.</li>
+<li>A failed or left out run drops its whole round from every pair. A round counts only if every planned
+  arm has a valid run in it.</li>
 <li>The report shows the test as its own block. Do not compare or pool it with the other blocks.</li>
 <li>The report gives the recovery time of each tracker twice for the 60 % level: first visit and return
   visits. A shorter time on return shows memory. The first visit to full light is the start of the run,
