@@ -94,6 +94,21 @@ def test_bench_metrics_exact_values():
     assert st.settling_steps == 22
 
 
+def test_a_late_dip_does_not_move_the_settling_time():
+    from dataclasses import replace
+
+    _, curves, runs = load_from_directory(BENCH)
+    run = runs["run_po_B90"]
+    before = an.run_metrics("run_po_B90", run, curves["curve_B90"])
+    late = replace(run.samples[-10], current=0.5 * run.samples[-10].current)
+    last = replace(run.samples[-9], current=0.5 * run.samples[-9].current)
+    dipped = replace(run, samples=(*run.samples[:-10], late, last, *run.samples[-8:]))
+    after = an.run_metrics("run_po_B90", dipped, curves["curve_B90"])
+    assert after.settling_s == before.settling_s
+    assert after.settling_steps == before.settling_steps
+    assert after.e_loss_j == before.e_loss_j
+
+
 def _only_pdflatex(tex, monkeypatch):
     monkeypatch.setattr(
         tex.shutil, "which", lambda name: "/usr/bin/pdflatex" if name == "pdflatex" else None
