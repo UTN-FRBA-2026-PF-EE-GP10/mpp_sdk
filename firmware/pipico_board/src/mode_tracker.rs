@@ -81,9 +81,15 @@ fn command(duty: u16) -> u32 {
     MEAS_TRIGGER_COUNT.load(Ordering::Relaxed)
 }
 
+/// Bit of the start value that asks for `Config::BENCH_V2`. Older firmware
+/// refuses such a value, so the host never gets the other version by mistake.
+const START_V2: u16 = 0x8000;
+
 /// Starts a run at `permille / 1000` duty. False when the gate cannot follow
 /// it now. A start while running changes nothing, so the host can repeat it.
-pub fn start(permille: u16) -> bool {
+pub fn start(value: u16) -> bool {
+    let v2 = value & START_V2 != 0;
+    let permille = value & !START_V2;
     let holds_panel =
         TRACER_ACTIVE.load(Ordering::Relaxed) || RELAY_ENGAGED.load(Ordering::Relaxed);
     let supply =
@@ -104,7 +110,7 @@ pub fn start(permille: u16) -> bool {
         if state.run.is_some() {
             return;
         }
-        let mut config = Config::BENCH;
+        let mut config = if v2 { Config::BENCH_V2 } else { Config::BENCH };
         config.initial_duty = duty_ppm(u32::from(permille) * 1000);
         let aee = AntExploreExploit::new(config);
         let duty = aee.duty();
@@ -118,7 +124,7 @@ pub fn start(permille: u16) -> bool {
             trigger: command(duty),
             misses: Misses::default(),
         });
-        defmt::info!("tracker: started at {} permille", permille);
+        defmt::info!("tracker: started at {} permille, v2 {}", permille, v2);
     });
     true
 }

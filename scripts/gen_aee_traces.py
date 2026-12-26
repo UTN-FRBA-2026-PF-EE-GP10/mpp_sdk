@@ -13,7 +13,7 @@ import json
 import random
 from pathlib import Path
 
-from harness.common import BENCH_TUNING
+from harness.common import AEE_V2_CHANGES, BENCH_TUNING
 from mpp_sdk.algorithms.explore_exploit import AntExploreExploit
 from mpp_sdk.converters.sepic import SEPICConverter
 from mpp_sdk.io.simulated import SimulatedSource
@@ -108,6 +108,7 @@ def render() -> dict[str, str]:
     return {
         "aee_bench.csv": bench_traces(),
         "aee_sim_bench.csv": sim_traces(BENCH_SETTINGS, (0.1, 0.9)),
+        "aee_sim_v2.csv": sim_traces(BENCH_SETTINGS | AEE_V2_CHANGES, (0.1, 0.9)),
         "aee_sim_default.csv": sim_traces({}, (0.05, 0.95)),
     }
 

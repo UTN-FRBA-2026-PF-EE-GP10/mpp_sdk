@@ -1282,3 +1282,13 @@ def test_start_tracker_needs_the_ack(spi_mcu_source, ack):
         source.start_tracker(0.5)
     assert source._spi.sent[0][:2] == [500 >> 8, 500 & 0xFF]
     assert source._spi.sent[0][3] == 0xCA
+
+
+def test_start_tracker_asks_for_v2_with_the_top_bit(spi_mcu_source):
+    source = spi_mcu_source()
+    source._spi.responses = [[0] * 12, _miso_frame(0, 0, 0, 0, ack=0x4A, settled=3)]
+
+    source.start_tracker(0.5, v2=True)
+
+    value = 0x8000 | 500
+    assert source._spi.sent[0][:2] == [value >> 8, value & 0xFF]

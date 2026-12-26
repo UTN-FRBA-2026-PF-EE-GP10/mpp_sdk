@@ -419,7 +419,7 @@ settings). It takes one step every 100 ms. The host starts it and watches.
 
 | Command | Meaning |
 | --- | --- |
-| `0xCA` | Start. Payload: first duty in permille. Acked like a config command. |
+| `0xCA` | Start. Payload: first duty in permille, plus `0x8000` for `AEE v2`. Acked like a config command. |
 | `0xE2` | Status: step counter, duty, V, I, running, searching, stop reason. |
 
 It stops, and does not restart, when:
@@ -438,6 +438,8 @@ Run it from the Pi with the workbench server stopped:
 sudo systemctl stop mpp-workbench
 uv run python scripts/pico_tracker.py --duration 25 --lamp-power 0.59
 ```
+
+Add `--v2` to run `AEE v2` (`Config::BENCH_V2`). Older firmware refuses it.
 
 The script saves the run and compares each duty with the Python AEE.
 

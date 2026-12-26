@@ -67,6 +67,8 @@ pub struct Config {
     pub min_gap: u16,
     /// 0 is the Python `None`: always explore.
     pub accept: u16,
+    /// Also reject a remembered point that is much brighter than when it was stored.
+    pub two_sided_accept: bool,
     /// 0 is the Python `None`: no change detector.
     pub restart_threshold: u16,
     pub restart_samples: u16,
@@ -86,9 +88,17 @@ impl Config {
         margin: 92,
         min_gap: 52,
         accept: 935,
+        two_sided_accept: false,
         restart_threshold: 300,
         restart_samples: 2,
         rescan_period: 0,
+    };
+
+    /// `AEE v2` of the harness: two-sided accept and twice the tracking step.
+    pub const BENCH_V2: Config = Config {
+        two_sided_accept: true,
+        track_step: duty_ppm(11_200),
+        ..Config::BENCH
     };
 
     /// The defaults of the Python class.
@@ -102,6 +112,7 @@ impl Config {
         margin: 50,
         min_gap: 80,
         accept: 970,
+        two_sided_accept: false,
         restart_threshold: 200,
         restart_samples: 3,
         rescan_period: 0,
@@ -504,6 +515,8 @@ impl AntExploreExploit {
             // A point stored in the dark would pass this check in any light.
             if self.cfg.accept != 0
                 && at_least(now, old_power, self.cfg.accept)
+                // Much brighter than before can be a lesser peak of another shading.
+                && (!self.cfg.two_sided_accept || at_least(old_power, now, self.cfg.accept))
                 && above(old_power, now, DARK)
             {
                 self.recall_len = self.recall_next;

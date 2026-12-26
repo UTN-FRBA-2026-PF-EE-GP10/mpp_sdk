@@ -68,7 +68,7 @@ class _Source:
         finally:
             self.calls.append("lamp off")
 
-    def start_tracker(self, duty):
+    def start_tracker(self, duty, v2=False):
         self.calls.append("start")
 
     def tracker_status(self):
