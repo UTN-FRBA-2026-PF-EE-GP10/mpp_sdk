@@ -16,7 +16,7 @@
         <link rel="prev" href="../shade_sim/">
       
       
-        <link rel="next" href="../../hardware_v1/hardware_vs_simulation/">
+        <link rel="next" href="../paper/">
       
       
         
@@ -2001,6 +2001,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2212,6 +2216,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#steady-light-with-verify" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Steady light with verify
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-numbers-say" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2237,6 +2252,62 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../paper/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Figures of the paper
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../paper/tables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tables of the paper
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2328,10 +2399,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_7" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_9" >
         
           
-          <label class="md-nav__link" for="__nav_6_7" id="__nav_6_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6_9" id="__nav_6_9_label" tabindex="0">
             
   
   
@@ -2349,8 +2420,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_7">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2547,6 +2618,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#steady-light-with-verify" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Steady light with verify
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#what-the-numbers-say" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2675,14 +2757,17 @@ before this change (<code>tests/test_tracker_fixes.py</code>).</p>
 </table>
 <ul>
 <li><code>two_sided_accept</code> also rejects a remembered point that gives more than <code>1 / accept</code> of its old power.</li>
-<li><code>verify_tolerance</code> reads the best duty of a search again at its end. It costs two steps. If the power moved by
-  more than the tolerance, the tracker searches again, at most two times in a row.</li>
+<li><code>verify_tolerance</code> reads the best duty of a search again at its end. If the power moved by more than the
+  tolerance, the tracker searches again, at most two times in a row. The check costs two steps at best.
+  The worst case is three full searches.</li>
+<li><strong>Do not use <code>verify_tolerance</code> on the bench as it is.</strong> It often searches again in steady light (see below).</li>
 <li>The value 0.1 was chosen before the runs and was not tuned.</li>
 </ul>
 <h2 id="invariant-test-families">Invariant test families<a class="headerlink" href="#invariant-test-families" title="Permanent link">&para;</a></h2>
 <p>Runs that end below 85 % of the best power (lower is better). Panels are the integer tables of
 <code>tests/test_tracker_invariants.py</code>, without noise. Scan&amp;Track, PSO and AEE start at duty 0.5. P&amp;O, InCond and
-Adaptive P&amp;O start at 0.9, at the upper limit.</p>
+Adaptive P&amp;O start at 0.9, at the upper limit. A local tracker is judged only where the last light has one peak.
+<code>scripts/tracker_fixes_sim.py</code> makes all the tables of this page.</p>
 <table>
 <thead>
 <tr>
@@ -2701,7 +2786,7 @@ Adaptive P&amp;O start at 0.9, at the upper limit.</p>
 <td>723/810</td>
 <td>24/24</td>
 <td>-</td>
-<td>-</td>
+<td>0/10</td>
 </tr>
 <tr>
 <td>P&amp;O, Adaptive P&amp;O</td>
@@ -2709,7 +2794,7 @@ Adaptive P&amp;O start at 0.9, at the upper limit.</p>
 <td>0/810</td>
 <td>0/24</td>
 <td>-</td>
-<td>-</td>
+<td>0/10</td>
 </tr>
 <tr>
 <td>InCond</td>
@@ -2717,7 +2802,7 @@ Adaptive P&amp;O start at 0.9, at the upper limit.</p>
 <td>288/810</td>
 <td>8/24</td>
 <td>-</td>
-<td>-</td>
+<td>0/10</td>
 </tr>
 <tr>
 <td>InCond</td>
@@ -2725,7 +2810,7 @@ Adaptive P&amp;O start at 0.9, at the upper limit.</p>
 <td>0/810</td>
 <td>0/24</td>
 <td>-</td>
-<td>-</td>
+<td>0/10</td>
 </tr>
 <tr>
 <td>Scan&amp;Track</td>
@@ -2995,6 +3080,130 @@ The plant, the cases and the start duties are those of <a href="../shade_sim/">s
 </tr>
 </tbody>
 </table>
+<h2 id="steady-light-with-verify">Steady light with verify<a class="headerlink" href="#steady-light-with-verify" title="Permanent link">&para;</a></h2>
+<p>The light does not change. 30 noise seeds, 200 steps (21 s), frozen settings. Energy is the mean power of the whole
+run against the best power [%].</p>
+<table>
+<thead>
+<tr>
+<th>Tracker</th>
+<th>Light</th>
+<th>Runs that search again</th>
+<th>Energy default</th>
+<th>Energy verify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scan&amp;Track</td>
+<td>clear 100 %</td>
+<td>0/30</td>
+<td>94.0</td>
+<td>94.1</td>
+</tr>
+<tr>
+<td>Scan&amp;Track</td>
+<td>clear 40 %</td>
+<td>20/30</td>
+<td>90.7</td>
+<td>87.9</td>
+</tr>
+<tr>
+<td>Scan&amp;Track</td>
+<td>clear 10 %</td>
+<td>27/30</td>
+<td>23.2</td>
+<td>21.2</td>
+</tr>
+<tr>
+<td>Scan&amp;Track</td>
+<td>shaded 100 %</td>
+<td>0/30</td>
+<td>94.7</td>
+<td>94.7</td>
+</tr>
+<tr>
+<td>Scan&amp;Track</td>
+<td>shaded 20 %</td>
+<td>22/30</td>
+<td>77.8</td>
+<td>74.7</td>
+</tr>
+<tr>
+<td>PSO</td>
+<td>clear 100 %</td>
+<td>0/30</td>
+<td>95.3</td>
+<td>95.3</td>
+</tr>
+<tr>
+<td>PSO</td>
+<td>clear 40 %</td>
+<td>0/30</td>
+<td>92.0</td>
+<td>92.0</td>
+</tr>
+<tr>
+<td>PSO</td>
+<td>clear 10 %</td>
+<td>24/30</td>
+<td>25.1</td>
+<td>24.2</td>
+</tr>
+<tr>
+<td>PSO</td>
+<td>shaded 100 %</td>
+<td>2/30</td>
+<td>94.2</td>
+<td>93.8</td>
+</tr>
+<tr>
+<td>PSO</td>
+<td>shaded 20 %</td>
+<td>9/30</td>
+<td>79.0</td>
+<td>78.3</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>clear 100 %</td>
+<td>14/30</td>
+<td>94.6</td>
+<td>93.3</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>clear 40 %</td>
+<td>3/30</td>
+<td>93.1</td>
+<td>93.0</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>clear 10 %</td>
+<td>24/30</td>
+<td>26.1</td>
+<td>26.1</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>shaded 100 %</td>
+<td>0/30</td>
+<td>96.1</td>
+<td>96.1</td>
+</tr>
+<tr>
+<td>AEE</td>
+<td>shaded 20 %</td>
+<td>9/30</td>
+<td>79.8</td>
+<td>79.5</td>
+</tr>
+</tbody>
+</table>
+<p>These are false alarms: the light is steady. For Scan&amp;Track and AEE they also occur with zero noise. The first
+reading of a search is taken before the converter settles, so the settling looks like a light change.
+For PSO the cause is noise: with zero noise it does not search again.</p>
 <h2 id="what-the-numbers-say">What the numbers say<a class="headerlink" href="#what-the-numbers-say" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Limit escape</strong> removes the failures at the duty limit in the families. It changes nothing in the noisy cases,
@@ -3005,6 +3214,8 @@ The plant, the cases and the start duties are those of <a href="../shade_sim/">s
   It makes some things worse: PSO long runs (0 to 2 of 20), AEE long runs without two-sided accept (1 to 2),
   AEE with changing shade (90.2 to 89.4), Scan&amp;Track with rising light (89.2 to 88.7).
   For AEE alone, the gain is small. It cannot see a change that happens before the best point is measured.</li>
+<li><strong>Two-sided plus verify on top of <code>track_step</code> x2 is worse</strong> than <code>track_step</code> x2 alone in the noisy cases:
+  changing 93.1 to 92.3, shaded first 93.5 to 93.3. Only rising light is higher (91.4 to 91.5).</li>
 <li><strong>AEE step size:</strong> a step that doubles while the direction repeats was tried (up to 4 times <code>track_step</code>).
   It was dropped: a plain <code>track_step</code> x2 did better in the changing, shaded first, low-voltage and rising cases.
   The plain larger step has a cost in the noise-free families (long runs 1 to 4 of 20) unless two-sided accept
@@ -3071,13 +3282,13 @@ The plant, the cases and the start duties are those of <a href="../shade_sim/">s
         
         
           
-          <a href="../../hardware_v1/hardware_vs_simulation/" class="md-footer__link md-footer__link--next" aria-label="Next: Hardware vs Simulation">
+          <a href="../paper/" class="md-footer__link md-footer__link--next" aria-label="Next: Figures of the paper">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Hardware vs Simulation
+                Figures of the paper
               </div>
             </div>
             <div class="md-footer__button md-icon">
