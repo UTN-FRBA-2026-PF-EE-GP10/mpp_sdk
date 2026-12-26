@@ -1,0 +1,1796 @@
+{
+  "scenarios": [
+    {
+      "kind": "static",
+      "angle": 57,
+      "name": "Full tilt",
+      "title": "Panel B at Full tilt (about 57 degrees)",
+      "headline": "AEE, PSO and Scan&Track are the fastest to 95 % of the best power (1.1 to 2.2 s). AEE, PSO and Scan&Track keep the most power afterwards (99.4 to 100.6 % of the best; Adaptive P&O, InCond, Fuzzy and P&O: 82.3 to 83.2 %). Adaptive P&O, InCond, Fuzzy and P&O often stopped on a lower peak.",
+      "peaks": 3,
+      "reference_w": 1.6603090000000003,
+      "run_s": 14.959816821996355,
+      "algorithms": [
+        {
+          "algorithm": "AEE",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 1.101559361006366,
+            "min": 1.0963003060023766,
+            "max": 1.1318478650064208,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 100.5738001949827,
+            "min": 99.4649004440231,
+            "max": 102.39494619100888,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 97.0324897776076,
+            "min": 95.91881997834003,
+            "max": 98.60680306609956,
+            "n": 11
+          },
+          "by_duty": [],
+          "fastest": true,
+          "strongest": true
+        },
+        {
+          "algorithm": "PSO",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 2.23837328798254,
+            "min": 0.8032268460083287,
+            "max": 2.3795213980192784,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 99.36320443221057,
+            "min": 98.46796637285729,
+            "max": 102.43032421173372,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 95.58757859233108,
+            "min": 94.28300404166067,
+            "max": 98.2669701182408,
+            "n": 11
+          },
+          "by_duty": [],
+          "fastest": true,
+          "strongest": true
+        },
+        {
+          "algorithm": "Scan&Track",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 1.72184872199432,
+            "min": 1.5179648899938911,
+            "max": 1.8350131490151398,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 99.55251207231416,
+            "min": 97.71710051475792,
+            "max": 100.74894172008142,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 93.74789838726389,
+            "min": 92.72956594293915,
+            "max": 95.34453645954744,
+            "n": 11
+          },
+          "by_duty": [],
+          "fastest": true,
+          "strongest": true
+        },
+        {
+          "algorithm": "Adaptive P&O",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 0,
+          "outcomes": {
+            "reached": 0,
+            "local peak": 11,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "stuck on a local peak near 15 V in 11 of 11 runs",
+          "time_s": null,
+          "kept_pct": {
+            "median": 83.16662220154635,
+            "min": 81.79664125002132,
+            "max": 85.18729198311881,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 79.64383446423979,
+            "min": 72.17362903873334,
+            "max": 84.87730648231404,
+            "n": 11
+          },
+          "by_duty": [
+            {
+              "duty": 0.35,
+              "counted": 4,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 4 of 4 runs"
+            },
+            {
+              "duty": 0.5,
+              "counted": 4,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 4 of 4 runs"
+            },
+            {
+              "duty": 0.7,
+              "counted": 3,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 3 of 3 runs"
+            }
+          ],
+          "fastest": false,
+          "strongest": false
+        },
+        {
+          "algorithm": "InCond",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 0,
+          "outcomes": {
+            "reached": 0,
+            "local peak": 11,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "stuck on a local peak near 15 V in 11 of 11 runs",
+          "time_s": null,
+          "kept_pct": {
+            "median": 82.74731137694282,
+            "min": 81.40685596159429,
+            "max": 85.37174221655215,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 78.14659188360679,
+            "min": 69.62234337273158,
+            "max": 83.99285716116313,
+            "n": 11
+          },
+          "by_duty": [
+            {
+              "duty": 0.35,
+              "counted": 4,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 4 of 4 runs"
+            },
+            {
+              "duty": 0.5,
+              "counted": 4,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 4 of 4 runs"
+            },
+            {
+              "duty": 0.7,
+              "counted": 3,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 3 of 3 runs"
+            }
+          ],
+          "fastest": false,
+          "strongest": false
+        },
+        {
+          "algorithm": "Fuzzy",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 0,
+          "outcomes": {
+            "reached": 0,
+            "local peak": 11,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "stuck on a local peak near 15 V in 11 of 11 runs",
+          "time_s": null,
+          "kept_pct": {
+            "median": 82.28144348658381,
+            "min": 81.248860701227,
+            "max": 84.8808694070315,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 78.00987265820721,
+            "min": 69.90327795500855,
+            "max": 84.36794078732308,
+            "n": 11
+          },
+          "by_duty": [
+            {
+              "duty": 0.35,
+              "counted": 4,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 4 of 4 runs"
+            },
+            {
+              "duty": 0.5,
+              "counted": 4,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 4 of 4 runs"
+            },
+            {
+              "duty": 0.7,
+              "counted": 3,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 3 of 3 runs"
+            }
+          ],
+          "fastest": false,
+          "strongest": false
+        },
+        {
+          "algorithm": "P&O",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 0,
+          "outcomes": {
+            "reached": 0,
+            "local peak": 11,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "stuck on a local peak near 15 V in 11 of 11 runs",
+          "time_s": null,
+          "kept_pct": {
+            "median": 82.49481271316212,
+            "min": 80.83190684746923,
+            "max": 84.2717744053923,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 77.4125346115307,
+            "min": 69.30738679396795,
+            "max": 83.2584975738924,
+            "n": 11
+          },
+          "by_duty": [
+            {
+              "duty": 0.35,
+              "counted": 4,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 4 of 4 runs"
+            },
+            {
+              "duty": 0.5,
+              "counted": 4,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 4 of 4 runs"
+            },
+            {
+              "duty": 0.7,
+              "counted": 3,
+              "reached": 0,
+              "time_s": null,
+              "outcome_text": "stuck on a local peak near 15 V in 3 of 3 runs"
+            }
+          ],
+          "fastest": false,
+          "strongest": false
+        }
+      ],
+      "left_out": [],
+      "not_measured": 0,
+      "warnings": [
+        "The light changed by up to 2.3 % between the two curves around a group of runs. Do not trust smaller differences between single runs."
+      ]
+    },
+    {
+      "kind": "static",
+      "angle": 90,
+      "name": "Perpendicular",
+      "title": "Panel B at Perpendicular (about 90 degrees)",
+      "headline": "AEE, PSO and Scan&Track are the fastest to 95 % of the best power (0.9 to 1.2 s; Adaptive P&O, Fuzzy, P&O and InCond: 2.4 to 2.7 s). The times of Adaptive P&O, Fuzzy, P&O and InCond depend on the start duty: 0.35 needs 1.1 to 1.4 s, 0.50 needs 2.4 to 2.7 s, 0.70 needs 3.7 to 4.3 s. AEE, PSO, Scan&Track and Adaptive P&O keep the most power afterwards (99.8 to 100.1 % of the best; Fuzzy, P&O and InCond: 98.9 to 99.1 %).",
+      "peaks": 2,
+      "reference_w": 3.005882785714286,
+      "run_s": 14.948516931995982,
+      "algorithms": [
+        {
+          "algorithm": "AEE",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 0.8987341879983433,
+            "min": 0.8869320750236511,
+            "max": 0.9440949629934039,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 100.1254954819243,
+            "min": 99.46389172857211,
+            "max": 100.84990650616194,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 95.91630646180505,
+            "min": 95.51076891430661,
+            "max": 96.80174967858659,
+            "n": 11
+          },
+          "by_duty": [],
+          "fastest": true,
+          "strongest": true
+        },
+        {
+          "algorithm": "PSO",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 1.1266870919789653,
+            "min": 0.669887585012475,
+            "max": 2.678733681997983,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 99.76947596714557,
+            "min": 99.37306981835837,
+            "max": 100.99015114801153,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 95.20663680143574,
+            "min": 92.59259142255397,
+            "max": 96.87472186857401,
+            "n": 11
+          },
+          "by_duty": [],
+          "fastest": true,
+          "strongest": true
+        },
+        {
+          "algorithm": "Scan&Track",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 1.2156425499997567,
+            "min": 1.1927905310003553,
+            "max": 1.4776299679942895,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 99.76666358629967,
+            "min": 98.87026259956208,
+            "max": 100.24618788311398,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 94.07970469947645,
+            "min": 93.3397900020723,
+            "max": 94.58005750508836,
+            "n": 11
+          },
+          "by_duty": [],
+          "fastest": true,
+          "strongest": true
+        },
+        {
+          "algorithm": "Adaptive P&O",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 2.35125707500265,
+            "min": 1.0959064470080193,
+            "max": 3.749209009023616,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 100.1489750663059,
+            "min": 99.55676098268218,
+            "max": 101.78016004352052,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 90.9815094939727,
+            "min": 82.40602942843086,
+            "max": 98.66571679095749,
+            "n": 11
+          },
+          "by_duty": [
+            {
+              "duty": 0.35,
+              "counted": 4,
+              "reached": 4,
+              "time_s": {
+                "median": 1.1015584700071486,
+                "min": 1.0959064470080193,
+                "max": 1.133011558005819,
+                "n": 4
+              },
+              "outcome_text": ""
+            },
+            {
+              "duty": 0.5,
+              "counted": 4,
+              "reached": 4,
+              "time_s": {
+                "median": 2.3547266160021536,
+                "min": 2.2559153650072403,
+                "max": 2.4926613850111607,
+                "n": 4
+              },
+              "outcome_text": ""
+            },
+            {
+              "duty": 0.7,
+              "counted": 3,
+              "reached": 3,
+              "time_s": {
+                "median": 3.719648533995496,
+                "min": 3.613417863001814,
+                "max": 3.749209009023616,
+                "n": 3
+              },
+              "outcome_text": ""
+            }
+          ],
+          "fastest": false,
+          "strongest": true
+        },
+        {
+          "algorithm": "Fuzzy",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 2.4681834939983673,
+            "min": 1.3037940500071272,
+            "max": 4.218488148995675,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 99.0607531270592,
+            "min": 98.40170455065144,
+            "max": 99.73039523619535,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 89.24740800286052,
+            "min": 78.55936788731375,
+            "max": 96.58778619510763,
+            "n": 11
+          },
+          "by_duty": [
+            {
+              "duty": 0.35,
+              "counted": 4,
+              "reached": 4,
+              "time_s": {
+                "median": 1.311323458503466,
+                "min": 1.3037940500071272,
+                "max": 1.3418349589919671,
+                "n": 4
+              },
+              "outcome_text": ""
+            },
+            {
+              "duty": 0.5,
+              "counted": 4,
+              "reached": 4,
+              "time_s": {
+                "median": 2.4721214875025908,
+                "min": 2.437828919995809,
+                "max": 2.4888242219749372,
+                "n": 4
+              },
+              "outcome_text": ""
+            },
+            {
+              "duty": 0.7,
+              "counted": 3,
+              "reached": 3,
+              "time_s": {
+                "median": 4.173834533983609,
+                "min": 4.145729260984808,
+                "max": 4.218488148995675,
+                "n": 3
+              },
+              "outcome_text": ""
+            }
+          ],
+          "fastest": false,
+          "strongest": false
+        },
+        {
+          "algorithm": "P&O",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 2.6603844259807374,
+            "min": 1.309306971001206,
+            "max": 4.648544458003016,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 98.91747822118224,
+            "min": 98.31351492781796,
+            "max": 99.64941373275745,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 88.89897534843634,
+            "min": 77.14578370564418,
+            "max": 96.09432325330971,
+            "n": 11
+          },
+          "by_duty": [
+            {
+              "duty": 0.35,
+              "counted": 4,
+              "reached": 4,
+              "time_s": {
+                "median": 1.392400874508894,
+                "min": 1.309306971001206,
+                "max": 1.6401727820048109,
+                "n": 4
+              },
+              "outcome_text": ""
+            },
+            {
+              "duty": 0.5,
+              "counted": 4,
+              "reached": 4,
+              "time_s": {
+                "median": 2.669881933994475,
+                "min": 2.6573409250122495,
+                "max": 2.6819901700073387,
+                "n": 4
+              },
+              "outcome_text": ""
+            },
+            {
+              "duty": 0.7,
+              "counted": 3,
+              "reached": 3,
+              "time_s": {
+                "median": 4.339997016999405,
+                "min": 4.324794785992708,
+                "max": 4.648544458003016,
+                "n": 3
+              },
+              "outcome_text": ""
+            }
+          ],
+          "fastest": false,
+          "strongest": false
+        },
+        {
+          "algorithm": "InCond",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 2.692402104003122,
+            "min": 1.3102410709834658,
+            "max": 4.375896306009963,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 99.00614076864343,
+            "min": 98.82610285642403,
+            "max": 100.1391164054243,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 88.63296693496575,
+            "min": 77.72729982128583,
+            "max": 96.64741138656333,
+            "n": 11
+          },
+          "by_duty": [
+            {
+              "duty": 0.35,
+              "counted": 4,
+              "reached": 4,
+              "time_s": {
+                "median": 1.325429032498505,
+                "min": 1.3102410709834658,
+                "max": 1.3909320189850405,
+                "n": 4
+              },
+              "outcome_text": ""
+            },
+            {
+              "duty": 0.5,
+              "counted": 4,
+              "reached": 4,
+              "time_s": {
+                "median": 2.6951109715009807,
+                "min": 2.6698245760053396,
+                "max": 2.8961638860055245,
+                "n": 4
+              },
+              "outcome_text": ""
+            },
+            {
+              "duty": 0.7,
+              "counted": 3,
+              "reached": 3,
+              "time_s": {
+                "median": 4.3454175570223015,
+                "min": 4.344894826004747,
+                "max": 4.375896306009963,
+                "n": 3
+              },
+              "outcome_text": ""
+            }
+          ],
+          "fastest": false,
+          "strongest": false
+        }
+      ],
+      "left_out": [],
+      "not_measured": 0,
+      "warnings": []
+    },
+    {
+      "kind": "dynamic",
+      "angle": 57,
+      "name": null,
+      "title": "Changing light, panel B at Full tilt (about 57 degrees): lamp at 59 %, 35 %, 25 %, 59 %",
+      "headline": "When the light changes, AEE harvests the most energy (92.1 % of a perfect tracker; PSO, Scan&Track, Fuzzy, P&O, InCond and Adaptive P&O: 84.8 to 90.4 %). After the step to more light, AEE and P&O are back at 95 % first (0.9 to 1.1 s).",
+      "peaks": null,
+      "reference_w": 1.6555630000000003,
+      "run_s": 48.00446371801081,
+      "steps": [
+        {
+          "index": 1,
+          "light": "59 %",
+          "change": "start",
+          "start_s": 0.0,
+          "reference_w": 1.6555630000000003
+        },
+        {
+          "index": 2,
+          "light": "35 %",
+          "change": "less light",
+          "start_s": 12.0,
+          "reference_w": 0.7732750000000002
+        },
+        {
+          "index": 3,
+          "light": "25 %",
+          "change": "less light",
+          "start_s": 24.0,
+          "reference_w": 0.395206
+        },
+        {
+          "index": 4,
+          "light": "59 %",
+          "change": "more light",
+          "start_s": 36.0,
+          "reference_w": 1.6555630000000003
+        }
+      ],
+      "algorithms": [
+        {
+          "algorithm": "AEE",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 92.1456429848239,
+            "min": 91.64714316723209,
+            "max": 92.54536711105997,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 1.1086443569802213,
+                "min": 1.0990501080232207,
+                "max": 1.240039048017934,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 100.86007580346947,
+                "min": 100.34243449207307,
+                "max": 101.79427066502451,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 82.41487029003835,
+                "min": 69.56666736398091,
+                "max": 82.4868026936616,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 76.72929918008509,
+                "min": 74.13112327718292,
+                "max": 78.18366356071635,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 1.0925691410084255,
+                "min": 1.076882994006155,
+                "max": 1.1564652770175599,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 100.66598557776483,
+                "min": 100.5647184836983,
+                "max": 102.31469719184774,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": true
+        },
+        {
+          "algorithm": "PSO",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 90.4359444117883,
+            "min": 89.59464998257093,
+            "max": 90.68952742927515,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 1.661552056990331,
+                "min": 1.5192890189937316,
+                "max": 1.937776667997241,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 100.03258332663871,
+                "min": 98.9801052572448,
+                "max": 100.5722996497264,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 81.49052445005675,
+                "min": 69.7926618450555,
+                "max": 81.93021659214914,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 82.6123293555617,
+                "min": 81.9663520231147,
+                "max": 83.77321313590441,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 2.7960441460018046,
+                "min": 2.0925428519840352,
+                "max": 3.020679740991909,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 99.26820680956887,
+                "min": 99.05577199576916,
+                "max": 102.13260187426074,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "Scan&Track",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 86.77321942038968,
+            "min": 86.45763824458898,
+            "max": 87.85050239350254,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 1.650903861009283,
+                "min": 1.6370158939971589,
+                "max": 1.7232511729816906,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 99.46474590516941,
+                "min": 98.66073316146833,
+                "max": 100.82140863863229,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 69.31403674592593,
+                "min": 68.94022558750311,
+                "max": 69.89772301536435,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 81.75690801312555,
+                "min": 80.35378273311522,
+                "max": 84.18469623139208,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 2.4122976979997475,
+                "min": 1.8962313079973683,
+                "max": 3.0173032369930297,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 99.76079664970996,
+                "min": 98.74965159552637,
+                "max": 101.33003260992048,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "Fuzzy",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 85.79135904489107,
+            "min": 82.27959994838379,
+            "max": 87.30944121251044,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 83.43125571180316,
+                "min": 82.64195095565677,
+                "max": 83.61188535259605,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 83.14098363149856,
+                "min": 82.35305908597313,
+                "max": 83.16892438007177,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 83.96181262736931,
+                "min": 82.13991005733125,
+                "max": 84.14908561462065,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 3.7427511669811793,
+                "min": 1.0357530509936623,
+                "max": 3.7427511669811793,
+                "n": 2
+              },
+              "recovered": 2,
+              "counted": 3,
+              "kept_pct": {
+                "median": 99.56960015773842,
+                "min": 88.42287357100746,
+                "max": 99.72037764045677,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "P&O",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 85.76488203530387,
+            "min": 85.22040502902271,
+            "max": 86.86886887867435,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 83.08516309859544,
+                "min": 82.53056701859124,
+                "max": 83.36648620439088,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 82.27878370642814,
+                "min": 81.40059753493067,
+                "max": 83.13330049617078,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 82.56645603439577,
+                "min": 82.3499419959985,
+                "max": 83.6836023863653,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 0.8818389450025279,
+                "min": 0.7048543600249104,
+                "max": 1.8289915950153954,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 99.62291780298703,
+                "min": 97.92707081224641,
+                "max": 99.64038035823887,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "InCond",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 85.05190634062258,
+            "min": 82.09613806820497,
+            "max": 86.21055407998213,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 82.58593715551747,
+                "min": 82.2852822574556,
+                "max": 83.13329815899483,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 82.13946792386086,
+                "min": 81.95400007987416,
+                "max": 82.23400472018362,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 81.9856420374661,
+                "min": 81.55925978737523,
+                "max": 82.53179801092564,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 1.9103159760124981,
+                "min": 0.8917452349851374,
+                "max": 1.9103159760124981,
+                "n": 2
+              },
+              "recovered": 2,
+              "counted": 3,
+              "kept_pct": {
+                "median": 97.48469410803389,
+                "min": 88.57255075031144,
+                "max": 99.43855793908011,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "Adaptive P&O",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 84.82641126121923,
+            "min": 83.84226399678508,
+            "max": 87.14664370009608,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 81.46027023737543,
+                "min": 81.10564395665186,
+                "max": 83.17114027071152,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 81.82170561800741,
+                "min": 81.44928655242121,
+                "max": 82.1954559199128,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 82.56752025972457,
+                "min": 80.3316721495357,
+                "max": 83.633598680182,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 6.0612838300003204,
+                "min": 1.6270757709862664,
+                "max": 8.045561117993202,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 100.3820175094841,
+                "min": 99.95586705859884,
+                "max": 100.46518183713806,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        }
+      ],
+      "left_out": [],
+      "not_measured": 0,
+      "warnings": []
+    },
+    {
+      "kind": "dynamic",
+      "angle": 90,
+      "name": null,
+      "title": "Changing light, panel B at Perpendicular (about 90 degrees): lamp at 59 %, 35 %, 25 %, 59 %",
+      "headline": "When the light changes, AEE harvests the most energy (92.9 % of a perfect tracker; PSO, Adaptive P&O, Fuzzy, Scan&Track, InCond and P&O: 79.0 to 91.5 %). After the step to more light, AEE, PSO, Adaptive P&O, Fuzzy and Scan&Track are back at 95 % first (1.8 to 2.7 s).",
+      "peaks": null,
+      "reference_w": 3.0256505000000002,
+      "run_s": 48.003901846997906,
+      "steps": [
+        {
+          "index": 1,
+          "light": "59 %",
+          "change": "start",
+          "start_s": 0.0,
+          "reference_w": 3.0256505000000002
+        },
+        {
+          "index": 2,
+          "light": "35 %",
+          "change": "less light",
+          "start_s": 12.0,
+          "reference_w": 1.3943955
+        },
+        {
+          "index": 3,
+          "light": "25 %",
+          "change": "less light",
+          "start_s": 24.0,
+          "reference_w": 0.7260890000000001
+        },
+        {
+          "index": 4,
+          "light": "59 %",
+          "change": "more light",
+          "start_s": 36.0,
+          "reference_w": 3.0256505000000002
+        }
+      ],
+      "algorithms": [
+        {
+          "algorithm": "AEE",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 92.89038828703097,
+            "min": 92.76285820394745,
+            "max": 93.20366429472342,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 0.9018202270090114,
+                "min": 0.8891319539980032,
+                "max": 0.9169595160055906,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 99.21752260381692,
+                "min": 99.0111702838778,
+                "max": 100.34799025036104,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 1.5976929419848602,
+                "min": 1.5096528319991194,
+                "max": 2.445488494995516,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 100.51484042832224,
+                "min": 100.12268019072232,
+                "max": 101.46209256564416,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 79.5142476862138,
+                "min": 79.10992599918677,
+                "max": 79.64935103969185,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 2.742825660010567,
+                "min": 2.7015277129830793,
+                "max": 3.6426133770146407,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 100.22603311989346,
+                "min": 99.87176623984148,
+                "max": 100.29846385010342,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": true
+        },
+        {
+          "algorithm": "PSO",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 91.47256717854198,
+            "min": 91.26220441597637,
+            "max": 92.20066813028484,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 2.0653228480077814,
+                "min": 1.6379917429876514,
+                "max": 2.1549469319870695,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.23543833797063,
+                "min": 98.03750053087758,
+                "max": 98.63703917440287,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 2.3774172969860956,
+                "min": 1.531615217012586,
+                "max": 3.6393145739857573,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.3456757046755,
+                "min": 98.08986803832578,
+                "max": 99.17268700655481,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 74.61212622370958,
+                "min": 74.08386494185245,
+                "max": 74.67842825620228,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 2.126211102004163,
+                "min": 1.9350654940062668,
+                "max": 2.272608808008954,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.49606207308459,
+                "min": 98.32711202952082,
+                "max": 98.65409107892667,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "Adaptive P&O",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 90.638119085701,
+            "min": 81.92190079149889,
+            "max": 90.69638763303077,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 2.355916348984465,
+                "min": 2.3467737390019465,
+                "max": 2.446504271996673,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.3876421781035,
+                "min": 98.1476834485675,
+                "max": 99.77509128655463,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 0.0,
+                "min": 0.0,
+                "max": 0.0,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 99.14478526662086,
+                "min": 99.10234135403435,
+                "max": 100.63488823229684,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 74.83154106938598,
+                "min": 74.32707771280347,
+                "max": 79.22572771625063,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 2.6436102020088583,
+                "min": 1.6797345690138172,
+                "max": 9.22110296000028,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.63106989586073,
+                "min": 98.5440642590072,
+                "max": 99.88639968004733,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "Fuzzy",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 90.07072779005615,
+            "min": 81.39105488402956,
+            "max": 91.06913636841792,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 2.463534084003186,
+                "min": 2.456824755994603,
+                "max": 2.5989583320042584,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 97.92536245511502,
+                "min": 96.84146124114467,
+                "max": 98.80983754567819,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 1.2004396789998282,
+                "min": 0.0,
+                "max": 1.2317223660065793,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.42427607307887,
+                "min": 98.16415702971604,
+                "max": 100.44296049521971,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 79.16527490998713,
+                "min": 79.05877362465611,
+                "max": 79.47513807454976,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 2.054930376005359,
+                "min": 1.6159315530094318,
+                "max": 8.445426446996862,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.42671625266807,
+                "min": 98.20817669420805,
+                "max": 99.6582030515064,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "Scan&Track",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 89.9746645412179,
+            "min": 89.7069708276206,
+            "max": 91.58681165355657,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 1.621695764013566,
+                "min": 1.3270863280049525,
+                "max": 1.6691863620071672,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.63242578318174,
+                "min": 97.48102722042746,
+                "max": 99.22963776715123,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 1.7032178190129343,
+                "min": 1.6414918590162415,
+                "max": 2.1759015069983434,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 100.12941935391062,
+                "min": 98.89386391703748,
+                "max": 100.93177210018925,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 75.86875794597533,
+                "min": 74.96927333409863,
+                "max": 79.6322246349155,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 1.768920987000456,
+                "min": 1.618953829020029,
+                "max": 1.8901449910190422,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.19680455849438,
+                "min": 98.10890344994499,
+                "max": 99.0747350434631,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "InCond",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 87.95259394806419,
+            "min": 78.28925417236115,
+            "max": 88.5688569525399,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 2.715311620995635,
+                "min": 2.6649047330138274,
+                "max": 3.736339903989574,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 97.64217645098134,
+                "min": 97.63361940680194,
+                "max": 97.68745597021203,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 1.2377793519990519,
+                "min": 1.198540534998756,
+                "max": 1.3888773930084426,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 99.64154942051951,
+                "min": 98.36883986434182,
+                "max": 99.68670590061934,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 78.95703597509073,
+                "min": 76.88773447234996,
+                "max": 79.03336756723957,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 3.210560878011165,
+                "min": 2.7614259279798716,
+                "max": 9.813630816002842,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 98.90716159753958,
+                "min": 94.7641667960819,
+                "max": 99.01596367458832,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "P&O",
+          "counted": 3,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 78.97455083826134,
+            "min": 74.6195110852101,
+            "max": 86.94435344182833,
+            "n": 3
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": 2.671474255999783,
+                "min": 2.6670264239946846,
+                "max": 2.704014188988367,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 97.066908628409,
+                "min": 96.92824093369717,
+                "max": 98.51080680832105,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 1.109386847994756,
+                "min": 0.0,
+                "max": 1.3893785700201988,
+                "n": 3
+              },
+              "recovered": 3,
+              "counted": 3,
+              "kept_pct": {
+                "median": 99.39168031215384,
+                "min": 98.49840264958164,
+                "max": 99.50462404676435,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": null,
+              "recovered": 0,
+              "counted": 3,
+              "kept_pct": {
+                "median": 78.10953008272442,
+                "min": 76.18973220994705,
+                "max": 79.12376322688687,
+                "n": 3
+              }
+            },
+            {
+              "recovery_s": {
+                "median": 10.470906253991416,
+                "min": 3.6333283789863344,
+                "max": 10.470906253991416,
+                "n": 2
+              },
+              "recovered": 2,
+              "counted": 3,
+              "kept_pct": {
+                "median": 88.71320086062171,
+                "min": 53.82366893030467,
+                "max": 97.87080363245718,
+                "n": 3
+              }
+            }
+          ],
+          "strongest": false
+        }
+      ],
+      "left_out": [],
+      "not_measured": 0,
+      "warnings": []
+    }
+  ],
+  "how_to_read": [
+    "100 % is the best power the panels could give: the best point of the reference curve. The curve is measured before and after each group of runs, and the value is taken between the two at the time of the run.",
+    "More than 100 % does not mean a better method. The light was a little brighter in the run than when the curve was measured.",
+    "Time to 95 %: from the start until the power stays at 95 % of the best power, or more, for 2 s. Dips shorter than 0.25 s are ignored. A scan that only passes over the peak does not count. A run that stays on a lower peak has no time, even if that peak gives 95 % or more.",
+    "Power kept: the mean of the last 30 % of the run (4.5 s of a 15 s run).",
+    "Energy harvested: the energy of the whole run, start included, against a perfect tracker. A longer run hides a slow start, so compare only runs of the same length.",
+    "When the light changes, the time to be back at 95 % includes the time that the lamp itself needs to change. That part is the same for all methods.",
+    "Each number is the median of the counted runs, with the lowest and the highest run.",
+    "Methods are too close to tell apart if their medians differ by less than 1 point (power, energy) or 1 s (time). They also tie if the best run of one method reaches the median of the leader and the medians differ by less than 5 points or 5 s. This second rule does not apply to a method with runs from different start duties.",
+    "A run is left out if it was stopped early, had no light, or had a dropout: for 0.3 s or longer the panels gave less than half of the current that the curve has at that voltage. No algorithm can cause that."
+  ]
+}
