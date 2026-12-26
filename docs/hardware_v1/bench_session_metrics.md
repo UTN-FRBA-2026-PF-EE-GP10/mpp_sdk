@@ -11,6 +11,9 @@ omitted in favor of normalized, physically discriminative indicators.
 
 ## 1. Selected Core Metrics Applied
 
+This page keeps the older settling rule ("stays until the end of the run"). The report code now uses the
+first 2 s hold, so a new report of these runs gives other settling times and start-up losses.
+
 | Metric | Symbol | Definition / Setting | Role in Comparison |
 |---|:---:|---|---|
 | **Steady-State Efficiency** | $\eta_{ss}$ | Mean of $P$ over the tail of the run divided by $P_{mpp}$. The SDK function `final_efficiency` averages the last `last_n` samples (default 100); the table below used the final 30 % of the samples. | Checks convergence quality after search transients extinguish. |

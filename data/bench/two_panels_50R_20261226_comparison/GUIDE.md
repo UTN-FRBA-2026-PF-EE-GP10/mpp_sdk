@@ -88,7 +88,7 @@ inside the file is the same for all of them.
 | `p_before_w`, `p_after_w`, `reference_drift_pct` | The two sweeps, and how much the light changed between them. |
 | `eta_ss_pct` | **Power kept** (primary): mean power of the last 30 % of the run, against `p_ref_w`. |
 | `eta_run_pct` | **Energy harvested**: energy of the whole run against a perfect tracker. |
-| `settling_s` | **Time to 95 %**: first time the power stays at 95 % of `p_ref_w` for 2 s. Empty: never. |
+| `settling_s` | **Time to 95 %**: first time the power stays at 95 % of `p_ref_w` for 2 s; dips under 0.25 s are ignored. Empty: never. |
 | `startup_loss_j` | Energy lost against `p_ref_w` until `settling_s` [J]. The whole run if it never settled. |
 | `ripple_w`, `ripple_v` | Peak-to-peak power [W] and voltage [V] in the last 30 % of the run. |
 | `global_peak_hit` | `yes` if the mean of the last 30 % is within 5 % of `p_ref_w`. |
