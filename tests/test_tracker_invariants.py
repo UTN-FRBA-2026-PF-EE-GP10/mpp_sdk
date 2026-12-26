@@ -138,7 +138,10 @@ ALL_LIGHTS = [*product(SHADES, LEVELS), (0.0, 0.0)]
 
 
 def _steps():
-    """Exhaustive: every pair of the 10 lights, changed at every tick below 30."""
+    """Exhaustive: every change between the 10 lights, at every tick below 30.
+
+    Changes into dark are left out: a dark panel has no peak to judge.
+    """
     for a, b in product(ALL_LIGHTS, ALL_LIGHTS):
         if a != b and b[1] > 0.0:
             for at in range(30):
@@ -189,32 +192,69 @@ FAMILIES = {
 }
 
 
-@cache
-def _settled(label, family):
-    """Run a family with all per-step checks. Returns the worst end fraction.
+# Local trackers only climb, so their result depends on the start. 0.5 is next
+# to the single peak (0.48); the others are away from it.
+STARTS = (0.1, 0.3, 0.5, 0.7, 0.9)
+
+
+class NearPeakViolationError(Exception):
+    """Some runs end below 85 % of the best power."""
+
+
+def _judge(label, family, start):
+    """``(runs that end below 85 %, runs judged)`` with all per-step checks.
 
     "End" is the last light after it held for ``HOLD`` ticks. A local tracker is
     judged only where that light has one peak.
     """
-    worst = 1.0
+    bad = judged = 0
     for lights in FAMILIES[family]():
-        _, duties = _drive(label, lights)
         light = lights[-1]
-        if label in GLOBAL or light[0] == 0.0:
-            # The lowest of the last 20 ticks, so a passing visit does not count.
-            worst = min(worst, *(_fraction(d, light) for d in duties[-20:]))
-    return worst
+        if label in LOCAL and light[0] != 0.0:
+            continue
+        _, duties = _drive(label, lights, start)
+        judged += 1
+        # Each of the last 20 ticks, so a passing visit does not count.
+        bad += min(_fraction(d, light) for d in duties[-20:]) < 0.85
+    return bad, judged
 
 
 @pytest.mark.parametrize("family", FAMILIES)
 @pytest.mark.parametrize("label", CLASSES)
 def test_safety(label, family):
     """Duty and step in bounds, search ends, memory bounded."""
-    _settled(label, family)
+    for lights in FAMILIES[family]():
+        _drive(label, lights)
+
+
+def _limit_cases():
+    cases = []
+    for label, target, start in product(LOCAL, (MIN_D, MAX_D), (MIN_D, 0.11, 0.5, 0.89, MAX_D)):
+        marks = []
+        # The first step goes up, so at the upper limit it changes nothing.
+        if target == MIN_D and start == MAX_D:
+            marks = [pytest.mark.xfail(strict=True, reason="dP == 0 at the upper limit")]
+        cases.append(pytest.param(label, target, start, marks=marks))
+    return cases
+
+
+@pytest.mark.parametrize(("label", "target", "start"), _limit_cases())
+def test_local_tracker_is_held_at_a_limit(label, target, start):
+    """A made-up source whose power always rises toward one duty limit."""
+    t = _make(label, start)
+    duty, reached = t.duty, False
+    for _ in range(600):
+        v = 40.0 * (1.0 - duty)
+        power = 40.0 * (duty if target == MAX_D else 1.0 - duty)
+        duty = t.step(v, power / v)
+        assert MIN_D <= duty <= MAX_D
+        reached = reached or duty == target
+    assert reached
 
 
 @pytest.mark.parametrize("label", GLOBAL)
 def test_no_restart_in_steady_light(label):
+    """9 lit lights, 5 starts, 600 ticks each."""
     for light, start in product(product(SHADES, LEVELS), (0.1, 0.35, 0.5, 0.7, 0.9)):
         t, began = _make(label, start), 0
         duty, was = t.duty, _searching(t)
@@ -226,16 +266,32 @@ def test_no_restart_in_steady_light(label):
         assert began == 0, (light, start)
 
 
-# (tracker, family) pairs that end below 85 % of the best power.
+# Runs that end below 85 %, as in docs/quint.md. The test asserts each count, so
+# a changed tracker or scenario set cannot leave the table stale.
+_STUCK = "dP == 0 at the upper duty limit holds for ever"
 _STEP = "a light step is missed: during a search, or the restart detector does not fire"
-_RAMP = "light that changes in small steps is missed"
+_RAMP = "light in small steps is missed, with or without a new search"
 _SHADE = "a moving shade does not trigger a restart"
 _RECALL = "a remembered point is accepted away from the peak"
-VIOLATED: dict[tuple[str, str], str] = {
-    **{(label, "steps"): _STEP for label in GLOBAL},
-    **{(label, "ramps"): _RAMP for label in GLOBAL},
-    **{(label, "shade"): _SHADE for label in GLOBAL},
-    ("AEE", "long"): _RECALL,
+BAD: dict[tuple[str, str, float], tuple[int, str]] = {
+    ("P&O", "steps", 0.9): (723, _STUCK),
+    ("Adaptive P&O", "steps", 0.9): (723, _STUCK),
+    ("InCond", "steps", 0.9): (288, _STUCK),
+    ("Fuzzy", "steps", 0.9): (723, _STUCK),
+    ("P&O", "ramps", 0.9): (24, _STUCK),
+    ("Adaptive P&O", "ramps", 0.9): (24, _STUCK),
+    ("InCond", "ramps", 0.9): (8, _STUCK),
+    ("Fuzzy", "ramps", 0.9): (24, _STUCK),
+    ("Scan&Track", "steps", 0.5): (363, _STEP),
+    ("PSO", "steps", 0.5): (415, _STEP),
+    ("AEE", "steps", 0.5): (412, _STEP),
+    ("Scan&Track", "ramps", 0.5): (8, _RAMP),
+    ("PSO", "ramps", 0.5): (5, _RAMP),
+    ("AEE", "ramps", 0.5): (2, _RAMP),
+    ("Scan&Track", "shade", 0.5): (24, _SHADE),
+    ("PSO", "shade", 0.5): (24, _SHADE),
+    ("AEE", "shade", 0.5): (24, _SHADE),
+    ("AEE", "long", 0.5): (1, _RECALL),
 }
 
 
@@ -245,12 +301,22 @@ def _near_peak_cases():
         # The moving shade has two peaks, where a local tracker is not judged.
         if label in LOCAL and family == "shade":
             continue
-        reason = VIOLATED.get((label, family))
-        marks = [pytest.mark.xfail(strict=True, reason=reason)] if reason else []
-        cases.append(pytest.param(label, family, marks=marks, id=f"{label}-{family}"))
+        for start in STARTS if label in LOCAL else (0.5,):
+            count, reason = BAD.get((label, family, start), (0, ""))
+            marks = []
+            if count:
+                marks = [
+                    pytest.mark.xfail(strict=True, raises=NearPeakViolationError, reason=reason)
+                ]
+            name = f"{label}-{family}-{start}"
+            cases.append(pytest.param(label, family, start, count, marks=marks, id=name))
     return cases
 
 
-@pytest.mark.parametrize(("label", "family"), _near_peak_cases())
-def test_ends_near_the_peak(label, family):
-    assert _settled(label, family) >= 0.85
+@pytest.mark.parametrize(("label", "family", "start", "count"), _near_peak_cases())
+def test_ends_near_the_peak(label, family, start, count):
+    bad, _ = _judge(label, family, start)
+    # A plain assert: a wrong count fails the test, also under the xfail mark.
+    assert bad == count
+    if bad:
+        raise NearPeakViolationError(bad)
