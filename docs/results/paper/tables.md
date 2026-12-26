@@ -220,6 +220,8 @@ Three runs per cell: descriptive only, no test.
 | Scan&Track | 79.5 (75.9 to 86.6) | 7 |
 | P&O | 82.4 (80.7 to 83.8) | 7 |
 
+The difference is the median of the round by round differences. The other tables use the Hodges-Lehmann estimate, which can differ in sign.
+
 | Pair | Median paired difference | p | Test |
 | --- | --- | --- | --- |
 | AEE minus AEE no memory | +2.6 | 0.219 | main |

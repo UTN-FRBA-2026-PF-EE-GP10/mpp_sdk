@@ -45,4 +45,8 @@ def test_readme_names_the_example_runs():
 def test_figures_build(name):
     fig = m.FIGURES[name]()
     assert fig.axes
+    bottom = [ax for ax in fig.axes if ax.get_subplotspec().is_last_row()]
+    assert any(ax.get_xlabel() for ax in bottom)
+    if name.endswith("static"):
+        assert all(ax.get_xlabel() for ax in bottom)
     plt.close(fig)

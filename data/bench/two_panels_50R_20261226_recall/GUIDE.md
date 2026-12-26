@@ -36,7 +36,9 @@ block has only 3 runs for each tracker. So we added a test made for the question
 ## What we may not say
 
 - We may not say that the memory of AEE helps. This test did not show it.
-- We may not say that AEE comes back to a known light at once. It took about 2 to 4 s, with and without memory.
+- We may not say that AEE comes back to a known light at once. In 21 returns, AEE was back at 95 % in 18 (1.6
+  to 3.0 s), and AEE without memory in 13 (0 to 3.4 s). This was counted after the data was seen, so it does
+  not show that the memory helps.
 - Do not compare these numbers with the other datasets: the runs, the light and the duty floor differ.
 - The result stays in the repository because it was a planned test. A negative result is a result.
 

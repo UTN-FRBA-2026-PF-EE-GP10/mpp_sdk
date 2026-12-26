@@ -257,7 +257,7 @@ def figure_static():
     fig, axes = plt.subplots(
         2, 3, figsize=(TWO_COLUMNS, 4.0), sharey=True, sharex="col", layout="constrained"
     )
-    for line, angle in zip(axes, ("90", "57"), strict=True):
+    for row, (line, angle) in enumerate(zip(axes, ("90", "57"), strict=True)):
         for ax, (metric, label) in zip(line, METRICS.items(), strict=True):
             groups, never = [], []
             for y, name in enumerate(ORDER):
@@ -280,7 +280,7 @@ def figure_static():
                     color=GREY,
                     fontsize=7,
                 )
-            if line is axes[1]:
+            if row == 1:
                 ax.set_xlabel(label)
             if metric == "settling_s":
                 ax.set_xlim(left=0)
@@ -462,6 +462,8 @@ def tables() -> str:
             ["Tracker", "Energy [%]", "Runs"],
             [[n, spread(recall[n], 1), str(len(recall[n]))] for n in RECALL_ORDER],
         ),
+        "The difference is the median of the round by round differences. The other "
+        "tables use the Hodges-Lehmann estimate, which can differ in sign.",
         table(
             ["Pair", "Median paired difference", "p", "Test"],
             [
