@@ -86,8 +86,12 @@ def sorted_points(curve: CurveRecord) -> np.ndarray:
 # Smaller bumps than this (fraction of the largest power) are sweep noise.
 PEAK_PROMINENCE = 0.01
 # The board reads the panel current in steps of this size. At low light one step
-# is several percent of the power, so a smaller dip says nothing.
+# is several percent of the power, so a small dip says nothing.
 CURRENT_STEP_A = 0.001
+# A reading that flips to the next step and back makes a dip of one step, plus a
+# little from the voltage moving between the two samples. So one step is not
+# enough: ask for more than halfway to two.
+MIN_DIP_STEPS = 1.5
 
 
 def local_maxima(power: np.ndarray, voltage: np.ndarray | None = None) -> list[int]:
@@ -95,7 +99,7 @@ def local_maxima(power: np.ndarray, voltage: np.ndarray | None = None) -> list[i
 
     A maximum counts only if it stands out from the dips beside it by
     `PEAK_PROMINENCE` of the largest power, so noise on a flat top is not a peak.
-    With `voltage`, the dip must also be more than one current step at the peak.
+    With `voltage`, the dip must also be more than `MIN_DIP_STEPS` current steps at the peak.
     """
     p = np.asarray(power, dtype=float)
     if p.size < 3:
@@ -116,6 +120,7 @@ def local_maxima(power: np.ndarray, voltage: np.ndarray | None = None) -> list[i
         right = right.min(initial=q.size - 1)
         dip = max(q[left : i + 1].min(), q[i : right + 1].min())
         step = 0.0 if voltage is None else CURRENT_STEP_A * abs(float(voltage[where[i]]))
+        step *= MIN_DIP_STEPS
         if q[i] - dip >= floor and q[i] - dip > step:
             out.append(int(where[i]))
     return out
@@ -143,7 +148,7 @@ def curve_facts(curve: CurveRecord) -> CurveFacts | None:
         p_max=float(power[k]),
         v_mpp=float(pts[k, 0]),
         i_mpp=float(pts[k, 1]),
-        n_local_max=count_local_maxima(power),
+        n_local_max=count_local_maxima(power, pts[:, 0]),
         n_points=int(pts.shape[0]),
     )
 

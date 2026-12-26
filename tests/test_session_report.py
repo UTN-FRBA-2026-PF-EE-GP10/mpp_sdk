@@ -1,10 +1,12 @@
 """Session report: LaTeX escaping, analysis numbers and a real PDF build."""
 
+import json
 import shutil
 from pathlib import Path
 
 import pytest
 
+from mpp_sdk.curves import CurveRecord
 from mpp_sdk.reports import ReportError, build_session_report, load_from_directory
 from mpp_sdk.reports import analysis as an
 from mpp_sdk.reports.latex import latex_escape, macro
@@ -248,3 +250,24 @@ def test_a_dip_of_less_than_one_current_step_is_not_a_peak():
     assert an.count_local_maxima(p) == 2
     assert an.count_local_maxima(p, v) == 1
     assert an.count_local_maxima(np.array([0.40, 0.719, 0.60, 0.719, 0.40]), v) == 2
+
+
+def test_a_current_reading_that_flips_near_open_circuit_is_not_a_peak():
+    from mpp_sdk.reports.plain import curve_peaks
+
+    bundle = BENCH.parent / "two_panels_50R_20261226_comparison"
+    curves = load_from_directory(bundle)[1]
+    # 10 mA then 11 mA near 38.3 V: one step up, on a curve with one real peak.
+    curve = curves["curve_20261226_0018_2p_sweep_b90_after_r4"]
+    assert len(curve_peaks(curve)) == 1
+    assert an.curve_facts(curve).n_local_max == 1
+
+
+def test_a_weak_real_second_peak_is_kept():
+    from mpp_sdk.reports.plain import curve_peaks
+
+    path = BENCH.parent / "two_panels_10R_20260926" / "curve_B30.json"
+    curve = CurveRecord.from_dict(json.loads(path.read_text()))
+    # 1.8 W at 32.5 V beside 4.7 W: its dip is about 3 current steps.
+    assert [round(v) for v, _ in curve_peaks(curve)] == [14, 33]
+    assert an.curve_facts(curve).n_local_max == 2
