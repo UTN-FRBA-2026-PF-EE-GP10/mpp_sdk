@@ -2866,13 +2866,15 @@ Its data is a check only.</p>
 <p>This test shows if a tracker profits from its memory when a light level comes back.</p>
 <ul>
 <li>The test is designed for repeating light. It favours trackers that remember old peaks.</li>
-<li>Changing lamp at 57 degrees: 12 plateaus of 5 s, 1.0 and 0.6 of the lamp power in turn (60 s).</li>
+<li>Changing lamp at 57 degrees: 5 plateaus of 5 s, 1.0 and 0.6 of the lamp power in turn (25 s).</li>
 <li>Five arms: AEE, AEE no memory (the same settings with <code>memory_size=0</code>), PSO, Scan&amp;Track and P&amp;O.</li>
-<li>10 rounds, one run of each arm in each round, in random order. Start duty 0.5. A session that stops
+<li>7 rounds, one run of each arm in each round, in random order. Start duty 0.5. A session that stops
   early stays balanced.</li>
 <li>The duty floor is 0.05, the same for all arms. In dim light the best peak needs about 0.06 to 0.08.
   All other runs keep 0.10. No tracker parameter changes.</li>
 <li>The floor is in the plan (<code>min_duty</code>) and in each run record (<code>algorithm_params</code>).</li>
+<li>Analysis plan: the primary pair is AEE against AEE no memory, tested alone. The pairs of AEE against
+  PSO, Scan&amp;Track and P&amp;O are secondary, with the Holm correction.</li>
 <li>The report shows the test as its own block. Do not compare or pool it with the other blocks.</li>
 <li>The report gives the recovery time of each tracker twice for each light level: first visit and return
   visits. A shorter time on return shows memory. The first visit to full light is the start of the run.</li>
@@ -2900,26 +2902,26 @@ Its data is a check only.</p>
 <tr>
 <td><code>recall</code></td>
 <td>recall test only</td>
-<td>50, 4</td>
-<td>69 min</td>
+<td>28, 4</td>
+<td>23 min</td>
 </tr>
 <tr>
 <td><code>comparison-recall-57</code></td>
 <td>both, panel B at 57 degrees now</td>
-<td>246, 40</td>
-<td>3.2 h</td>
+<td>224, 40</td>
+<td>2.5 h</td>
 </tr>
 <tr>
 <td><code>comparison-recall</code></td>
 <td>both, panel B at 90 degrees now</td>
-<td>246, 40</td>
-<td>3.2 h</td>
+<td>224, 40</td>
+<td>2.5 h</td>
 </tr>
 </tbody>
 </table>
 <ul>
 <li>With both, the recall block runs while panel B is at 57 degrees, so you tilt it only once.</li>
-<li>The longest lamp-on time is one recall run: 60 s plus 3 s warm-up. The limits are 110 s and 120 s.</li>
+<li>The longest lamp-on time is one recall run: 25 s plus 3 s warm-up. The limits are 110 s and 120 s.</li>
 <li>The estimates are not measured.</li>
 </ul>
 <h2 id="one-hour-session">One-hour session<a class="headerlink" href="#one-hour-session" title="Permanent link">&para;</a></h2>
