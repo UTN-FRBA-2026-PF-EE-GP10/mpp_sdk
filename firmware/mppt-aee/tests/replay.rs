@@ -51,6 +51,12 @@ fn simulated_bench_settings() {
 }
 
 #[test]
+fn simulated_v2_settings() {
+    let rows = replay(Config::BENCH_V2, include_str!("fixtures/aee_sim_v2.csv"));
+    assert!(rows > 1000, "fixture too short");
+}
+
+#[test]
 fn simulated_default_settings() {
     let rows = replay(
         Config::DEFAULT,

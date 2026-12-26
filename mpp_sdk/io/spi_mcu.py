@@ -55,6 +55,7 @@ _CMD_SET_DUTY = 0x01
 _CMD_READ_MEASUREMENT = 0x02
 # The on-board AEE: see firmware/pipico_board/src/mode_tracker.rs.
 _CMD_START_TRACKER = 0xCA
+_START_TRACKER_V2 = 0x8000  # bit of the start value
 _CMD_TRACKER_STATUS = 0xE2
 _TRACKER_MAGIC = 0xE2
 # In the order of the firmware's TrackerStop.
@@ -794,8 +795,10 @@ class SpiMcuSource(SignalSource):
             final_point=final_point,
         )
 
-    def start_tracker(self, initial_duty: float = 0.5) -> None:
+    def start_tracker(self, initial_duty: float = 0.5, *, v2: bool = False) -> None:
         """Start the AEE on the Pico, with the harness bench settings.
+
+        ``v2`` selects the ``AEE v2`` settings.
 
         The Pico then sets the duty by itself. ``write()`` stops it, and so
         does half a second without SPI traffic, so keep calling
@@ -804,7 +807,8 @@ class SpiMcuSource(SignalSource):
         """
         if not 0.0 <= initial_duty <= 1.0:
             raise ValueError("initial_duty must be in [0, 1]")
-        if not self._send_config_cmd(_CMD_START_TRACKER, round(initial_duty * 1000)):
+        value = round(initial_duty * 1000) | (_START_TRACKER_V2 if v2 else 0)
+        if not self._send_config_cmd(_CMD_START_TRACKER, value):
             raise ConfigNotApplied("this firmware cannot run the tracker, flash it again")
 
     def tracker_status(self) -> TrackerStatus | None:
