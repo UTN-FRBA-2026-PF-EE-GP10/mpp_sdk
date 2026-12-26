@@ -127,7 +127,7 @@ def test_static_session_build_has_no_dynamic_files(tmp_path):
     assert not (tmp_path / "tex" / "frag" / "dynamic.tex").exists()
 
 
-def _run_of(power, dt=0.1, algo="P&O"):
+def _run_of(power, dt=0.1, algo="P&O", source="simulated"):
     from datetime import UTC, datetime
 
     from mpp_sdk.runs.record import RunRecord, RunSample
@@ -140,7 +140,7 @@ def _run_of(power, dt=0.1, algo="P&O"):
         label="x",
         algorithm=algo,
         samples=samples,
-        source="hardware",
+        source=source,
     )
 
 
@@ -148,6 +148,16 @@ def _stairs(refs=(4.0, 2.0), length=10.0):
     cal = tuple(dyn.Calibration(i + 1, r, r, r, False) for i, r in enumerate(refs))
     pl = tuple(dyn.Plateau(i + 1, i * length, length, 0.0, 1.0, None) for i in range(len(refs)))
     return pl, cal
+
+
+def test_hardware_step_is_earlier_than_planned():
+    pl, cal = _stairs()
+    t = np.arange(0, 20, 0.1)
+    # The light drops at 9 s, one lead time before the planned 10 s.
+    p = np.where(t < 8.95, 4.0, 2.0)
+    r = dyn.analyse_run("r", "i", _run_of(p, source="hardware"), pl, cal)
+    assert [x.ratio for x in r.plateaus] == pytest.approx([1.0, 1.0])
+    assert dyn.run_plateaus(_run_of(p), pl) == pl
 
 
 def test_exact_values_on_a_known_staircase():

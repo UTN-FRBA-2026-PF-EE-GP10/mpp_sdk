@@ -85,13 +85,17 @@ def sorted_points(curve: CurveRecord) -> np.ndarray:
 
 # Smaller bumps than this (fraction of the largest power) are sweep noise.
 PEAK_PROMINENCE = 0.01
+# The board reads the panel current in steps of this size. At low light one step
+# is several percent of the power, so a smaller dip says nothing.
+CURRENT_STEP_A = 0.001
 
 
-def local_maxima(power: np.ndarray) -> list[int]:
+def local_maxima(power: np.ndarray, voltage: np.ndarray | None = None) -> list[int]:
     """Indices of the interior maxima of the sampled power, plateaus counted once.
 
     A maximum counts only if it stands out from the dips beside it by
     `PEAK_PROMINENCE` of the largest power, so noise on a flat top is not a peak.
+    With `voltage`, the dip must also be more than one current step at the peak.
     """
     p = np.asarray(power, dtype=float)
     if p.size < 3:
@@ -110,14 +114,15 @@ def local_maxima(power: np.ndarray) -> list[int]:
         left = higher[higher < i].max(initial=0)
         right = higher[higher > i].min(initial=q.size - 1)
         dip = max(q[left : i + 1].min(), q[i : right + 1].min())
-        if q[i] - dip >= floor:
+        step = 0.0 if voltage is None else CURRENT_STEP_A * abs(float(voltage[where[i]]))
+        if q[i] - dip >= floor and q[i] - dip > step:
             out.append(int(where[i]))
     return out
 
 
-def count_local_maxima(power: np.ndarray) -> int:
+def count_local_maxima(power: np.ndarray, voltage: np.ndarray | None = None) -> int:
     """Number of `local_maxima`, at least 1 for a curve with points."""
-    return max(len(local_maxima(power)), 1) if np.size(power) else 0
+    return max(len(local_maxima(power, voltage)), 1) if np.size(power) else 0
 
 
 def curve_facts(curve: CurveRecord) -> CurveFacts | None:
