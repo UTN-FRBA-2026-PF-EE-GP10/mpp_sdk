@@ -59,6 +59,7 @@ Each page owns its topic. Put a fact in one page and link to it from the others.
 
 - [Two-peak curve comparison](results/two_peak_compare.md).
 - [Shade cases in simulation](results/shade_sim.md).
+- [Opt-in tracker fixes](results/tracker_fixes.md), simulation only.
 - [Hardware vs simulation](hardware_v1/hardware_vs_simulation.md).
 - [Bench session metrics](hardware_v1/bench_session_metrics.md).
 - [Metrics summary](metrics/metrics_summary.md), [metrics analysis](metrics/metrics_analysis.md).

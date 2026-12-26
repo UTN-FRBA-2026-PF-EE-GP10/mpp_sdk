@@ -20,6 +20,9 @@ class AdaptivePerturbAndObserve(MPPTAlgorithm):
 
     Dividing by ``P`` makes ``gain`` independent of the panel power rating.
     State is four scalars and ``step`` uses no loops or libraries.
+
+    ``escape_limits`` (off by default) steps back inside when the duty is at a
+    limit and the readings show no change. Without it the duty can stay there.
     """
 
     def __init__(
@@ -30,6 +33,7 @@ class AdaptivePerturbAndObserve(MPPTAlgorithm):
         gain: float = 0.002,
         min_duty: float = 0.05,
         max_duty: float = 0.95,
+        escape_limits: bool = False,
     ) -> None:
         if not 0.0 <= min_duty < max_duty <= 1.0:
             raise ValueError(f"need 0 <= min_duty < max_duty <= 1; got {min_duty=}, {max_duty=}")
@@ -45,6 +49,7 @@ class AdaptivePerturbAndObserve(MPPTAlgorithm):
         self._gain = gain
         self._min = min_duty
         self._max = max_duty
+        self._escape_limits = escape_limits
         self._last_v: float | None = None
         self._last_p: float | None = None
         self._last_step = min_step
@@ -68,6 +73,10 @@ class AdaptivePerturbAndObserve(MPPTAlgorithm):
             direction = -1
         else:
             direction = +1
+
+        # A clamped duty gives no new reading, so "no change" would hold it for ever.
+        if direction == 0 and self._escape_limits:
+            direction = int(self._duty <= self._min) - int(self._duty >= self._max)
 
         # Floor on P avoids a divide by zero in the dark. Below the dead-band
         # a power change is noise, so the step stays at its minimum.

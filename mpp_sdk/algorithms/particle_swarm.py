@@ -65,6 +65,10 @@ class ParticleSwarm(MPPTAlgorithm):
         it. This is the safety net for the one change the restart detector
         cannot see: a new, higher peak appearing elsewhere while the tracked
         power barely moves.
+    verify_tolerance :
+        Read the best duty again after a search. Search again if the power
+        moved by more than this fraction, so the light changed during the
+        search. Costs two steps per search. ``None`` (default) disables it.
     """
 
     def __init__(
@@ -82,6 +86,7 @@ class ParticleSwarm(MPPTAlgorithm):
         restart_threshold: float | None = 0.2,
         restart_samples: int = 3,
         rescan_period: int | None = None,
+        verify_tolerance: float | None = None,
     ) -> None:
         restart._validate_duty_range(min_duty, max_duty)
         if n_particles < 2:
@@ -90,6 +95,10 @@ class ParticleSwarm(MPPTAlgorithm):
             raise ValueError(f"max_iterations must be >= 1; got {max_iterations=}")
         restart._validate_finite_positive("track_step", track_step)
         restart._validate_rescan_period(rescan_period)
+        if verify_tolerance is not None:
+            restart._validate_finite_positive("verify_tolerance", verify_tolerance)
+        self._verify = verify_tolerance
+        self._rechecks = 0
         self._rescan_period = rescan_period
         self._min = min_duty
         self._max = max_duty
@@ -127,6 +136,8 @@ class ParticleSwarm(MPPTAlgorithm):
         self._pending: int | None = None
         self._iteration = 0
         self._steps_tracking = 0
+        # Steps since the best duty was commanded for the check; 0 before it.
+        self._check = 0
         if self._detector is not None:
             self._detector.reset()
 
@@ -141,6 +152,26 @@ class ParticleSwarm(MPPTAlgorithm):
             )
             self._x[k] = max(self._min, min(self._max, self._x[k] + self._v[k]))
 
+    def _hand_off(self) -> float:
+        self._optimizing = False
+        self._tracker = restart._make_local_tracker(
+            self._gbest_x, self._track_step, self._min, self._max
+        )
+        self._duty = self._gbest_x
+        return self._gbest_x
+
+    def _verify_search(self, voltage: float, current: float) -> float:
+        self._check += 1
+        if self._check < 3:  # one period to settle after the jump
+            return self._duty
+        moved = restart._light_moved(self._gbest_f, voltage * current, self._verify)
+        if moved and self._rechecks < restart._MAX_RECHECKS:
+            self._rechecks += 1
+            self._seed_swarm()
+            return self.step(voltage, current)
+        self._rechecks = 0
+        return self._hand_off()
+
     def step(self, voltage: float, current: float) -> float:
         if not self._optimizing:
             self._steps_tracking += 1
@@ -150,6 +181,8 @@ class ParticleSwarm(MPPTAlgorithm):
                 self._seed_swarm()  # shading changed (or backstop expired) — re-search
 
         if self._optimizing:
+            if self._check:
+                return self._verify_search(voltage, current)
             # The measurement belongs to the previously commanded particle.
             if self._pending is not None:
                 f = voltage * current
@@ -171,12 +204,12 @@ class ParticleSwarm(MPPTAlgorithm):
             # Iteration complete: move the swarm, or hand off to local tracking.
             self._iteration += 1
             if self._iteration >= self._max_iter:
-                self._optimizing = False
-                self._tracker = restart._make_local_tracker(
-                    self._gbest_x, self._track_step, self._min, self._max
-                )
-                self._duty = self._gbest_x
-                return self._gbest_x
+                if self._verify is not None:
+                    self._check = 1
+                    self._pending = None
+                    self._duty = self._gbest_x
+                    return self._duty
+                return self._hand_off()
 
             self._update_swarm()
             self._eval_idx = 0

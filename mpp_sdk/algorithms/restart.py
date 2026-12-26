@@ -110,6 +110,15 @@ class PowerChangeDetector:
         return False
 
 
+# A light that never stops changing must not keep a controller searching.
+_MAX_RECHECKS = 2
+
+
+def _light_moved(before: float, after: float, tolerance: float) -> bool:
+    """True if two readings of the same duty differ by more than ``tolerance``."""
+    return abs(after - before) > tolerance * max(before, after)
+
+
 def _validate_duty_range(min_duty: float, max_duty: float) -> None:
     if not 0.0 <= min_duty < max_duty <= 1.0:
         raise ValueError(f"need 0 <= min_duty < max_duty <= 1; got {min_duty=}, {max_duty=}")

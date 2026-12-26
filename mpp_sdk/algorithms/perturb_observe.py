@@ -25,6 +25,9 @@ class PerturbAndObserve(MPPTAlgorithm):
 
     A smaller ``step_size`` reduces steady-state oscillation around the MPP
     but slows convergence — the well-known accuracy/speed tradeoff.
+
+    ``escape_limits`` (off by default) steps back inside when the duty is at a
+    limit and the readings show no change. Without it the duty can stay there.
     """
 
     def __init__(
@@ -33,6 +36,7 @@ class PerturbAndObserve(MPPTAlgorithm):
         step_size: float = 0.001,
         min_duty: float = 0.05,
         max_duty: float = 0.95,
+        escape_limits: bool = False,
     ) -> None:
         if not 0.0 <= min_duty < max_duty <= 1.0:
             raise ValueError(f"need 0 <= min_duty < max_duty <= 1; got {min_duty=}, {max_duty=}")
@@ -42,6 +46,7 @@ class PerturbAndObserve(MPPTAlgorithm):
         self._step_size = step_size
         self._min = min_duty
         self._max = max_duty
+        self._escape_limits = escape_limits
         self._last_v: float | None = None
         self._last_p: float | None = None
 
@@ -63,6 +68,10 @@ class PerturbAndObserve(MPPTAlgorithm):
             direction = -1
         else:
             direction = +1
+
+        # A clamped duty gives no new reading, so "no change" would hold it for ever.
+        if direction == 0 and self._escape_limits:
+            direction = int(self._duty <= self._min) - int(self._duty >= self._max)
 
         self._duty = self._clamp(self._duty + direction * self._step_size)
         self._last_v = voltage
