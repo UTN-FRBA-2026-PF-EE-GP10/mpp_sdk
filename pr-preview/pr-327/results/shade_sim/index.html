@@ -2231,6 +2231,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#why-aee-is-weak-in-some-cases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why AEE is weak in some cases
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2588,6 +2599,17 @@
     <span class="md-ellipsis">
       
         Assumptions and limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-aee-is-weak-in-some-cases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why AEE is weak in some cases
       
     </span>
   </a>
@@ -3031,7 +3053,45 @@ Run length: 15 s. Local trackers start at duty 0.10, 0.12, 0.35, 0.50, 0.70.</p>
 <li>The tuner also makes shaded curves with the same half-panel method. So the low-voltage case
   is not a fully independent test of the frozen settings.</li>
 <li>Temperature is not modelled. The lamp watts are not comparable with sunlight.</li>
+<li>Differences of a few percent between the global trackers are within the model
+  uncertainty. For AEE it is more: with the load scaled by 0.9 to 1.1 it gets
+  84 to 90 % of the energy (clear first),
+  and keeps 69 to 80 % in the low-voltage case.</li>
+<li>The load fit has no points between duty 0.110 and 0.158.</li>
 </ul>
+<h2 id="why-aee-is-weak-in-some-cases">Why AEE is weak in some cases<a class="headerlink" href="#why-aee-is-weak-in-some-cases" title="Permanent link">&para;</a></h2>
+<p>The main measured cause is the small <code>track_step</code> (0.0056) with sensor noise.
+In a trace, AEE started no new search when the light rose: P&amp;O walked to the new peak.
+A lower <code>restart_threshold</code> alone did not fix the result.
+Measured in this simulation (AEE, mean energy of the seeds):</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Frozen settings</th>
+<th><code>track_step</code> 0.0112</th>
+<th><code>restart_threshold</code> 0.15</th>
+<th>No sensor noise</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Low-voltage peak</td>
+<td>81.7</td>
+<td>93.2</td>
+<td>81.7</td>
+<td>95.4</td>
+</tr>
+<tr>
+<td>Shaded first</td>
+<td>82.7</td>
+<td>94.1</td>
+<td>83.6</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<p>These are checks only. The frozen settings are unchanged.</p>
 
 
 

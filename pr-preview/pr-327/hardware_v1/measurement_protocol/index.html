@@ -2821,6 +2821,16 @@ executes the plan step by step.</p>
 <td>two in series</td>
 <td>seven trackers, static and changing lamp at 90 and 57 degrees; needs a lamp (<a href="../automated_session/#comparison-session">details</a>)</td>
 </tr>
+<tr>
+<td><code>recall</code></td>
+<td>two in series</td>
+<td>recall test at 57 degrees: repeating light, duty floor 0.05; needs a lamp (<a href="../automated_session/#recall-test">details</a>)</td>
+</tr>
+<tr>
+<td><code>comparison-recall</code>, <code>comparison-recall-57</code></td>
+<td>two in series</td>
+<td><code>comparison</code> plus the recall test; needs a lamp</td>
+</tr>
 </tbody>
 </table>
 <p>Get one with <code>get_protocol(id)</code>. List them with <code>list_protocols()</code>.</p>
@@ -3201,6 +3211,20 @@ preset uses 15 s runs (150 steps) with the bench tuning.</p>
 <td>36</td>
 <td>2</td>
 <td>about 2.1 h (with lamp warm-up and cooling)</td>
+</tr>
+<tr>
+<td><code>recall</code></td>
+<td>35</td>
+<td>4</td>
+<td>1</td>
+<td>about 23 min (with lamp warm-up and cooling)</td>
+</tr>
+<tr>
+<td><code>comparison-recall</code>, <code>comparison-recall-57</code></td>
+<td>231</td>
+<td>40</td>
+<td>2</td>
+<td>about 2.5 h (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
 <td><code>two-panel-pilot-passes</code></td>
