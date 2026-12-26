@@ -83,6 +83,8 @@ This test shows if a tracker profits from its memory when a light level comes ba
 - The floor is in the plan (`min_duty`) and in each run record (`algorithm_params`).
 - Analysis plan: the primary pair is AEE against AEE no memory, tested alone. The pairs of AEE against
   PSO, Scan&Track and P&O are secondary, with the Holm correction.
+- A failed or left out run drops its whole round from every pair. A round counts only if every planned
+  arm has a valid run in it.
 - The report shows the test as its own block. Do not compare or pool it with the other blocks.
 - The report gives the recovery time of each tracker twice for the 60 % level: first visit and return
   visits. A shorter time on return shows memory. The first visit to full light is the start of the run,

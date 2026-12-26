@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 import statistics
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 import numpy as np
 
@@ -589,11 +589,12 @@ NEW_LEVELS_NOTE = (
 PAIR_FIRST = "AEE no memory"
 
 
-def _paired_sentences(good: Mapping[str, list[dict]]) -> str:
+def _paired_sentences(good: Mapping[str, list[dict]], planned: Iterable[str]) -> str:
     """AEE against the other arms, energy over the run, paired by round. The pair with
     its own no memory copy is the planned test and stands alone; the others share a
-    Holm correction."""
-    base = {m["round"]: m["energy_pct"] for m in good.get("AEE", [])}
+    Holm correction. A round counts only if every planned arm has a valid run in it."""
+    complete = set.intersection(*({m["round"] for m in good.get(n, [])} for n in planned))
+    base = {m["round"]: m["energy_pct"] for m in good.get("AEE", []) if m["round"] in complete}
     tests = []
     for name in [PAIR_FIRST, *(n for n in good if n not in ("AEE", PAIR_FIRST))]:
         diff = [
@@ -759,7 +760,9 @@ def _dynamic(
     if new_levels:
         warnings.insert(0, NEW_LEVELS_NOTE)
     headline = _dynamic_headline(rows, steps)
-    if (recall or new_levels) and (paired := _paired_sentences(good)):
+    if (recall or new_levels) and (
+        paired := _paired_sentences(good, {items[e.item_id].algorithm for e in group.entries})
+    ):
         headline = f"{paired} {headline}"
     return {
         **head,

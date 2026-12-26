@@ -698,7 +698,8 @@ def test_dynamic_run_lamp_sequence_and_windows(rig):
     commands = runs.load(_run_path(run_id)).settings["lamp_commands"]
     assert [c["alpha_deg"] for c in commands] == pytest.approx(profile[1:])
     times = [c["t"] for c in commands]
-    assert times == sorted(times) and times[0] > 0
+    planned = [p["start_s"] * SCALE for p in dyn["lamp_profile"][1:]]
+    assert times == pytest.approx(planned, abs=0.15)
     assert all(c[2] < 110.0 for c in rig.source.calls if c[0] == "alpha")
     assert rig.source.calls[-1] == ("off",) and rig.source.alpha is None
 

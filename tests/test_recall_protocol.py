@@ -126,7 +126,7 @@ def test_pairs_are_by_round_and_only_the_others_share_holm():
         "PSO": list(reversed(arm(*(v - 2 - 0.1 * k for k, v in enumerate(base))))),
         "Scan&Track": arm(*(v - 3 - 0.1 * k for k, v in enumerate(base))),
     }
-    first, second, _ = plain._paired_sentences(good).split(". AEE minus ")
+    first, second, _ = plain._paired_sentences(good, good).split(". AEE minus ")
 
     assert "AEE no memory: median +1.3 points" in first
     assert "p = 0.016" in first and "main test" in first
@@ -136,3 +136,13 @@ def test_pairs_are_by_round_and_only_the_others_share_holm():
 
 def test_no_memory_arm_accepts_restart_parameters():
     check_algorithm_params("AEE no memory", {"restart_threshold": 0.3, "restart_samples": 3})
+
+
+def test_a_missing_run_drops_its_round_from_every_pair():
+    def arm(*rounds):
+        return [{"round": str(k), "energy_pct": 90 + k} for k in rounds]
+
+    good = {"AEE": arm(1, 2, 3), "AEE no memory": arm(1, 2, 3), "PSO": arm(1, 3)}
+
+    assert plain._paired_sentences(good, good).count("over 2 paired rounds") == 2
+    assert plain._paired_sentences(good, [*good, "P&O"]) == ""

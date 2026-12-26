@@ -84,7 +84,7 @@ _SETTINGS_SPEC = {
     "firmware_commit": "s",
     "control_period_ms": "s",
     "lamp": "num",
-    "lamp_commands": [{"t": "num", "alpha_deg": "num"}],
+    "lamp_commands": [{"t": "s", "alpha_deg": "s"}],
 }
 _RESULT_SPEC = {
     "status": "s",

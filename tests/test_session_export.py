@@ -1039,3 +1039,14 @@ def test_readme_has_the_results_of_the_report(tmp_path):
 def test_readme_without_a_comparison_has_no_results(tmp_path):
     export_session_bundle(*_library(), tmp_path / "bundle")
     assert "## Results" not in (tmp_path / "bundle" / "README.md").read_text()
+
+
+def test_lamp_command_times_survive_the_export(tmp_path):
+    session, curves, runs = _library()
+    commands = [{"t": 10.25, "alpha_deg": 90}, {"t": 15.0, "alpha_deg": 101.5}]
+    runs = {k: replace(r, settings={"lamp_commands": commands}) for k, r in runs.items()}
+
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+
+    run = json.loads(next(out.glob("run_*.json")).read_text())
+    assert run["settings"]["lamp_commands"] == commands
