@@ -284,7 +284,7 @@ def create_app(
     lamp_steps = _LampStepRunner(lamp)
     if camera is None:
         camera = CameraHub(find=lambda: None) if demo else CameraHub()
-    specs = {s.label.lower(): s for s in algorithm_specs(**BENCH_TUNING)}
+    specs = {s.label.lower(): s for s in algorithm_specs(**BENCH_TUNING, ablation=True)}
 
     # Seeded once, here, rather than per-request: this is "first use" of
     # the panel library for this server process. A file this writes is

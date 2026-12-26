@@ -109,6 +109,8 @@ class Scenario:
     # treatment (algorithm and start duty) in random order, between two sweeps.
     # 0 keeps one shuffle of all the runs between two sweeps.
     passes: int = 0
+    # Dynamic only: shuffle one repeat at a time, so a stopped session stays balanced.
+    rounds: bool = False
     # Duty floor of the runs of this scenario. None keeps the floor of the server.
     min_duty: float | None = None
 
@@ -460,7 +462,8 @@ RECALL_ID = "S4"
 RECALL_ANGLE = 57
 RECALL_FRACTIONS = (1.0, 0.6) * 6
 RECALL_PLATEAU_S = 5.0
-RECALL_REPEATS = 2
+RECALL_REPEATS = 10
+RECALL_ARMS = ("AEE", "AEE no memory", "PSO", "Scan&Track", "P&O")
 RECALL_MIN_DUTY = 0.05
 
 
@@ -531,11 +534,11 @@ def _recall_block() -> Block:
         RECALL_PLATEAU_S,
         RECALL_REPEATS,
         RECALL_FRACTIONS,
-        (*COMPARISON_LOCAL, *COMPARISON_SEARCH),
+        RECALL_ARMS,
     )
     return Block(
         RECALL_ANGLE,
-        replace(scenario, id=RECALL_ID, title="Recall test", min_duty=RECALL_MIN_DUTY),
+        replace(scenario, id=RECALL_ID, title="Recall test", min_duty=RECALL_MIN_DUTY, rounds=True),
     )
 
 
@@ -828,7 +831,7 @@ class Plan:
 
 def run_label(algorithm: str, block: str, d0: float | None, repeat: int) -> str:
     """Readable, filesystem-safe label, for example `po-b45-d035-r2`."""
-    short = {"p&o": "po", "adaptive p&o": "apo", "scan&track": "scan"}
+    short = {"p&o": "po", "adaptive p&o": "apo", "scan&track": "scan", "aee no memory": "aeenm"}
     algo = short.get(algorithm.lower(), algorithm.lower())
     algo = re.sub(r"[^a-z0-9]+", "", algo)
     parts = [algo, block]
@@ -921,11 +924,16 @@ def _dynamic_block(
         for k, lv in enumerate(levels)
     )
     items = list(before.values())
-    runs = []
-    for a in sc.algorithms:
-        for r in range(a.n_runs):
-            runs.append((a, a.d0[0], r + 1))
-    rng.shuffle(runs)
+    if sc.rounds:
+        # A session that stops early keeps the same number of runs for every arm.
+        runs = []
+        for r in range(max(a.n_runs for a in sc.algorithms)):
+            turn = [(a, a.d0[0], r + 1) for a in sc.algorithms if r < a.n_runs]
+            rng.shuffle(turn)
+            runs += turn
+    else:
+        runs = [(a, a.d0[0], r + 1) for a in sc.algorithms for r in range(a.n_runs)]
+        rng.shuffle(runs)
     for k, (a, d0, rep) in enumerate(runs, 1):
         items.append(
             PlanItem(

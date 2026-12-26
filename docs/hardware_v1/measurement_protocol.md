@@ -267,8 +267,8 @@ preset uses 15 s runs (150 steps) with the bench tuning.
 | `one-hour`, `one-hour-57` | 40 | 14 | 2 | about 0.5 h (with lamp warm-up and cooling) |
 | `rehearsal`, `rehearsal-57` | 14 | 8 | 1 | about 15 min (with lamp warm-up and cooling) |
 | `comparison`, `comparison-57` | 196 | 36 | 2 | about 2.1 h (with lamp warm-up and cooling) |
-| `recall` | 14 | 4 | 1 | about 21 min (with lamp warm-up and cooling) |
-| `comparison-recall`, `comparison-recall-57` | 210 | 40 | 2 | about 2.4 h (with lamp warm-up and cooling) |
+| `recall` | 50 | 4 | 1 | about 69 min (with lamp warm-up and cooling) |
+| `comparison-recall`, `comparison-recall-57` | 246 | 40 | 2 | about 3.2 h (with lamp warm-up and cooling) |
 | `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.23 h with a lamp at 60 degrees) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not

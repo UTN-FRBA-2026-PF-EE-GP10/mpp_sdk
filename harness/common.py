@@ -70,6 +70,10 @@ BENCH_TUNING = {
 }
 
 
+AEE_NO_MEMORY = "AEE no memory"
+"""AEE with its frozen settings and nothing remembered."""
+
+
 def algorithm_specs(
     rescan_period: int | None = None,
     pso_particles: int = 5,
@@ -77,6 +81,7 @@ def algorithm_specs(
     step: float = 0.002,
     fuzzy_e_scale: float = 0.5,
     params: dict[str, dict] | None = None,
+    ablation: bool = False,
 ) -> list[AlgorithmSpec]:
     """The registered MPPT algorithms, configured for one call site.
 
@@ -89,19 +94,31 @@ def algorithm_specs(
 
     ``params`` maps a tracker label to constructor arguments that replace the
     ones above, for example ``{"P&O": {"step_size": 0.01}}``.
+
+    ``ablation`` adds the control arms of the bench recall test. They are not part
+    of any comparison, so the harness and the CLI leave it off.
     """
 
     # Omitted, not None: the controllers then keep their own default.
     rescan = {} if rescan_period is None else {"rescan_period": rescan_period}
     params = params or {}
 
-    def _spec(label: str, color: str, cls: type, **kwargs: object) -> AlgorithmSpec:
-        settings = {**kwargs, **params.get(label, {}), "min_duty": 0.1, "max_duty": 0.9}
+    def _spec(
+        label: str,
+        color: str,
+        cls: type,
+        tuned_as: str | None = None,
+        forced: dict | None = None,
+        **kwargs: object,
+    ) -> AlgorithmSpec:
+        tuned = params.get(tuned_as or label, {})
+        # `forced` is what makes a control arm: it wins over the tuning.
+        settings = {**kwargs, **tuned, **(forced or {}), "min_duty": 0.1, "max_duty": 0.9}
         return AlgorithmSpec(
             label, color, lambda d, **over: cls(initial_duty=d, **{**settings, **over})
         )
 
-    return [
+    specs = [
         _spec("P&O", "tab:blue", mpp_sdk.PerturbAndObserve, step_size=step),
         # From `step` to 4 x `step`: capped at `step` it could never be faster than P&O.
         _spec(
@@ -125,6 +142,19 @@ def algorithm_specs(
         ),
         _spec("AEE", "tab:brown", mpp_sdk.AntExploreExploit, track_step=step, **rescan),
     ]
+    if ablation:
+        specs.append(
+            _spec(
+                AEE_NO_MEMORY,
+                "tab:pink",
+                mpp_sdk.AntExploreExploit,
+                tuned_as="AEE",
+                track_step=step,
+                forced={"memory_size": 0},
+                **rescan,
+            )
+        )
+    return specs
 
 
 def final_point(

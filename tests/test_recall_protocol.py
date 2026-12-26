@@ -2,8 +2,10 @@ from datetime import UTC, datetime
 
 import pytest
 
+from harness.common import BENCH_TUNING, algorithm_specs
 from mpp_sdk.reports import passes as ps
 from mpp_sdk.reports import plain
+from mpp_sdk.runs.loop import _algorithm_params
 from mpp_sdk.sessions import naming
 from mpp_sdk.sessions.protocol import Plan, get_protocol, plan_session
 
@@ -38,7 +40,12 @@ def test_recall_presets_order_and_duty_floor(protocol_id, blocks):
 
 def test_recall_runs():
     runs = _runs(_plan("recall"), "rec57")
-    assert len(runs) == 14
+    arms = {"AEE", "AEE no memory", "PSO", "Scan&Track", "P&O"}
+    assert len(runs) == 50
+    for k in range(10):
+        turn = runs[5 * k : 5 * k + 5]
+        assert {r.algorithm for r in turn} == arms
+        assert all(r.name.endswith(f"-r{k + 1}") for r in turn)
     assert {r.duration_s for r in runs} == {60.0}
     levels = [p["power"] for p in runs[0].lamp_profile]
     assert levels[0] == levels[2] > levels[1] == levels[3]
@@ -72,3 +79,15 @@ def test_recall_table_splits_first_and_return_visits():
         ("59 %", "return visits", [2, 4, 6, 8, 10]),
         ("35 %", "return visits", [3, 5, 7, 9, 11]),
     ]
+
+
+def test_no_memory_arm_reaches_the_tracker_and_the_record():
+    server = {s.label: s for s in algorithm_specs(**BENCH_TUNING, ablation=True)}
+    aee = _algorithm_params(server["AEE"].make(0.5, min_duty=0.05))
+    none = _algorithm_params(server["AEE no memory"].make(0.5, min_duty=0.05))
+    assert (aee["memory_size"], none["memory_size"]) == (
+        BENCH_TUNING["params"]["AEE"]["memory_size"],
+        0,
+    )
+    assert aee | {"memory_size": 0} == none
+    assert "AEE no memory" not in {s.label for s in algorithm_specs(**BENCH_TUNING)}

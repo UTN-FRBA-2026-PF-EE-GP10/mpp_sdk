@@ -34,6 +34,7 @@ _ALGORITHMS = {
     "PSO": "Particle Swarm",
     "Adaptive P&O": "Adaptive Perturb & Observe",
     "AEE": "Ant explore-exploit",
+    "AEE no memory": "Ant explore-exploit without memory",
 }
 
 
