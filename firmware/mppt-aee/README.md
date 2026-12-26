@@ -16,6 +16,10 @@ It is a port of `mpp_sdk/algorithms/explore_exploit.py`. It is not wired into `p
   This is needed: a duty jump of exactly 0.1 waits one more step or not, by the `f64` rounding.
 - Pheromone scores are Q60. After about 55 searches without a deposit a score becomes zero.
   Python keeps the order of such scores, this crate does not.
+- Pheromone scores saturate at 16 (Q60). This matters only for `evaporation` above about 0.94.
+  `BENCH` reaches about 1.9.
+- P&O compares powers for equality. Python rounds `V * I` in volts and amperes, this crate does not.
+  An exact power tie can send the two on different paths, so a hardware comparison will not always match exactly.
 - The interpolation in `_duty_for` divides in mV. Python divides in volts, so the last bits can differ.
 - A comparison that is exactly on a threshold can differ, because Python rounds volts and amperes.
 

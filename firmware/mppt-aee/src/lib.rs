@@ -258,6 +258,7 @@ impl AntExploreExploit {
         // No panic on a bad config: a panic resets the Pico.
         cfg.max_duty = cfg.max_duty.min(FULL);
         cfg.min_duty = cfg.min_duty.min(cfg.max_duty);
+        cfg.track_step = cfg.track_step.min(FULL);
         cfg.memory_size = cfg.memory_size.min(MEMORY_MAX as u8);
         cfg.restart_samples = cfg.restart_samples.clamp(1, RESTART_SAMPLES_MAX);
         let duty = cfg.initial_duty.max(cfg.min_duty).min(cfg.max_duty);
