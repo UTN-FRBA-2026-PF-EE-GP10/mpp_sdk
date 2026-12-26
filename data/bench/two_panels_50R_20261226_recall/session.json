@@ -1,0 +1,2664 @@
+{
+  "protocol_id": "recall",
+  "plan": {
+    "schema": 1,
+    "protocol_id": "recall",
+    "protocol_version": 1,
+    "seed": 589142373,
+    "items": [
+      {
+        "id": "b57-operator",
+        "name": "operator-b57",
+        "kind": "operator",
+        "block": "rec57",
+        "est_seconds": 60.0,
+        "text": "Set panel B to Full tilt (about 57 degrees), then press Continue. The lamp is off.",
+        "algorithm": null,
+        "algorithm_params": {},
+        "initial_duty": null,
+        "duration_s": null,
+        "control_period_ms": null,
+        "seed": null,
+        "lamp": null,
+        "curve_ref": null,
+        "lamp_profile": null
+      },
+      {
+        "id": "rec57-sweep-before-l100",
+        "name": "sweep-rec57-before-l100",
+        "kind": "sweep",
+        "block": "rec57",
+        "est_seconds": 28.0,
+        "text": "",
+        "algorithm": null,
+        "algorithm_params": {},
+        "initial_duty": null,
+        "duration_s": null,
+        "control_period_ms": null,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": null,
+        "lamp_profile": null,
+        "b_angle": 57
+      },
+      {
+        "id": "rec57-sweep-before-l060",
+        "name": "sweep-rec57-before-l060",
+        "kind": "sweep",
+        "block": "rec57",
+        "est_seconds": 28.0,
+        "text": "",
+        "algorithm": null,
+        "algorithm_params": {},
+        "initial_duty": null,
+        "duration_s": null,
+        "control_period_ms": null,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 103.38061534471595,
+          "warmup_s": 3.0
+        },
+        "curve_ref": null,
+        "lamp_profile": null,
+        "b_angle": 57
+      },
+      {
+        "id": "rec57-run-001",
+        "name": "aeenm-rec57-r1",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE no memory",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-002",
+        "name": "pso-rec57-r1",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "PSO",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": 944394697,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-003",
+        "name": "aee-rec57-r1",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-004",
+        "name": "po-rec57-r1",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "P&O",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-005",
+        "name": "scan-rec57-r1",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "Scan&Track",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-006",
+        "name": "pso-rec57-r2",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "PSO",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": 412758678,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-007",
+        "name": "po-rec57-r2",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "P&O",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-008",
+        "name": "scan-rec57-r2",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "Scan&Track",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-009",
+        "name": "aeenm-rec57-r2",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE no memory",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-010",
+        "name": "aee-rec57-r2",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-011",
+        "name": "pso-rec57-r3",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "PSO",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": 279466868,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-012",
+        "name": "aee-rec57-r3",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-013",
+        "name": "po-rec57-r3",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "P&O",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-014",
+        "name": "scan-rec57-r3",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "Scan&Track",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-015",
+        "name": "aeenm-rec57-r3",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE no memory",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-016",
+        "name": "aee-rec57-r4",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-017",
+        "name": "scan-rec57-r4",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "Scan&Track",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-018",
+        "name": "po-rec57-r4",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "P&O",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-019",
+        "name": "aeenm-rec57-r4",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE no memory",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-020",
+        "name": "pso-rec57-r4",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "PSO",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": 754633947,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-021",
+        "name": "scan-rec57-r5",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "Scan&Track",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-022",
+        "name": "aeenm-rec57-r5",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE no memory",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-023",
+        "name": "po-rec57-r5",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "P&O",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-024",
+        "name": "pso-rec57-r5",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "PSO",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": 300782791,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-025",
+        "name": "aee-rec57-r5",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-026",
+        "name": "po-rec57-r6",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "P&O",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-027",
+        "name": "aeenm-rec57-r6",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE no memory",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-028",
+        "name": "aee-rec57-r6",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-029",
+        "name": "scan-rec57-r6",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "Scan&Track",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-030",
+        "name": "pso-rec57-r6",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "PSO",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": 1982714272,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-031",
+        "name": "aeenm-rec57-r7",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE no memory",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-032",
+        "name": "aee-rec57-r7",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "AEE",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-033",
+        "name": "po-rec57-r7",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "P&O",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-034",
+        "name": "scan-rec57-r7",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "Scan&Track",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-run-035",
+        "name": "pso-rec57-r7",
+        "kind": "run",
+        "block": "rec57",
+        "est_seconds": 33.0,
+        "text": "",
+        "algorithm": "PSO",
+        "algorithm_params": {},
+        "initial_duty": 0.5,
+        "duration_s": 25.0,
+        "control_period_ms": 100.0,
+        "seed": 1871123371,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": "rec57-sweep-before-l100",
+        "lamp_profile": [
+          {
+            "start_s": 0.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 5.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 10.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          },
+          {
+            "start_s": 15.0,
+            "duration_s": 5.0,
+            "alpha_deg": 103.38061534471595,
+            "power": 0.354,
+            "curve_ref": "rec57-sweep-before-l060"
+          },
+          {
+            "start_s": 20.0,
+            "duration_s": 5.0,
+            "alpha_deg": 81.84515708042161,
+            "power": 0.59,
+            "curve_ref": "rec57-sweep-before-l100"
+          }
+        ],
+        "b_angle": 57,
+        "min_duty": 0.05
+      },
+      {
+        "id": "rec57-sweep-after-l100",
+        "name": "sweep-rec57-after-l100",
+        "kind": "sweep",
+        "block": "rec57",
+        "est_seconds": 28.0,
+        "text": "",
+        "algorithm": null,
+        "algorithm_params": {},
+        "initial_duty": null,
+        "duration_s": null,
+        "control_period_ms": null,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 81.84515708042161,
+          "warmup_s": 3.0
+        },
+        "curve_ref": null,
+        "lamp_profile": null,
+        "b_angle": 57
+      },
+      {
+        "id": "rec57-sweep-after-l060",
+        "name": "sweep-rec57-after-l060",
+        "kind": "sweep",
+        "block": "rec57",
+        "est_seconds": 28.0,
+        "text": "",
+        "algorithm": null,
+        "algorithm_params": {},
+        "initial_duty": null,
+        "duration_s": null,
+        "control_period_ms": null,
+        "seed": null,
+        "lamp": {
+          "alpha_deg": 103.38061534471595,
+          "warmup_s": 3.0
+        },
+        "curve_ref": null,
+        "lamp_profile": null,
+        "b_angle": 57
+      }
+    ]
+  },
+  "results": {
+    "b57-operator": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-sweep-before-l100": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "curve_id": "curve_20261226_0343_2p_sweep_rec57_before_l100",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-sweep-before-l060": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "curve_id": "curve_20261226_0343_2p_sweep_rec57_before_l060",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-001": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_AEE_no_memory_20261226_0343_2p_aeenm_rec57_r1",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-002": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_pso_rec57_r1",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-003": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_aee_rec57_r1",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-004": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_P_O_20261226_0343_2p_po_rec57_r1",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-005": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_Scan_Track_20261226_0343_2p_scan_rec57_r1",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-006": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_pso_rec57_r2",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-007": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_P_O_20261226_0343_2p_po_rec57_r2",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-008": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_Scan_Track_20261226_0343_2p_scan_rec57_r2",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-009": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_AEE_no_memory_20261226_0343_2p_aeenm_rec57_r2",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-010": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_aee_rec57_r2",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-011": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_pso_rec57_r3",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-012": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_aee_rec57_r3",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-013": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_P_O_20261226_0343_2p_po_rec57_r3",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-014": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_Scan_Track_20261226_0343_2p_scan_rec57_r3",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-015": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_AEE_no_memory_20261226_0343_2p_aeenm_rec57_r3",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-016": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_aee_rec57_r4",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-017": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_Scan_Track_20261226_0343_2p_scan_rec57_r4",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-018": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_P_O_20261226_0343_2p_po_rec57_r4",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-019": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_AEE_no_memory_20261226_0343_2p_aeenm_rec57_r4",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-020": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_pso_rec57_r4",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-021": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_Scan_Track_20261226_0343_2p_scan_rec57_r5",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-022": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_AEE_no_memory_20261226_0343_2p_aeenm_rec57_r5",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-023": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_P_O_20261226_0343_2p_po_rec57_r5",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-024": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_pso_rec57_r5",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-025": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_aee_rec57_r5",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-026": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_P_O_20261226_0343_2p_po_rec57_r6",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-027": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_AEE_no_memory_20261226_0343_2p_aeenm_rec57_r6",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-028": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_aee_rec57_r6",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-029": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_Scan_Track_20261226_0343_2p_scan_rec57_r6",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-030": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_pso_rec57_r6",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-031": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_AEE_no_memory_20261226_0343_2p_aeenm_rec57_r7",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-032": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_aee_rec57_r7",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-033": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_P_O_20261226_0343_2p_po_rec57_r7",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-034": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_Scan_Track_20261226_0343_2p_scan_rec57_r7",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-run-035": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "run_id": "run_20261226_0343_2p_pso_rec57_r7",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-sweep-after-l100": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "curve_id": "curve_20261226_0343_2p_sweep_rec57_after_l100",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    },
+    "rec57-sweep-after-l060": {
+      "status": "done",
+      "started_at": "2026-12-26T00:00:00+00:00",
+      "curve_id": "curve_20261226_0343_2p_sweep_rec57_after_l060",
+      "finished_at": "2026-12-26T00:00:00+00:00"
+    }
+  },
+  "positions": [
+    {
+      "name": "Perpendicular",
+      "angle": 90
+    },
+    {
+      "name": "Medium",
+      "angle": 75
+    },
+    {
+      "name": "Full tilt",
+      "angle": 57
+    }
+  ],
+  "schema": 1,
+  "id": "session",
+  "title": "recall-57",
+  "template_id": "full-setup-characterization",
+  "template_version": 8,
+  "setup": "full",
+  "created_at": "2026-12-26T00:00:00+00:00",
+  "updated_at": "2026-12-26T00:00:00+00:00",
+  "fields": {
+    "panel_a": "Luxen LN-10P, 10 W",
+    "panel_a_model_voc": "",
+    "panel_a_model_isc": "",
+    "panel_a_model_vmp": "",
+    "panel_a_model_imp": "",
+    "panel_b": "Solartec SOL10-36-M, 10 W",
+    "panel_b_model_voc": "",
+    "panel_b_model_isc": "",
+    "panel_b_model_vmp": "",
+    "panel_b_model_imp": "",
+    "light_source": "",
+    "distance": "",
+    "load_resistor": "50 Ohm",
+    "adc_range": "Mid",
+    "supply_used": "",
+    "firmware_commit": "",
+    "operator": "",
+    "lamp_position": "",
+    "panels_cleaned": "yes"
+  },
+  "steps": [
+    {
+      "id": "adc-range-mid-and-recalibration",
+      "section": "Before energizing",
+      "title": "ADC range and check",
+      "instructions": "Set the Vin and Vout ranges to Mid in the Pico Config page (no reflash): two panels in series reach roughly 34-44 V, past the Low range. Check the ADC reading against a meter (see docs/hardware_v1/calibration.md, \"Changing the ADC range\"). Pass: the range is Mid and the check agrees with the meter within about 1%.",
+      "kind": "check",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 1
+    },
+    {
+      "id": "firmware-config",
+      "section": "Before energizing",
+      "title": "Firmware configuration",
+      "instructions": "Check the firmware is built as MppTracker and MAX31865_ENABLED = false. Set the Vin and Vout ranges to the jumper setting in the Pico Config page (no reflash; the Pi sends them again when the link comes back, other settings return to defaults after a board restart). Check the boot log shows the range and T=n/a. Pass: both match.",
+      "kind": "check",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 1
+    },
+    {
+      "id": "bypass-diode-check",
+      "section": "Before energizing",
+      "title": "Bypass diode check",
+      "instructions": "Check each panel's bypass diode is present and correctly oriented. With two panels in series, a shaded panel without a working bypass diode can be driven into reverse breakdown. Pass: both diodes check out.",
+      "kind": "check",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 1
+    },
+    {
+      "id": "load-on-output",
+      "section": "Before energizing",
+      "title": "Load on the output",
+      "instructions": "Connect the 50 Ohm resistor (10 W or more) to the converter output on J4. Pass: the load is connected and rated for the expected power.",
+      "kind": "check",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 1
+    },
+    {
+      "id": "full-mode-pico-connected",
+      "section": "Before energizing",
+      "title": "Workbench mode and connection",
+      "instructions": "Check the workbench is in Full mode. Check the PICO connected pill is shown. Pass: both are true.",
+      "kind": "check",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 1
+    },
+    {
+      "id": "run-config-limits",
+      "section": "Link and limits",
+      "title": "Run config limits",
+      "instructions": "Open the run config and check it shows v_max 45 V, i_max 0.9 A, v_out_max 25 V. Pass: all three match.",
+      "kind": "check",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 1
+    },
+    {
+      "id": "link-waiting-for-sweep",
+      "section": "Link and limits",
+      "title": "Link status before a sweep",
+      "instructions": "With nothing running, open the connection menu (top right of the workbench) and read the raw link line. Pass: it reads \"waiting for sweep\".",
+      "kind": "check",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 1
+    },
+    {
+      "id": "baseline-curve",
+      "section": "Light and curve",
+      "title": "Baseline curve",
+      "instructions": "Taken by the automatic session on the Measurement page.",
+      "kind": "curve",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 3
+    },
+    {
+      "id": "tilt-curve-70",
+      "section": "Light and curve",
+      "title": "Curve at B = 70 degrees",
+      "instructions": "Taken by the automatic session on the Measurement page.",
+      "kind": "curve",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 3
+    },
+    {
+      "id": "tilt-curve-60",
+      "section": "Light and curve",
+      "title": "Curve at B = 60 degrees",
+      "instructions": "Taken by the automatic session on the Measurement page.",
+      "kind": "curve",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 3
+    },
+    {
+      "id": "tilt-curve-45",
+      "section": "Light and curve",
+      "title": "Curve at B = 45 degrees",
+      "instructions": "Taken by the automatic session on the Measurement page.",
+      "kind": "curve",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 3
+    },
+    {
+      "id": "tilt-curve-30",
+      "section": "Light and curve",
+      "title": "Curve at B = 30 degrees",
+      "instructions": "Taken by the automatic session on the Measurement page.",
+      "kind": "curve",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 3
+    },
+    {
+      "id": "po-run-two-peak",
+      "section": "Runs (on the B = 30 degree curve)",
+      "title": "P&O run",
+      "instructions": "Taken by the automatic session on the Measurement page.",
+      "kind": "run",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 3
+    },
+    {
+      "id": "scan-and-track-run-two-peak",
+      "section": "Runs (on the B = 30 degree curve)",
+      "title": "Scan & Track run",
+      "instructions": "Taken by the automatic session on the Measurement page.",
+      "kind": "run",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 3
+    },
+    {
+      "id": "pso-run-two-peak",
+      "section": "Runs (on the B = 30 degree curve)",
+      "title": "Particle Swarm run",
+      "instructions": "Taken by the automatic session on the Measurement page.",
+      "kind": "run",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 3
+    },
+    {
+      "id": "seed-test-lower-peak",
+      "section": "Runs (on the B = 30 degree curve)",
+      "title": "Seed test near the lower peak",
+      "instructions": "Taken by the automatic session on the Measurement page.",
+      "kind": "run",
+      "status": "todo",
+      "value": null,
+      "unit": null,
+      "notes": "",
+      "curve_ids": [],
+      "run_ids": [],
+      "repeats": 3
+    }
+  ],
+  "open_questions": [
+    {
+      "id": "temperature",
+      "text": "Panel temperature is not measured (no PT100 fitted; the MAX31865 is off). Voc falls with temperature, so curves taken at different times are not strictly comparable. How to record it: a contact thermometer on the panel back, an IR thermometer, or a fitted PT100?",
+      "answer": ""
+    },
+    {
+      "id": "unexpected-behaviour",
+      "text": "Was there any unexpected behaviour during the session?",
+      "answer": ""
+    }
+  ]
+}

@@ -3,6 +3,17 @@
 Start here. [README.md](README.md) has the result tables and the known limits. This page gives the context and
 the meaning of each file and field.
 
+## Why this dataset exists
+
+It is the main measurement: the same light for seven trackers, enough passes (11) for a paired statistical
+test, one peak (90 degrees) and two peaks (57 degrees). Two smaller datasets from the same night were added
+after it, each to answer a doubt that this one cannot:
+
+| Dataset | Doubt | Answer |
+|---------|-------|--------|
+| [recall](../two_panels_50R_20261226_recall/GUIDE.md) | Does the memory of AEE help when a light comes back? | Not shown (p = 0.22). |
+| [replication](../two_panels_50R_20261226_replication/GUIDE.md) | Does the two-peak result happen again? Did P&O fail only because of its start? | It happens again. P&O ends on the peak nearest to its start. |
+
 ## Context
 
 - Project: maximum power point tracking (MPPT) for photovoltaic panels, a final engineering project at UTN-FRBA.

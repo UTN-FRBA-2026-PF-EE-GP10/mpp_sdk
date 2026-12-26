@@ -1050,3 +1050,23 @@ def test_lamp_command_times_survive_the_export(tmp_path):
 
     run = json.loads(next(out.glob("run_*.json")).read_text())
     assert run["settings"]["lamp_commands"] == commands
+
+
+def test_recall_table_names_the_visit_of_a_repeated_light():
+    from mpp_sdk.sessions.export import _result_lines
+
+    def header(steps):
+        scenario = {"kind": "dynamic", "title": "t", "headline": "h", "steps": steps}
+        row = {"algorithm": "AEE", "energy_pct": 1, "counted": 1, "left_out": 0}
+        row["levels"] = [{"counted": False} for _ in steps]
+        scenario |= {"algorithms": [row], "left_out": [], "warnings": []}
+        lines = _result_lines({"scenarios": [scenario], "how_to_read": []}, str, str)
+        return next(line for line in lines if line.startswith("| Algorithm"))
+
+    visits = [
+        {"light": "35 %", "change": "first visit"},
+        {"light": "35 %", "change": "return visits"},
+    ]
+    assert "light 35 %, first visit [s]" in header(visits)
+    assert "light 35 %, return visits [s]" in header(visits)
+    assert "light 35 % [s]" in header([{"light": "35 %", "change": "less light"}])

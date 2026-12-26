@@ -389,7 +389,14 @@ def _result_lines(summary: dict, spread_text, time_text) -> list[str]:
                 head += ["Time to 95 % [s]", "Power kept [% of best]"]
             head.append("Energy harvested [% of a perfect tracker]")
             if not static:
-                head += [f"Back at 95 % after light {x['light']} [s]" for x in s["steps"]]
+                # A recall test has two columns for the same light: name the visit.
+                lights = [x["light"] for x in s["steps"]]
+                head += [
+                    f"Back at 95 % after light {x['light']}"
+                    + (f", {x['change']}" if lights.count(x["light"]) > 1 else "")
+                    + " [s]"
+                    for x in s["steps"]
+                ]
             head += ["Runs counted", "Runs left out"]
             lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
             for r in s["algorithms"]:
