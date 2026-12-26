@@ -49,5 +49,8 @@ block has only 3 runs for each tracker. So we added a test made for the question
   stays at +2.6 points for any lead from 0 to 1 s.
 - A known weakness of AEE was not fixed before the runs: it can accept a remembered point from another light if
   it is brighter now.
+- **The test does not show whether AEE recognises a known light.** A replay of the 7 AEE runs (same duties as
+  recorded) shows that AEE accepted a remembered peak 4 times, always on a return to 59 % with a point stored in
+  the dim light. It never did so on a return to 35 %. The memory could still change the order of a search.
 - P&O had 46 bad frames in its runs. The other variants had 2 to 9.
 - The lamp needs about 1 s to change, and each light lasts only 5 s.

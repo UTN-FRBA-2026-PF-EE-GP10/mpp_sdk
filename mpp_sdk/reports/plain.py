@@ -581,7 +581,8 @@ RECALL_NOTE = (
 )
 
 NEW_LEVELS_NOTE = (
-    "New levels test: no light level comes back, so a memory cannot help. The duty floor "
+    "New levels test: no light level comes back. A tracker can still accept a peak "
+    "remembered from another light. The duty floor "
     "is 0.05. Do not compare these numbers with the other blocks. Each light lasts 5 s, "
     "so a recovery slower than about 3 s shows as never."
 )
