@@ -13,6 +13,7 @@ Run with::
     uv run harness/compare_seeds.py
 """
 
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -76,6 +77,7 @@ def main() -> None:
     etas, traps = [], []
     for seed in range(N_SEEDS):
         eta, trapped = pso_run(seed, schedule, conditions, spans, p_mpp_t)
+        print(f"seed {seed + 1}/{N_SEEDS} done", file=sys.stderr, flush=True)
         etas.append(eta)
         traps.append(trapped)
     etas = np.asarray(etas)

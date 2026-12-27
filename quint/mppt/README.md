@@ -12,7 +12,7 @@ For what this is and why, see [Model checking with Quint](../../docs/quint.md).
 | `env.qnt` | Units, integer panels (one peak, a shade moving between two peaks), light levels, small changes |
 | `po.qnt`, `incond.qnt`, `adaptive_po.qnt`, `local_sys.qnt` | Local trackers |
 | `restart.qnt` | Power change restart trigger |
-| `scan_and_track.qnt`, `particle_swarm.qnt`, `explore_exploit.qnt` | Global trackers |
+| `scan_and_track.qnt`, `particle_swarm.qnt`, `explore_exploit.qnt`, `probe_and_track.qnt` | Global trackers |
 | `traces/` | Committed ITF traces |
 
 Units: duty in u16 counts (65536 is 1.0), voltage in mV, current in mA.
@@ -97,8 +97,9 @@ The models do not cover noise or converter timing. Results on the Python classes
    Do not name it `step`: that is the name of the Quint action.
 2. In the same file, add `<name>_sys` with the actions `tick` and `change_light`,
    the variables `obs`, `cfg`, `s`, the invariants and the instances.
+   A saved trace keeps only the variables listed in `KEEP` of `scripts/quint_mppt.py`. Add new names there.
 3. Add the instances to `TRACES` and `CHECKS` in `scripts/quint_mppt.py`.
-   Run `traces` and `check`.
+   Run `traces` and `check`. The traces of all models change, because they store one hash of all `.qnt` files.
 4. Add a replay test to `tests/test_quint_replay.py`.
    Compare decisions (duty, mode, memory), not internal floats.
 5. For a firmware port, write the `(v, i, duty)` rows of the traces to a CSV file and

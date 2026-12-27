@@ -16,6 +16,7 @@ from .algorithms.fuzzy import FuzzyLogic
 from .algorithms.incremental_conductance import IncrementalConductance
 from .algorithms.particle_swarm import ParticleSwarm
 from .algorithms.perturb_observe import PerturbAndObserve
+from .algorithms.probe_and_track import ProbeAndTrack
 from .algorithms.scan_and_track import ScanAndTrack
 from .converters.sepic import SEPICConverter
 from .io.base import SignalSource
@@ -42,6 +43,7 @@ __all__ = [
     "IncrementalConductance",
     "ParticleSwarm",
     "PerturbAndObserve",
+    "ProbeAndTrack",
     "ScanAndTrack",
     "SEPICConverter",
     "SignalSource",

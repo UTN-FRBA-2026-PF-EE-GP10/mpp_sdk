@@ -60,9 +60,9 @@ When the light changes, AEE harvests the most energy (92.1 % of a perfect tracke
 | AEE | 92.1 (91.6 - 92.5) | 1.1 (1.1 - 1.2) | never, back in 0 of 3 | never, back in 0 of 3 | 1.1 (1.1 - 1.2) | 3 | 0 |
 | PSO | 90.4 (89.6 - 90.7) | 1.7 (1.5 - 1.9) | never, back in 0 of 3 | never, back in 0 of 3 | 2.8 (2.1 - 3.0) | 3 | 0 |
 | Scan&Track | 86.8 (86.5 - 87.9) | 1.7 (1.6 - 1.7) | never, back in 0 of 3 | never, back in 0 of 3 | 2.4 (1.9 - 3.0) | 3 | 0 |
-| Fuzzy | 85.8 (82.3 - 87.3) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 3.7 (1.0 - 3.7), back in 2 of 3 | 3 | 0 |
+| Fuzzy | 85.8 (82.3 - 87.3) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 3.7 (1.0 - never), back in 2 of 3 | 3 | 0 |
 | P&O | 85.8 (85.2 - 86.9) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 0.9 (0.7 - 1.8) | 3 | 0 |
-| InCond | 85.1 (82.1 - 86.2) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 1.9 (0.9 - 1.9), back in 2 of 3 | 3 | 0 |
+| InCond | 85.1 (82.1 - 86.2) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 1.9 (0.9 - never), back in 2 of 3 | 3 | 0 |
 | Adaptive P&O | 84.8 (83.8 - 87.1) | never, back in 0 of 3 | never, back in 0 of 3 | never, back in 0 of 3 | 6.1 (1.6 - 8.0) | 3 | 0 |
 
 ### Changing light, panel B at Perpendicular (about 90 degrees): lamp at 59 %, 35 %, 25 %, 59 %
@@ -77,18 +77,18 @@ When the light changes, AEE harvests the most energy (92.9 % of a perfect tracke
 | Fuzzy | 90.1 (81.4 - 91.1) | 2.5 (2.5 - 2.6) | 1.2 (0.0 - 1.2) | never, back in 0 of 3 | 2.1 (1.6 - 8.4) | 3 | 0 |
 | Scan&Track | 90.0 (89.7 - 91.6) | 1.6 (1.3 - 1.7) | 1.7 (1.6 - 2.2) | never, back in 0 of 3 | 1.8 (1.6 - 1.9) | 3 | 0 |
 | InCond | 88.0 (78.3 - 88.6) | 2.7 (2.7 - 3.7) | 1.2 (1.2 - 1.4) | never, back in 0 of 3 | 3.2 (2.8 - 9.8) | 3 | 0 |
-| P&O | 79.0 (74.6 - 86.9) | 2.7 (2.7 - 2.7) | 1.1 (0.0 - 1.4) | never, back in 0 of 3 | 10.5 (3.6 - 10.5), back in 2 of 3 | 3 | 0 |
+| P&O | 79.0 (74.6 - 86.9) | 2.7 (2.7 - 2.7) | 1.1 (0.0 - 1.4) | never, back in 0 of 3 | 10.5 (3.6 - never), back in 2 of 3 | 3 | 0 |
 
 How to read the numbers:
 
-- 100 % is the best power the panels could give: the best point of the reference curve. The curve is measured before and after each group of runs, and the value is taken between the two at the time of the run.
+- 100 % is the best power the panels could give: the best point of the reference curve. The curve is measured before and after each group of runs, and the value is taken between the two at the planned time of the run. For changing light it is the mean of the two.
 - More than 100 % does not mean a better method. The light was a little brighter in the run than when the curve was measured.
 - Time to 95 %: from the start until the power stays at 95 % of the best power, or more, for 2 s. Dips shorter than 0.25 s are ignored. A scan that only passes over the peak does not count. A run that stays on a lower peak has no time, even if that peak gives 95 % or more.
 - Power kept: the mean of the last 30 % of the run (4.5 s of a 15 s run).
 - Energy harvested: the energy of the whole run, start included, against a perfect tracker. A longer run hides a slow start, so compare only runs of the same length.
 - When the light changes, the time to be back at 95 % includes the time that the lamp itself needs to change. That part is the same for all methods.
 - Each number is the median of the counted runs, with the lowest and the highest run.
-- Methods are too close to tell apart if their medians differ by less than 1 point (power, energy) or 1 s (time). They also tie if the best run of one method reaches the median of the leader and the medians differ by less than 5 points or 5 s. This second rule does not apply to a method with runs from different start duties.
+- Methods are too close to tell apart if their medians differ by less than 1 point (power, energy) or 1 s (time). They also tie if the best run of one method reaches the median of the leader and the medians differ by less than 5 points or 5 s. This second rule does not apply to a method with runs from different start duties. A method whose median is as good as the weakest median of a tie is part of the tie.
 - A run is left out if it was stopped early, had no light, or had a dropout: for 0.3 s or longer the panels gave less than half of the current that the curve has at that voltage. No algorithm can cause that.
 
 ## Known limits of this data

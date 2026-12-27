@@ -83,8 +83,9 @@ Numbers:
 - Power kept: the mean of the last 30 % of the run.
 - Energy harvested: the energy of the whole run, start included, against a perfect tracker.
 - Time back after a light change: from the step until the power holds 95 % of the new best power for 2 s. The
-  search starts at the first dip below it that lasts 0.5 s or longer. With no such dip the time is 0.0. The
-  time includes the time that the lamp needs to change.
+  search starts at the first dip below it that lasts 0.5 s or longer. A dip ends only when the power stays
+  at or above 95 % for 0.25 s. With no such dip the time is 0.0. A run that ends in a dip of 0.25 s or more
+  has no time. The time includes the time that the lamp needs to change.
 - Only a step to more light is informative. After a step to less light the old power is above the new target.
 - Each number is the median of the counted runs, with the lowest and the highest run. A run without a time
   counts as slower than all others.
@@ -101,7 +102,7 @@ Runs that are left out, with the reason under the block:
 
 The result tables, the other static PDF tables, `metrics.csv` (column `status`) and `stats.csv` leave out the
 same static no-light and dropout runs. The table of each run marks them "(left out)". The section "Dynamic lamp
-scenario" does not apply the dropout rule.
+scenario" does not grade an aborted, no-light or dropout run. The table of runs gives the reason.
 
 A block with no usable run is still shown, as "No run can be used" or "Not measured", with the reasons.
 
@@ -130,6 +131,7 @@ For a session by passes, the PDF and the CSV files give the same numbers.
   algorithm. Each pair reports its own n.
 - The PDF warns when the passes are too few for any pair to be significant after Holm.
 - A run that never settles is censored at the longest run duration. `stats.csv` has a `settled` count.
+  A censored value in a settling summary has a `>` sign. A settling comparison with a censored run has a `note`.
 - Runs with different start duties of one algorithm are counted together.
 - Runs above 100 % of the reference are kept, not clipped, and marked (`above_reference`).
   Causes: coarse sweep points, lamp drift, bad readings.

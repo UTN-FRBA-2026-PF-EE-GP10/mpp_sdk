@@ -6,7 +6,7 @@ trackers run on the plain source and on the bench-like source at a fast and a
 slow decision rate, so the effect of "decisions faster than the converter
 settles" can be seen. The table sweeps the exchange period.
 
-Needs the pvlib extra (``uv sync --extra pvlib``).
+Needs the pvlib extra (``uv sync --all-extras``).
 
 Saves a PNG to ``harness/output/compare_bench_like.png``.
 

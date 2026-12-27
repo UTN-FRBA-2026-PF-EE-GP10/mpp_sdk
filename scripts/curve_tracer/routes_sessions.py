@@ -280,6 +280,14 @@ def register_session_routes(
                     # strict JSON readers (a browser, a session file) reject.
                     if isinstance(step_patch.value, float) and not math.isfinite(step_patch.value):
                         raise HTTPException(status_code=400, detail="value must be finite")
+                    if (
+                        isinstance(step_patch.value, str)
+                        and len(step_patch.value) > _SESSION_NOTES_MAX_LEN
+                    ):
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"value must be at most {_SESSION_NOTES_MAX_LEN} characters",
+                        )
                     changes["value"] = step_patch.value
                 if step_patch.notes is not None:
                     if len(step_patch.notes) > _SESSION_NOTES_MAX_LEN:

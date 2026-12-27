@@ -6,7 +6,7 @@
       "name": "Full tilt",
       "title": "Panel B at Full tilt (about 57 degrees)",
       "headline": "AEE, PSO and Scan&Track are the fastest to 95 % of the best power (1.1 to 2.2 s). AEE, PSO and Scan&Track keep the most power afterwards (99.4 to 100.6 % of the best; Adaptive P&O, InCond, Fuzzy and P&O: 82.3 to 83.2 %). Adaptive P&O, InCond, Fuzzy and P&O often stopped on a lower peak.",
-      "peaks": 3,
+      "peaks": 2,
       "reference_w": 1.6603090000000003,
       "run_s": 14.959816821996355,
       "algorithms": [
@@ -329,7 +329,7 @@
       "name": "Perpendicular",
       "title": "Panel B at Perpendicular (about 90 degrees)",
       "headline": "AEE, PSO and Scan&Track are the fastest to 95 % of the best power (0.9 to 1.2 s; Adaptive P&O, Fuzzy, P&O and InCond: 2.4 to 2.7 s). The times of Adaptive P&O, Fuzzy, P&O and InCond depend on the start duty: 0.35 needs 1.1 to 1.4 s, 0.50 needs 2.4 to 2.7 s, 0.70 needs 3.7 to 4.3 s. AEE, PSO, Scan&Track and Adaptive P&O keep the most power afterwards (99.8 to 100.1 % of the best; Fuzzy, P&O and InCond: 98.9 to 99.1 %).",
-      "peaks": 2,
+      "peaks": 1,
       "reference_w": 3.005882785714286,
       "run_s": 14.948516931995982,
       "algorithms": [
@@ -1783,14 +1783,14 @@
     }
   ],
   "how_to_read": [
-    "100 % is the best power the panels could give: the best point of the reference curve. The curve is measured before and after each group of runs, and the value is taken between the two at the time of the run.",
+    "100 % is the best power the panels could give: the best point of the reference curve. The curve is measured before and after each group of runs, and the value is taken between the two at the planned time of the run. For changing light it is the mean of the two.",
     "More than 100 % does not mean a better method. The light was a little brighter in the run than when the curve was measured.",
     "Time to 95 %: from the start until the power stays at 95 % of the best power, or more, for 2 s. Dips shorter than 0.25 s are ignored. A scan that only passes over the peak does not count. A run that stays on a lower peak has no time, even if that peak gives 95 % or more.",
     "Power kept: the mean of the last 30 % of the run (4.5 s of a 15 s run).",
     "Energy harvested: the energy of the whole run, start included, against a perfect tracker. A longer run hides a slow start, so compare only runs of the same length.",
     "When the light changes, the time to be back at 95 % includes the time that the lamp itself needs to change. That part is the same for all methods.",
     "Each number is the median of the counted runs, with the lowest and the highest run.",
-    "Methods are too close to tell apart if their medians differ by less than 1 point (power, energy) or 1 s (time). They also tie if the best run of one method reaches the median of the leader and the medians differ by less than 5 points or 5 s. This second rule does not apply to a method with runs from different start duties.",
+    "Methods are too close to tell apart if their medians differ by less than 1 point (power, energy) or 1 s (time). They also tie if the best run of one method reaches the median of the leader and the medians differ by less than 5 points or 5 s. This second rule does not apply to a method with runs from different start duties. A method whose median is as good as the weakest median of a tie is part of the tie.",
     "A run is left out if it was stopped early, had no light, or had a dropout: for 0.3 s or longer the panels gave less than half of the current that the curve has at that voltage. No algorithm can cause that."
   ]
 }

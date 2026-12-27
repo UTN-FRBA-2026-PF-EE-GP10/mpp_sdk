@@ -5,6 +5,7 @@ scripts: add an algorithm to the harness in :func:`algorithm_specs`.
 """
 
 from collections.abc import Callable, Iterable
+from itertools import cycle
 from typing import NamedTuple
 
 import numpy as np
@@ -63,6 +64,11 @@ BENCH_TUNING = {
             "margin": 0.092,
             "min_gap": 0.052,
             "accept": 0.935,
+            "restart_threshold": 0.3,
+            "restart_samples": 2,
+        },
+        "Probe&Track": {
+            "track_step": 0.0069,
             "restart_threshold": 0.3,
             "restart_samples": 2,
         },
@@ -150,6 +156,7 @@ def algorithm_specs(
             **rescan,
         ),
         _spec("AEE", "tab:brown", mpp_sdk.AntExploreExploit, track_step=step, **rescan),
+        _spec("Probe&Track", "tab:gray", mpp_sdk.ProbeAndTrack, track_step=step, **rescan),
     ]
     if ablation:
         specs.append(
@@ -175,6 +182,18 @@ def algorithm_specs(
             )
         )
     return specs
+
+
+def warn_untuned(labels: Iterable[str]) -> None:
+    """Say which trackers have no entry in ``BENCH_TUNING["params"]``."""
+    known = {*BENCH_TUNING["params"], AEE_NO_MEMORY, AEE_V2}
+    missing = [label for label in labels if label not in known]
+    if missing:
+        print(
+            f"WARNING: UNTUNED: {', '.join(missing)} - no settings in BENCH_TUNING. "
+            "Do not compare with the tuned trackers (docs/adding_a_tracker.md).",
+            flush=True,
+        )
 
 
 def final_point(
@@ -246,7 +265,7 @@ def plot_pv_with_final_points(
     ax.plot(v_mpp, p_mpp, "k*", ms=14, zorder=3, label=f"{mpp_label} ({p_mpp:.{decimals}f} W)")
 
     results = []
-    for (label, make_ctl), color in zip(algorithms, colors, strict=False):
+    for (label, make_ctl), color in zip(algorithms, cycle(colors), strict=False):
         v_f, p_f = final_point(
             make_ctl, panel_factory(), n_steps=n_steps, initial_duty=initial_duty
         )

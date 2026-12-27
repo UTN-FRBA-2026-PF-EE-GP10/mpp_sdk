@@ -86,7 +86,7 @@ Hodges-Lehmann estimate with its 96 % interval, exact Wilcoxon test, Holm over t
 
 ## Paired differences at 57 degrees: Time to 95 % [s]
 
-Hodges-Lehmann estimate with its 96 % interval, exact Wilcoxon test, Holm over the pairs of this table. A run that never settles counts with the end of its run, so its differences are limits, not measured times.
+Hodges-Lehmann estimate with its 96 % interval, exact Wilcoxon test, Holm over the pairs of this table. A run that never settles counts with the length of the longest run of the block, so its differences are limits, not measured times.
 
 | Pair | Difference | Interval | p (Holm) |
 | --- | --- | --- | --- |
@@ -140,6 +140,8 @@ Hodges-Lehmann estimate with its 96 % interval, exact Wilcoxon test, Holm over t
 | P&O minus Scan&Track | -0.63 | -0.95 to -0.36 | 0.0205 | yes |
 | PSO minus Scan&Track | +0.14 | -0.06 to +0.41 | 0.824 | yes |
 
+The interval shown is the confidence interval of the difference. "Equivalent" uses a separate test (TOST, 90 % interval) with a margin of 1 point, so it can say yes for a pair with a significant difference.
+
 ## Paired differences at 90 degrees: Energy harvested [%]
 
 Hodges-Lehmann estimate with its 96 % interval, exact Wilcoxon test, Holm over the pairs of this table.
@@ -170,7 +172,7 @@ Hodges-Lehmann estimate with its 96 % interval, exact Wilcoxon test, Holm over t
 
 ## Paired differences at 90 degrees: Time to 95 % [s]
 
-Hodges-Lehmann estimate with its 96 % interval, exact Wilcoxon test, Holm over the pairs of this table. A run that never settles counts with the end of its run, so its differences are limits, not measured times.
+Hodges-Lehmann estimate with its 96 % interval, exact Wilcoxon test, Holm over the pairs of this table. A run that never settles counts with the length of the longest run of the block, so its differences are limits, not measured times.
 
 | Pair | Difference | Interval | p (Holm) |
 | --- | --- | --- | --- |
@@ -262,6 +264,87 @@ Paired differences of the energy, Holm over the pairs of this table:
 | P&O minus PSO | -21.56 | -28.61 to -7.75 | 0.117 |
 | P&O minus Scan&Track | -19.32 | -27.01 to -6.55 | 0.117 |
 | PSO minus Scan&Track | +1.75 | +0.87 to +2.35 | 0.0469 |
+
+## Static light: energy [%] by start duty
+
+Median of the runs that started there.
+
+Panel B at 57 degrees:
+
+| Tracker | D = 0.35 | D = 0.50 | D = 0.70 |
+| --- | --- | --- | --- |
+| AEE | not run | 97.0 (n=11) | not run |
+| PSO | not run | 95.6 (n=11) | not run |
+| Scan&Track | not run | 93.7 (n=11) | not run |
+| Adaptive P&O | 82.7 (n=4) | 79.2 (n=4) | 72.6 (n=3) |
+| InCond | 82.1 (n=4) | 78.1 (n=4) | 69.9 (n=3) |
+| Fuzzy | 82.1 (n=4) | 77.9 (n=4) | 70.2 (n=3) |
+| P&O | 82.3 (n=4) | 77.1 (n=4) | 69.5 (n=3) |
+
+Panel B at 90 degrees:
+
+| Tracker | D = 0.35 | D = 0.50 | D = 0.70 |
+| --- | --- | --- | --- |
+| AEE | not run | 95.9 (n=11) | not run |
+| PSO | not run | 95.2 (n=11) | not run |
+| Scan&Track | not run | 94.1 (n=11) | not run |
+| Adaptive P&O | 97.3 (n=4) | 90.9 (n=4) | 82.6 (n=3) |
+| InCond | 95.9 (n=4) | 88.6 (n=4) | 78.1 (n=3) |
+| Fuzzy | 95.8 (n=4) | 89.2 (n=4) | 79.2 (n=3) |
+| P&O | 95.5 (n=4) | 88.7 (n=4) | 78.2 (n=3) |
+
+## Static light: part of a duty step that shows one period late
+
+Least-squares fit over steps of 0.025 or less. 0 means the converter had settled when it was read. It is a fit to the run data, not a scope measurement.
+
+| Panel B [deg] | Duty band | Samples | Late part |
+| --- | --- | --- | --- |
+| 57 | 0.10 to 0.16 | 4308 | 0.33 |
+| 57 | 0.25 to 0.40 | 5695 | 0.03 |
+| 57 | 0.40 to 0.60 | 262 | -0.28 |
+| 90 | 0.16 to 0.25 | 9382 | 0.06 |
+| 90 | 0.25 to 0.40 | 375 | -0.23 |
+| 90 | 0.40 to 0.60 | 264 | -0.27 |
+
+## Changing light: returns to full light that end at the duty floor
+
+A step ends at the floor when the mean duty of its last second is within 0.006 of the lower limit. Step 1 does not count.
+
+| Block | Tracker | Ends at the floor | Over 30 % of the step there |
+| --- | --- | --- | --- |
+| comparison dyn90 | AEE | 0 of 3 | 0 |
+| comparison dyn90 | PSO | 0 of 3 | 0 |
+| comparison dyn90 | Scan&Track | 0 of 3 | 0 |
+| comparison dyn90 | Adaptive P&O | 0 of 3 | 1 |
+| comparison dyn90 | InCond | 0 of 3 | 1 |
+| comparison dyn90 | Fuzzy | 0 of 3 | 1 |
+| comparison dyn90 | P&O | 1 of 3 | 2 |
+| comparison dyn57 | AEE | 0 of 3 | 0 |
+| comparison dyn57 | PSO | 0 of 3 | 0 |
+| comparison dyn57 | Scan&Track | 0 of 3 | 0 |
+| comparison dyn57 | Adaptive P&O | 0 of 3 | 2 |
+| comparison dyn57 | InCond | 1 of 3 | 1 |
+| comparison dyn57 | Fuzzy | 1 of 3 | 1 |
+| comparison dyn57 | P&O | 0 of 3 | 0 |
+| recall rec57 | AEE | 1 of 14 | 3 |
+| recall rec57 | PSO | 1 of 14 | 2 |
+| recall rec57 | Scan&Track | 2 of 14 | 5 |
+| recall rec57 | P&O | 0 of 14 | 2 |
+| recall rec57 | AEE no memory | 2 of 14 | 6 |
+| AEE v2 rec57 | AEE | 2 of 14 | 3 |
+| AEE v2 rec57 | AEE v2 | 3 of 14 | 8 |
+
+Runs without recorded lamp times assume that the lamp steps 1 s before the planned time. Without that lead, some counts in the last column are lower.
+
+## Static light at 57 degrees: the first reading after a large duty step
+
+Duty step larger than 0.1 to a duty under 0.3. The error is the voltage difference between that reading and the next one. The duty may still move by less than 0.02.
+
+| Tracker | Steps | Median error [V] | Largest [V] |
+| --- | --- | --- | --- |
+| AEE | 11 | 9.7 | 10.3 |
+| PSO | 9 | 5.6 | 8.7 |
+| Scan&Track | 11 | 9.4 | 10.2 |
 
 ## Changing shade, simulation only: mean energy [%]
 

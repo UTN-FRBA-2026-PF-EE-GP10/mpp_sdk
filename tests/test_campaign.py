@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 from dataclasses import replace
 
 import pytest
@@ -81,3 +83,28 @@ def test_a_run_that_never_settles_is_censored_and_small_n_is_flagged():
     assert res.settled["PSO"] == 4 and res.summaries["settling_s", "PSO"].n == 5
     assert res.tests["settling_s"].n == 5
     assert camp.smallest_holm_p(res.tests[camp.PRIMARY].pairs) == pytest.approx(10 / 16)
+
+
+def test_stats_csv_marks_censored_settling_times():
+    session, curves, runs = build("two-panel-static-passes")
+    for rid, run in list(runs.items()):
+        if run.algorithm == "PSO":
+            stuck = tuple(replace(s, current=s.current * 0.75) for s in run.samples)
+            runs[rid] = replace(run, samples=stuck)
+    rows = camp.run_rows(session, curves, runs)
+    results = camp.analyse(session, curves, runs, rows)
+    lines = list(csv.DictReader(io.StringIO(camp.stats_csv(results))))
+    settling = [r for r in lines if r["metric"] == "settling_s"]
+    pso = [r for r in settling if r["test"] == "summary" and r["treatment_a"] == "PSO"]
+    assert pso and all(r["settled"] == "0" for r in pso)
+    assert all(r[k].startswith(">") for r in pso for k in ("median", "q1", "q3", "min", "max"))
+    pairs = [r for r in settling if r["test"] == "wilcoxon"]
+    assert all(bool(r["note"]) == ("PSO" in (r["treatment_a"], r["treatment_b"])) for r in pairs)
+    assert not any(r["note"] for r in lines if r["metric"] != "settling_s")
+
+
+def test_a_quantile_that_mixes_in_a_censored_run_is_a_bound():
+    summary = camp.Summary(12, 16.35, 2.7, 29.9, 2.0, 29.9)
+    assert camp.censored_fields(summary, 6) == {"median", "q3", "max"}
+    assert camp.censored_fields(summary, 7) == {"q3", "max"}
+    assert camp.censored_fields(summary, 12) == set()

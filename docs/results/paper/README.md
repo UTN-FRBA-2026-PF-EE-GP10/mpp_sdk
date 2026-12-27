@@ -17,6 +17,7 @@ A test checks that `tables.md` matches the data.
 | comparison | `data/bench/two_panels_50R_20261226_comparison` |
 | recall | `data/bench/two_panels_50R_20261226_recall` |
 | replication | `data/bench/two_panels_50R_20261226_replication` |
+| AEE v2 | `data/bench/two_panels_50R_20261226_aee_v2` |
 | simulation | `docs/results/shade_sim.csv` |
 
 Read the `GUIDE.md` of each bench folder first. It says what the set does not show.
@@ -25,12 +26,14 @@ Read the `GUIDE.md` of each bench folder first. It says what the set does not sh
 
 | File | Source | Runs |
 | --- | --- | --- |
+| `fig0_cycle.png` | none (diagram) | The stages of a tracker. |
+| `fig0_system.png` | none (diagram) | The blocks of the bench. |
 | `fig1_curves.png` | comparison | The 24 sweeps `curve_*_sweep_b90_*` and `curve_*_sweep_b57_*` (12 for each angle). |
 | `fig2_example_runs.png` | comparison | One static run per tracker at 57 degrees, listed below. |
 | `fig3_static.png` | comparison | All 154 static runs (`metrics.csv`, status `ok`). |
 | `fig4_changing_light.png` | comparison, recall | Left and centre: the 42 runs `run_*_dyn90_*` and `run_*_dyn57_*`. Right: the 35 runs `run_*_rec57_*`. |
 | `fig5_replication.png` | replication | All 32 runs (`metrics.csv`). |
-| `tables.md` | all four | The same runs, `stats.csv` for the paired tests, and the simulation. |
+| `tables.md` | comparison, recall, replication, AEE v2, simulation | The same runs, `stats.csv` for the paired tests, the AEE v2 session and the simulation. |
 
 ## Example runs of figure 2
 

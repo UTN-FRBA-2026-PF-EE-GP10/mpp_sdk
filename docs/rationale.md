@@ -68,8 +68,8 @@ source models the SEPIC input capacitor:
 
 $$C\frac{dV}{dt} = I_\text{panel}(V) - \frac{V}{R_\text{eff}(D)}.$$
 
-`DynamicSimulatedSource` integrates this each step. It has no switching ripple. PLECS simulates the
-converter cycle by cycle: the SDK validates the **algorithm**, PLECS validates the **hardware**.
+`DynamicSimulatedSource` integrates this each step. It has no switching ripple. `data/plecs/` has a switching
+model with P&O, but its results were not compared with the SDK or the board, so it validates nothing yet.
 
 ## Why a restart policy
 

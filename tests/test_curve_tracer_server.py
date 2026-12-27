@@ -32,7 +32,7 @@ from mpp_sdk.io.sweep_source import SweepPoints  # noqa: E402
 from mpp_sdk.runs import RunRecord, RunSample  # noqa: E402
 from mpp_sdk.runs import load as load_run  # noqa: E402
 from mpp_sdk.runs import save as save_run  # noqa: E402
-from mpp_sdk.sessions import FieldDef, get_template  # noqa: E402
+from mpp_sdk.sessions import FieldDef, get_template, list_templates  # noqa: E402
 from scripts.curve_tracer_server import (  # noqa: E402
     _CURVE_LABEL_MAX_LEN,
     _DEFAULT_I_MAX,
@@ -183,7 +183,7 @@ def test_data_defaults_before_anything_is_cached(client):
         "active": False,
         "link": "no data yet",
         "seq": 0,
-        "sweep_id": 0,
+        "sweep_id": client.cache.boot_id,
         "command_error": None,
         "incomplete": False,
         "psu_alert": None,
@@ -3515,3 +3515,43 @@ def test_lost_sweep_error_survives_the_next_good_poll(monkeypatch):
     poll._poll_loop(cache, queue.Queue(), 0, 0, 1, 0.0, demo=True, shutdown_event=shutdown)
     assert cache.snapshot().link == "demo"
     assert "bad bulk-frame magic" in cache.snapshot().command_error
+
+
+@pytest.mark.parametrize(
+    ("host", "demo", "expected"),
+    [
+        (None, True, "127.0.0.1"),
+        (None, False, "0.0.0.0"),
+        ("0.0.0.0", True, "0.0.0.0"),
+        ("10.0.0.1", False, "10.0.0.1"),
+    ],
+)
+def test_listen_host(host, demo, expected):
+    assert server_module._listen_host(host, demo) == expected
+
+
+def test_a_sweep_id_from_before_a_restart_is_refused(client):
+    client.cache.set([(21.3, 0.006), (18.0, 0.195)], "ok")
+    stale = _SweepCache().boot_id + 1
+    r = client.post("/api/save-curve", json={"label": "x", "sweep_id": stale})
+    assert r.status_code == 409
+
+
+def test_a_lone_surrogate_is_refused_and_nothing_is_saved(client):
+    client.cache.set([(21.3, 0.006), (18.0, 0.195)], "ok")
+    c = TestClient(client.app, raise_server_exceptions=False)
+    r = c.post(
+        "/api/save-curve",
+        content=b'{"label":"x","notes":"a\\ud800"}',
+        headers={"content-type": "application/json"},
+    )
+    assert r.status_code == 422
+    assert client.get("/api/curves").json() == []
+
+
+def test_a_too_long_step_value_is_refused(client):
+    body = {"template_id": list_templates()[0].template_id, "title": "t"}
+    session = client.post("/api/sessions", json=body).json()
+    step = {"id": session["steps"][0]["id"], "value": "x" * (_SESSION_NOTES_MAX_LEN + 1)}
+    r = client.patch(f"/api/sessions/{session['id']}", json={"steps": [step]})
+    assert r.status_code == 400

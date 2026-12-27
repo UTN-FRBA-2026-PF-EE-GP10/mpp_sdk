@@ -13,6 +13,12 @@ A **global** tracker searches for the best one.
 | [Scan-and-Track](scan_and_track.md) | global | Scan, then refine. |
 | [Particle Swarm](particle_swarm.md) | global | Population search. |
 | [Ant Explore-Exploit](explore_exploit.md) | global | Try remembered peaks first, then search. |
+| [Probe and Track](probe_and_track.md) | global | Three fixed probes, then P&O. Not run on a converter. |
+
+## Add a tracker
+
+Follow [add a tracker](../adding_a_tracker.md). To run it on the bench, also do the places that
+`AGENTS.md` ("Add an algorithm") lists, then [compare on the rig](../methodology.md#compare-a-new-tracker-on-the-rig).
 
 [Restart policy](restart_policy.md) says when a global tracker searches again.
-[Model checking](../quint.md) covers the Quint models.
+[Model checking](../quint.md) covers the Quint models. [Porting](../porting.md) covers the move to the Pico.

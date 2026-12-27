@@ -6,7 +6,9 @@
 //! released to the 4.7 kohm pull-ups. Every wait is a timer await, so the
 //! other tasks keep running.
 
-use dimmer_link::master::{Gate, OFF_RETRY_MS, alpha_to_send, spi_status_fields};
+use dimmer_link::master::{
+    Gate, OFF_RETRY_MS, alpha_to_send, spi_restarted_flag, spi_status_fields,
+};
 use dimmer_link::{
     ALPHA_OFF, APPLIED_NONE, COMMAND_LEN, Command, I2C_ADDRESS, KEEPALIVE_MS, PROTOCOL_VERSION,
     STATUS_DELAY_MS, STATUS_LEN, decode_status, encode_command,
@@ -24,6 +26,8 @@ static HOST_SEEN: AtomicBool = AtomicBool::new(false);
 static HOST_OFF: AtomicBool = AtomicBool::new(false);
 /// The gate dropped an on-request: the Pi must not see a working link.
 static BLOCKED: AtomicBool = AtomicBool::new(false);
+/// This boot came from a watchdog reset.
+static RESTARTED: AtomicBool = AtomicBool::new(false);
 /// The SPI link to the Pi is down.
 static LINK_LOST: AtomicBool = AtomicBool::new(false);
 
@@ -106,6 +110,12 @@ pub fn status_reply() -> StatusReply {
         age_ms < LINK_OK_MS as u64 && !BLOCKED.load(Ordering::Relaxed),
         STATUS_VERSION.load(Ordering::Relaxed),
     );
+    // Also when the link is not ok: a blocked gate is how a restart shows.
+    let flags = flags
+        | spi_restarted_flag(
+            RESTARTED.load(Ordering::Relaxed),
+            Instant::now().as_millis(),
+        );
     StatusReply {
         flags,
         set: ALPHA_SET.load(Ordering::Relaxed),
@@ -319,14 +329,19 @@ async fn read_status(bus: &mut Bus<'_>) -> Option<u16> {
 }
 
 #[embassy_executor::task]
-pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>) {
+pub async fn dimmer_task(sda: Flex<'static>, scl: Flex<'static>, restarted: bool) {
+    RESTARTED.store(restarted, Ordering::Relaxed);
     let mut bus = Bus::new(sda, scl);
     let mut last_sent: Option<u16> = None;
     let mut last_send_at = Instant::now();
     let mut last_status_at = Instant::now();
     let mut bus_ok = true;
     let mut mismatch_logged = false;
-    let mut gate = Gate::new();
+    let mut gate = if restarted {
+        Gate::blocked_until_off()
+    } else {
+        Gate::new()
+    };
 
     loop {
         let requested = ALPHA_SET.load(Ordering::Relaxed);

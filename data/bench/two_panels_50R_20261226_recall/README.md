@@ -19,28 +19,28 @@ Read [GUIDE.md](GUIDE.md) first: why this dataset exists and what it does not sh
 
 ### Recall test, panel B at Full tilt (about 57 degrees): lamp at 59 % and 35 % in turn, 5 s each
 
-AEE minus AEE no memory: median +2.6 points of energy over 7 paired rounds, exact Wilcoxon p = 0.219 (main test). AEE minus PSO: median -1.3 points of energy over 7 paired rounds, exact Wilcoxon p = 0.812 (secondary, Holm). AEE minus P&O: median +5.1 points of energy over 7 paired rounds, exact Wilcoxon p = 0.594 (secondary, Holm). AEE minus Scan&Track: median +7.3 points of energy over 7 paired rounds, exact Wilcoxon p = 0.234 (secondary, Holm). With a light that repeats, the median energy was 79.5 to 87.0 % of a perfect tracker. The medians alone do not compare the methods. Return visits to 35 % that got back to 95 %: AEE 7 of 7, AEE no memory 4 of 7, PSO 4 of 7, P&O 5 of 7, Scan&Track 6 of 7. These counts depend on the assumed lamp timing.
+AEE minus AEE no memory: median +2.6 points of energy over 7 paired rounds, exact Wilcoxon p = 0.219 (main test). AEE minus PSO: median -1.3 points of energy over 7 paired rounds, exact Wilcoxon p = 0.812 (secondary, Holm). AEE minus P&O: median +5.1 points of energy over 7 paired rounds, exact Wilcoxon p = 0.594 (secondary, Holm). AEE minus Scan&Track: median +7.3 points of energy over 7 paired rounds, exact Wilcoxon p = 0.234 (secondary, Holm). With a light that repeats, the median energy was 79.5 to 87.0 % of a perfect tracker. The medians alone do not compare the methods. Return visits to 35 % that got back to 95 %: AEE 7 of 7, AEE no memory 3 of 7, PSO 4 of 7, P&O 4 of 7, Scan&Track 5 of 7. These counts depend on the assumed lamp timing.
 
 | Algorithm | Energy harvested [% of a perfect tracker] | Back at 95 % after light 35 %, first visit [s] | Back at 95 % after light 35 %, return visits [s] | Runs counted | Runs left out |
 |---|---|---|---|---|---|
-| AEE | 87.0 (76.0 - 89.7) | 2.7 (1.9 - 2.7), back in 4 of 7 | 2.0 (1.6 - 2.5) | 7 | 0 |
-| AEE no memory | 84.4 (73.8 - 86.1) | 2.7 (1.4 - 2.7), back in 4 of 7 | 2.8 (0.0 - 2.8), back in 4 of 7 | 7 | 0 |
-| PSO | 83.9 (78.5 - 88.7) | never in most runs (best 2.0), back in 2 of 7 | 2.2 (1.5 - 2.2), back in 4 of 7 | 7 | 0 |
-| P&O | 82.4 (80.7 - 83.8) | never, back in 0 of 7 | 1.2 (0.0 - 2.1), back in 5 of 7 | 7 | 0 |
-| Scan&Track | 79.5 (75.9 - 86.6) | 2.3 (1.6 - 2.4), back in 5 of 7 | 2.2 (0.0 - 2.4), back in 6 of 7 | 7 | 0 |
+| AEE | 87.0 (76.0 - 89.7) | 2.7 (1.9 - never), back in 4 of 7 | 2.0 (1.6 - 2.5) | 7 | 0 |
+| AEE no memory | 84.4 (73.8 - 86.1) | 2.7 (1.4 - never), back in 4 of 7 | never in most runs (best 1.9), back in 3 of 7 | 7 | 0 |
+| PSO | 83.9 (78.5 - 88.7) | never in most runs (best 2.0), back in 2 of 7 | 2.2 (1.5 - never), back in 4 of 7 | 7 | 0 |
+| P&O | 82.4 (80.7 - 83.8) | never, back in 0 of 7 | 2.1 (0.0 - never), back in 4 of 7 | 7 | 0 |
+| Scan&Track | 79.5 (75.9 - 86.6) | 2.3 (1.6 - never), back in 5 of 7 | 2.2 (1.6 - never), back in 5 of 7 | 7 | 0 |
 
 - Recall test: the light repeats on purpose, which favours trackers that remember. The duty floor is 0.05. Do not compare these numbers with the other blocks. Each light lasts 5 s, so a recovery slower than about 3 s shows as never. Only the lower light is compared: first visit is the first time a run sees it, return visits pool all later times.
 
 How to read the numbers:
 
-- 100 % is the best power the panels could give: the best point of the reference curve. The curve is measured before and after each group of runs, and the value is taken between the two at the time of the run.
+- 100 % is the best power the panels could give: the best point of the reference curve. The curve is measured before and after each group of runs, and the value is taken between the two at the planned time of the run. For changing light it is the mean of the two.
 - More than 100 % does not mean a better method. The light was a little brighter in the run than when the curve was measured.
 - Time to 95 %: from the start until the power stays at 95 % of the best power, or more, for 2 s. Dips shorter than 0.25 s are ignored. A scan that only passes over the peak does not count. A run that stays on a lower peak has no time, even if that peak gives 95 % or more.
 - Power kept: the mean of the last 30 % of the run.
 - Energy harvested: the energy of the whole run, start included, against a perfect tracker. A longer run hides a slow start, so compare only runs of the same length.
 - When the light changes, the time to be back at 95 % includes the time that the lamp itself needs to change. That part is the same for all methods.
 - Each number is the median of the counted runs, with the lowest and the highest run.
-- Methods are too close to tell apart if their medians differ by less than 1 point (power, energy) or 1 s (time). They also tie if the best run of one method reaches the median of the leader and the medians differ by less than 5 points or 5 s. This second rule does not apply to a method with runs from different start duties.
+- Methods are too close to tell apart if their medians differ by less than 1 point (power, energy) or 1 s (time). They also tie if the best run of one method reaches the median of the leader and the medians differ by less than 5 points or 5 s. This second rule does not apply to a method with runs from different start duties. A method whose median is as good as the weakest median of a tie is part of the tie.
 - A run is left out if it was stopped early, had no light, or had a dropout: for 0.3 s or longer the panels gave less than half of the current that the curve has at that voltage. No algorithm can cause that.
 
 ## Files

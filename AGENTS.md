@@ -73,10 +73,11 @@ All implement `MPPTAlgorithm.step(V, I) -> D` and own their state.
 
 - Local: `PerturbAndObserve`, `AdaptivePerturbAndObserve`, `IncrementalConductance`, `FuzzyLogic`.
 - Global (escape local maxima under partial shading): `ScanAndTrack`, `ParticleSwarm`,
-  `AntExploreExploit` (remembers past peaks).
+  `AntExploreExploit` (remembers past peaks), `ProbeAndTrack` (three fixed probes; simulation only).
 - Planned: a model-informed candidate scan, later a data-driven baseline.
 - `firmware/mppt-po` is the `no_std` integer port of P&O. A fixture test cross-checks it against Python.
 - `firmware/mppt-aee` is the same for AEE. After a change to AEE, rerun `scripts/gen_aee_traces.py`.
+- `firmware/mppt-probe` is the same for Probe&Track. After a change to it, rerun `scripts/gen_probe_traces.py`.
 - `quint/mppt/` holds models of the trackers. After a tracker change, update its model (`docs/quint.md`).
 
 **Algorithms must stay portable to a Pico-class MCU.**
@@ -90,14 +91,25 @@ All implement `MPPTAlgorithm.step(V, I) -> D` and own their state.
 
 To propose, change or retune a tracker, follow the `tracker-lab` skill (`.claude/skills/tracker-lab/SKILL.md`).
 
+The published presets and results are frozen. Do not add a new tracker to the `COMPARISON_*` or `MEMORY_*` lists
+of `mpp_sdk/sessions/protocol.py`: make a new preset with a new name. Tests that pin the roster or its size:
+`tests/test_harness_common.py`, `tests/test_tracker_invariants.py`.
+
 Register it in all of these places:
 
 - `mpp_sdk/algorithms/__init__.py` and `mpp_sdk/__init__.py`: export.
 - `harness/common.py`: comparison spec and, if it needs it, `BENCH_TUNING`.
-- `mpp_sdk/sessions/naming.py` and `mpp_sdk/sessions/protocol.py`: name and presets.
+- `mpp_sdk/sessions/naming.py`: name. The export allows the run labels of named trackers only.
+- `mpp_sdk/sessions/protocol.py`: a new preset, if it must run in a session
+  (see "Add a preset" in `docs/hardware_v1/measurement_protocol.md`).
 - `scripts/curve_tracer/run_exec.py`: parameters the server accepts.
 - `frontend/src/lib/chartConfig.ts`: chart colour. Rebuild the web bundle.
 - `docs/algorithms/`: one page. Add it to `docs/index.md`, `docs/algorithms/README.md` and `mkdocs.yml`.
+- `tests/`: one test file, and the entries in `tests/test_tracker_invariants.py` (`tracker-lab`, step 2).
+- `scripts/tune_trackers.py`: `SPACES`, and `SEARCH` if it is global. A tracker that is missing is skipped.
+- `quint/mppt/` and `scripts/quint_mppt.py`: a model, if it has a search or a state machine.
+- A firmware crate, if you port it (`docs/porting.md`): a job in `.github/workflows/firmware.yml` and an entry in
+  `.github/dependabot.yml`.
 
 ## Coding conventions
 
@@ -111,6 +123,9 @@ Register it in all of these places:
 - Tests use `pytest` in `tests/`, one file per module, on the public API.
   pvlib tests call `importorskip` first.
 - Run all tests with `uv run pytest` (4 workers). Run them in one process with `uv run pytest -n 0`.
+  A plain `uv sync` skips the tests that need an extra. Use `uv sync --all-extras` to run all.
+- CI runs `uvx ruff check .` and `uvx ruff format --check .`.
+- Rebuild the web bundle with `pnpm install && pnpm build` in `frontend/`.
 
 ## Hardware target
 
@@ -123,8 +138,8 @@ Two phases:
 
 1. **HIL (in progress).** `SpiMcuSource` (`mpp_sdk/io/`, extra `hardware`) wraps the SPI protocol.
    The firmware does the curve sweep and drives the SEPIC. The algorithm runs on the host.
-   Closed-loop runs work for all seven algorithms. A valid hardware comparison of all
-   algorithms is open.
+   Seven algorithms have one paired comparison on the bench (`data/bench/two_panels_50R_20261226_comparison`):
+   one night, two panels, one load. P&O and AEE have `no_std` ports for the RP2040, outside that comparison.
 2. **Deployed.** Port the validated algorithm to the firmware.
    Cross-check it against Python on recorded `(V, I, D)` traces.
 

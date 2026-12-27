@@ -12,9 +12,19 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
 import scripts.curve_tracer.poll as poll_module  # noqa: E402
-from mpp_sdk.io.dimmer import LAMP_MAX_POWER, DimmerRefused, DimmerStatus  # noqa: E402
+from mpp_sdk.io.dimmer import (  # noqa: E402
+    LAMP_MAX_POWER,
+    OFF_UNCONFIRMED_ERROR,
+    DimmerRefused,
+    DimmerStatus,
+)
 from mpp_sdk.io.dimmer_sim import SimulatedDimmer  # noqa: E402
-from scripts.curve_tracer.lamp import LampError, _LampController, _LampHolder  # noqa: E402
+from scripts.curve_tracer.lamp import (  # noqa: E402
+    PICO_RESTARTED,
+    LampError,
+    _LampController,
+    _LampHolder,
+)
 from scripts.curve_tracer_server import (  # noqa: E402
     _LiveRunCache,
     _poll_loop,
@@ -26,7 +36,7 @@ from tests.test_spi_mcu import spi_mcu_source  # noqa: E402, F401
 KEYS = {
     "available", "state", "power", "alpha_deg", "applied_alpha_deg", "window_left_s",
     "max_on_s", "budget_s", "tripped", "mains", "locked", "timed_out", "link_ok",
-    "max_power", "error",
+    "max_power", "error", "pico_restarted",
 }  # fmt: skip
 
 
@@ -50,6 +60,7 @@ class FakeLampSource:
         self.link_down_threads = set()
         self.confirmed = True
         self.confirms = 0
+        self.restarted = False
 
     def set_dimmer_power(self, power, *, max_on_s):
         self.calls.append(("power", power, max_on_s))
@@ -99,6 +110,7 @@ class FakeLampSource:
             age_s=0.1,
             tripped=self.tripped,
             budget_s=self.budget_s,
+            restarted=self.restarted,
         )
         if self.status_hook is not None:
             self.status_hook()
@@ -773,3 +785,129 @@ def test_alpha_30_is_inside_the_default_cap(source):
     with client:
         assert client.post("/api/dimmer", json={"alpha_deg": 29.9}).status_code == 422
         assert client.post("/api/dimmer", json={"alpha_deg": 30}).status_code == 200
+
+
+def _reading(**kw):
+    values = {
+        "link_ok": True, "mains": True, "locked": True, "timed_out": False,
+        "set_alpha_deg": 90.0, "applied_alpha_deg": 90.0, "age_s": 0.1,
+        "tripped": False, "budget_s": 100,
+    }  # fmt: skip
+    return DimmerStatus(**values | kw)
+
+
+def _watched(source):
+    """A controller with a settled ON and a measurement watching it."""
+    clock = Clock()
+    _, lamp, _ = make_client(source, clock=clock)
+    lamp.on(power=0.5, alpha_deg=None, max_on_s=30.0)
+    clock.t += 2.0
+    lamp.watch()
+    return lamp, clock
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"tripped": True},
+        {"set_alpha_deg": 180.0},
+        {"timed_out": True},
+        {"applied_alpha_deg": None},
+        {"mains": False},
+        {"locked": False},
+    ],
+)
+def test_a_watched_lamp_that_stops_firing_counts_as_dark(source, change):
+    lamp, _ = _watched(source)
+    assert lamp.dark_reads() == 0
+    source.dimmer_status = lambda: _reading(**change)
+    lamp.refresh_once()
+    assert lamp.dark_reads() == 1
+
+
+def test_a_new_on_during_a_watch_remembers_that_mains_was_there(source):
+    lamp, clock = _watched(source)
+    source.mains = False
+    lamp.on(power=0.5, alpha_deg=None, max_on_s=30.0)
+    clock.t += 2.0
+    lamp.refresh_once()
+    assert lamp.dark_reads() == 1
+
+
+def test_off_ends_the_watch(source):
+    lamp, _ = _watched(source)
+    lamp.off()
+    lamp.refresh_once()
+    assert lamp.dark_reads() == 0
+
+
+@pytest.mark.parametrize("change", [{"set_alpha_deg": 180.0}, {"applied_alpha_deg": None}])
+def test_an_unconfirmed_off_needs_both_signs_of_a_dark_lamp(source, change):
+    _, lamp, _ = make_client(source)
+    source.confirmed = False
+    lamp.off()
+    source.dimmer_status = lambda: _reading(**change)
+    lamp.refresh_once()
+    assert lamp.snapshot()["error"] == OFF_UNCONFIRMED_ERROR
+
+
+def test_a_failed_off_stays_reported_after_the_next_status_read(source):
+    _, lamp, _ = make_client(source)
+    lamp.on(power=0.5, alpha_deg=None, max_on_s=30.0)
+    source.off_error = OSError("bus")
+    lamp.off()
+    lamp.refresh_once()
+    assert lamp.snapshot()["error"] == OFF_UNCONFIRMED_ERROR
+
+
+def test_a_zero_power_command_does_not_hide_an_unconfirmed_off(source):
+    _, lamp, _ = make_client(source)
+
+    def a_zero_on_arrives():
+        lamp.on(power=0.0, alpha_deg=None, max_on_s=30.0)
+        return False
+
+    source.confirm_dimmer_off = a_zero_on_arrives
+    assert lamp.off()["error"] == OFF_UNCONFIRMED_ERROR
+
+
+def test_a_version_mismatch_after_an_on_sends_off(source):
+    _, lamp, _ = make_client(source)
+    source.dimmer_status = lambda: _reading(link_ok=False, version_mismatch=True)
+    with pytest.raises(LampError):
+        lamp.on(power=0.5, alpha_deg=None, max_on_s=30.0)
+    assert source.calls[-1] == ("off",) and source.alpha is None
+
+
+def test_no_step_can_relight_after_the_server_shutdown_off(source):
+    _, lamp, _ = make_client(source)
+    _, gens = lamp.on_tracked(power=0.5, alpha_deg=None, max_on_s=30.0)
+    lamp.shutdown_off()
+    with pytest.raises(LampError):
+        lamp.on_tracked(power=0.5, alpha_deg=None, max_on_s=30.0, expect=gens)
+    assert source.alpha is None
+
+
+def test_shutdown_off_stops_the_status_thread(source):
+    holder = _LampHolder()
+    holder.set(source)
+    lamp = _LampController(holder, refresh_s=0.005)
+    lamp.start()
+    lamp.shutdown_off()
+    reads = []
+    source.status_hook = lambda: reads.append(1)
+    time.sleep(0.05)
+    assert not reads
+
+
+@pytest.mark.parametrize("link_ok", [True, False])
+def test_the_snapshot_reports_a_pico_restart(link_ok):
+    source = FakeLampSource()
+    source.restarted, source.link_ok = True, link_ok
+    holder = _LampHolder()
+    holder.set(source)
+    lamp = _LampController(holder, refresh_s=3600.0)
+    lamp.refresh_once()
+    snap = lamp.snapshot()
+    assert snap["pico_restarted"] is True and snap["link_ok"] is link_ok
+    assert snap["error"] == (None if link_ok else PICO_RESTARTED)

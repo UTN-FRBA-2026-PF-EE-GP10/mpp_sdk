@@ -68,4 +68,10 @@ module env {
   // Best power over the knots.
   pure def peak(light: Light): int =
     VOLTS.indices().fold(0, (best, k) => maxi(best, watts(light, MIN_DUTY + k * KNOT)))
+
+  // Left fold over 0..n-1. `quint verify` needs constant range bounds, so the range is
+  // fixed and the guard skips the rest. No list in the models is longer than this.
+  pure val MAX_ITEMS = 24
+  pure def upto(n: int, init: a, f: (a, int) => a): a =
+    range(0, MAX_ITEMS).foldl(init, (acc, k) => if (k < n) f(acc, k) else acc)
 }

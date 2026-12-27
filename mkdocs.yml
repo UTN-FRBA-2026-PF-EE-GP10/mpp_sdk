@@ -78,13 +78,18 @@ nav:
           - Scan-and-Track: algorithms/scan_and_track.md
           - Particle Swarm: algorithms/particle_swarm.md
           - Ant Explore-Exploit: algorithms/explore_exploit.md
+          - Probe and Track: algorithms/probe_and_track.md
           - Restart policy: algorithms/restart_policy.md
       - Model checking with Quint: quint.md
+      - Add a tracker: adding_a_tracker.md
+      - Port a tracker to the Pico: porting.md
   - Results:
       - results/README.md
       - Two-peak curve comparison: results/two_peak_compare.md
       - Shade cases in simulation: results/shade_sim.md
       - Opt-in tracker fixes: results/tracker_fixes.md
+      - Sensitivity checks: results/sensitivity.md
+      - Probe and Track: results/probe_and_track.md
       - Figures of the paper: results/paper/README.md
       - Tables of the paper: results/paper/tables.md
       - Hardware vs Simulation: hardware_v1/hardware_vs_simulation.md

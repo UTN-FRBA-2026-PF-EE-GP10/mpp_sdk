@@ -17,7 +17,7 @@ from mpp_sdk.panels import PanelModelRecord
 from mpp_sdk.panels import library as panel_lib
 from mpp_sdk.runs import RunRecord, RunSample
 from mpp_sdk.runs import library as run_lib
-from mpp_sdk.sessions import SessionRecord
+from mpp_sdk.sessions import SessionRecord, list_templates
 from mpp_sdk.sessions import library as session_lib
 
 _AT = datetime(2026, 9, 8, 21, 14, 3, tzinfo=UTC)
@@ -253,3 +253,13 @@ def test_session_update_syncs_the_file_and_the_directory(tmp_path, monkeypatch):
     session_lib.update(_session(), tmp_path)
 
     assert events == ["file", "replace", "dir"]
+
+
+def test_a_failed_session_create_leaves_no_file(tmp_path, monkeypatch):
+    def full(fd):
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(os, "fsync", full)
+    with pytest.raises(OSError):
+        session_lib.create(list_templates()[0], "x", directory=tmp_path)
+    assert list(tmp_path.iterdir()) == []

@@ -1313,3 +1313,88 @@ def test_read_adds_the_current_below_one_milliamp(spi_mcu_source, rest, amps):
     src.write(0.5)
 
     assert src.read()[1] == pytest.approx(amps, abs=1e-9)
+
+
+def _hold_frame(src, *, status=1, corrupt=False, v_raw=12_000):
+    """Make every next exchange answer with this one frame."""
+    src._spi.next_rx = _miso_frame(v_raw, 500, 0, 0, settled=status, corrupt=corrupt)
+
+
+def test_crc8_matches_the_known_vector(spi_mcu_source):
+    from mpp_sdk.io.spi_crc import crc8
+
+    # Poly 0x07, init 0xFF, as in the firmware. A fake frame built with crc8
+    # itself cannot see a changed polynomial.
+    assert crc8(b"123456789") == 0xFB
+
+
+def test_a_flipped_status_byte_fails_the_checksum(spi_mcu_source):
+    src = spi_mcu_source()
+    _hold_frame(src, status=0, v_raw=1_000)
+    src.write(0.5)
+    frame = _miso_frame(2_000, 500, 0, 0, settled=0)
+    frame[10] = 1
+    src._spi.next_rx = frame
+    src.write(0.5)
+    assert src.read()[0] == pytest.approx(1.0)
+
+
+def test_an_older_settled_frame_does_not_settle_the_new_duty(spi_mcu_source):
+    src = spi_mcu_source(settling_time_s=0.03)
+    _hold_frame(src)
+    src.write(0.5)
+    src.release_relay()  # a settled frame that belongs to no duty step
+    _hold_frame(src, corrupt=True)
+    voltage, current = src.read()
+    assert math.isnan(voltage) and math.isnan(current)
+
+
+def test_soft_stop_commands_zero_duty(spi_mcu_source):
+    src = spi_mcu_source()
+    src.write(0.6)
+    src.soft_stop()
+    assert src.duty == 0.0
+    assert src._spi.sent[-1][:2] == [0, 0]
+
+
+def test_output_state_confirms_nothing_on_a_corrupt_reply(spi_mcu_source):
+    src = spi_mcu_source()
+    off = 0x08 | 0x10 | 0x20  # state valid, gate off, relay released
+    _hold_frame(src, status=off)
+    assert src.output_state().gate_off
+    _hold_frame(src, status=off, corrupt=True)
+    assert src.output_state() is None
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda src: src.set_cutoffs(i_max_ma=None, v_max_mv=0),
+        lambda src: src.set_cutoffs(i_max_ma=0, v_max_mv=None),
+        lambda src: src.set_psu_target(25_001),
+        lambda src: src.start_tracker(1.5),
+        lambda src: src.start_tracker(float("nan")),
+    ],
+)
+def test_out_of_range_limits_send_nothing(spi_mcu_source, call):
+    src = spi_mcu_source()
+    with pytest.raises(ValueError):
+        call(src)
+    assert src._spi.sent == []
+
+
+@pytest.mark.parametrize("duty", [float("nan"), float("inf")])
+def test_a_non_finite_psu_duty_is_sent_as_zero(spi_mcu_source, duty):
+    src = spi_mcu_source()
+    _hold_frame(src)
+    src.set_psu_fixed_duty(duty)
+    assert [tx[:2] for tx in src._spi.sent if tx[3] == 0xC7] == [[0, 0]]
+
+
+def test_start_tracker_raises_when_the_firmware_cannot_confirm_it(spi_mcu_source):
+    from mpp_sdk.io.spi_mcu import ConfigNotApplied
+
+    src = spi_mcu_source()
+    _hold_frame(src)  # old firmware: no config acknowledge bit
+    with pytest.raises(ConfigNotApplied):
+        src.start_tracker(0.5)

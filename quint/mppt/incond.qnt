@@ -3,13 +3,13 @@
 module incond {
   import env.* from "./env"
 
-  type Cfg = { step: int, min_duty: int, max_duty: int }
-  type State = { duty: int, has_last: bool, last_v: int, last_i: int }
+  type ICCfg = { step: int, min_duty: int, max_duty: int }
+  type ICState = { duty: int, has_last: bool, last_v: int, last_i: int }
 
-  pure def start(cfg: Cfg, duty: int): State =
+  pure def ic_start(cfg: ICCfg, duty: int): ICState =
     { duty: clampi(duty, cfg.min_duty, cfg.max_duty), has_last: false, last_v: 0, last_i: 0 }
 
-  pure def step(s: State, cfg: Cfg, v: int, i: int): State = {
+  pure def ic_step(s: ICState, cfg: ICCfg, v: int, i: int): ICState = {
     val dv = v - s.last_v
     val di = i - s.last_i
     val cond = (di * v + i * dv) * dv

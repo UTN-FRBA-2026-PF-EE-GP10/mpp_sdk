@@ -259,6 +259,27 @@ def test_time_to_hold_ignores_a_short_dip_only():
     assert time_to_hold(p, t, 9.5) == pytest.approx(1.2)
 
 
+def test_recovery_time_is_not_instant_without_a_recovery():
+    from mpp_sdk.metrics import recovery_time
+
+    t = np.arange(400) * 0.05
+    # Single samples at the target do not end a dip.
+    spikes = [10.0 if k % 8 == 7 else 1.0 for k in range(400)]
+    assert recovery_time(spikes, t, 0.0, 9.0) is None
+    # The trace ends inside a dip that is still shorter than `dip_s`.
+    assert recovery_time([10.0] * 392 + [0.0] * 8, t, 0.0, 9.0) is None
+    # One ripple sample at the end is not a dip.
+    assert recovery_time([10.0] * 399 + [8.9], t, 0.0, 9.0) == 0.0
+    # Nor is one low sample shortly before the end, with good samples after it.
+    assert recovery_time([10.0] * 391 + [8.9] + [10.0] * 4 + [10.0] * 4, t, 0.0, 9.0) == 0.0
+    assert recovery_time([10.0] * 395 + [8.9] + [10.0] * 4, t, 0.0, 9.0) == 0.0
+    # Short dips with a real hold between them do not add up.
+    apart = ([10.0] * 14 + [1.0] * 6) * 20
+    assert recovery_time(apart + [10.0] * 20, np.arange(420) * 0.05, 0.0, 9.0) == 0.0
+    # A long dip with one good last sample is not a recovery.
+    assert recovery_time([10.0] * 391 + [1.0] * 8 + [10.0], t, 0.0, 9.0) is None
+
+
 def test_recovery_time():
     from mpp_sdk.metrics import recovery_time
 
@@ -270,3 +291,60 @@ def test_recovery_time():
     assert recovery_time(down, t, 2.0, 4.75) == 2.0
     assert recovery_time([10] * 20, t, 2.0, 9.5) == 0.0
     assert recovery_time([3] * 20, t, 2.0, 9.5) is None
+
+
+# ------------------------------------------------------------------
+# staircase reference and edge cases
+# ------------------------------------------------------------------
+
+
+def test_energy_efficiency_is_a_ratio_of_sums():
+    # A mean of the per-sample ratios would give 0.75 here.
+    assert metrics.energy_efficiency([10.0, 1.0], [10.0, 2.0]) == pytest.approx(11.0 / 12.0)
+
+
+def test_staircase_efficiency_integrates_over_uneven_steps():
+    # Held power: 4 W for 1 s, then 8 W for 3 s. The last sample has no duration.
+    # The first level also covers the time before its start.
+    eff = metrics.staircase_energy_efficiency(
+        [4.0, 8.0, 99.0], [0.0, 1.0, 4.0], starts=[0.5, 2.0], levels=[10.0, 20.0]
+    )
+    assert eff == pytest.approx((4.0 + 24.0) / (10.0 * 2.0 + 20.0 * 2.0))
+
+
+@pytest.mark.parametrize(
+    ("starts", "levels"),
+    [([0.0, 0.0], [1.0, 1.0]), ([0.0, 1.0], [1.0, 0.0])],
+)
+def test_staircase_efficiency_rejects_bad_profiles(starts, levels):
+    with pytest.raises(ValueError):
+        metrics.staircase_energy_efficiency([1.0, 1.0], [0.0, 1.0], starts, levels)
+
+
+def test_power_on_the_band_edge_counts_as_settled():
+    assert metrics.settling_time_steps([1.0, 9.0, 10.0], 10.0, band=0.1) == 1
+
+
+def test_times_must_increase():
+    with pytest.raises(ValueError):
+        metrics.settling_time([1.0, 10.0], 10.0, times=[1.0, 1.0])
+
+
+def test_reacquisition_time_counts_the_sample_at_the_step():
+    assert metrics.reacquisition_time([0.0, 6.0, 6.0], [0.0, 1.0, 2.0], 1.0, 6.0) == 0.0
+
+
+def test_time_to_hold_needs_the_whole_hold_time():
+    assert metrics.time_to_hold([10.0, 10.0, 0.0], [0.0, 1.5, 3.0], 5.0, hold_s=2.0) is None
+
+
+def test_time_to_hold_ignores_separate_short_dips():
+    # Two dips of one sample each, far apart, are not one long dip.
+    t = [0.0, 0.1, 0.2, 1.0, 1.1, 2.0, 2.1]
+    p = [10.0, 0.0, 10.0, 10.0, 0.0, 10.0, 10.0]
+    assert metrics.time_to_hold(p, t, 5.0, hold_s=2.0) == 0.0
+
+
+def test_overshoot_is_zero_when_the_settled_mean_is_not_positive():
+    # Sensor noise with the lamp off can give a mean below zero.
+    assert metrics.overshoot([1.0, -3.0], last_n=1) == 0.0

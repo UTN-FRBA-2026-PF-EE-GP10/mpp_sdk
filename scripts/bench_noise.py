@@ -1,4 +1,4 @@
-"""How much two bench readings of one duty differ in steady light.
+r"""How much two bench readings of one duty differ in steady light.
 
 ``verify_tolerance`` reads one duty before and after a search. This counts, in the
 published runs with a fixed lamp, how often two readings of the same duty 1.5 to 4 s
@@ -6,7 +6,8 @@ apart differ by more than a tolerance. It is single readings, near the tracked d
 
 Usage::
 
-    uv run python scripts/bench_noise.py data/bench/two_panels_50R_20261226_*
+    uv run python scripts/bench_noise.py \
+        data/bench/two_panels_50R_20261226_{comparison,recall,replication}
 """
 
 import json

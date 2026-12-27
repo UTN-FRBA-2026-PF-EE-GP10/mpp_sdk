@@ -53,6 +53,8 @@ export interface AlgorithmDay {
 
 /** Runs against one reference curve saw the same light. Never rank across two. */
 export interface LightGroup {
+  /** The light changes during the runs: no ranking. */
+  changing: boolean
   curve: CurveRecord | null
   ref: string | null
   algorithms: AlgorithmDay[]
@@ -64,15 +66,24 @@ function median(values: number[]): number {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
 }
 
+/** A dynamic, recall or new-levels run: the block name is part of its label. */
+const CHANGING_LIGHT = /-(dyn\d*|rec\d+|new\d+)(-|$)/
+
 export function compareRuns(runs: RunSummary[], curves: CurveRecord[]): LightGroup[] {
-  const byRef = new Map<string | null, RunSummary[]>()
+  const byRef = new Map<string, RunSummary[]>()
   const oldestFirst = [...runs].sort((a, b) => a.captured_at.localeCompare(b.captured_at))
-  for (const run of oldestFirst) byRef.set(run.curve_ref, [...(byRef.get(run.curve_ref) ?? []), run])
-  const groups = [...byRef].map(([ref, group]) => {
+  for (const run of oldestFirst) {
+    const key = JSON.stringify([CHANGING_LIGHT.test(run.label), run.curve_ref])
+    byRef.set(key, [...(byRef.get(key) ?? []), run])
+  }
+  const groups = [...byRef.values()].map((group) => {
+    const ref = group[0].curve_ref
+    // The power at the end depends on the light at that moment, not on the method.
+    const changing = CHANGING_LIGHT.test(group[0].label)
     const algorithms = [...new Set(group.map((r) => r.algorithm))].map((algorithm): AlgorithmDay => {
       const mine = group.filter((r) => r.algorithm === algorithm)
       const full = mine.filter((r) => !r.aborted)
-      const watts = full.flatMap((r) => (r.power_w == null ? [] : [r.power_w]))
+      const watts = full.flatMap((r) => (changing || r.power_w == null ? [] : [r.power_w]))
       return {
         algorithm,
         runs: mine.length,
@@ -86,14 +97,15 @@ export function compareRuns(runs: RunSummary[], curves: CurveRecord[]): LightGro
     const curve = findCurveForRun(curves, ref)
     // Without the reference curve the light is unknown, so the order says nothing.
     algorithms.sort((a, b) =>
-      curve === null
+      curve === null || changing
         ? a.algorithm.localeCompare(b.algorithm)
         : (b.power?.median ?? -1) - (a.power?.median ?? -1),
     )
-    return { ref, curve, algorithms }
+    return { ref, curve, changing, algorithms }
   })
   // Unranked runs go last.
-  return groups.sort((a, b) => Number(!a.curve) - Number(!b.curve))
+  const unranked = (g: LightGroup) => Number(!g.curve || g.changing)
+  return groups.sort((a, b) => unranked(a) - unranked(b))
 }
 
 /** "run 2 of 5" for runs of one day whose name is only the algorithm. */

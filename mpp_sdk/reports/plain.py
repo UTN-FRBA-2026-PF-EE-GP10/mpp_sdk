@@ -35,13 +35,9 @@ from . import dynamic as dyn
 from . import passes as ps
 
 bench_fault = an.bench_fault
-step_fault = an.step_fault
 
 HOLD_S = 2.0
 TARGET = 1.0 - an.SETTLING_BAND
-
-# After a lamp step the light needs time to reach the level of the new curve.
-_LAMP_LAG_S = 3.0
 
 TIE_TIME_S = 1.0
 TIE_PCT = 1.0
@@ -58,7 +54,7 @@ _KEPT_TEXT = "Power kept: the mean of the last 30 % of the run"
 HOW_TO_READ = (
     "100 % is the best power the panels could give: the best point of the reference curve. "
     "The curve is measured before and after each group of runs, and the value is taken between "
-    "the two at the time of the run.",
+    "the two at the planned time of the run. For changing light it is the mean of the two.",
     "More than 100 % does not mean a better method. The light was a little brighter in the run "
     "than when the curve was measured.",
     "Time to 95 %: from the start until the power stays at 95 % of the best power, or more, "
@@ -74,7 +70,8 @@ HOW_TO_READ = (
     "Methods are too close to tell apart if their medians differ by less than 1 point (power, "
     "energy) or 1 s (time). They also tie if the best run of one method reaches the median of the "
     "leader and the medians differ by less than 5 points or 5 s. This second rule does not apply "
-    "to a method with runs from different start duties.",
+    "to a method with runs from different start duties. A method whose median is as good as the "
+    "weakest median of a tie is part of the tie.",
     "A run is left out if it was stopped early, had no light, or had a dropout: for 0.3 s or "
     "longer the panels gave less than half of the current that the curve has at that voltage. "
     "No algorithm can cause that.",
@@ -186,14 +183,15 @@ def _best(rows: list[dict], key: str, *, high: bool, margin: float) -> list[str]
     is as good as the median of the leader and its median is within `TIE_RUN`, so
     that one lucky run cannot tie. The second rule does not apply to runs with
     different start duties: there the best run is only the luckiest start.
+    A median at least as good as the worst one in the tie then ties too.
     """
     have = [r for r in rows if r[key] and r[key]["median"] is not None]
     if not have:
         return []
     sign = 1 if high else -1
     top = max(sign * r[key]["median"] for r in have)
-    return [
-        r["algorithm"]
+    tied = [
+        r
         for r in have
         if top - sign * r[key]["median"] < margin
         or (
@@ -202,6 +200,8 @@ def _best(rows: list[dict], key: str, *, high: bool, margin: float) -> list[str]
             and sign * r[key]["max" if high else "min"] >= top
         )
     ]
+    worst = min(sign * r[key]["median"] for r in tied)
+    return [r["algorithm"] for r in have if sign * r[key]["median"] >= worst]
 
 
 def _range(names: list[str], rows: list[dict], key: str, digits: int, unit: str) -> str:
@@ -215,7 +215,7 @@ def _duty_sentence(rows: list[dict]) -> str | None:
     have = [r for r in rows if r["by_duty"] and any(d["time_s"] for d in r["by_duty"])]
     if not have:
         return None
-    parts = []
+    parts, never = [], []
     for duty in sorted({d["duty"] for r in have for d in r["by_duty"]}):
         same = [d for r in have for d in r["by_duty"] if d["duty"] == duty]
         mids = [d["time_s"]["median"] for d in same if d["time_s"]]
@@ -223,11 +223,17 @@ def _duty_sentence(rows: list[dict]) -> str | None:
         if mids:
             low, high = f"{min(mids):.1f}", f"{max(mids):.1f}"
             parts.append(f"{duty:.2f} needs {low if low == high else f'{low} to {high}'} s")
+        elif not any(d["time_s"] for d in same):
+            never.append(f"{duty:.2f}")
     if not parts:
         return None
+    tail = ""
+    if never:
+        # "from" before each value: the export scan reads "0.35, 0.50" as a map position.
+        tail = f"; it is never reached from {', from '.join(never)}"
     names = _names([r["algorithm"] for r in have])
     subject = f"The time of {names} depends" if len(have) == 1 else f"The times of {names} depend"
-    return f"{subject} on the start duty: {', '.join(parts)}."
+    return f"{subject} on the start duty: {', '.join(parts)}{tail}."
 
 
 def _static_headline(rows: list[dict]) -> str:
@@ -547,31 +553,6 @@ def _level(power: float | None, alpha: float | None) -> str:
     return f"{alpha:g} degrees" if alpha is not None else "?"
 
 
-def _dynamic_fault(
-    run: RunRecord, group: dyn.DynGroup, session: SessionRecord, curves: Mapping[str, CurveRecord]
-) -> str | None:
-    t, v, i = _arrays(run)
-    before = None
-    for pl, cal in zip(dyn.run_plateaus(run, group.plateaus), group.calibration, strict=True):
-        res = session.results.get(pl.curve_ref or "")
-        curve = dyn._get(curves, res.get("curve_id")) if isinstance(res, dict) else None
-        settled = pl.start_s + min(_LAMP_LAG_S, pl.duration_s / 2)
-        around = [c for c in (before, curve) if c is not None]
-        before = curve
-        early = (t >= pl.start_s) & (t < settled)
-        if around and early.sum() >= 2:
-            fault = step_fault(t[early], v[early], i[early], around)
-            if fault:
-                return f"light level {pl.index}: {fault}"
-        here = (t >= settled) & (t < pl.end_s)
-        if curve is None or cal.p_ref is None or here.sum() < 2:
-            continue
-        fault = bench_fault(t[here], v[here], i[here], curve, cal.p_ref)
-        if fault:
-            return f"light level {pl.index}: {fault}"
-    return None
-
-
 RECALL_NOTE = (
     "Recall test: the light repeats on purpose, which favours trackers that remember. "
     "The duty floor is 0.05. Do not compare these numbers with the other blocks. "
@@ -651,15 +632,8 @@ def _dynamic(
                 left_out.append(_left(item, e.reason or "cannot be used"))
             continue
         run = group.run_records[e.run_id]
-        if e.result.aborted:
-            left_out.append(_left(item, f"stopped early, after {run.samples[-1].t:.0f} s"))
-            continue
         if e.result.eta_dyn is None:
             left_out.append(_left(item, e.result.eta_note or "cannot be used"))
-            continue
-        fault = _dynamic_fault(run, group, session, curves)
-        if fault:
-            left_out.append(_left(item, fault))
             continue
         t, v, i = _arrays(run)
         levels = []
@@ -895,12 +869,17 @@ def _how_to_read(scenarios: list[dict]) -> list[str]:
 # ---- text for tables -------------------------------------------------------
 
 
-def time_text(x: dict | None, never: str = "never") -> str:
-    """`6.0 (5.9 - 6.2)`, `6.0` for one run, or `never`."""
+def time_text(x: dict | None, counted: int, never: str = "never") -> str:
+    """`6.0 (5.9 - 6.2)`, `6.0` for one run, or `never`.
+
+    `counted` is the number of runs. A run without a time is the highest one.
+    """
     if x is None:
         return never
     if x["median"] is None:
         return f"{never} in most runs (best {x['min']:.1f})"
+    if x["n"] < counted:
+        return f"{x['median']:.1f} ({x['min']:.1f} - {never})"
     return spread_text(x)
 
 

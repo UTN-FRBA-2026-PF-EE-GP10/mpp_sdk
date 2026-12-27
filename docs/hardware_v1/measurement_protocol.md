@@ -30,6 +30,16 @@ executes the plan step by step.
 Get one with `get_protocol(id)`. List them with `list_protocols()`.
 The old ids that end in `-57` still work (`PROTOCOL_ALIASES`).
 
+## Add a preset
+
+1. Add a `Protocol(...)` to `_PROTOCOLS` in `mpp_sdk/sessions/protocol.py`. Give it a new id.
+   For runs by passes use
+   `angle_blocks((57,), 8, duration_s=COMPARISON_RUN_S, local=(...), search=(...))`
+   and `lamp={"power": BOARD_LAMP_POWER}`.
+2. A preset with runs by passes needs an id that ends in `-passes` (`tests/test_record_naming.py`).
+3. Update the preset list in `tests/test_protocol.py` (`test_registry`).
+4. Try it without hardware: `uv run mpp-sdk curve-tracer-web --demo`.
+
 ## Replicating on another rig
 
 57 degrees is the tilt of panel B on our rig. What matters is that the two panels get different

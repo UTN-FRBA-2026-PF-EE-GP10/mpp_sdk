@@ -30,6 +30,7 @@ Run with::
     uv run harness/compare_noise.py
 """
 
+from itertools import cycle
 from pathlib import Path
 
 import matplotlib
@@ -107,6 +108,7 @@ def run(make_ctl, schedule, conditions, noise_fs: float) -> np.ndarray:
 
 
 def main() -> None:
+    common.warn_untuned(label for label, *_ in ALGORITHMS)
     plateaus, schedule = make_profile(seed=PROFILE_SEED, n_segments=N_SEGMENTS)
     conditions = build_conditions(schedule)
     spans = plateau_spans(schedule)
@@ -134,7 +136,8 @@ def main() -> None:
             traps[label].append(trapped)
             print(
                 f"{noise_fs * 100:7.2f}    {label:<12}{eta * 100:7.2f} %   "
-                f"{len(finals) - trapped}/{len(finals):<7}{trapped:>4}"
+                f"{len(finals) - trapped}/{len(finals):<7}{trapped:>4}",
+                flush=True,
             )
         print()
 
@@ -145,7 +148,7 @@ def main() -> None:
         fontweight="bold",
     )
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
-    for (label, _), color in zip(ALGORITHMS, colors, strict=False):
+    for (label, _), color in zip(ALGORITHMS, cycle(colors), strict=False):
         ax1.plot(x, [e * 100 for e in etas[label]], "o-", color=color, label=label)
         ax2.plot(x, traps[label], "o-", color=color, label=label)
     ax1.set_ylabel("eta energy [%]")

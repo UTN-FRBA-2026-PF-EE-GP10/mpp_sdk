@@ -38,7 +38,7 @@ block has only 3 runs for each tracker. So we added a test made for the question
 - We may not say that the memory of AEE helps. This test did not show it.
 - We may not say that AEE comes back to a known light at once, or more often than without its memory. The count
   of returns depends on the assumed lamp timing (see Limits). On return visits to 35 %, AEE got back to 95 % in
-  7 of 7 runs and AEE without memory in 4 with the assumed 1 s, and 6 of 7 for both with 0 s.
+  7 of 7 runs and AEE without memory in 3 with the assumed 1 s, and 6 of 7 for both with 0 s.
 - Do not compare these numbers with the other datasets: the runs, the light and the duty floor differ.
 - The result stays in the repository because it was a planned test. A negative result is a result.
 

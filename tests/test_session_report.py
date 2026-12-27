@@ -2,8 +2,10 @@
 
 import json
 import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from mpp_sdk.curves import CurveRecord
@@ -286,3 +288,27 @@ def test_a_weak_real_second_peak_is_kept():
     # 1.8 W at 32.5 V beside 4.7 W: its dip is about 3 current steps.
     assert [round(v) for v, _ in curve_peaks(curve)] == [14, 33]
     assert an.curve_facts(curve).n_local_max == 2
+
+
+def _fault_of(current_at):
+    """`bench_fault` of a 10 s run at 10 V against a flat 0.5 A curve."""
+    curve = CurveRecord(
+        captured_at=datetime(2026, 1, 1, tzinfo=UTC),
+        label="c",
+        measurement="sweep",
+        panels=(),
+        points=((0.0, 0.5), (20.0, 0.5), (22.0, 0.0)),
+        source="hardware",
+    )
+    t = np.arange(100) * 0.1
+    i = np.array([current_at(k) for k in range(100)])
+    return an.bench_fault(t, np.full(100, 10.0), i, curve, 10.0)
+
+
+def test_mostly_low_samples_and_low_power_are_no_light():
+    assert _fault_of(lambda k: 0.0 if k < 70 else 0.5).startswith("no light")
+
+
+def test_only_a_long_dip_is_a_dropout():
+    assert _fault_of(lambda k: 0.0 if 50 <= k < 52 else 0.5) is None
+    assert _fault_of(lambda k: 0.0 if 50 <= k < 55 else 0.5).startswith("dropout")

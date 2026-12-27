@@ -33,6 +33,8 @@
   placed again, with P&O also started near the best peak. Read its `GUIDE.md`.
 - `data/bench/two_panels_50R_20261226_aee_v2/` - a planned comparison of AEE against a revised version, AEE v2.
   AEE v2 was not better. Read its `GUIDE.md`.
+- `data/bench/aee_on_pico_20261227/` - one 20 s run with AEE on the RP2040, with light. Not a comparison.
+- `data/bench/tuning_20261225/` - the curves, command and log of the tuning that fixed the tracker settings.
 - `data/bench/no_light_checks_20261224/` - board checks without light or mains: dimmer Test 0 and
   the SPI watchdogs.
 - `data/curves/`, `data/runs/`, `data/sessions/`: operator data, git-ignored, one JSON file per record.
@@ -53,6 +55,9 @@ See "What not to commit" in `AGENTS.md`.
 - Photos and scope captures: strip EXIF/GPS (`exiftool -all= <file>`).
 - CSV and text logs: remove lab network paths, internal hostnames, GPS and serials tied to a place.
 - Add a short note next to the data that says what was scrubbed (as `data/plecs/README.md` does).
+
+To rebuild the published tables and figures from the bench data, see
+[docs/results/paper](../docs/results/paper/README.md).
 
 ## Export a session
 

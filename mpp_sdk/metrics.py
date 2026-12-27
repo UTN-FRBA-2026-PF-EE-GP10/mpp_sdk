@@ -319,6 +319,8 @@ def recovery_time(
     """Seconds from ``t_step`` until the trace holds ``target`` again for ``hold_s``.
 
     ``0`` if the power never stays below ``target`` for ``dip_s`` or longer.
+    A dip ends only when the power stays at or above ``target`` for
+    ``HOLD_DIP_S``. ``None`` if the trace ends inside a dip of that length or more.
     The search starts at the first such dip: after a step to less light, the old
     power is above the new target for a moment, and that is not tracking.
     """
@@ -328,16 +330,24 @@ def recovery_time(
     p, t = p[after], t[after]
     if p.size == 0:
         return None
-    dip = None
+    dip = above = None
     for k in range(p.size):
         if p[k] >= target:
-            dip = None
+            if above is None:
+                above = k
+            if t[k] - t[above] >= HOLD_DIP_S - 1e-9:
+                dip = None
             continue
+        above = None
         if dip is None:
             dip = k
         if t[k] - t[dip] >= dip_s - 1e-9:
             back = time_to_hold(p[dip:], t[dip:], target, hold_s)
             return None if back is None else back - float(t_step)
+    # A single low sample near the end is not a dip: the dip itself must have that length.
+    ends_in_dip = dip is not None and t[-1] - t[dip] >= HOLD_DIP_S - 1e-9
+    if ends_in_dip and (above is None or t[above] - t[dip] >= HOLD_DIP_S - 1e-9):
+        return None
     return 0.0
 
 

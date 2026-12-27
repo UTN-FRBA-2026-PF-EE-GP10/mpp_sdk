@@ -97,7 +97,9 @@ def run_control_loop(
       break it and the streak spans `_LIMIT_DEBOUNCE_S`. A shorter streak is
       dropped: the loop holds the duty, reads again, and the reading never
       reaches the algorithm or `samples`. This applies to the output limit
-      below too.
+      below too. The count is of readings in a row, so a reading that is over
+      the limit 4 samples in 5 never aborts here. This is intended: the
+      firmware cutoff is the real protection.
     - `"output-overvoltage"`: the converter output (`source.vout`, absent on
       a simulated source, which never trips this) exceeded `v_out_max`. The
       panel limits cannot see this: with a light or missing load the SEPIC

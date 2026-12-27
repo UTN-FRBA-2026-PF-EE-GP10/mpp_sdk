@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import threading
 import time
 from typing import TYPE_CHECKING, NamedTuple
@@ -47,6 +48,9 @@ class _SweepCache:
         # do that job - every completed sweep returns the same number of
         # points (the firmware's TRACER_SWEEP_POINTS).
         self._seq = 0
+        # Added to `_seq` in the public sweep_id: a tab from before a restart
+        # must not match a sweep of this process.
+        self.boot_id = secrets.randbelow(2**30) * 1_000_000
         self._dark_seq = -1
         self._dark_next = False
         self._incomplete = False

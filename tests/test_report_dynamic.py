@@ -76,8 +76,10 @@ def test_missing_after_sweep_uses_before_only():
 
 def test_short_run_is_graded_on_reached_plateaus_only():
     session, curves, runs = build(short_run=True)
+    # A short run, not an aborted one: aborted runs are not graded at all.
+    runs = {k: replace(r, aborted=False) for k, r in runs.items()}
     (g,) = dyn.analyse_session(session, curves, runs)
-    short = [e.result for e in g.entries if e.result.aborted]
+    short = [e.result for e in g.entries if e.result.plateaus[-1].status == "no data"]
     assert len(short) == 1
     assert [p.status for p in short[0].plateaus] == ["ok", "ok", "no data", "no data"]
     assert short[0].eta_dyn is not None
@@ -250,3 +252,34 @@ def test_recorded_lamp_commands_set_the_steps():
 
     assert [p.start_s for p in dyn.run_plateaus(run, pl)] == [0.0, 10.2]
     assert dyn.run_plateaus(replace(run, settings={}), pl)[1].start_s == 9.0
+
+
+@pytest.mark.parametrize("change", ["aborted", "dropout"])
+def test_aborted_and_faulty_runs_are_not_graded(change):
+    session, curves, runs = build()
+    (g,) = dyn.analyse_session(session, curves, runs)
+    bad = g.entries[0]
+    run = runs[bad.run_id]
+    if change == "aborted":
+        runs[bad.run_id] = replace(run, aborted=True, samples=run.samples[:120])
+        reason = "stopped early, after 12 s"
+    else:
+        cut = tuple(replace(s, current=0.0) if 6 <= s.t < 8 else s for s in run.samples)
+        runs[bad.run_id] = replace(run, samples=cut)
+        reason = "dropout at 6 s"
+    (g,) = dyn.analyse_session(session, curves, runs)
+    entry = next(e for e in g.entries if e.run_id == bad.run_id)
+    assert entry.result is None and reason in entry.reason
+    assert bad.run_id not in g.run_records
+
+
+@pytest.mark.parametrize("rising", [True, False])
+def test_a_calibration_that_rises_or_drops_is_flagged(rising):
+    session, curves, runs = build(drift=True)
+    if not rising:
+        for cid in [c for c in curves if "-after-" in c]:
+            other = cid.replace("-after-", "-before-")
+            curves[cid], curves[other] = curves[other], curves[cid]
+    (g,) = dyn.analyse_session(session, curves, runs)
+    assert all((c.p_after > c.p_before) is rising for c in g.calibration)
+    assert all(c.differs for c in g.calibration)

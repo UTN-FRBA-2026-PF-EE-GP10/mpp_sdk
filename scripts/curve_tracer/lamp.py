@@ -46,6 +46,7 @@ _ON_SETTLE_S = 1.5
 # while its update radio stops.
 LIT_WAIT_S = 5.0
 NOT_FIRING = "the dimmer did not fire the lamp: check the lamp and the dimmer, then try again"
+PICO_RESTARTED = "the Pico restarted by itself: check the board, then press Off"
 
 
 class LampError(Exception):
@@ -143,7 +144,7 @@ class _LampController:
 
     # -- status ----------------------------------------------------------------
 
-    def _unavailable(self, error: str, *, available: bool) -> dict:
+    def _unavailable(self, error: str, *, available: bool, restarted: bool = False) -> dict:
         return {
             "available": available,
             "state": "unavailable",
@@ -158,6 +159,7 @@ class _LampController:
             "locked": None,
             "timed_out": None,
             "link_ok": False,
+            "pico_restarted": restarted,
             "max_power": self.max_power,
             "error": error,
         }
@@ -217,9 +219,12 @@ class _LampController:
             return self._unavailable("dimmer status unreadable", available=True)
         self._note(status)
         if status.version_mismatch:
-            return self._unavailable(VERSION_MISMATCH_ERROR, available=True)
+            return self._unavailable(
+                VERSION_MISMATCH_ERROR, available=True, restarted=status.restarted
+            )
         if not status.link_ok:
-            return self._unavailable("dimmer link not confirmed", available=True)
+            error = PICO_RESTARTED if status.restarted else "dimmer link not confirmed"
+            return self._unavailable(error, available=True, restarted=status.restarted)
         window_left = source.dimmer_window_left_s()
         if status.tripped:
             state = "tripped"
@@ -242,6 +247,7 @@ class _LampController:
             "locked": status.locked,
             "timed_out": status.timed_out,
             "link_ok": True,
+            "pico_restarted": status.restarted,
             "max_power": self.max_power,
             "error": None,
         }
@@ -267,15 +273,19 @@ class _LampController:
             snap = self._snapshot
             age = self._clock() - self._captured_at
             off_unknown = self._off_unknown
+        # Kept when another error replaces the status: a runner must not miss it.
+        restarted = snap is not None and snap["pico_restarted"]
         if off_unknown:
-            return self._unavailable(OFF_UNCONFIRMED_ERROR, available=True)
+            return self._unavailable(OFF_UNCONFIRMED_ERROR, available=True, restarted=restarted)
         if snap is None:
             if self.holder.get() is None:
                 return self._unavailable("no board configured", available=False)
             return self._unavailable("no dimmer status yet", available=True)
         if age > STALE_S:
             return self._unavailable(
-                f"dimmer status is stale ({age:.1f} s old)", available=snap["available"]
+                f"dimmer status is stale ({age:.1f} s old)",
+                available=snap["available"],
+                restarted=restarted,
             )
         out = dict(snap)
         if out["window_left_s"] is not None:

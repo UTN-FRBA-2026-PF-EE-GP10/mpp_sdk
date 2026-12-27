@@ -512,11 +512,16 @@ def _write_passes(
     _write(frag / "passes.tex", "".join(calls))
 
 
-def _med_range(s: camp.Summary, digits: int) -> list[str]:
-    """Lines of a cell: the median, then the lowest and the highest run."""
+def _med_range(s: camp.Summary, digits: int, bounds: set[str] = frozenset()) -> list[str]:
+    """Lines of a cell: the median, then the lowest and the highest run.
+    ``bounds`` names the values that are only lower bounds."""
     if s.median is None:
         return ["--"]
-    return [f"{s.median:.{digits}f}", f"[{s.low:.{digits}f}, {s.high:.{digits}f}]"]
+    median, low, high = (
+        ("$>$" if name in bounds else "") + f"{x:.{digits}f}"
+        for name, x in (("median", s.median), ("min", s.low), ("max", s.high))
+    )
+    return [median, f"[{low}, {high}]"]
 
 
 def _p(x: float | None) -> str:
@@ -620,9 +625,18 @@ def _write_campaign(
         key = f"camp{n}"
         rows = []
         for t in res.treatments:
-            lines = [_med_range(res.summaries[m.key, t], m.digits) for m in camp.METRICS]
-            count = res.summaries[camp.PRIMARY, t].n
             settled = res.settled[t]
+            lines = [
+                _med_range(
+                    res.summaries[m.key, t],
+                    m.digits,
+                    camp.censored_fields(res.summaries[m.key, t], settled)
+                    if m.key == "settling_s"
+                    else set(),
+                )
+                for m in camp.METRICS
+            ]
+            count = res.summaries[camp.PRIMARY, t].n
             if settled < count:
                 lines[2].append(f"({settled}/{count})")
             cells = [_stack(x) for x in lines]
@@ -684,7 +698,7 @@ def _write_campaign(
 def _plain_static_rows(rows: list[dict]) -> list[list[str]]:
     out = []
     for r in rows:
-        text = [_stack(_two_lines(plain.time_text(r["time_s"])))]
+        text = [_stack(_two_lines(plain.time_text(r["time_s"], r["counted"])))]
         text += [_stack(_two_lines(plain.spread_text(r[k]))) for k in ("kept_pct", "energy_pct")]
         if r["fastest"]:
             text[0] = f"\\textbf{{{text[0]}}}"
@@ -694,7 +708,7 @@ def _plain_static_rows(rows: list[dict]) -> list[list[str]]:
         lines = []
         if any(d["reached"] for d in r["by_duty"]):
             parts = [
-                f"{d['duty']:.2f}: {plain.time_text(d['time_s'])}"
+                f"{d['duty']:.2f}: {plain.time_text(d['time_s'], d['counted'])}"
                 f"{' s' if d['reached'] else ''} ({d['counted']} run{'s' * (d['counted'] != 1)})"
                 for d in r["by_duty"]
             ]
@@ -715,7 +729,7 @@ def _plain_dynamic_rows(s: dict) -> list[list[str]]:
             if not x["counted"]:
                 cells.append("--")
                 continue
-            lines = _two_lines(plain.time_text(x["recovery_s"]))
+            lines = _two_lines(plain.time_text(x["recovery_s"], x["counted"]))
             # The time covers only the runs that got back: say how many.
             if x["recovered"] < x["counted"]:
                 lines.append(f"back in {x['recovered']} of {x['counted']}")

@@ -1,4 +1,4 @@
-"""Simulated shade cases from the measured two-panel curves, for all seven trackers.
+"""Simulated shade cases from the measured two-panel curves, for all trackers of the harness.
 
 The bench cannot change the shade during a run, so these cases exist only in simulation.
 Trackers use the frozen ``BENCH_TUNING`` settings. The plant is the bench-like one of
@@ -19,7 +19,7 @@ from typing import NamedTuple
 import numpy as np
 
 import mpp_sdk
-from harness.common import BENCH_TUNING, algorithm_specs
+from harness.common import BENCH_TUNING, algorithm_specs, warn_untuned
 from mpp_sdk.converters.sepic import SEPICConverter
 from mpp_sdk.curves import library
 from mpp_sdk.io.simulated import SimulatedSource
@@ -190,21 +190,28 @@ def run(
     return {"power": power, "pmax": pmax, "energy": energy, "kept": kept, "hits": hits}
 
 
+def roster(*, seed: int | None = None, published_only: bool = False) -> list:
+    """The trackers to simulate. The published folder keeps the roster of its tables."""
+    extra = {} if seed is None else {"pso_seed": seed}
+    specs = algorithm_specs(**BENCH_TUNING, **extra)
+    return [s for s in specs if not published_only or s.label in PUBLISHED]
+
+
 def tracker(label: str, start: float, seed: int):
     """A new controller with the frozen settings."""
-    specs = algorithm_specs(**BENCH_TUNING, pso_seed=seed)
-    return next(s for s in specs if s.label == label).make(start)
+    return next(s for s in roster(seed=seed) if s.label == label).make(start)
 
 
 def evaluate(
     cases: list[Scenario],
     load: tuple[np.ndarray, np.ndarray],
     seeds: tuple[int, ...] = SEEDS,
+    published_only: bool = False,
 ) -> list[dict]:
     """One row per run and segment. Global trackers use one start duty."""
     rows = []
     for case in cases:
-        for spec in algorithm_specs(**BENCH_TUNING):
+        for spec in roster(published_only=published_only):
             for start in (0.5,) if spec.label in SEARCH else case.local_starts:
                 for seed in seeds:
                     controller = tracker(spec.label, start, seed)
@@ -260,13 +267,18 @@ def peaks(panel: PanelModel) -> list[tuple[float, float]]:
     return [(float(v[k]), float(p[k])) for k in (p[:half].argmax(), half + p[half:].argmax())]
 
 
-def plot(case: Scenario, load: tuple[np.ndarray, np.ndarray], path: Path) -> None:
+def plot(
+    case: Scenario,
+    load: tuple[np.ndarray, np.ndarray],
+    path: Path,
+    published_only: bool = False,
+) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    specs = algorithm_specs(**BENCH_TUNING)
+    specs = roster(published_only=published_only)
     fig, axes = plt.subplots(len(specs), 1, figsize=(9, 11), sharex=True, sharey=True)
     for ax, spec in zip(axes, specs, strict=True):
         controller = tracker(spec.label, FIGURE_START, FIGURE_SEED)
@@ -288,7 +300,7 @@ def plot(case: Scenario, load: tuple[np.ndarray, np.ndarray], path: Path) -> Non
     plt.close(fig)
 
 
-def bench_check(load: tuple[np.ndarray, np.ndarray]) -> list[str]:
+def bench_check(load: tuple[np.ndarray, np.ndarray], published_only: bool = False) -> list[str]:
     """Table: the static 57 degree runs on the bench against the same case in simulation."""
     case = bench_case()
     panel = case.segments[0][1]
@@ -296,12 +308,12 @@ def bench_check(load: tuple[np.ndarray, np.ndarray]) -> list[str]:
         bench = [r for r in csv.DictReader(handle) if r["block"].endswith("b57")]
     bench = [r for r in bench if r["status"] == "ok"]
     constant = (np.array([0.0, 1.0]), np.array([LOAD_OHM, LOAD_OHM]))
-    sims = [evaluate([case], fit) for fit in (load, constant)]
+    sims = [evaluate([case], fit, published_only=published_only) for fit in (load, constant)]
     lines = [
         "| Tracker | Bench kept [%] (hits) | Sim, fitted load | Sim, constant load |",
         "|---|---|---|---|",
     ]
-    for spec in algorithm_specs(**BENCH_TUNING):
+    for spec in roster(published_only=published_only):
         files = [r["run_id"] for r in bench if r["algorithm"] == spec.label]
         hits = 0
         for name in files:
@@ -309,7 +321,8 @@ def bench_check(load: tuple[np.ndarray, np.ndarray]) -> list[str]:
             tail = samples[-int(len(samples) * TAIL_FRACTION) :]
             hits += bool(on_best_peak(panel, float(np.mean([s.voltage for s in tail]))))
         kept = [float(r["eta_ss_pct"]) for r in bench if r["algorithm"] == spec.label]
-        cells = [f"{np.median(kept):.1f} ({hits}/{len(files)})"]
+        # A tracker that is newer than the session has no bench runs.
+        cells = [f"{np.median(kept):.1f} ({hits}/{len(files)})" if files else "not run"]
         for rows in sims:
             mine = [r for r in rows if r["algorithm"] == spec.label]
             median = np.median([r["power_kept_pct"] for r in mine])
@@ -432,7 +445,7 @@ def report(cases: list[Scenario], rows: list[dict], load: tuple[np.ndarray, np.n
             f"The last column uses a constant load of {LOAD_OHM} Ohm.",
             "The bench values use the power available at the time of each run.",
             "",
-            *bench_check(load),
+            *bench_check(load, published_only=all(r["algorithm"] in PUBLISHED for r in rows)),
             "",
             "The frozen settings were tuned with the constant load, not with the fitted one.",
             "",
@@ -499,21 +512,29 @@ def report(cases: list[Scenario], rows: list[dict], load: tuple[np.ndarray, np.n
     )
 
 
+# The trackers of docs/results/shade_sim.md, which other documents quote.
+PUBLISHED = ("P&O", "InCond", "Fuzzy", "Adaptive P&O", "Scan&Track", "PSO", "AEE")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--out-dir", type=Path, default=ROOT / "docs" / "results")
+    published = ROOT / "docs" / "results"
+    parser.add_argument("--out-dir", type=Path, default=published)
     out: Path = parser.parse_args().out_dir
+    # Other documents quote the published tables: a newer tracker goes to another folder.
+    published_only = out.resolve() == published
     out.mkdir(parents=True, exist_ok=True)
+    warn_untuned(s.label for s in roster(published_only=published_only))
     cases, load = scenarios(), fit_load()
-    rows = evaluate(cases, load)
+    rows = evaluate(cases, load, published_only=published_only)
     with (out / "shade_sim.csv").open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     for case in cases:
-        plot(case, load, out / f"shade_sim_{case.key}.png")
+        plot(case, load, out / f"shade_sim_{case.key}.png", published_only)
     text = report(cases, rows, load)
     (out / "shade_sim.md").write_text(text)
     print(text)

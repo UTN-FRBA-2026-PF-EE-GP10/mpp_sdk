@@ -315,7 +315,9 @@ def cmd_sweep(api: Api, args) -> int:
         f"at {v_mpp:.2f} V, peaks {peaks}"
     )
     if args.save:
-        saved = api("POST", "/api/save-curve", {"label": args.save, "sweep_id": data["seq"]})
+        saved = api(
+            "POST", "/api/save-curve", {"label": args.save, "sweep_id": data.get("sweep_id")}
+        )
         line += f", saved {saved['id']}"
     print(line)
     return OK

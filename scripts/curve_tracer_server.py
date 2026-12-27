@@ -377,16 +377,22 @@ def _lamp_max_power(text: str) -> float:
     return value
 
 
+def _listen_host(host: str | None, demo: bool) -> str:
+    if host:
+        return host
+    # A demo is for one person: do not show its delete endpoints to the network.
+    return "127.0.0.1" if demo else "0.0.0.0"
+
+
 def main() -> None:
     import uvicorn
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--host",
-        default="0.0.0.0",
-        help="address to listen on. 0.0.0.0 (default) lets other machines on the "
-        "network open the workbench - the normal setup for the bench Pi. Use "
-        "127.0.0.1 to reach it only from this machine",
+        help="address to listen on. The default is 0.0.0.0, so other machines on the "
+        "network can open the workbench (the normal setup for the bench Pi). With "
+        "--demo the default is 127.0.0.1 (this machine only)",
     )
     parser.add_argument(
         "--allowed-host",
@@ -432,6 +438,7 @@ def main() -> None:
         f"(default {LAMP_MAX_POWER}, the dimmer firmware cap)",
     )
     args = parser.parse_args()
+    args.host = _listen_host(args.host, args.demo)
 
     lamp_holder = _LampHolder()
     lamp = _LampController(lamp_holder, max_power=args.lamp_max_power)

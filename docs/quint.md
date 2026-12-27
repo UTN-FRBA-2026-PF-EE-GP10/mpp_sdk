@@ -16,16 +16,44 @@ small panel tables instead of real curves. Fuzzy logic has no model.
 | Check | Runs on | Kind | In CI |
 | --- | --- | --- | --- |
 | `quint_mppt.py check` | the hand-written models | random simulation, fixed seed | no |
-| `tests/test_quint_replay.py` | Python classes (P&O also in Rust) | replay of 17 saved traces | yes |
+| `quint_mppt.py verify` | the hand-written models | bounded model checking (Apalache), 10 to 20 steps | no |
+| `tests/test_quint_replay.py` | Python classes (P&O and Probe&Track also in Rust) | replay of 21 saved traces | yes |
 | `tests/test_quint_findings.py` | Python classes | hand-written cases from counterexamples | yes |
 | `tests/test_tracker_invariants.py` | Python classes | every case of small scenario sets, and seeded random long runs | yes |
 
 - The models are a hand-written copy of the trackers. A Quint result is a result about the model.
 - The replay links model and code only on the saved traces. It compares decisions, with small tolerances for AEE.
 - Counterexamples are **not** replayed automatically. A person writes a test on the Python class.
-- There is **no exhaustive model checking** (`quint verify` is not used).
+- Only the bounded checks below cover every execution, and only for a few steps.
 - "Exhaustive" below means every case of one small scenario set. It does not cover all states, panels or times.
 - None of this is a proof.
+
+## Bounded checks
+
+`uv run python scripts/quint_mppt.py verify` uses the Apalache checker. It needs Java. It looks at **every**
+execution up to the number of steps in the table. In these instances the readings are any values of a small set,
+not a panel.
+
+| Instance | Trackers | Invariants | Steps | Time on a laptop |
+| --- | --- | --- | --- | --- |
+| `local_chaos` | P&O, InCond, adaptive P&O | duty and adaptive step in bounds | 10 | 14 s |
+| `scan_chaos` | Scan&Track | duty in bounds, search ends, sizes bounded | 12 | 227 s |
+| `pso_chaos` | PSO | duty in bounds, search ends, sizes bounded | 20 | 77 s |
+| `probe_chaos` | Probe&Track | duty in bounds, search ends, sizes bounded | 10 | 16 s |
+
+No violation was found. As a test of the checker, we removed the duty limit from the P&O model: it found the
+violation in about 10 s.
+
+The number of steps must be larger than what the property is about. A whole search is 10 steps in Scan&Track, 18
+in PSO and 6 in Probe&Track. With 10 steps, "search ends" could not fail for the first two. We broke both models
+so that the search never ends: the check fails at 12 and 20 steps and passes on the real models.
+
+Not covered:
+
+- More steps: `local_chaos` with 20 steps did not finish in 10 minutes.
+- `probe_chaos` with 30 steps, duty limit only, did not finish in 7 minutes (29 steps checked, no violation).
+- AEE: 3 steps of `aee_chaos` did not finish in 25 minutes. AEE has random simulation and Python tests only.
+- The instances with a panel: `local_panel` with 10 steps did not finish in 10 minutes.
 
 ## Invariants by tracker
 
@@ -45,17 +73,17 @@ the last light has one peak: 810 step cases, 24 ramp cases and 10 long runs for 
 "Duty stays within its limits" also has a made-up source that pushes each local tracker to each limit.
 From 0.9 it cannot reach the lower limit, for the reason given below (strict xfail).
 
-| Invariant | P&O | Adaptive P&O | InCond | Fuzzy | Scan&Track | PSO | AEE |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Duty stays within its limits | holds | holds | holds | holds | holds | holds | holds |
-| Step stays within its limits | - | holds | - | - | - | - | - |
-| A search ends in a bounded number of steps | - | - | - | - | holds | holds | holds |
-| Memory and point list stay bounded | - | - | - | - | - | - | holds |
-| No restart in steady light | - | - | - | - | holds | holds | holds |
-| Near the peak after light steps | (1) | (1) | (1) | (1) | fails 363/2430 | fails 415/2430 | fails 412/2430 |
-| Near the peak after ramps | (1) | (1) | (1) | (1) | fails 8/72 | fails 5/72 | fails 2/72 |
-| Near the peak after a moving shade | (2) | (2) | (2) | (2) | fails 24/24 | fails 24/24 | fails 24/24 |
-| Near the peak after a long run | (1) | (1) | (1) | (1) | holds | holds | fails 1/20 |
+| Invariant | P&O | Adaptive P&O | InCond | Fuzzy | Scan&Track | PSO | AEE | Probe&Track |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Duty stays within its limits | holds | holds | holds | holds | holds | holds | holds | holds |
+| Step stays within its limits | - | holds | - | - | - | - | - | - |
+| A search ends in a bounded number of steps | - | - | - | - | holds | holds | holds | holds |
+| Memory and point list stay bounded | - | - | - | - | - | - | holds | - |
+| No restart in steady light | - | - | - | - | holds | holds | holds | holds |
+| Near the peak after light steps | (1) | (1) | (1) | (1) | fails 363/2430 | fails 415/2430 | fails 412/2430 | fails 755/2430 |
+| Near the peak after ramps | (1) | (1) | (1) | (1) | fails 8/72 | fails 5/72 | fails 2/72 | fails 17/72 |
+| Near the peak after a moving shade | (2) | (2) | (2) | (2) | fails 24/24 | fails 24/24 | fails 24/24 | fails 12/24 |
+| Near the peak after a long run | (1) | (1) | (1) | (1) | holds | holds | fails 1/20 | fails 5/20 |
 
 (1) See the next table. (2) Not judged: the panel has two peaks.
 
@@ -82,6 +110,7 @@ Each "fails" is a strict xfail. The reasons seen:
 - Ramps: light in small steps is missed. Some failed runs start no new search, some start one.
 - Moving shade: no tracker starts a new search.
 - Long run: AEE accepts a remembered point away from the peak.
+- Probe&Track, all sets: mostly no probe is in the basin of the best peak. This is the limit of its design.
 
 ## Why we use it
 

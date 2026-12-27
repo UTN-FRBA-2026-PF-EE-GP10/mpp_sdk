@@ -35,6 +35,7 @@ SCENARIOS = [
 
 
 def main() -> None:
+    common.warn_untuned(label for label, *_ in ALGORITHMS)
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
     fig.suptitle("Static MPPT comparison — final operating point", fontweight="bold")
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]

@@ -248,6 +248,11 @@ default.
 - The 45 V input ceiling is above the board's 40 V design limit, by user decision.
 - The gate is also held at 0 before the first INA229 reading and while the readings are stale (50 ticks), in both
   modes. The PowerSupply closed loop seeds again after any such hold.
+- The RP2040 watchdog restarts the board if the gate loop stops for 500 ms (blocking hang or panic). A restart
+  drives the gate and the relay low, and cutoffs and supply mode go back to their defaults.
+- After a watchdog restart the cutoff is latched: the gate stays off until the host resets the cutoff. The lamp is
+  held off too, until the host sends a lamp OFF. For 60 s after boot the `0xD2` reply has flag bit 6 set
+  ("restarted by itself"), and the automated session does not retry by itself. Not yet tested on the board.
 
 ### Entering PowerSupply mode
 
@@ -283,7 +288,8 @@ the board's 2/3-wire jumper.
 
 `ADC_PWR`, `ADC_VOUT`, `ADC_Input_Curr` (GPIO26-28) are read:
 
-- in `MppTracker`: after each duty change (logged as `settled ADC:`) and every 10 ms while idle (cutoffs, LEDs);
+- in `MppTracker`: after each duty change (logged as `settled ADC:`) and every 10 ms while idle (cutoffs, LEDs).
+  The cutoffs also get each reading of the settle wait and the burst;
 - in `PowerSupply`: all the time.
 
 #### Calibration (`adc_cal.rs`)

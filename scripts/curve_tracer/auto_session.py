@@ -24,7 +24,12 @@ from mpp_sdk.sessions.heat import (
     estimate_cooling,
 )
 from mpp_sdk.sessions.positions import angle_text
-from scripts.curve_tracer.lamp import LIT_WAIT_S, NOT_FIRING, checked_power
+from scripts.curve_tracer.lamp import (
+    LIT_WAIT_S,
+    NOT_FIRING,
+    PICO_RESTARTED,
+    checked_power,
+)
 from scripts.curve_tracer.limits import (
     _LAMP_STEP_MARGIN_S,
     _LAMP_STEP_MAX_ON_S,
@@ -230,6 +235,8 @@ class AutoSessionRunner:
         def plain(text: str) -> str:
             return text.replace("{", "{{").replace("}", "}}")
 
+        if state == "failed":
+            return "The session stopped on an error. Nothing is being measured."
         if it is None:
             return {"done": "All measurements are done.", "aborted": "Stopped."}.get(state, "")
         if state == "waiting_operator":
@@ -458,12 +465,17 @@ class AutoSessionRunner:
                         self._lamp_off()
                         error = str(exc)
                         dark = _DARK_MARK in error and self._lamp_healthy()
-                        retry = (exc.transient and retries < _AUTO_RETRIES) or (
-                            dark and dark_retries < _DARK_RETRIES
+                        # A restart needs a person at the board: never relight.
+                        restarted = self._pico_restarted()
+                        retry = not restarted and (
+                            (exc.transient and retries < _AUTO_RETRIES)
+                            or (dark and dark_retries < _DARK_RETRIES)
                         )
                         if retry and self._operator_offs() == self._offs:
                             self._log_retry(item, error)
                             self._sleep(_RETRY_DELAY_S * self._time_scale)
+                            restarted = self._pico_restarted()  # the board may be back now
+                            retry = not restarted
                         # Read again: OFF can arrive during the delay.
                         if retry and self._operator_offs() == self._offs:
                             if dark:
@@ -473,6 +485,8 @@ class AutoSessionRunner:
                             continue
                         if retry:
                             error += " (not retried: the operator switched the lamp off)"
+                        if restarted and PICO_RESTARTED not in error:
+                            error += f" ({PICO_RESTARTED})"
                         self._mark(item, "failed", error=error, finished_at=_now())
                         choice = self._pause(error)
                         self._offs = self._operator_offs()  # the operator said go on
@@ -508,6 +522,14 @@ class AutoSessionRunner:
             return False
         status = lamp.snapshot()
         return bool(status.get("link_ok")) and not status.get("tripped")
+
+    def _pico_restarted(self) -> bool:
+        """Read the lamp status now: True when the Pico says it restarted by itself."""
+        lamp = None if self._io is None else self._io.lamp
+        if lamp is None:
+            return False
+        lamp.refresh_once()
+        return bool(lamp.snapshot().get("pico_restarted"))
 
     def _pause(self, reason: str) -> str:
         """Wait for retry or skip. No lamp is on here. Abort ends the wait."""
@@ -589,6 +611,9 @@ class AutoSessionRunner:
                     raise ItemFailed(f"the dimmer is not available: {snap.get('error')}")
                 if snap.get("tripped"):
                     raise ItemFailed("the dimmer exposure limiter has tripped")
+                # Also without a failed item: the OFF between items opens the Pico's gate.
+                if snap.get("pico_restarted"):
+                    raise ItemFailed(PICO_RESTARTED)
                 # The dimmer counts real seconds: bring its budget to the scaled clock of a demo.
                 deficit = need - (snap.get("budget_s") or 0.0) * scale
                 if deficit <= 0:
@@ -819,6 +844,10 @@ class AutoSessionRunner:
             if time.monotonic() - t0 > limit:
                 raise ItemFailed("run did not finish in time", transient=True)
             time.sleep(self._poll_s)
+        # The samples are gone and the disk will most likely fail again: never relight for this.
+        reason = str(snap.get("abort_reason"))
+        if not snap.get("saved_run_id") and "failed to save:" in reason:
+            raise ItemFailed(f"the run was not saved: {reason}")
         if snap.get("aborted"):
             reason = str(snap.get("abort_reason"))
             # A safety limit or a Stop is never retried.

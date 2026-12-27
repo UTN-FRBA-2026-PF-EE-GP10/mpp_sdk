@@ -21,6 +21,7 @@ Run with::
     uv run scripts/export_iv_plecs.py
 """
 
+import re
 from datetime import date
 from pathlib import Path
 
@@ -54,6 +55,8 @@ construction (plant-vs-plant layer of the sim-to-real protocol in
 docs/methodology.md).
 
 Last generated: {today}.
+
+`MPPT_SERIE_PyO.plecs` is the PLECS model of the series string.
 """
 
 
@@ -77,13 +80,27 @@ def export(irr: tuple[float, float], out_dir: Path) -> Path:
     return path
 
 
+def write_readme(out_dir: Path, today: str, changed: bool) -> None:
+    """Write the README. A new date alone is not a reason to change the file."""
+    readme = out_dir / "README.md"
+    text = README.format(n=N_POINTS, today=today)
+    date_line = re.compile(r"^Last generated: .*$", re.MULTILINE)
+    same = readme.exists() and date_line.sub("", readme.read_text()) == date_line.sub("", text)
+    if same and not changed:
+        return
+    readme.write_text(text)
+    print(f"wrote {readme}")
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    changed = False
     for irr in (FULL, SHADED):
-        print(f"wrote {export(irr, OUT_DIR)}")
-    readme = OUT_DIR / "README.md"
-    readme.write_text(README.format(n=N_POINTS, today=date.today().isoformat()))
-    print(f"wrote {readme}")
+        old = {p: p.read_bytes() for p in OUT_DIR.glob("*.csv")}
+        path = export(irr, OUT_DIR)
+        changed |= old.get(path) != path.read_bytes()
+        print(f"wrote {path}")
+    write_readme(OUT_DIR, date.today().isoformat(), changed)
 
 
 if __name__ == "__main__":

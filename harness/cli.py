@@ -23,7 +23,7 @@ _COMMANDS: dict[str, tuple[str, bool]] = {
     "compare-rescan": ("harness.compare_rescan", False),
     "compare-bank": ("harness.compare_bank", False),
     "compare-seeds": ("harness.compare_seeds", False),
-    "compare-measured": ("harness.compare_measured", False),
+    "compare-measured": ("harness.compare_measured", True),
     "compare-anova": ("harness.compare_anova", True),
     "compare-hardware": ("harness.compare_hardware", False),
     "thesis-results": ("scripts.make_thesis_results", True),

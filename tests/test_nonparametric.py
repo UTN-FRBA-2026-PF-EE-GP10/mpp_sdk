@@ -138,6 +138,7 @@ def test_friedman_decimals_decide_the_ties():
         [[]],
         [[1.0]],
         [[1.0, 2.0, 3.0], [1.0, 2.0]],
+        [[1.0, 2.0], [1.0, 2.0, 3.0]],
         [[1.0, 2.0], []],
         [[1.0, float("nan")], [1.0, 2.0]],
         [[1.0, float("inf")], [1.0, 2.0]],
@@ -673,3 +674,21 @@ def test_clopper_pearson_matches_scipy():
                 confidence, "exact"
             )
             assert upper.high == pytest.approx(float(want.high), abs=1e-9)
+
+
+def test_a_bool_is_not_a_measurement_or_a_number_of_decimals():
+    # bool is an int to Python: a pass/fail flag in the data must not be ranked.
+    assert npm.complete_blocks([(1.0, True), (1.0, 2.0)]) == (((1.0, 2.0),), (0,))
+    with pytest.raises(ValueError):
+        npm.wilcoxon_signed_rank([1.0, 2.0], decimals=True)
+
+
+def test_wilcoxon_p_is_never_above_one():
+    # Both tails hold the middle of the distribution, so twice the smaller one is 1.5.
+    assert npm.wilcoxon_signed_rank([1.0, -1.0], decimals=None).p_value == 1.0
+
+
+def test_hodges_lehmann_interval_exists_when_the_tail_is_exactly_reachable():
+    # Five values: the chance of one tail end is exactly 1/32.
+    result = npm.hodges_lehmann([1.0, 2.0, 3.0, 4.0, 5.0], decimals=None, confidence=0.9375)
+    assert (result.ci_low, result.ci_high, result.confidence_achieved) == (1.0, 5.0, 0.9375)

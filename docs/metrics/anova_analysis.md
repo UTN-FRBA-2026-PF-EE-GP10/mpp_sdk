@@ -129,9 +129,8 @@ All three are in `anova_interaction.png`.
 
 ```bash
 uv run mpp-sdk compare-anova                          # simulate the runs, then analyse
-uv run mpp-sdk compare-anova --csv metrics.csv        # analyse bench runs
 uv run mpp-sdk compare-anova --csv metrics.csv \
-    --metric nrmse --algorithm-col algorithm --scenario-col b_angle
+    --metric eta_ss_pct --scenario-col b_angle      # analyse a session's metrics.csv
 ```
 
 - The CSV has one row per run: an algorithm column, a scenario column and the metric column.

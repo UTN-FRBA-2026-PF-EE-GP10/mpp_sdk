@@ -20,7 +20,8 @@ use embassy_rp::pio::{InterruptHandler as PioInterruptHandler, Pio};
 use embassy_rp::pio_programs::ws2812::{Grb, PioWs2812, PioWs2812Program};
 use embassy_rp::pwm::{Config as PwmConfig, Pwm};
 use embassy_rp::spi::{Config as SpiConfig, Phase, Polarity, Spi};
-use embassy_time::Timer;
+use embassy_rp::watchdog::{ResetReason, Watchdog};
+use embassy_time::{Duration, Timer};
 use ina229::Ina229;
 use max31865::Max31865;
 use portable_atomic::{AtomicBool, AtomicI16, AtomicU8, AtomicU16, AtomicU32, Ordering};
@@ -429,7 +430,17 @@ async fn onchip_adc_task(
 
             loop {
                 let raw = adc.blocking_read(&mut ch_pwr).unwrap_or(0);
-                let mv = pwr_divider_to_actual_mv(raw_to_mv(raw)) as i32;
+                let pwr_mv = pwr_divider_to_actual_mv(raw_to_mv(raw));
+                let mv = pwr_mv as i32;
+                // The cutoffs read the live values. Keep them fresh through
+                // the settle wait and the burst below, which take about 45 ms.
+                ADC_RAW_PWR.store(raw, Ordering::Relaxed);
+                ADC_LIVE_PWR_MV.store(pwr_mv, Ordering::Relaxed);
+                if let Ok(raw) = adc.blocking_read(&mut ch_vout) {
+                    ADC_RAW_VOUT.store(raw, Ordering::Relaxed);
+                    ADC_LIVE_VOUT_MV
+                        .store(vout_divider_to_actual_mv(raw_to_mv(raw)), Ordering::Relaxed);
+                }
 
                 if settle_idx < 8 {
                     settle_buf[settle_idx] = mv;
@@ -466,6 +477,16 @@ async fn onchip_adc_task(
                 pwr_samples[i] = adc.blocking_read(&mut ch_pwr).unwrap_or(0);
                 vout_samples[i] = adc.blocking_read(&mut ch_vout).unwrap_or(0);
                 iin_samples[i] = adc.blocking_read(&mut ch_iin).unwrap_or(0);
+                ADC_RAW_PWR.store(pwr_samples[i], Ordering::Relaxed);
+                ADC_LIVE_PWR_MV.store(
+                    pwr_divider_to_actual_mv(raw_to_mv(pwr_samples[i])),
+                    Ordering::Relaxed,
+                );
+                ADC_RAW_VOUT.store(vout_samples[i], Ordering::Relaxed);
+                ADC_LIVE_VOUT_MV.store(
+                    vout_divider_to_actual_mv(raw_to_mv(vout_samples[i])),
+                    Ordering::Relaxed,
+                );
                 Timer::after_micros(800).await;
             }
 
@@ -546,6 +567,11 @@ async fn onchip_adc_task(
 }
 
 const NEOPIXEL_COUNT: usize = 4;
+
+/// Much longer than any blocking step between two passes of the gate loop.
+const WATCHDOG_TIMEOUT: Duration = Duration::from_millis(500);
+/// Kept in a scratch register, which survives a watchdog reset.
+const WATCHDOG_ARMED: u32 = 0x5744_4f47;
 
 /// Converts a raw 12-bit ADC reading (0..=4095) to an RGB status color:
 /// - Below 50% (< 2048): Green
@@ -728,9 +754,6 @@ async fn main(spawner: Spawner) {
 
     spawner.spawn(mode_tracker::tracker_task().unwrap());
 
-    // I2C_SDA (GPIO5) and I2C_SCL (GPIO6) to the lamp dimmer, bit-banged.
-    spawner.spawn(dimmer::dimmer_task(Flex::new(p.PIN_5), Flex::new(p.PIN_6)).unwrap());
-
     let mut tick: u32 = 0;
     let mut psu_closed_loop = mode_power_supply::ClosedLoopState::new();
     let mut ina_watch = InaWatch::new(INA_LIVE_COUNT.load(Ordering::Relaxed));
@@ -738,7 +761,28 @@ async fn main(spawner: Spawner) {
     let mut ina_stale = true;
     let mut range_mismatches: u8 = 0;
 
+    // A blocking hang or a panic stops this loop, and the PWM would keep its
+    // last duty. The watchdog reset drives the gate and the relay low.
+    let mut watchdog = Watchdog::new(p.WATCHDOG);
+    // The host keeps sending its duty and lamp keepalive after a reset and does
+    // not know about it. Latch the cutoff until the host resets it, and hold the
+    // lamp until the host sends OFF.
+    // The scratch value tells our timeout from the reboot after a flash.
+    let restarted = matches!(watchdog.reset_reason(), Some(ResetReason::TimedOut))
+        && watchdog.get_scratch(0) == WATCHDOG_ARMED;
+    if restarted {
+        CUTOFF_TRIPPED.store(true, Ordering::Relaxed);
+        defmt::error!("restarted by the watchdog, cutoff latched");
+    }
+    // I2C_SDA (GPIO5) and I2C_SCL (GPIO6) to the lamp dimmer, bit-banged.
+    spawner.spawn(dimmer::dimmer_task(Flex::new(p.PIN_5), Flex::new(p.PIN_6), restarted).unwrap());
+    watchdog.set_scratch(0, WATCHDOG_ARMED);
+    watchdog.pause_on_debug(true);
+    watchdog.start(WATCHDOG_TIMEOUT);
+
     loop {
+        watchdog.feed(WATCHDOG_TIMEOUT);
+
         // The gate must stay off both while a sweep is running
         // (TRACER_ACTIVE) and for as long as the relay stays engaged
         // afterward (RELAY_ENGAGED can outlive TRACER_ACTIVE - see its

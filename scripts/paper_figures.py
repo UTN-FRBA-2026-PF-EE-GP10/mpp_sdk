@@ -21,6 +21,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 
 from mpp_sdk import nonparametric as npt
 from mpp_sdk.reports import dynamic
@@ -31,6 +32,8 @@ SESSIONS = {
     name: ROOT / "data" / "bench" / f"two_panels_50R_20261226_{name}"
     for name in ("comparison", "recall", "replication")
 }
+# The later session that compared the revised AEE. It is not part of the paper's tables.
+AEE_V2_SESSION = ROOT / "data" / "bench" / "two_panels_50R_20261226_aee_v2"
 SIMULATION = ROOT / "docs" / "results" / "shade_sim.csv"
 
 GLOBAL = ("AEE", "PSO", "Scan&Track")
@@ -223,7 +226,8 @@ def figure_examples():
         2, 4, figsize=(TWO_COLUMNS, 3.0), sharex=True, sharey=True, layout="constrained"
     )
     for ax, (name, row) in zip(axes.flat, chosen.items(), strict=False):
-        samples = runs[row["run_id"]].samples
+        key = row["run_id"]
+        samples = runs[key].samples
         ax.axhline(row["p_ref_w"], color=INK, lw=0.9, ls="--")
         ax.plot(
             [s.t for s in samples],
@@ -406,7 +410,159 @@ def pair_table(session: str, block: str, metric: str) -> str:
         if equivalent:
             row.append(equivalent.get((a, b), "") or "not tested")
         rows.append(row)
-    return table(header, rows)
+    text = table(header, rows)
+    if equivalent:
+        text += (
+            "\n\nThe interval shown is the confidence interval of the difference. "
+            '"Equivalent" uses a separate test (TOST, 90 % interval) with a margin of 1 point, '
+            "so it can say yes for a pair with a significant difference."
+        )
+    return text
+
+
+# --- checks on the runs themselves ----------------------------------------
+
+FLOOR_MARGIN = 0.006  # duty above the lower limit that still counts as "at the floor"
+BIG_JUMP = 0.1
+
+
+def full_light_steps(directory: Path, block: str) -> dict[str, list[tuple[bool, float]]]:
+    """For each tracker, one entry per later full-light step of each run: did the
+    step end at the lower duty limit (mean duty of the last second), and what
+    fraction of the step was spent there?"""
+    out: dict[str, list[tuple[bool, float]]] = defaultdict(list)
+    for group in dynamic.analyse_session(*load_from_directory(directory)):
+        if group.block != block:
+            continue
+        full = max(p.power for p in group.plateaus)
+        for entry in group.entries:
+            if entry.result is None:  # an aborted or faulty run is not graded
+                continue
+            run = group.run_records[entry.run_id]
+            floor = run.settings["algorithm_params"]["min_duty"] + FLOOR_MARGIN
+            for plateau in dynamic.run_plateaus(run, group.plateaus):
+                if plateau.index == 1 or plateau.power != full:
+                    continue
+                # `<=` so that the last step keeps the last sample.
+                step = [x for x in run.samples if plateau.start_s <= x.t <= plateau.end_s]
+                tail = [x.duty for x in step if x.t >= plateau.end_s - 1.0]
+                if not tail:
+                    raise ValueError(f"{entry.run_id}: no sample at the end of a step")
+                share = sum(x.duty <= floor for x in step) / len(step)
+                out[entry.algorithm].append((mean(tail) <= floor, share))
+    return out
+
+
+def first_read_error(angle: str = "57") -> dict[str, list[float]]:
+    """Static runs: after a duty step larger than `BIG_JUMP` to a duty under 0.3,
+    the difference in volts between the first reading and the next one, taken
+    while the duty stays almost the same."""
+    rows = [r for r in static_rows("comparison") if r["b_angle"] == angle]
+    _, _, runs = load_from_directory(SESSIONS["comparison"])
+    found: dict[str, list[float]] = defaultdict(list)
+    for row in rows:
+        key = row["run_id"]
+        samples = runs[key].samples
+        # The duty sent after sample k-1 is read at sample k.
+        for a, b, c, d in zip(samples, samples[1:], samples[2:], samples[3:], strict=False):
+            if abs(b.duty - a.duty) > BIG_JUMP and b.duty < 0.3 and abs(c.duty - b.duty) < 0.02:
+                found[row["algorithm"]].append(abs(c.voltage - d.voltage))
+    return found
+
+
+DUTY_BANDS = ((0.10, 0.16), (0.16, 0.25), (0.25, 0.40), (0.40, 0.60))
+SMALL_STEP = 0.025
+
+
+def late_fraction(angle: str, low: float, high: float) -> tuple[int, float]:
+    """The part of the voltage response to a small duty step that shows one
+    control period late, from a two-term least-squares fit over the static runs:
+    dv[k] = now * dd[k-1] + late * dd[k-2]. 0 means the converter had settled."""
+    _, _, runs = load_from_directory(SESSIONS["comparison"])
+    rows = [r for r in static_rows("comparison") if r["b_angle"] == angle]
+    terms: list[tuple[float, float]] = []
+    changes: list[float] = []
+    for row in rows:
+        samples = runs[row["run_id"]].samples
+        for k in range(4, len(samples)):
+            d1, d2, d3 = (samples[k - n].duty for n in (1, 2, 3))
+            if not all(low <= d < high for d in (d1, d2, d3)):
+                continue
+            if abs(d1 - d2) > SMALL_STEP or abs(d2 - d3) > SMALL_STEP:
+                continue
+            terms.append((d1 - d2, d2 - d3))
+            changes.append(samples[k].voltage - samples[k - 1].voltage)
+    if len(terms) < 30:
+        return len(terms), float("nan")
+    now, late = np.linalg.lstsq(np.array(terms), np.array(changes), rcond=None)[0]
+    return len(terms), float(late / (now + late))
+
+
+def checks() -> list[str]:
+    static = static_rows("comparison")
+    duties = sorted({r["initial_duty"] for r in static})
+    parts = ["## Static light: energy [%] by start duty", "Median of the runs that started there."]
+    for angle in ("57", "90"):
+        rows = []
+        for name in ORDER:
+            cells = [name]
+            for duty in duties:
+                values = [
+                    r["eta_run_pct"]
+                    for r in static
+                    if (r["b_angle"], r["algorithm"], r["initial_duty"]) == (angle, name, duty)
+                ]
+                cells.append(f"{median(values):.1f} (n={len(values)})" if values else "not run")
+            rows.append(cells)
+        parts += [
+            f"Panel B at {angle} degrees:",
+            table(["Tracker", *(f"D = {d:.2f}" for d in duties)], rows),
+        ]
+    floor_rows = []
+    for label, directory, block in (
+        ("comparison dyn90", SESSIONS["comparison"], "dyn90"),
+        ("comparison dyn57", SESSIONS["comparison"], "dyn57"),
+        ("recall rec57", SESSIONS["recall"], "rec57"),
+        ("AEE v2 rec57", AEE_V2_SESSION, "rec57"),
+    ):
+        steps = full_light_steps(directory, block)
+        for name in (*ORDER, NO_MEMORY, "AEE v2"):
+            if found := steps.get(name):
+                ended = sum(at_end for at_end, _ in found)
+                long = sum(share > 0.3 for _, share in found)
+                floor_rows.append([label, name, f"{ended} of {len(found)}", f"{long}"])
+    errors = first_read_error()
+    settle_rows = []
+    for angle in ("57", "90"):
+        for low, high in DUTY_BANDS:
+            count, late = late_fraction(angle, low, high)
+            if np.isfinite(late):
+                settle_rows.append([angle, f"{low:.2f} to {high:.2f}", str(count), f"{late:.2f}"])
+    parts += [
+        "## Static light: part of a duty step that shows one period late",
+        f"Least-squares fit over steps of {SMALL_STEP} or less. 0 means the converter had "
+        "settled when it was read. It is a fit to the run data, not a scope measurement.",
+        table(["Panel B [deg]", "Duty band", "Samples", "Late part"], settle_rows),
+        "## Changing light: returns to full light that end at the duty floor",
+        f"A step ends at the floor when the mean duty of its last second is within {FLOOR_MARGIN} "
+        "of the lower limit. Step 1 does not count.",
+        table(["Block", "Tracker", "Ends at the floor", "Over 30 % of the step there"], floor_rows),
+        "Runs without recorded lamp times assume that the lamp steps 1 s before the planned time. "
+        "Without that lead, some counts in the last column are lower.",
+        "## Static light at 57 degrees: the first reading after a large duty step",
+        f"Duty step larger than {BIG_JUMP} to a duty under 0.3. The error is the voltage "
+        "difference between that reading and the next one. The duty may still move by less "
+        "than 0.02.",
+        table(
+            ["Tracker", "Steps", "Median error [V]", "Largest [V]"],
+            [
+                [n, str(len(errors[n])), f"{median(errors[n]):.1f}", f"{max(errors[n]):.1f}"]
+                for n in ORDER
+                if errors.get(n)
+            ],
+        ),
+    ]
+    return parts
 
 
 def tables() -> str:
@@ -439,7 +595,8 @@ def tables() -> str:
                 f"Hodges-Lehmann estimate with its {level} "
                 "interval, exact Wilcoxon test, Holm over the pairs of this table."
                 + (
-                    " A run that never settles counts with the end of its run, so its "
+                    " A run that never settles counts with the length of the longest run of the "
+                    "block, so its "
                     "differences are limits, not measured times."
                     if metric == "settling_s"
                     else ""
@@ -485,6 +642,7 @@ def tables() -> str:
         "Paired differences of the energy, Holm over the pairs of this table:",
         pair_table("replication", "b57", "eta_run_pct"),
     ]
+    parts += checks()
     simulation = simulation_energy()
     parts += [
         "## Changing shade, simulation only: mean energy [%]",
@@ -497,6 +655,97 @@ def tables() -> str:
     return "\n\n".join(parts) + "\n"
 
 
+# A diagram of the work flow, not a result, so it is not in `FIGURES`.
+CYCLE = (
+    ("Write", "Python class\nstep(v, i)", True),
+    ("Simulate,\ntune", "measured curves", True),
+    ("Model check", "Quint model", True),
+    ("Run on\nthe bench", "tracker on\nthe host", True),
+    ("Compare", "paired tests", True),
+    ("Port", "Rust, no_std", False),
+    ("On the\nboard", "RP2040", False),
+)
+
+
+def figure_cycle():
+    """The stages of a tracker. Dashed boxes: done only for some trackers."""
+    fig, ax = plt.subplots(figsize=(TWO_COLUMNS, 1.1), layout="constrained")
+    ax.set_axis_off()
+    ax.set_xlim(0, len(CYCLE))
+    ax.set_ylim(0, 1)
+    for i, (title, detail, every_tracker) in enumerate(CYCLE):
+        style = "-" if every_tracker else "--"
+        box = plt.Rectangle((i + 0.06, 0.12), 0.8, 0.76, fill=False, ec=BLUE, lw=1.0, ls=style)
+        ax.add_patch(box)
+        ax.text(i + 0.46, 0.66, title, ha="center", va="center", fontsize=6.5, weight="bold")
+        ax.text(i + 0.46, 0.32, detail, ha="center", va="center", fontsize=6)
+        if i:
+            ax.annotate(
+                "",
+                xy=(i + 0.06, 0.5),
+                xytext=(i - 0.14, 0.5),
+                arrowprops={"arrowstyle": "->", "color": GREY, "lw": 0.8},
+            )
+    return fig
+
+
+#: Blocks of the system diagram: name -> (column, row, label).
+BLOCKS = {
+    "dimmer": (0, 1, "Dimmer\n(ESP32-C3)"),
+    "pico": (1, 1, "RP2040 (Pico)\nsweep, PWM, limits"),
+    "pi": (2, 1, "Raspberry Pi\ntracker (Python)"),
+    "lamp": (0, 0, "Halogen lamp\n1500 W, 220 V"),
+    "panels": (1, 0, "Two panels\nin series"),
+    "sepic": (2, 0, "SEPIC board\nINA229 reads V, I"),
+    "load": (3, 0, "Resistive load\n50 ohm"),
+}
+#: (from, to, label of the signal or of the power path, is power, two ways).
+LINKS = (
+    ("pico", "dimmer", "I2C", False, False),
+    ("pico", "pi", "SPI", False, True),
+    ("pico", "sepic", "duty; V, I", False, True),
+    ("dimmer", "lamp", "mains", True, False),
+    ("lamp", "panels", "light", True, False),
+    ("panels", "sepic", "", True, False),
+    ("sepic", "load", "", True, False),
+)
+
+
+def figure_system():
+    """The bench. Thick lines carry power or light, thin lines carry signals."""
+    fig, ax = plt.subplots(figsize=(TWO_COLUMNS, 1.8), layout="constrained")
+    ax.set_axis_off()
+    ax.set_xlim(-0.5, 3.5)
+    ax.set_ylim(-0.4, 1.4)
+    for column, row, label in BLOCKS.values():
+        box = plt.Rectangle((column - 0.38, row - 0.27), 0.76, 0.54, fill=False, ec=BLUE, lw=1.0)
+        ax.add_patch(box)
+        ax.text(column, row, label, ha="center", va="center", fontsize=6.5)
+    for start, end, label, power, two_ways in LINKS:
+        (x0, y0, _), (x1, y1, _) = BLOCKS[start], BLOCKS[end]
+        # Trim both ends to the edge of the boxes.
+        span = max(abs(x1 - x0) / 0.38, abs(y1 - y0) / 0.27)
+        a = (x0 + (x1 - x0) / span, y0 + (y1 - y0) / span)
+        b = (x1 - (x1 - x0) / span, y1 - (y1 - y0) / span)
+        ax.annotate(
+            "",
+            xy=b,
+            xytext=a,
+            arrowprops={
+                "arrowstyle": "<->" if two_ways else "->",
+                "color": GREY,
+                "lw": 2.0 if power else 0.8,
+            },
+        )
+        middle = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        # Above a horizontal link, to the right of the others.
+        if y0 == y1:
+            ax.text(middle[0], middle[1] + 0.05, label, ha="center", fontsize=6, color=GREY)
+        else:
+            ax.text(middle[0] + 0.06, middle[1], label, va="center", fontsize=6, color=GREY)
+    return fig
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out-dir", type=Path, default=ROOT / "docs" / "results" / "paper")
@@ -505,6 +754,10 @@ def main(argv: list[str] | None = None) -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     with plt.rc_context(STYLE):
         for name, build in FIGURES.items():
+            fig = build()
+            fig.savefig(args.out_dir / f"{name}.{args.format}", dpi=300)
+            plt.close(fig)
+        for name, build in (("fig0_cycle", figure_cycle), ("fig0_system", figure_system)):
             fig = build()
             fig.savefig(args.out_dir / f"{name}.{args.format}", dpi=300)
             plt.close(fig)
