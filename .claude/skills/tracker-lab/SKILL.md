@@ -10,7 +10,7 @@ steps in order. Do not skip a step to get a better number.
 
 ## 0. Write the claim first
 
-In the tracker issue, before any code:
+In a new GitHub issue, before any code:
 
 - What fails today, with the test, simulation or run that shows it.
 - What the change does, in two or three sentences.
@@ -114,4 +114,4 @@ Use the `assisted-measurement` skill. A preset is in
 - A result that is not significant stays "not significant". Do not add rounds to
   a finished test. A new test needs its own plan.
 - If the settings or the analysis rules changed after you saw the data, say so.
-- Move confirmed weaknesses to the tracker issue.
+- Open a GitHub issue for each confirmed weakness.

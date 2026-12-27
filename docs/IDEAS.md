@@ -1,7 +1,6 @@
 # Ideas and framing
 
 Working notes for the thesis and a possible paper. These are not results and not promises.
-Open work is in the [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/304).
 
 ## What the work is
 
