@@ -28,11 +28,7 @@ htmlcov/
 .coverage
 .coverage.*
 
-# Generated PDFs under entregables/ (built by gen_pdfs.py from .md and .svg).
-# The .svg sources are committed; PDFs are an artifact.
-entregables/**/*.pdf
 harness/output/
-entregables/**/*.pptx
 
 # Captured I-V curves and MPPT runs - operator measurement data, not repo
 # content. See data/README.md and AGENTS.md "What not to commit".
