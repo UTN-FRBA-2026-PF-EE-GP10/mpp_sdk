@@ -804,6 +804,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#replicating-on-another-rig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replicating on another rig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#scenarios" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2657,6 +2668,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#replicating-on-another-rig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Replicating on another rig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#scenarios" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2897,17 +2919,17 @@ executes the plan step by step.</p>
 <td>B at 90 degrees (S1 by passes, then S3), then 57 degrees (S2 by passes); needs a lamp (<a href="../automated_session/#one-hour-session">details</a>)</td>
 </tr>
 <tr>
-<td><code>one-hour-57</code></td>
+<td><code>one-hour-two-peaks-first</code></td>
 <td>two in series</td>
 <td>the same runs as <code>one-hour</code>, with 57 degrees first</td>
 </tr>
 <tr>
-<td><code>rehearsal</code>, <code>rehearsal-57</code></td>
+<td><code>rehearsal</code>, <code>rehearsal-two-peaks</code></td>
 <td>two in series</td>
 <td>short check of the seven trackers at one angle; run it before the comparison</td>
 </tr>
 <tr>
-<td><code>comparison</code>, <code>comparison-57</code></td>
+<td><code>comparison</code>, <code>comparison-two-peaks-first</code></td>
 <td>two in series</td>
 <td>seven trackers, static and changing lamp at 90 and 57 degrees; needs a lamp (<a href="../automated_session/#comparison-session">details</a>)</td>
 </tr>
@@ -2917,28 +2939,39 @@ executes the plan step by step.</p>
 <td>recall test at 57 degrees: repeating light, duty floor 0.05; needs a lamp (<a href="../automated_session/#recall-test">details</a>)</td>
 </tr>
 <tr>
-<td><code>comparison-recall</code>, <code>comparison-recall-57</code></td>
+<td><code>comparison-recall</code>, <code>comparison-recall-two-peaks-first</code></td>
 <td>two in series</td>
 <td><code>comparison</code> plus the recall test; needs a lamp</td>
 </tr>
 <tr>
-<td><code>recall-new-57</code></td>
+<td><code>recall-new-levels</code></td>
 <td>two in series</td>
 <td>control of the recall test: no light level comes back; needs a lamp</td>
 </tr>
 <tr>
-<td><code>replication-57</code></td>
+<td><code>replication</code></td>
 <td>two in series</td>
 <td>AEE, PSO, Scan&amp;Track and P&amp;O by passes at 57 degrees; needs a lamp</td>
 </tr>
 <tr>
-<td><code>aee-v2-57</code></td>
+<td><code>aee-v2</code></td>
 <td>two in series</td>
 <td><code>AEE v2</code> against the frozen <code>AEE</code> at 57 degrees; needs a lamp</td>
 </tr>
 </tbody>
 </table>
-<p>Get one with <code>get_protocol(id)</code>. List them with <code>list_protocols()</code>.</p>
+<p>Get one with <code>get_protocol(id)</code>. List them with <code>list_protocols()</code>.
+The old ids that end in <code>-57</code> still work (<code>PROTOCOL_ALIASES</code>).</p>
+<h2 id="replicating-on-another-rig">Replicating on another rig<a class="headerlink" href="#replicating-on-another-rig" title="Permanent link">&para;</a></h2>
+<p>57 degrees is the tilt of panel B on our rig. What matters is that the two panels get different
+light, so the curve has two power peaks.</p>
+<ol>
+<li>Set both panels in series. Tilt panel B and take a sweep (<code>scripts/bench.py sweep --lamp 0.59</code>).</li>
+<li>Change the tilt until the sweep shows two peaks. Write down the angle.</li>
+<li>Start the preset with that angle: <code>scripts/bench.py campaign start --protocol replication --two-peak-angle 50</code>.
+   The server API takes the same value as <code>two_peak_angle</code>.</li>
+</ol>
+<p>The angle replaces 57 in the block ids, record names, operator steps and title. It is an integer from 0 to 89.</p>
 <h2 id="scenarios">Scenarios<a class="headerlink" href="#scenarios" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>S1, single peak.</strong> Local algorithms (P&amp;O, InCond, Fuzzy) at start duty
@@ -3297,21 +3330,21 @@ preset uses 15 s runs (150 steps) with the bench tuning.</p>
 <td>about 1.5 h (about 1.9 h with a lamp at 60 degrees)</td>
 </tr>
 <tr>
-<td><code>one-hour</code>, <code>one-hour-57</code></td>
+<td><code>one-hour</code>, <code>one-hour-two-peaks-first</code></td>
 <td>40</td>
 <td>14</td>
 <td>2</td>
 <td>about 0.5 h (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
-<td><code>rehearsal</code>, <code>rehearsal-57</code></td>
+<td><code>rehearsal</code>, <code>rehearsal-two-peaks</code></td>
 <td>14</td>
 <td>8</td>
 <td>1</td>
 <td>about 15 min (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
-<td><code>comparison</code>, <code>comparison-57</code></td>
+<td><code>comparison</code>, <code>comparison-two-peaks-first</code></td>
 <td>196</td>
 <td>36</td>
 <td>2</td>
@@ -3325,28 +3358,28 @@ preset uses 15 s runs (150 steps) with the bench tuning.</p>
 <td>about 23 min (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
-<td><code>comparison-recall</code>, <code>comparison-recall-57</code></td>
+<td><code>comparison-recall</code>, <code>comparison-recall-two-peaks-first</code></td>
 <td>231</td>
 <td>40</td>
 <td>2</td>
 <td>about 2.5 h (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
-<td><code>recall-new-57</code></td>
+<td><code>recall-new-levels</code></td>
 <td>28</td>
 <td>10</td>
 <td>1</td>
 <td>about 23 min (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
-<td><code>replication-57</code></td>
+<td><code>replication</code></td>
 <td>32</td>
 <td>9</td>
 <td>1</td>
 <td>about 18 min (with lamp warm-up and cooling)</td>
 </tr>
 <tr>
-<td><code>aee-v2-57</code></td>
+<td><code>aee-v2</code></td>
 <td>36</td>
 <td>16</td>
 <td>1</td>
