@@ -19,6 +19,19 @@ Read also:
 
 Add new work as a GitHub issue. Do not add plan files to the repo.
 
+## Repositories
+
+The team (`UTN-FRBA-2026-PF-EE-GP10`) has three repositories. Keep them in sibling folders.
+
+| Repository | Visibility | Holds |
+| --- | --- | --- |
+| `mpp_sdk` (this one) | public | SDK, firmware, hardware, measured data, user docs |
+| `mpp_entregables` | private | thesis and paper drafts, deliverables, meeting minutes |
+| `.github-private` | private | organisation profile for members, workspace setup, team prompt |
+
+Never copy text or PDFs from `mpp_entregables` into this repository.
+Changes here go through a branch and a pull request (squash merge).
+
 ## Architectural pillars
 
 Keep these four concerns apart.
@@ -75,7 +88,6 @@ All implement `MPPTAlgorithm.step(V, I) -> D` and own their state.
 - Local: `PerturbAndObserve`, `AdaptivePerturbAndObserve`, `IncrementalConductance`, `FuzzyLogic`.
 - Global (escape local maxima under partial shading): `ScanAndTrack`, `ParticleSwarm`,
   `AntExploreExploit` (remembers past peaks), `ProbeAndTrack` (three fixed probes; simulation only).
-- Planned: a model-informed candidate scan, later a data-driven baseline.
 - `firmware/mppt-po` is the `no_std` integer port of P&O. A fixture test cross-checks it against Python.
 - `firmware/mppt-aee` is the same for AEE. After a change to AEE, rerun `scripts/gen_aee_traces.py`.
 - `firmware/mppt-probe` is the same for Probe&Track. After a change to it, rerun `scripts/gen_probe_traces.py`.
@@ -137,7 +149,7 @@ Register it in all of these places:
 
 Two phases:
 
-1. **HIL (in progress).** `SpiMcuSource` (`mpp_sdk/io/`, extra `hardware`) wraps the SPI protocol.
+1. **HIL (working).** `SpiMcuSource` (`mpp_sdk/io/`, extra `hardware`) wraps the SPI protocol.
    The firmware does the curve sweep and drives the SEPIC. The algorithm runs on the host.
    Seven algorithms have one paired comparison on the bench (`data/bench/two_panels_50R_20261226_comparison`):
    one night, two panels, one load. P&O, AEE and Probe&Track have `no_std` ports,

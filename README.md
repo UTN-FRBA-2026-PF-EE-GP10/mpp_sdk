@@ -34,15 +34,21 @@ The thesis deliverable is an algorithm that fits a Pico-class chip. This favours
 
 ## Installation
 
-Once published to PyPI, install with `uv` (recommended) or `pip`:
+The package is not on PyPI. Install it from GitHub:
 
 ```bash
-uv add mpp-sdk               # panel models, SEPIC, algorithms, SimulatedSource
-uv add "mpp-sdk[pvlib]"      # PvlibPanelModel
-uv add "mpp-sdk[hardware]"   # SpiMcuSource (SPI)
-uv add "mpp-sdk[web]"        # curve-tracer web backend
-uv add "mpp-sdk[stats]"      # statsmodels, for compare-anova
-uv add "mpp-sdk[all]"        # everything
+# panel models, SEPIC, algorithms, SimulatedSource
+uv add "mpp-sdk @ git+https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk"
+# PvlibPanelModel
+uv add "mpp-sdk[pvlib] @ git+https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk"
+# SpiMcuSource (SPI)
+uv add "mpp-sdk[hardware] @ git+https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk"
+# curve-tracer web backend
+uv add "mpp-sdk[web] @ git+https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk"
+# statsmodels, for compare-anova
+uv add "mpp-sdk[stats] @ git+https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk"
+# everything
+uv add "mpp-sdk[all] @ git+https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk"
 ```
 
 ```python
@@ -163,6 +169,7 @@ Panel models may use temperature, irradiance or a measured curve. The controller
 ## Context
 
 This SDK supports an Electronics Engineering thesis on MPPT algorithm comparison.
+The thesis and paper drafts are in a private repository of the team.
 **Each part must work and be verified in isolation** before integration
 (see [`AGENTS.md`](./AGENTS.md), "Definition of done").
 
@@ -179,8 +186,9 @@ The thesis has no external funding and the team has limited hours. Rules:
 - **Verify.** A person reads and tests every LLM-assisted change.
 - **Cite.** A reproduced algorithm or formula cites its primary source.
 - **Author.** A person authors and owns every commit.
-- **Off-limits.** Numerical results, measured data, claims and conclusions
-  are written and checked by the authors.
+- **Data.** Measured data comes from the bench. An LLM does not write or edit it.
+- **Check.** An LLM can draft text and analysis. The authors check the numbers,
+  claims and conclusions before they submit or publish them.
 
 ## References
 
