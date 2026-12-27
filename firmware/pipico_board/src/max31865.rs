@@ -3,9 +3,8 @@
 //! Measures the panel temperature through the board's PT100 probe - context
 //! data for the thesis measurements (panel temperature moves the MPP), not
 //! part of the MPPT control loop. The reading is published in a shared
-//! atomic and logged over defmt; it is deliberately NOT added to the
-//! 12-byte Pi SPI frame, whose layout is a frozen contract with
-//! `mpp_sdk/io/spi_mcu.py`.
+//! atomic, logged over defmt and sent in the `TEMP_H/L` bytes of the
+//! 12-byte Pi SPI frame.
 //!
 //! Register map and conversion math follow the MAX31865 datasheet
 //! (19-7491; Rev 3; 2015):

@@ -1,7 +1,7 @@
 # mppt-aee
 
 AEE (ant explore-exploit) global MPPT for the RP2040, as a `no_std` crate with no dependencies.
-It is a port of `mpp_sdk/algorithms/explore_exploit.py`. It is not wired into `pipico_board` yet.
+It is a port of `mpp_sdk/algorithms/explore_exploit.py`. `pipico_board` can run it (`src/mode_tracker.rs`).
 
 - API: `AntExploreExploit::new(Config)` and `step(v_mv: u16, i_ma: u16) -> u16` (next duty, 0..=65535 is 0..1).
 - Integer math only, no alloc. Raising duty lowers the panel voltage (SEPIC).

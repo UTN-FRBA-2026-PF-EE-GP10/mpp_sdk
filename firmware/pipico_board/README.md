@@ -211,7 +211,7 @@ with no host attached. The "frame timeout" and "link lost" warnings are suppress
 
 **ClosedLoop controller** (`ClosedLoopState`), at most once per new ADC sample (~10 Hz):
 
-1. Feed-forward jump, once, on the first plausible `MEAS_V_MV` (INA229 `Vin`):
+1. Feed-forward jump, once, on the first plausible `INA_LIVE_V_MV` (INA229 `Vin`):
    `D = V_out / (V_in + V_out)` (5 V in, 5 V target gives `D = 0.5`, `ps_duty` 32768).
 2. Proportional trim on every later sample, from `MEAS_ADC_VOUT_MV`:
    `step = clamp(err / GAIN_DIVISOR, MIN_STEP, MAX_STEP)`, added when below target and subtracted when above.
@@ -493,7 +493,3 @@ The script saves the run and compares each duty with the Python AEE.
 | 31  | GPIO26  | ADC_PWR         | ADC0 - power measurement      |
 | 32  | GPIO27  | ADC_VOUT        | ADC1 - Vout measurement       |
 | 34  | GPIO28  | ADC_Input_Curr  | ADC2 - input current          |
-
-## Script Test
-
-![Simple Usage](script_test.png)

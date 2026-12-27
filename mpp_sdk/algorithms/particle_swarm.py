@@ -42,9 +42,8 @@ class ParticleSwarm(MPPTAlgorithm):
     initial_duty :
         Accepted only for interface uniformity with the local trackers. The swarm
         is seeded across the whole duty range, so the start point does not bias
-        the search; it is merely the duty reported by ``duty`` before the first
-        ``step``.
-        Not used with ``verify_tolerance``.
+        the search. It is not the value of ``duty`` before the first ``step``:
+        that is the first particle, or mid range with ``verify_tolerance``.
     n_particles :
         Swarm size. More ⇒ more reliable global search, longer per iteration.
     inertia, cognitive, social :

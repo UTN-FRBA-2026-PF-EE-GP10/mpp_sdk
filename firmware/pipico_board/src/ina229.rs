@@ -25,7 +25,7 @@
 //! SPI transactions here are a handful of bytes at 1 MHz - tens of
 //! microseconds. That is too little benefit for DMA channels and interrupt
 //! bindings, so this driver uses the RP2040's blocking SPI0 peripheral
-//! (`Spi<'_, SPI0, Blocking>`) directly from the async `ina_task` in
+//! (`Spi<'_, SPI0, Blocking>`) directly from the async `sensors_task` in
 //! `main.rs`. That task owns the bus and one `Output` per chip select
 //! exclusively (no shared-bus crate, per `AGENTS.md`).
 
@@ -50,12 +50,12 @@ const MANUFACTURER_ID_TI: u16 = 0x5449;
 /// datasheet reset defaults (`VBUSCT`/`VSHCT`/`VTCT` = 5h = 1052 us, `AVG` =
 /// 0h = 1x). Temperature conversion is left out of the MODE field; this
 /// driver does not read `DIETEMP` (external PT100 temperature sensing via
-/// MAX31865 is separate, future work - see `firmware/README.md`).
+/// MAX31865 is separate - see `max31865.rs`).
 const ADC_CONFIG_CONTINUOUS_VI: u16 = 0xBB68;
 
 /// Board shunt resistor value, in milliohms. Not on the schematic (the
 /// `Device:R_US` symbol carries a generic placeholder value) - given
-/// directly by the operator. See `firmware/README.md` "Sensing" section.
+/// directly by the operator. See the "Sensing" section of the board `README.md`.
 pub const R_SHUNT_MOHM: u32 = 10;
 
 /// Maximum expected string current, in milliamps (`harness/panel_config.py`

@@ -1,7 +1,7 @@
 //! Wire format of the I2C link between the Pico (master) and the ESP32-C3 on
 //! the dimmer board (slave). Both firmwares depend on this crate, so the two
-//! ends cannot drift. It is `no_std` and has no dependencies, so `cargo test`
-//! runs it on the host.
+//! ends cannot drift. It is `no_std` and has dependencies only with the `ota`
+//! feature, so `cargo test` runs it on the host.
 //!
 //! The firing angle `alpha` travels in centi-degrees: 0 is full on, 18000
 //! (180.00 degrees) is off.

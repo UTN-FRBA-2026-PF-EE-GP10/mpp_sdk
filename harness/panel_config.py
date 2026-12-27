@@ -3,7 +3,7 @@
 This module is the single source of truth for the physical setup used in
 the thesis experiments. Any script in ``harness/`` imports from here so
 that changing a parameter (irradiance, temperature, load) is a one-line
-edit that propagates everywhere.
+edit. Some scripts set their own load (``animate.py``, the noise comparison).
 
 Hardware limits — SEPIC PCB design (do not exceed):
     V_in_max = 40 V   MOSFET V_ds rating (1.5× headroom on 34 V V_oc_series)

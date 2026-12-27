@@ -123,7 +123,7 @@ mpp_sdk/
 harness/            # Comparison scripts (static, dynamic, live, cyclic ranking, sim-to-real bank)
 scripts/            # Bench tools and the workbench server (FastAPI)
 frontend/           # Workbench UI (React); its build is committed to scripts/curve_tracer_web/
-firmware/           # RP2040 firmware (Rust) and its host-tested safety-checks crate
+firmware/           # RP2040 and ESP32-C3 dimmer firmware (Rust), shared crates, host-tested checks
 hardware/           # KiCad board; hardware/dimmer/ is the lamp dimmer board
 data/               # Bench data (see data/README.md)
 docs/               # Documentation
@@ -136,9 +136,9 @@ Panel models may use temperature, irradiance or a measured curve. The controller
 
 - **Shipped:** panel models (ideal, pvlib, string, measured), seven algorithms, the harness, the curve tracer,
   the web workbench, and the Pi + Pico firmware.
-- **On hardware:** curves are good. P&O, InCond, Fuzzy, Scan&Track and PSO ran in closed loop.
-  Adaptive P&O and AEE have not run on the converter yet.
-- **Open:** a valid hardware comparison, the algorithm port to the Pico, and the thesis figures.
+- **On hardware:** curves are good. All seven trackers ran in closed loop and were compared
+  (data in `data/bench/two_panels_50R_20261226_comparison`). AEE v2 also ran.
+- **Open:** a bench run with the tracker on the Pico. AEE is ported, but the bench data ran it on the Pi.
 
 ## Context
 

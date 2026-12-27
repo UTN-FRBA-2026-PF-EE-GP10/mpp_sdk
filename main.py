@@ -38,7 +38,7 @@ def main() -> None:
     def step(frame: int):
         # Slow sinusoidal drift of the photocurrent (≈ irradiance proxy in
         # the ideal model). The MPP moves; P&O has to keep up. Replace this
-        # block with a constant when richer temperature/irradiance models land.
+        # block with a constant for steady light.
         panel.photocurrent = base_photocurrent * (1.0 + 0.15 * np.sin(0.02 * frame))
 
         v, i = source.read()
