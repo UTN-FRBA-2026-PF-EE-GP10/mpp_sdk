@@ -111,6 +111,8 @@ class DimmerStatus:
     budget_s: int = 0
     # The dimmer answers with another protocol version. ``link_ok`` is then false.
     version_mismatch: bool = False
+    # The Pico restarted by itself (watchdog) less than 60 s ago.
+    restarted: bool = False
 
 
 def parse_status_frame(rx: Sequence[int]) -> DimmerStatus | None:
@@ -134,4 +136,5 @@ def parse_status_frame(rx: Sequence[int]) -> DimmerStatus | None:
         tripped=bool(flags & 0x10),
         budget_s=rx[7],
         version_mismatch=bool(flags & 0x20),
+        restarted=bool(flags & 0x40),
     )

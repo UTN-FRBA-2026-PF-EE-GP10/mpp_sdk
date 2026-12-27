@@ -2,9 +2,9 @@
 // All three run side by side under the same light, each on its own panel copy.
 module local_sys {
   import env.* from "./env"
-  import po as PO from "./po"
-  import incond as IC from "./incond"
-  import adaptive_po as AP from "./adaptive_po"
+  import po.* from "./po"
+  import incond.* from "./incond"
+  import adaptive_po.* from "./adaptive_po"
 
   // CHAOS: readings are arbitrary small numbers, not a panel. This reaches the
   // equal-power and equal-voltage branches that a panel table rarely gives.
@@ -20,9 +20,9 @@ module local_sys {
 
   var light: Light
   var age: int
-  var po: PO::State
-  var ic: IC::State
-  var ap: AP::State
+  var po: POState
+  var ic: ICState
+  var ap: APState
   // Steps in a row in which the duty did not move.
   var held: { po: int, ic: int, ap: int }
   var obs: { po: { v: int, i: int, duty: int }, ic: { v: int, i: int, duty: int },
@@ -36,9 +36,9 @@ module local_sys {
     all {
       light' = start_light,
       age' = 0,
-      po' = PO::start(po_cfg, d0),
-      ic' = IC::start(po_cfg, d0),
-      ap' = AP::start(AP_CFG, d0),
+      po' = po_start(po_cfg, d0),
+      ic' = ic_start(po_cfg, d0),
+      ap' = ap_start(AP_CFG, d0),
       held' = { po: 0, ic: 0, ap: 0 },
       obs' = { po: { v: 0, i: 0, duty: d0 }, ic: { v: 0, i: 0, duty: d0 },
                ap: { v: 0, i: 0, duty: d0, last_step: AP_CFG.min_step } },
@@ -54,9 +54,9 @@ module local_sys {
     val rp = if (CHAOS) { v: cv, i: ci } else read(light, po.duty)
     val ri = if (CHAOS) { v: cv, i: ci } else read(light, ic.duty)
     val ra = if (CHAOS) { v: cv, i: ci } else read(light, ap.duty)
-    val po2 = PO::step(po, po_cfg, rp.v, rp.i)
-    val ic2 = IC::step(ic, po_cfg, ri.v, ri.i)
-    val ap2 = AP::step(ap, AP_CFG, ra.v, ra.i)
+    val po2 = po_step(po, po_cfg, rp.v, rp.i)
+    val ic2 = ic_step(ic, po_cfg, ri.v, ri.i)
+    val ap2 = ap_step(ap, AP_CFG, ra.v, ra.i)
     all {
       po' = po2,
       ic' = ic2,

@@ -1,7 +1,8 @@
 """Run every harness algorithm on committed measured I-V curves, offline.
 
 Static simulation on measured curves (MeasuredPanel behind a SimulatedSource):
-not a closed-loop bench run. Writes a markdown table and one PNG.
+not a closed-loop bench run. Prints a markdown table and writes one PNG.
+With another ``--out-dir`` it also writes the table there.
 
 Usage::
 
@@ -165,7 +166,9 @@ def main(argv: list[str] | None = None) -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     rows = evaluate(CURVES, N_STEPS, START_DUTIES)
     table = to_markdown(rows)
-    (args.out_dir / "two_peak_table.md").write_text(table)
+    # The published folder is a docs tree: a loose table there is a page outside the map.
+    if args.out_dir.resolve() != ROOT / "docs" / "results":
+        (args.out_dir / "two_peak_table.md").write_text(table)
     make_plot(
         rows,
         CURVES,

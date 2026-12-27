@@ -5,6 +5,7 @@ committed traces does not.
 
     uv run python scripts/quint_mppt.py traces
     uv run python scripts/quint_mppt.py check
+    uv run python scripts/quint_mppt.py verify   # bounded model checking, also needs Java
 """
 
 import argparse
@@ -13,12 +14,14 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 MODEL_DIR = REPO / "quint" / "mppt"
 TRACE_DIR = MODEL_DIR / "traces"
 FIRMWARE_DIR = REPO / "firmware" / "mppt-po" / "tests" / "fixtures"
+PROBE_DIR = REPO / "firmware" / "mppt-probe" / "tests" / "fixtures"
 
 # name: (model file, instance, seed, steps). The name prefix picks the replay.
 TRACES = {
@@ -37,6 +40,10 @@ TRACES = {
     "aee_chaos": ("explore_exploit", "aee_chaos", 3, 150),
     "local_drift": ("local_sys", "local_drift", 4, 150),
     "scan_drift": ("scan_and_track", "scan_drift", 4, 160),
+    "probe_bench": ("probe_and_track", "probe_bench", 1, 160),
+    "probe_fast": ("probe_and_track", "probe_fast", 2, 100),
+    "probe_chaos": ("probe_and_track", "probe_chaos", 3, 120),
+    "probe_drift": ("probe_and_track", "probe_drift", 4, 160),
     "pso_drift": ("particle_swarm", "pso_drift", 4, 160),
     "aee_drift": ("explore_exploit", "aee_drift", 4, 160),
 }
@@ -58,6 +65,7 @@ CHECKS = [
             ("scan_and_track", "scan", _SAFE),
             ("particle_swarm", "pso", f"{_SAFE} best_is_kept"),
             ("explore_exploit", "aee", _AEE_SAFE),
+            ("probe_and_track", "probe", _SAFE),
         )
         for kind in ("bench", "fast", "chaos", "drift")
     ),
@@ -68,6 +76,7 @@ CHECKS = [
             ("scan_and_track", "scan", _SAFE),
             ("particle_swarm", "pso", f"{_SAFE} best_is_kept"),
             ("explore_exploit", "aee", _AEE_SAFE),
+            ("probe_and_track", "probe", _SAFE),
         )
     ),
     ("explore_exploit", "aee_bench", "full_search_near_peak", 1000, 400, True),
@@ -79,6 +88,20 @@ CHECKS = [
     ("scan_and_track", "scan_mid", "settled_near_peak", 2000, 120, False),
     ("particle_swarm", "pso_bench", "settled_near_peak", 1000, 400, False),
     ("particle_swarm", "pso_mid", "settled_near_peak", 2000, 120, False),
+    ("probe_and_track", "probe_bench", "settled_near_peak", 1000, 400, False),
+    ("probe_and_track", "probe_mid", "settled_near_peak", 2000, 120, False),
+]
+
+# (model file, instance, invariants, steps). Bounded checks with `quint verify`: every
+# execution of at most `steps` actions, not a sample. In the `chaos` instances the
+# readings are any values of a small set, not a panel. Only cases that end in minutes.
+_BOUNDS = "duty_in_bounds search_ends sizes_bounded"
+BOUNDED = [
+    ("local_sys", "local_chaos", "duty_in_bounds adaptive_step_in_bounds", 10),
+    # More steps than a whole search (10 and 18), or `search_ends` cannot fail.
+    ("scan_and_track", "scan_chaos", _BOUNDS, 12),
+    ("particle_swarm", "pso_chaos", _BOUNDS, 20),
+    ("probe_and_track", "probe_chaos", _BOUNDS, 10),
 ]
 
 
@@ -141,6 +164,21 @@ def firmware_csv(states: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def probe_csv(states: list[dict]) -> str:
+    """The decisions of a Probe&Track trace, for the firmware crate."""
+    c = states[0]["cfg"]
+    head = [states[0]["s"]["duty"], *c["probes"], c["track_step"], c["min_duty"], c["max_duty"]]
+    lines = [
+        "initial,p0,p1,p2,track_step,min_duty,max_duty,th,samples,rescan",
+        ",".join(map(str, [*head, c["th"], c["samples"], c["rescan"]])),
+        "v_mv,i_ma,duty_u16",
+    ]
+    for state in states[1:]:
+        if state["mbt::actionTaken"] == "tick":
+            lines.append(f"{state['obs']['v']},{state['obs']['i']},{state['s']['duty']}")
+    return "\n".join(lines) + "\n"
+
+
 def _quint(model: str, instance: str, *args: str) -> subprocess.CompletedProcess:
     cmd = ["quint", "run", f"{model}.qnt", f"--main={instance}", *args, "--verbosity=1"]
     return subprocess.run(cmd, cwd=MODEL_DIR, capture_output=True, text=True, check=False)
@@ -168,6 +206,8 @@ def write_traces() -> None:
             if name.startswith("local_"):
                 csv = firmware_csv(load_trace(name))
                 (FIRMWARE_DIR / f"quint_{name}.csv").write_text(csv)
+            if name.startswith("probe_"):
+                (PROBE_DIR / f"quint_{name}.csv").write_text(probe_csv(load_trace(name)))
 
 
 def check() -> None:
@@ -194,7 +234,29 @@ def check() -> None:
     sys.exit(1 if failed else 0)
 
 
+def verify() -> None:
+    """Needs Java. Quint downloads the Apalache checker on first use."""
+    failed = 0
+    for model, instance, invariants, steps in BOUNDED:
+        cmd = ["quint", "verify", str(MODEL_DIR / f"{model}.qnt"), f"--main={instance}"]
+        cmd += ["--invariants", *invariants.split(), f"--max-steps={steps}"]
+        start = time.monotonic()
+        # The checker writes its `_apalache-out` folder in the working directory.
+        with tempfile.TemporaryDirectory() as tmp:
+            run = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, check=False)
+        ok = run.returncode == 0
+        failed += not ok
+        seconds = time.monotonic() - start
+        print(
+            f"{'ok  ' if ok else 'FAIL'} {instance:12} {steps:3} steps "
+            f"{seconds:4.0f} s  {invariants}"
+        )
+        if not ok:
+            print((run.stdout + run.stderr)[-2000:])
+    sys.exit(1 if failed else 0)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("traces", "check"))
-    {"traces": write_traces, "check": check}[parser.parse_args().command]()
+    parser.add_argument("command", choices=("traces", "check", "verify"))
+    {"traces": write_traces, "check": check, "verify": verify}[parser.parse_args().command]()

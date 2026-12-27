@@ -29,6 +29,7 @@ def test_roster_labels_and_order():
         "Scan&Track",
         "PSO",
         "AEE",
+        "Probe&Track",
     ]
     for spec in specs:
         algo = spec.make(0.5)

@@ -6,6 +6,7 @@ of a second)."""
 import queue
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -715,3 +716,81 @@ def test_intentionally_dark_step_is_not_counted(make, monkeypatch):
     before = r.lamp.dark_reads()
     r.lamp.refresh_once()
     assert r.lamp.dark_reads() == before
+
+
+# -- the step on its own: every way out of it ---------------------------------------
+
+
+class Step:
+    def __init__(self):
+        self.source = FakeLampSource()
+        holder = _LampHolder()
+        holder.set(self.source)
+        self.lamp = _LampController(holder, max_power=1.0, refresh_s=3600.0)
+        self.runner = _LampStepRunner(self.lamp, tick_s=0.005)
+        self.cancel = threading.Event()
+        self.started = []
+        self.aborted = []
+
+    def begin(self, warmup_s=0.0):
+        self.runner.begin(
+            "run",
+            self.runner.plan(0.3, None, warmup_s),
+            30.0,
+            cancel=self.cancel,
+            start=lambda: self.started.append(True),
+            is_done=lambda: False,
+            on_abort=self.aborted.append,
+            measure_deadline_s=10.0,
+        )
+
+
+def test_shutdown_in_the_warmup_never_starts_the_measurement():
+    step = Step()
+    step.begin(warmup_s=0.3)
+    step.runner.shutdown()
+    # Checked right away: shutdown returns only when the step thread has ended.
+    assert step.aborted == ["server shutting down"]
+    assert step.started == [] and step.source.alpha is None
+
+
+def test_a_stop_before_the_first_tick_never_starts_the_measurement():
+    step = Step()
+    step.cancel.set()
+    step.begin(warmup_s=0.0)
+    assert wait_for(lambda: not step.runner.active())
+    assert step.started == [] and step.aborted == ["stopped during the lamp warm-up"]
+    assert step.source.alpha is None
+
+
+def test_shutdown_while_waiting_for_the_lamp_ends_the_step():
+    step = Step()
+    real = step.source.dimmer_status
+    step.source.dimmer_status = lambda: replace(real(), applied_alpha_deg=None)
+    step.begin()
+    step.runner.shutdown()
+    assert step.aborted == ["stopped while waiting for the lamp"]
+    assert step.started == [] and step.source.alpha is None
+
+
+def test_a_link_lost_just_before_the_start_never_starts_the_measurement():
+    step = Step()
+    watch = step.lamp.watch
+
+    def watch_then_lose_the_link():
+        watch()
+        step.source.link_ok = False
+
+    step.lamp.watch = watch_then_lose_the_link
+    step.begin()
+    assert wait_for(lambda: not step.runner.active())
+    assert step.started == [] and len(step.aborted) == 1
+    assert step.source.alpha is None
+
+
+def test_shutdown_in_the_measurement_cancels_it_and_switches_off():
+    step = Step()
+    step.begin()
+    assert wait_for(lambda: step.started)
+    step.runner.shutdown()
+    assert step.cancel.is_set() and step.source.alpha is None

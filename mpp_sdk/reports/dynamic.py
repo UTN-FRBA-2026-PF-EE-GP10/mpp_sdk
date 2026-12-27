@@ -36,6 +36,9 @@ LAMP_STEP_LEAD_S = 1.0
 run record: the runner starts its lamp clock before the first sample. Only for
 records without the times of the lamp commands."""
 
+_LAMP_LAG_S = 3.0
+"""The lamp has reached its new level this long after a step."""
+
 
 @dataclass(frozen=True)
 class Plateau:
@@ -341,6 +344,38 @@ def analyse_run(
     )
 
 
+def _run_fault(
+    run: RunRecord,
+    plateaus: tuple[Plateau, ...],
+    calibration: tuple[Calibration, ...],
+    session: SessionRecord,
+    curves: Mapping[str, CurveRecord],
+) -> str | None:
+    """Why the light or the wiring spoiled a dynamic run, or None."""
+    t = np.array([s.t for s in run.samples], dtype=float)
+    v = np.array([s.voltage for s in run.samples], dtype=float)
+    i = np.array([s.current for s in run.samples], dtype=float)
+    before = None
+    for pl, cal in zip(run_plateaus(run, plateaus), calibration, strict=True):
+        res = session.results.get(pl.curve_ref or "")
+        curve = _get(curves, res.get("curve_id")) if isinstance(res, dict) else None
+        settled = pl.start_s + min(_LAMP_LAG_S, pl.duration_s / 2)
+        around = [c for c in (before, curve) if c is not None]
+        before = curve
+        early = (t >= pl.start_s) & (t < settled)
+        if around and early.sum() >= 2:
+            fault = an.step_fault(t[early], v[early], i[early], around)
+            if fault:
+                return f"light level {pl.index}: {fault}"
+        here = (t >= settled) & (t < pl.end_s)
+        if curve is None or cal.p_ref is None or here.sum() < 2:
+            continue
+        fault = an.bench_fault(t[here], v[here], i[here], curve, cal.p_ref)
+        if fault:
+            return f"light level {pl.index}: {fault}"
+    return None
+
+
 def _is_item_label(label: str, name: str) -> bool:
     """A saved label is the plan item name, or the session prefix then the name."""
     return label == name or label.endswith("-" + name)
@@ -400,6 +435,13 @@ def analyse_session(
                 entries.append(DynEntry(it.id, run_id, algo, None, "run record not found"))
                 continue
             got = analyse_run(run_id, it.id, run, plateaus, calibration)
+            if not isinstance(got, str):
+                # A stopped or faulty run is not graded: the report, the plain
+                # summary and the paper tables must all leave it out.
+                if run.aborted:
+                    got = f"stopped early, after {run.samples[-1].t:.0f} s"
+                else:
+                    got = _run_fault(run, plateaus, calibration, session, curves) or got
             if isinstance(got, str):
                 entries.append(DynEntry(it.id, run_id, run.algorithm, None, got))
             else:

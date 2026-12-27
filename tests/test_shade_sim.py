@@ -76,9 +76,10 @@ def test_kept_and_energy_of_a_known_run():
     assert result["hits"] == [None, None]
 
 
-def test_all_seven_trackers_run_and_repeat(load):
+def test_all_trackers_run_and_repeat(load):
     cases = [case._replace(segment_s=1.0) for case in m.scenarios()]
     rows = m.evaluate(cases, load, seeds=(0,))
-    assert len({r["algorithm"] for r in rows}) == 7
+    roster = {spec.label for spec in m.algorithm_specs(**m.BENCH_TUNING)}
+    assert {r["algorithm"] for r in rows} == roster >= set(m.PUBLISHED)
     assert rows == m.evaluate(cases, load, seeds=(0,))
-    assert len(m.table(cases[0], rows)) == 2 + 7
+    assert len(m.table(cases[0], rows)) == 2 + len(roster)

@@ -4,28 +4,28 @@
 module particle_swarm {
   import env.* from "./env"
   import restart.* from "./restart"
-  import po as PO from "./po"
+  import po.* from "./po"
 
   type Cfg = { n: int, max_iter: int, min_duty: int, max_duty: int, track_step: int,
                th: int, samples: int, rescan: int }
   // pbest_f and gbest_f are -1 before the first reading. pending is -1 for none.
   type State = { duty: int, x: List[int], pbest_x: List[int], pbest_f: List[int],
                  gbest_x: int, gbest_f: int, optimizing: bool, idx: int, pending: int,
-                 iteration: int, steps: int, det: Det, tracker: PO::State }
+                 iteration: int, steps: int, det: Det, tracker: POState }
 
-  pure def track_cfg(c: Cfg): PO::Cfg =
+  pure def track_cfg(c: Cfg): POCfg =
     { step: c.track_step, min_duty: c.min_duty, max_duty: c.max_duty }
 
   pure def spread(c: Cfg): List[int] =
-    range(0, c.n).foldl([], (l, k) =>
+    upto(c.n, [], (l, k) =>
       l.append(c.min_duty + (c.max_duty - c.min_duty) * (2 * k + 1) / (2 * c.n)))
 
   pure def seed(c: Cfg, duty: int): State = {
     val x = spread(c)
-    val none = range(0, c.n).foldl([], (l, _) => l.append(-1))
+    val none = upto(c.n, [], (l, _) => l.append(-1))
     { duty: duty, x: x, pbest_x: x, pbest_f: none, gbest_x: x[0], gbest_f: -1,
       optimizing: true, idx: 0, pending: -1, iteration: 0, steps: 0, det: DET0,
-      tracker: PO::start(track_cfg(c), c.min_duty) }
+      tracker: po_start(track_cfg(c), c.min_duty) }
   }
 
   pure def start(c: Cfg): State = seed(c, spread(c)[0])
@@ -51,10 +51,10 @@ module particle_swarm {
       if (s2.idx < c.n) command(s2, s2.idx)
       else if (s2.iteration + 1 >= c.max_iter)
         { ...s2, iteration: s2.iteration + 1, optimizing: false, duty: s2.gbest_x,
-          tracker: PO::start(track_cfg(c), s2.gbest_x) }
+          tracker: po_start(track_cfg(c), s2.gbest_x) }
       else command({ ...s2, iteration: s2.iteration + 1, x: moved }, 0)
     } else {
-      val t = PO::step(s1.tracker, track_cfg(c), v, i)
+      val t = po_step(s1.tracker, track_cfg(c), v, i)
       { ...s1, tracker: t, duty: t.duty }
     }
   }

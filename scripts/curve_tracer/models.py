@@ -28,6 +28,28 @@ from scripts.curve_tracer.limits import (
 _DividerRange = Literal["low", "mid", "full", 0, 1, 2]
 
 
+def _encodable(value: object) -> bool:
+    if isinstance(value, str):
+        return not any("\ud800" <= c <= "\udfff" for c in value)
+    if isinstance(value, dict):
+        return all(_encodable(k) and _encodable(v) for k, v in value.items())
+    if isinstance(value, list):
+        return all(_encodable(v) for v in value)
+    return True
+
+
+class _TextRequest(BaseModel):
+    """A lone surrogate can be written to a record but never encoded in a
+    response, so one would break every listing: refuse it here."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _plain_text(cls, data: object) -> object:
+        if not _encodable(data):
+            raise ValueError("text has a character that cannot be encoded (a lone surrogate)")
+        return data
+
+
 class _PicoConfigRequest(BaseModel):
     """Bounds match SpiMcuSource's setters, so a bad value is a 422 here and
     never reaches the poll thread."""
@@ -48,12 +70,12 @@ class _PicoConfigRequest(BaseModel):
     psu_confirm: bool = False
 
 
-class _PanelSetupIn(BaseModel):
+class _PanelSetupIn(_TextRequest):
     id: str
     tilt_deg: float
 
 
-class _SaveCurveRequest(BaseModel):
+class _SaveCurveRequest(_TextRequest):
     label: str = ""
     measurement: str = "other"
     panels: list[_PanelSetupIn] = []
@@ -71,7 +93,7 @@ class _SaveCurveRequest(BaseModel):
     distance_cm: float | None = Field(default=None, gt=0, le=MAX_DISTANCE_CM)
 
 
-class _CreatePanelRequest(BaseModel):
+class _CreatePanelRequest(_TextRequest):
     """Body of `POST /api/panels`. `id` is never accepted here - it is
     minted from `name` by `mpp_sdk.panels.library.create`, the same
     "server mints the id" story `POST /api/save-curve` and
@@ -88,7 +110,7 @@ class _CreatePanelRequest(BaseModel):
     notes: str = ""
 
 
-class _PatchPanelRequest(BaseModel):
+class _PatchPanelRequest(_TextRequest):
     """Body of `PATCH /api/panels/{id}`. Every field is optional - only
     what's given changes. There is no way to explicitly clear a numeric
     field back to null through this route, the same simplification
@@ -105,7 +127,7 @@ class _PatchPanelRequest(BaseModel):
     notes: str | None = None
 
 
-class _CreateSessionRequest(BaseModel):
+class _CreateSessionRequest(_TextRequest):
     """Body of `POST /api/sessions`. `fields` overrides the template's
     per-field defaults (e.g. the panel model) for keys given; any field
     the template defines and this omits keeps its default."""
@@ -115,7 +137,7 @@ class _CreateSessionRequest(BaseModel):
     fields: dict[str, str] | None = None
 
 
-class _PatchSessionStepRequest(BaseModel):
+class _PatchSessionStepRequest(_TextRequest):
     """One step's partial update inside `PATCH /api/sessions/{id}`. `id`
     picks which step; every other field is left as it was when omitted
     (`None`) - there is no way to explicitly clear `value` back to null
@@ -128,12 +150,12 @@ class _PatchSessionStepRequest(BaseModel):
     notes: str | None = None
 
 
-class _PatchOpenQuestionRequest(BaseModel):
+class _PatchOpenQuestionRequest(_TextRequest):
     id: str
     answer: str
 
 
-class _PatchSessionRequest(BaseModel):
+class _PatchSessionRequest(_TextRequest):
     """Body of `PATCH /api/sessions/{id}`. Every field is optional -
     only what's given is changed. `updated_at` is never accepted here:
     the server stamps it on every successful PATCH."""
@@ -144,7 +166,7 @@ class _PatchSessionRequest(BaseModel):
     open_questions: list[_PatchOpenQuestionRequest] | None = None
 
 
-class _StartRunRequest(BaseModel):
+class _StartRunRequest(_TextRequest):
     """Body of `POST /api/runs/start`. Volts and amps throughout, like
     `GET /api/runs/{id}` and unlike `GET /api/data`'s milliamps - `v_max`/
     `i_max` default to the board's documented limits, the same defaults
@@ -203,7 +225,7 @@ class _StartRunRequest(BaseModel):
         return value
 
 
-class _BatchDeleteRequest(BaseModel):
+class _BatchDeleteRequest(_TextRequest):
     """Body of both `POST /api/curves/delete-batch` and
     `POST /api/runs/delete-batch`."""
 

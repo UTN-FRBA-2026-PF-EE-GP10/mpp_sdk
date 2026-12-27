@@ -56,3 +56,6 @@ data/positions/
 /.agents/
 /reports/
 /research_notes/
+
+# Output of quint verify
+_apalache-out/

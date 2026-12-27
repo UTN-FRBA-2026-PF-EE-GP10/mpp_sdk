@@ -82,7 +82,7 @@ def register_curve_routes(app: FastAPI, cache: _SweepCache) -> None:
         snap = cache.snapshot()
         if not snap.points:
             raise HTTPException(status_code=409, detail="no sweep captured yet")
-        if body.sweep_id is not None and body.sweep_id != snap.seq:
+        if body.sweep_id is not None and body.sweep_id != cache.boot_id + snap.seq:
             raise HTTPException(
                 status_code=409,
                 detail="the sweep on screen is no longer the latest sweep - nothing was saved",
@@ -138,4 +138,4 @@ def register_curve_routes(app: FastAPI, cache: _SweepCache) -> None:
             distance_cm=body.distance_cm,
         )
         path = curve_library.save(record)
-        return {"path": str(path), "id": path.stem, "sweep_id": snap.seq}
+        return {"path": str(path), "id": path.stem, "sweep_id": cache.boot_id + snap.seq}

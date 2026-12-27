@@ -2,19 +2,19 @@
 module scan_and_track {
   import env.* from "./env"
   import restart.* from "./restart"
-  import po as PO from "./po"
+  import po.* from "./po"
 
   type Cfg = { min_duty: int, max_duty: int, scan_step: int, track_step: int,
                th: int, samples: int, rescan: int }
   type State = { duty: int, scanning: bool, idx: int, pending: bool, powers: List[int],
-                 tracker: PO::State, det: Det, steps: int }
+                 tracker: POState, det: Det, steps: int }
 
   pure def grid_size(c: Cfg): int = (c.max_duty - c.min_duty + c.scan_step - 1) / c.scan_step + 1
 
   pure def grid(c: Cfg, k: int): int =
     clampi(c.min_duty + k * c.scan_step, c.min_duty, c.max_duty)
 
-  pure def track_cfg(c: Cfg): PO::Cfg =
+  pure def track_cfg(c: Cfg): POCfg =
     { step: c.track_step, min_duty: c.min_duty, max_duty: c.max_duty }
 
   pure def begin(s: State): State =
@@ -22,11 +22,11 @@ module scan_and_track {
 
   pure def start(c: Cfg): State =
     { duty: grid(c, 0), scanning: true, idx: 0, pending: false, powers: [],
-      tracker: PO::start(track_cfg(c), c.min_duty), det: DET0, steps: 0 }
+      tracker: po_start(track_cfg(c), c.min_duty), det: DET0, steps: 0 }
 
   // Index of the first maximum.
   pure def first_best(xs: List[int]): int =
-    range(0, xs.length()).foldl(0, (b, k) => if (xs[k] > xs[b]) k else b)
+    upto(xs.length(), 0, (b, k) => if (xs[k] > xs[b]) k else b)
 
   pure def advance(s: State, c: Cfg, v: int, i: int): State = {
     val steps = s.steps + 1
@@ -40,11 +40,11 @@ module scan_and_track {
         { ...s1, powers: powers, duty: grid(c, s1.idx), pending: true, idx: s1.idx + 1 }
       else {
         val best = grid(c, first_best(powers))
-        { ...s1, powers: powers, scanning: false, tracker: PO::start(track_cfg(c), best),
+        { ...s1, powers: powers, scanning: false, tracker: po_start(track_cfg(c), best),
           steps: 0, duty: best }
       }
     } else {
-      val t = PO::step(s1.tracker, track_cfg(c), v, i)
+      val t = po_step(s1.tracker, track_cfg(c), v, i)
       { ...s1, tracker: t, duty: t.duty }
     }
   }

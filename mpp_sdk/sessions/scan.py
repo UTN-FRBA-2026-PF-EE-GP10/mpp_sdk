@@ -15,6 +15,8 @@ import unicodedata
 from bisect import bisect_left
 from dataclasses import dataclass
 
+from .naming import algorithm_tokens
+
 _Q = r"[^\s\"']*"
 _SEP = r"(?:\\{1,4}|/)"
 
@@ -155,7 +157,8 @@ def _ok_ipv6(s: str) -> bool:
 # `mpp_sdk.sessions.naming` and `protocol.run_label` write, nothing else: a
 # free digit group would let `192-168-1-5` pass as a label.
 _AUTO_TOKEN = (
-    r"(?:sweep|operator|single|dyn\d{0,2}|rec\d{0,2}|new\d{0,2}|before|after|po|apo|incond|fuzzy|pso|scan|aee|aeenm|aeev2"
+    r"(?:sweep|operator|single|dyn\d{0,2}|rec\d{0,2}|new\d{0,2}|before|after"
+    rf"|{'|'.join(algorithm_tokens())}"
     r"|b\d{1,3}|d\d{3}|r\d{1,3}|l\d{3})"
 )
 # The library adds "-2" and so on when a retried or redone measurement reuses a name.

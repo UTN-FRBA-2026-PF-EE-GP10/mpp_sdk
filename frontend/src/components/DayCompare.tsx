@@ -15,7 +15,7 @@ function facts(a: AlgorithmDay): string {
 }
 
 function Group({ group, positions }: { group: LightGroup; positions: Position[] | null }) {
-  const peak = group.curve && group.curve.p_mpp > 0 ? group.curve.p_mpp : null
+  const peak = !group.changing && group.curve && group.curve.p_mpp > 0 ? group.curve.p_mpp : null
   const name = group.ref === null ? null : recordName(group.curve ?? {}, group.ref)
   const best = Math.max(0, ...group.algorithms.map((a) => a.power?.median ?? 0))
   const title =
@@ -29,7 +29,10 @@ function Group({ group, positions }: { group: LightGroup; positions: Position[] 
           {title}
           {peak !== null && ` - peak ${peak.toFixed(2)} W`}
         </h3>
-        {group.curve === null && (
+        {group.changing && (
+          <p className="text-xs text-muted-foreground">Light changes, see the session results.</p>
+        )}
+        {!group.changing && group.curve === null && (
           <p className="text-xs text-muted-foreground">
             {name === null ? '' : 'This curve is not saved here. '}The light is not known. No ranking.
           </p>
@@ -40,12 +43,14 @@ function Group({ group, positions }: { group: LightGroup; positions: Position[] 
           <li key={a.algorithm} className="text-sm">
             <div className="flex justify-between gap-2">
               <span className="font-medium">{a.algorithm}</span>
-              <span className="text-right tabular-nums">
-                {a.power === null
-                  ? 'No full run'
-                  : `${a.power.median.toFixed(2)} W` +
-                    (peak === null ? '' : ` - ${((100 * a.power.median) / peak).toFixed(1)} % of peak`)}
-              </span>
+              {!group.changing && (
+                <span className="text-right tabular-nums">
+                  {a.power === null
+                    ? 'No full run'
+                    : `${a.power.median.toFixed(2)} W` +
+                      (peak === null ? '' : ` - ${((100 * a.power.median) / peak).toFixed(1)} % of peak`)}
+                </span>
+              )}
             </div>
             {group.curve !== null && a.power !== null && best > 0 && (
               <div className="h-2 rounded bg-muted" aria-hidden="true">

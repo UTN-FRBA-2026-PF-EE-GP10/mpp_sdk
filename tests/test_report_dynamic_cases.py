@@ -55,17 +55,19 @@ def test_prefixed_orphan_label_is_matched():
     session, curves, runs, item, old = _orphan()
     runs = dict(runs)
     runs[old] = replace(runs[old], label="20261129-1423-2p-" + item.name)
+    runs[old] = replace(runs[old], aborted=False)
     (g,) = dyn.analyse_session(session, curves, runs)
     entry = next(e for e in g.entries if e.item_id == item.id)
     assert entry.run_id == old and entry.result is not None
     assert old in dyn.dynamic_ids(session, runs)[0]
 
 
-def test_aborted_run_without_run_id_is_graded_once_in_the_dynamic_part(tmp_path):
+def test_aborted_run_without_run_id_is_listed_once_in_the_dynamic_part(tmp_path):
     session, curves, runs, item, old = _orphan()
     (g,) = dyn.analyse_session(session, curves, runs)
     entry = next(e for e in g.entries if e.item_id == item.id)
-    assert entry.run_id == old and entry.result is not None and entry.result.aborted
+    assert entry.run_id == old and entry.result is None
+    assert entry.reason.startswith("stopped early")
     assert old in dyn.dynamic_ids(session, runs)[0]
     write_report_sources(session, curves, runs, tmp_path)
     assert "dyn-" not in _static_rows(tmp_path).replace("\\allowbreak{}", "")

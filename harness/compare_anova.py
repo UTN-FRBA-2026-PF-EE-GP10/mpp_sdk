@@ -141,7 +141,7 @@ def analyse(rows: list[dict]) -> dict:
         from statsmodels.stats.anova import anova_lm
         from statsmodels.stats.multicomp import pairwise_tukeyhsd
     except ImportError as exc:
-        raise SystemExit("compare-anova needs the 'stats' extra: uv sync --extra stats") from exc
+        raise SystemExit("compare-anova needs the 'stats' extra: uv sync --all-extras") from exc
 
     df = pd.DataFrame(rows)
     cells = df.groupby(["algorithm", "scenario"])["value"]

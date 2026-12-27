@@ -198,3 +198,16 @@ describe('RunDatePane - batch delete', () => {
     expect(deleteRunsBatch).not.toHaveBeenCalled()
   })
 })
+
+describe('Compare runs', () => {
+  it('does not rank runs whose light changes during the run', () => {
+    const changing = (algorithm: string, block: string, power_w: number) =>
+      run({ id: `${algorithm}-${block}`, label: `20261226-0018-2p-x-${block}-r1`, algorithm, curve_ref: block, power_w })
+    const runs = ['dyn57', 'rec57', 'new57'].flatMap((b) => [changing('PSO', b, 1), changing('AEE', b, 2)])
+    renderPane(<RunDatePane date="2026-09-13" runs={runs} curves={[]} onRunsChanged={vi.fn()} />)
+    expect(screen.getAllByText('Light changes, see the session results.')).toHaveLength(3)
+    for (const note of screen.getAllByText('Light changes, see the session results.')) {
+      expect(note.closest('section')?.textContent).not.toMatch(/\d W|% of peak/)
+    }
+  })
+})

@@ -78,6 +78,7 @@ pub struct Config {
 
 impl Config {
     /// The frozen bench settings (`BENCH_TUNING["AEE"]`) with the bench duty limits 0.1 to 0.9.
+    /// The recall test of the bench lowered `min_duty` to 0.05: set it to replay those runs.
     pub const BENCH: Config = Config {
         initial_duty: duty_ppm(500_000),
         track_step: duty_ppm(5_600),

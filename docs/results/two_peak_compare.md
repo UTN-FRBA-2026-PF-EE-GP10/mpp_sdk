@@ -12,8 +12,8 @@ Static simulation on measured curves. Not closed-loop bench runs.
 - Final power and efficiency come from the last sample. For an algorithm that never settles (steps near 1999)
   the value is one point of an oscillation, not a steady value.
 - Peaks are local maxima of the measured samples. A hump that only comes from interpolation is not counted.
-- Regenerate with `uv run python scripts/make_two_peak_results.py`. It writes `two_peak_table.md`: paste it
-  under "Table".
+- Regenerate with `uv run python scripts/make_two_peak_results.py`. It prints the table (paste it
+  under "Table") and writes the figure.
 
 ![Final power of each algorithm on the three curves, start duty 0.5](two_peak_compare.png)
 

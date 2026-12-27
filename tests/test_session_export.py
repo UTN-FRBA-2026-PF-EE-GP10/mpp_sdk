@@ -17,6 +17,7 @@ from mpp_sdk.reports import build_session_report, load_from_directory
 from mpp_sdk.sessions.export import (
     NOTE_MARKER,
     BundleError,
+    _held_power,
     export_session_bundle,
     find_private,
     select_session_records,
@@ -989,6 +990,15 @@ def test_every_planned_label_stays_readable():
     assert get_protocol("single-panel")
 
 
+def test_every_named_tracker_gets_a_readable_label():
+    from mpp_sdk.sessions.naming import algorithm_tokens
+    from mpp_sdk.sessions.scan import is_auto_label
+
+    assert "probetrack" in algorithm_tokens()
+    for token in algorithm_tokens():
+        assert is_auto_label(f"20261129-1423-2p-{token}-b45-d035-r2"), token
+
+
 def _name_ok(label):
     from mpp_sdk.sessions.export import _name_part
 
@@ -1118,7 +1128,9 @@ def test_results_table_says_how_many_runs_got_back():
     scenario |= {"steps": [{"light": "35 %", "change": "return visits"}]}
     scenario |= {"left_out": [], "warnings": []}
 
-    lines = _result_lines({"scenarios": [scenario], "how_to_read": []}, str, lambda x: "2.0")
+    lines = _result_lines(
+        {"scenarios": [scenario], "how_to_read": []}, str, lambda x, counted: "2.0"
+    )
 
     assert any("2.0, back in 4 of 7" in line for line in lines)
 
@@ -1130,3 +1142,18 @@ def test_boolean_algorithm_params_are_kept(tmp_path):
     out = export_session_bundle(session, curves, runs, tmp_path / "b")
     for f in out.glob("run_*.json"):
         assert json.loads(f.read_text())["settings"]["algorithm_params"] == params
+
+
+def test_held_power_is_the_report_tail_of_the_run():
+    # 7 samples: the tail is the last 2.
+    samples = [{"v": 1.0, "i": float(k)} for k in range(7)]
+    assert _held_power(samples) == pytest.approx(5.5)
+
+
+def test_an_unnamed_run_that_was_measured_again_is_not_selected():
+    session, curves, runs = _library()
+    name, run = next(iter(runs.items()))
+    named = replace(run, label="item-1", session_id=session.id)
+    session = replace(session, steps=(), results={"a": {"run_id": "kept"}})
+    runs = {"kept": named, "orphan": named, "stopped": replace(named, aborted=True)}
+    assert set(select_session_records(session, curves, runs)[1]) == {"kept", "stopped"}

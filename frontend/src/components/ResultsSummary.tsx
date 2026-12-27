@@ -20,14 +20,30 @@ const WIDE_ONLY = 'hidden sm:table-cell'
 /** The name stays in view while a wide table scrolls sideways. */
 const NAME = 'sticky left-0 bg-background align-top'
 
-/** The middle value, with the lowest and the highest run below it. */
-function Value({ x, none = '-', note }: { x: Spread | TimeSpread | null; none?: string; note?: string }) {
+/** The middle value, with the lowest and the highest run below it.
+ * `runs` is set for times: a run without a time is the highest one. */
+function Value({
+  x,
+  none = '-',
+  note,
+  runs,
+}: {
+  x: Spread | TimeSpread | null
+  none?: string
+  note?: string
+  runs?: number
+}) {
+  const short = x !== null && runs !== undefined && x.n < runs
   return (
     <TableCell className={CELL}>
       <div className="font-medium">{x?.median == null ? none : x.median.toFixed(1)}</div>
-      {x && x.n > 1 && (
+      {x && (short || x.n > 1) && (
         <div className="text-xs text-muted-foreground">
-          {x.min.toFixed(1)} - {x.max.toFixed(1)}
+          {!short
+            ? `${x.min.toFixed(1)} - ${x.max.toFixed(1)}`
+            : x.median === null
+              ? `best ${x.min.toFixed(1)}`
+              : `${x.min.toFixed(1)} - never`}
         </div>
       )}
       {note && <div className="text-xs whitespace-normal text-muted-foreground">{note}</div>}
@@ -79,6 +95,7 @@ function StaticTable({ s }: { s: StaticScenario }) {
             <Value
               x={r.time_s}
               none="never"
+              runs={r.counted}
               note={r.reached < r.counted ? r.outcome_text : undefined}
             />
             <Value x={r.kept_pct} />
@@ -122,7 +139,7 @@ function DutyTable({ s }: { s: StaticScenario }) {
                 if (!d) return <Value key={duty} x={null} />
                 const runs = `${d.counted} ${d.counted === 1 ? 'run' : 'runs'}`
                 const note = d.reached < d.counted ? `${runs}: ${d.outcome_text}` : runs
-                return <Value key={duty} x={d.time_s} none="never" note={note} />
+                return <Value key={duty} x={d.time_s} none="never" runs={d.counted} note={note} />
               })}
             </TableRow>
           ))}
@@ -164,6 +181,7 @@ function DynamicTable({ s }: { s: DynamicScenario }) {
               <Value
                 key={s.steps[k].index}
                 x={l.recovery_s}
+                runs={l.counted}
                 none={l.counted > 0 ? 'never' : '-'}
                 note={
                   l.recovered < l.counted
@@ -191,6 +209,9 @@ function ScenarioView({ s }: { s: Scenario }) {
       </p>
       <h3 className="font-medium">{s.headline}</h3>
       {s.kind === 'static' ? <StaticTable s={s} /> : <DynamicTable s={s} />}
+      {s.not_measured > 0 && (
+        <p className="text-sm">Planned runs that were not measured: {s.not_measured}.</p>
+      )}
       <p className="text-xs text-muted-foreground">
         Large number: the middle run. Small numbers: the lowest and the highest run.
         {s.kind === 'dynamic' && ' 0.0 means that the power never fell below 95 %.'}

@@ -9,7 +9,7 @@ import math
 
 import pytest
 
-from mpp_sdk.runs.loop import BOARD_I_MAX, run_control_loop
+from mpp_sdk.runs.loop import BOARD_I_MAX, BOARD_V_MAX, BOARD_V_OUT_MAX, run_control_loop
 from mpp_sdk.runs.record import RunSample
 
 
@@ -867,3 +867,46 @@ def test_samples_keep_the_output_voltage_when_the_source_has_it(source, vout):
     assert samples and all(s.vout == vout for s in samples)
     assert RunSample.from_dict(samples[0].to_dict()) == samples[0]
     assert ("vo" in samples[0].to_dict()) == (vout is not None)
+
+
+def test_the_limit_debounce_counts_readings_in_a_row_only():
+    bad = [n for n in range(3, 400) if n % 5]  # 4 bad, 1 good, 4 bad ...
+    source = _ScriptedSource(bad=bad, bad_reading=(20.0, 6.0))
+    # Slow steps: 4 bad readings already span the time window.
+    _, aborted, reason = run_control_loop(
+        source,
+        _FixedDutyAlgorithm(0.5),
+        duration_s=3.0,
+        v_max=40.0,
+        i_max=1.0,
+        initial_duty=0.5,
+        clock=_ticking_clock(step=0.02),
+        sleep=lambda _: None,
+    )
+    assert (aborted, reason) == (False, None)
+
+
+@pytest.mark.parametrize("reading", [(12.0, math.nan), (math.nan, 0.1), (12.0, math.inf)])
+def test_a_non_finite_reading_stops_the_run(reading):
+    class _BadReading(_FakeSource):
+        def read(self):
+            return reading
+
+    source = _BadReading()
+    _, aborted, reason = run_control_loop(
+        source,
+        _FixedDutyAlgorithm(0.3),
+        duration_s=1.0,
+        v_max=30.0,
+        i_max=0.5,
+        sleep=lambda _: None,
+    )
+    assert (aborted, reason) == (True, "invalid-reading")
+    # The duty is held while the reading is bad, then zeroed. No step runs on it.
+    assert set(source.writes[:-1]) == {0.5}
+    assert source.writes[-1] == 0.0
+
+
+def test_the_default_voltage_limits_stay_at_the_board_ratings():
+    # The server narrows a request to these values, so raising one widens every run.
+    assert (BOARD_V_MAX, BOARD_V_OUT_MAX) == (45.0, 25.0)

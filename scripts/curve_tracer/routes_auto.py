@@ -176,7 +176,7 @@ def register_auto_routes(
             measurement=measurement,
             panels=panels,
             session_id=session_id,
-            sweep_id=seq,
+            sweep_id=cache.boot_id + seq,
             title=title,
             distance_cm=record.distance_cm,
         )

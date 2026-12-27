@@ -49,6 +49,7 @@ Run with::
     uv run harness/compare_bank.py
 """
 
+from itertools import cycle
 from pathlib import Path
 
 import matplotlib
@@ -193,6 +194,7 @@ def dump_trace(path, vs, is_, ds):
 
 
 def main() -> None:
+    common.warn_untuned(label for label, *_ in ALGORITHMS)
     conditions = build_conditions()
     trace_dir = Path(__file__).parent / "output" / "bank_traces"
     trace_dir.mkdir(parents=True, exist_ok=True)
@@ -224,7 +226,7 @@ def main() -> None:
         time_ms = np.arange(p_mpp_t.size) * CONTROL_PERIOD_MS
 
         ax.plot(time_ms, p_mpp_t, "k--", lw=1, label="global MPP")
-        for (label, make_ctl), color in zip(ALGORITHMS, colors, strict=False):
+        for (label, make_ctl), color in zip(ALGORITHMS, cycle(colors), strict=False):
             vs, is_, ds = run(make_ctl, d0, segments, conditions, NOISE_FS.get(name, 0.0))
             powers = vs * is_
             chunk = powers[last_start:]
@@ -235,7 +237,8 @@ def main() -> None:
             settle_s = "never" if settle is None else f"{settle:.0f}"
             print(
                 f"{name:<14}{label:<12}{final * 100:7.2f} %   {settle_s:>9}    "
-                f"{eta * 100:7.2f} %   {ripple:7.3f}"
+                f"{eta * 100:7.2f} %   {ripple:7.3f}",
+                flush=True,
             )
             dump_trace(
                 trace_dir / f"{name.replace(' ', '_')}_{label.replace('&', '')}.csv", vs, is_, ds

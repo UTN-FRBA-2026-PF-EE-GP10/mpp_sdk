@@ -66,6 +66,15 @@ describe('useLiveSweep', () => {
     expect(result.current.active).toBe(false)
   })
 
+  it('keeps the server sweep id, which Save sends back', async () => {
+    vi.mocked(fetchLiveSweep).mockResolvedValue(
+      mockData({ seq: 1, sweepId: 7001, points: [{ v: 20, i: 0.1 }] }),
+    )
+    const { result } = renderHook(() => useLiveSweep())
+    await waitFor(() => expect(result.current.sweepId).toBe(7001))
+    expect(result.current.seq).toBe(1)
+  })
+
   it(
     'does not re-apply points on a later poll with the same seq',
     async () => {

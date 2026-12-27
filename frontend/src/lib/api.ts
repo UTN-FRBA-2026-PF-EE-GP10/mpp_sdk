@@ -28,6 +28,7 @@ interface DataResponse {
   active: boolean
   link: string
   seq: number
+  sweep_id?: number
   command_error: string | null
   demo_source: boolean
   incomplete?: boolean
@@ -43,6 +44,8 @@ export interface LiveSweepState {
   active: boolean
   link: string
   seq: number
+  // What Save sends back: unlike `seq` it changes when the server restarts.
+  sweepId?: number
   // Set when the last Start Measurement/Hand panel to converter click failed -
   // null otherwise.
   commandError: string | null
@@ -97,6 +100,7 @@ export async function fetchLiveSweep(): Promise<LiveSweepState> {
     active: Boolean(payload.active),
     link: payload.link ?? '--',
     seq: Number.isFinite(payload.seq) ? payload.seq : 0,
+    sweepId: payload.sweep_id,
     commandError: payload.command_error ?? null,
     demoSource: Boolean(payload.demo_source),
     incomplete: Boolean(payload.incomplete),
@@ -164,7 +168,7 @@ export interface SaveCurveInput {
   session_id?: string | null
   /** Lamp-to-panel distance, when measured. */
   distance_cm?: number
-  /** `seq` of the sweep on screen: the server refuses the save if a newer one landed. */
+  /** `sweep_id` of the sweep on screen: the server refuses the save if a newer one landed. */
   sweep_id?: number
 }
 
@@ -462,6 +466,7 @@ interface ScenarioBase {
   headline: string
   /** Null when the block has no reference curve. */
   reference_w: number | null
+  not_measured: number
   left_out: { algorithm: string; pass_no: number | null; run: string; reason: string }[]
   warnings: string[]
   chart: ResultChartData

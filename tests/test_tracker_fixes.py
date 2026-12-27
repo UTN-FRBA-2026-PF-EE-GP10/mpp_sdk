@@ -14,6 +14,7 @@ from mpp_sdk.algorithms import (
     PerturbAndObserve,
     ScanAndTrack,
 )
+from scripts import tracker_fixes_sim
 from tests.test_quint_findings import _of_peak, _read, _run
 from tests.test_tracker_invariants import (
     FAMILIES,
@@ -251,3 +252,9 @@ def test_verify_ignores_a_change_of_a_duty_with_almost_no_power(label):
     # The check duty was read before the search and after it.
     assert len(reads) >= 4
     assert rechecks == 0
+
+
+def test_the_family_table_of_the_sim_script_applies_the_options():
+    default = tracker_fixes_sim._family(("InCond", {}, "steps"))
+    escape = tracker_fixes_sim._family(("InCond", tracker_fixes_sim.ESCAPE, "steps"))
+    assert default != escape

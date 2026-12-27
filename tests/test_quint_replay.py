@@ -15,15 +15,18 @@ from mpp_sdk.algorithms import (
     IncrementalConductance,
     ParticleSwarm,
     PerturbAndObserve,
+    ProbeAndTrack,
     ScanAndTrack,
 )
 from scripts.quint_mppt import (
     FIRMWARE_DIR,
+    PROBE_DIR,
     TRACE_DIR,
     TRACES,
     firmware_csv,
     load_trace,
     model_hash,
+    probe_csv,
 )
 
 ONE = 65536
@@ -171,6 +174,24 @@ def test_ant_explore_exploit(name):
             assert score == pytest.approx(entry["score"] / 1e6, abs=1e-5), k
 
 
+@pytest.mark.parametrize("name", _names("probe_"))
+def test_probe_and_track(name):
+    states = load_trace(name)
+    c = states[0]["cfg"]
+    algo = ProbeAndTrack(
+        initial_duty=states[0]["s"]["duty"] / ONE,
+        probe_duties=tuple(d / ONE for d in c["probes"]),
+        track_step=c["track_step"] / ONE,
+        **_limits(c),
+        **_restart_args(c),
+    )
+    for k, (_, after) in enumerate(_ticks(states)):
+        want = after["s"]
+        got = algo.step(after["obs"]["v"], after["obs"]["i"])
+        assert got * ONE == want["duty"], k
+        assert algo.searching == want["searching"], k
+
+
 def test_the_traces_reach_the_interesting_branches():
     seen = set()
     for name in _names("aee_"):
@@ -198,7 +219,7 @@ def test_the_traces_reach_the_interesting_branches():
         "moves to the recalled voltage",
         "memory eviction",
     }
-    for prefix, flag in (("scan_", "scanning"), ("pso_", "optimizing")):
+    for prefix, flag in (("scan_", "scanning"), ("pso_", "optimizing"), ("probe_", "searching")):
         assert any(
             after["s"][flag] and not before["s"][flag]
             for name in _names(prefix)
@@ -211,3 +232,9 @@ def test_firmware_fixtures_match_the_traces(name):
     # firmware/mppt-po/tests/quint_replay.rs replays these.
     path = FIRMWARE_DIR / f"quint_{name}.csv"
     assert path.read_text() == firmware_csv(load_trace(name))
+
+
+@pytest.mark.parametrize("name", _names("probe_"))
+def test_probe_firmware_fixtures_match_the_traces(name):
+    # firmware/mppt-probe/tests/quint_replay.rs replays these.
+    assert (PROBE_DIR / f"quint_{name}.csv").read_text() == probe_csv(load_trace(name))

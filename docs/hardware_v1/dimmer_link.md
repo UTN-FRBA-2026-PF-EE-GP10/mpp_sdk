@@ -225,6 +225,9 @@ The reply to `0xD2` is in the MISO of the next exchange, like the sweep progress
   Bits 1 to 3 are the dimmer flags from above, shifted up by one:
   bit 1 mains, bit 2 locked, bit 3 timed out, bit 4 tripped.
   Bit 5: protocol version mismatch. Bit 0 is then clear.
+  Bit 6: the Pico restarted by itself. It is set while the boot came from a watchdog reset and the uptime is
+  under 60 s, also when bit 0 is clear. A host OFF does not clear it. An older firmware never sets it.
+  The automated session then does not retry: it pauses for the operator.
 - `BUDGET_S` (byte 7) is the budget from the I2C status.
   Without a good status read in the last second, `BUDGET_S` is `0` and the tripped bit is clear.
   Bit 0 then tells that the data is old.

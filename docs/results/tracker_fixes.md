@@ -1,6 +1,7 @@
 # Opt-in tracker fixes
 
-**Simulation only.** Nothing here was run on the bench.
+**The results on this page are from simulation.** `AEE v2` also ran on the bench
+(`data/bench/two_panels_50R_20261226_aee_v2`). The other options did not.
 
 Four weaknesses of the trackers are in the tracker issue. Each fix is a constructor option that is off by default.
 The default trackers and `BENCH_TUNING` do not change. A test compares their duty sequences with the ones made
@@ -137,7 +138,8 @@ run here. With more noise or a slower converter, expect more false searches.
 
 In the published bench runs of 2026-12-26 with a fixed lamp (186 runs, 13740 pairs), two readings of one duty 1.5 to
 4 s apart differ by more than 5 % in 0.33 % of the pairs, and by more than 10 % in none.
-`scripts/bench_noise.py` makes these numbers.
+`uv run python scripts/bench_noise.py data/bench/two_panels_50R_20261226_{comparison,recall,replication}` makes
+these numbers. With the later AEE v2 session added, it is 0.83 % of 15408 pairs, and still none over 10 %.
 
 This does **not** say how often the check would search again on the bench. The same count on simulated clear light
 also shows no pair above 10 %, while verify still searches again in some of those runs. The bench readings are near
@@ -178,7 +180,8 @@ the tracked duty. They are not taken right after a search, or in very low light.
 
 `AEE v2` is the frozen AEE with `two_sided_accept` on and `track_step` x2 (0.0112).
 The frozen `AEE` does not change. The factor of 2 was picked by hand, from the results above.
-The `aee-v2` preset runs both arms in turns on the bench.
+The `aee-v2` preset runs both arms in turns on the bench. It ran once: AEE v2 was not better
+(`data/bench/two_panels_50R_20261226_aee_v2`).
 
 A retune of the other parameters, with `two_sided_accept` fixed on and the same curves, seed and budget as
 the frozen tuning, was also done. It failed 265 step runs, but it did worse than the frozen AEE in the
@@ -186,7 +189,7 @@ changing, reversed and low-voltage cases, and it kept the slow climb. It was not
 
 ## Not covered
 
-- No bench run. No Quint model of the new options.
+- No bench run of the options other than the two settings of `AEE v2`. No Quint model of the new options.
 - The check cannot see a change below a tenth of the best power. At mid range on the 50 Ohm bench runs of
   2026-12-26, the power was only about 0.2 of the best, so what the first check sees depends on load and light.
 - The options are not in the session presets, except as the two settings of `AEE v2`.

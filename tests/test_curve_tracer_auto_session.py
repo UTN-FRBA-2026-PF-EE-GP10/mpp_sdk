@@ -24,12 +24,13 @@ from mpp_sdk.io.dimmer import OFF_UNCONFIRMED_ERROR
 from mpp_sdk.io.sweep_source import SweepPoints
 from mpp_sdk.reports import load_from_directory
 from mpp_sdk.reports.campaign import csv_files
+from mpp_sdk.runs import library as run_library
 from mpp_sdk.runs import load_all as load_all_runs  # noqa: E402
 from mpp_sdk.sessions import get_protocol, plan_session
 from mpp_sdk.sessions.heat import COOL_HEADROOM_S, COOL_RATE, HEAT_LIMIT_S
 from scripts.curve_tracer import auto_session
 from scripts.curve_tracer.auto_session import AutoIO, AutoSessionRunner, sweep_fault
-from scripts.curve_tracer.lamp import _LampController, _LampHolder  # noqa: E402
+from scripts.curve_tracer.lamp import PICO_RESTARTED, _LampController, _LampHolder  # noqa: E402
 from scripts.curve_tracer_server import _LiveRunCache, _SweepCache, create_app  # noqa: E402
 from tests.test_curve_tracer_lamp import FakeLampSource  # noqa: E402
 
@@ -448,6 +449,57 @@ def test_an_operator_lamp_off_during_a_static_run_does_not_count_it(rig):
     s = rig.wait(sid, ("paused", "done"))
     assert s["state"] == "paused" and "lamp off" in s["last_error"]
     assert s["current"]["kind"] == "run" and s["results"][s["current"]["id"]] == "failed"
+    rig.post(sid, "abort")
+
+
+@pytest.mark.parametrize("fault", ["dark_sweep", "empty_sweeps"])
+def test_no_automatic_relight_after_a_pico_restart(rig, monkeypatch, fault):
+    source, real_off = rig.source, rig.source.dimmer_off
+    lit_before_restart: list[int] = []
+
+    def off():
+        real_off()
+        source.link_ok = True  # a host OFF opens the gate of the restarted Pico again
+
+    def restart(points, *args):
+        source.restarted, source.link_ok = True, False
+        lit_before_restart.append(len(_alphas(rig)))
+
+    monkeypatch.setattr(source, "dimmer_off", off)
+    real_set = rig.cache.set
+
+    def set_after_restart(*args):
+        if not source.restarted:
+            restart(*args)
+        real_set(*args)
+
+    monkeypatch.setattr(rig.cache, "set", set_after_restart)
+    setattr(rig, fault, True if fault == "dark_sweep" else 1)
+    sid = small_plan(rig, keep=1, lamp={"alpha_deg": 90, "warmup_s": 3})
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "done"))
+    assert s["state"] == "paused" and PICO_RESTARTED in s["last_error"]
+    assert rig.sweeps == 1 and not _retries(rig, sid)
+    assert len(_alphas(rig)) == lit_before_restart[0]
+    rig.post(sid, "abort")
+
+
+def test_no_lamp_on_after_a_pico_restart_between_items(rig, monkeypatch):
+    lit: list[int] = []
+    real_set = rig.cache.set
+
+    def restart_after_the_first_sweep(*args):
+        real_set(*args)
+        if not rig.source.restarted:
+            rig.source.restarted = True
+            lit.append(len(_alphas(rig)))
+
+    monkeypatch.setattr(rig.cache, "set", restart_after_the_first_sweep)
+    sid = small_plan(rig, keep=2, lamp={"alpha_deg": 90, "warmup_s": 3})
+    rig.post(sid, "start")
+    s = rig.wait(sid, ("paused", "done"))
+    assert s["state"] == "paused" and s["last_error"].count(PICO_RESTARTED) == 1
+    assert len(_alphas(rig)) == lit[0]
     rig.post(sid, "abort")
 
 
@@ -1685,3 +1737,262 @@ def test_old_preset_id_and_two_peak_angle(rig):
     assert rig.client.get(url).status_code == 200
     # A session stored under the old id still finds its preset.
     assert rig.client.get("/api/setup-checks?protocol_id=replication-57").status_code == 200
+
+
+# -- the OFF paths and the limits of the runner -------------------------------------
+
+
+def _offs(rig) -> int:
+    return rig.source.calls.count(("off",))
+
+
+def _plain_item() -> SimpleNamespace:
+    return SimpleNamespace(
+        id="a",
+        kind="run",
+        block="b",
+        name="n",
+        text="",
+        algorithm=None,
+        est_seconds=1.0,
+        duration_s=None,
+        lamp=None,
+        lamp_profile=None,
+    )
+
+
+def _idle_runner(rig) -> AutoSessionRunner:
+    runner = AutoSessionRunner(poll_s=0.005)
+    runner.bind(SimpleNamespace(lamp=rig.lamp, run_state=lambda: {"status": "idle"}))
+    return runner
+
+
+def test_abort_and_shutdown_send_off_when_the_thread_cannot(rig):
+    dead = _idle_runner(rig)
+    dead._state = "failed"
+    dead.abort()
+    assert _offs(rig) == 1
+    stuck = _idle_runner(rig)
+    stuck._thread = threading.Thread(target=time.sleep, args=(0.05,))
+    stuck._thread.start()
+    stuck.shutdown()
+    assert _offs(rig) == 2
+
+
+def test_a_failed_item_stops_its_run_and_sends_off_before_the_pause(rig):
+    runner, events = _idle_runner(rig), []
+    plan = SimpleNamespace(items=[_plain_item()])
+    runner._plan = plan
+
+    def fail(item):
+        raise auto_session.ItemFailed("broken")
+
+    def pause(reason):
+        events.append(("pause", _offs(rig)))
+        raise auto_session._Aborted
+
+    runner._execute, runner._pause = fail, pause
+    runner._main()
+    assert events == [("pause", 1)]
+
+
+def test_an_unexpected_error_stops_the_running_run(rig):
+    runner, stopped = _idle_runner(rig), []
+    state = {"status": "running"}
+
+    def stop_run():
+        stopped.append(True)
+        state["status"] = "idle"
+
+    runner.bind(SimpleNamespace(lamp=rig.lamp, run_state=lambda: dict(state), stop_run=stop_run))
+    runner._plan = SimpleNamespace(items=[_plain_item()])
+
+    def crash(item):
+        raise RuntimeError("disk")
+
+    runner._execute = crash
+    runner._main()
+    assert stopped == [True] and runner.current()["state"] is None
+    assert runner._state == "failed"
+
+
+def test_an_off_that_stays_unconfirmed_is_resent_and_then_fails_the_item(rig):
+    runner, answers = _idle_runner(rig), []
+    item = SimpleNamespace(id="a", kind="run")
+    runner._wait_idle = lambda: None
+    runner._cool = runner._run = lambda item: None
+
+    def lamp_off():
+        answers.append(True)
+        return "OFF failed"
+
+    runner._lamp_off = lamp_off
+    with pytest.raises(auto_session.ItemFailed, match="OFF failed"):
+        runner._execute(item)
+    assert len(answers) > 2
+
+
+def test_cooling_sends_off_first(rig):
+    runner = _idle_runner(rig)
+    rig.source.budget_s = 120
+    runner._cool(
+        SimpleNamespace(
+            kind="sweep", lamp={"warmup_s": 0}, lamp_profile=None, duration_s=1.0, est_seconds=1.0
+        )
+    )
+    assert rig.source.calls[0] == ("off",)
+
+
+@pytest.mark.parametrize(
+    "change,duration,match",
+    [
+        ({"link_ok": False}, 1.0, "not available"),
+        ({"budget_s": 0}, 900.0, "too long"),
+        # 27 s hold the measurement, not the measurement and its warm-up.
+        ({"budget_s": 27}, 10.0, None),
+    ],
+)
+def test_cooling_refuses_or_waits(rig, change, duration, match):
+    runner = _idle_runner(rig)
+    for name, value in change.items():
+        setattr(rig.source, name, value)
+    item = SimpleNamespace(
+        kind="run", lamp={"warmup_s": 10}, lamp_profile=None, duration_s=duration, est_seconds=1
+    )
+
+    def waited(seconds):
+        raise TimeoutError
+
+    runner._sleep = waited  # a test must never sit out a real cooling wait
+    expected = pytest.raises(auto_session.ItemFailed, match=match) if match else None
+    with expected or pytest.raises(TimeoutError):
+        runner._cool(item)
+
+
+def test_the_lamp_window_of_the_runner_is_capped(rig):
+    runner = _idle_runner(rig)
+    runner._lamp_on(90.0, 500.0)
+    assert runner.lamp_calls == [("on", 90.0, 110.0)]
+    assert [c[2] for c in rig.source.calls if c[0] == "alpha"] == [110.0]
+
+
+def test_the_runner_refuses_an_angle_above_the_power_cap(rig):
+    runner = _idle_runner(rig)
+    rig.lamp.max_power = 0.5
+    with pytest.raises(auto_session.ItemFailed, match="above the server cap"):
+        runner._lamp_on(40.0, 10.0)
+    assert not any(c[0] == "alpha" for c in rig.source.calls)
+
+
+def test_a_dark_read_fails_the_dynamic_run(rig):
+    runner = _idle_runner(rig)
+    runner._dark0 = rig.lamp.dark_reads()
+    runner._check_lamp_kept()
+    rig.source.link_ok = False
+    rig.lamp.refresh_once()
+    with pytest.raises(auto_session.ItemFailed, match="lamp was dark"):
+        runner._check_lamp_kept()
+
+
+def _fake_run_io(rig, runner, **kw):
+    runner.bind(SimpleNamespace(lamp=rig.lamp, link_lost=lambda: False, **kw))
+    runner._offs = rig.lamp.operator_offs
+
+
+def test_a_run_that_never_ends_fails(rig, monkeypatch):
+    monkeypatch.setattr(auto_session, "_RUN_GRACE_S", 0.05)
+    runner, end = AutoSessionRunner(poll_s=0.005), time.monotonic() + 2.0
+
+    def state():
+        return {"status": "running" if time.monotonic() < end else "done", "saved_run_id": "r"}
+
+    _fake_run_io(rig, runner, run_state=state)
+    item = SimpleNamespace(id="a", duration_s=0.0, lamp=None, lamp_profile=None)
+    with pytest.raises(auto_session.ItemFailed, match="did not finish in time"):
+        runner._wait_run(item)
+
+
+@pytest.mark.parametrize("status", ["running", "done"])
+def test_an_operator_off_during_a_lamp_run_is_seen(rig, status):
+    runner = AutoSessionRunner(poll_s=0.005)
+    states = [{"status": status, "saved_run_id": "r"}, {"status": "done", "saved_run_id": "r"}]
+    _fake_run_io(rig, runner, run_state=lambda: states.pop(0))
+    rig.lamp.operator_off()
+    item = SimpleNamespace(
+        id="a", duration_s=1.0, lamp={}, lamp_profile=[{"start_s": 0}], curve_ref=None
+    )
+    item.lamp = {"warmup_s": 0}
+    with pytest.raises(auto_session.ItemFailed, match="operator switched the lamp off"):
+        runner._wait_run(item)
+    # Seen on the first look: the runner does not wait for the run to end.
+    assert len(states) == (1 if status == "running" else 0) + (status == "done")
+
+
+def test_an_operator_off_during_a_sweep_does_not_keep_it(rig):
+    runner, seq = AutoSessionRunner(poll_s=0.005), iter([0, 1])
+    _fake_run_io(
+        rig,
+        runner,
+        start_sweep=lambda lamp: None,
+        sweep_state=lambda: {"seq": next(seq), "pending": False, "active": False, "n_points": 0},
+    )
+    rig.lamp.operator_off()
+    with pytest.raises(auto_session.ItemFailed, match="operator switched the lamp off"):
+        runner._sweep(SimpleNamespace(id="a", lamp={"warmup_s": 0}))
+
+
+def test_a_reference_sweep_measured_again_needs_a_confirmed_off(rig):
+    runner = _idle_runner(rig)
+    runner._plan = SimpleNamespace(items=[SimpleNamespace(id="ref")])
+    runner._results = {"ref": {"status": "skipped"}}
+    runner._cool = runner._sweep = runner._wait_idle = lambda *a: None
+    runner._lamp_off = lambda: "OFF failed"
+    with pytest.raises(auto_session.ItemFailed, match="OFF failed"):
+        runner._redo_reference(SimpleNamespace(curve_ref="ref", lamp_profile=None))
+
+
+def test_a_plan_over_the_lamp_limits_does_not_start(monkeypatch):
+    plan = SimpleNamespace(lamp_problems=lambda: ["on for too long"], items=[])
+    monkeypatch.setattr(auto_session, "Plan", SimpleNamespace(from_dict=lambda data: plan))
+    monkeypatch.setattr(auto_session, "scale_plan", lambda p, k: p)
+    runner = AutoSessionRunner()
+    runner.bind(
+        SimpleNamespace(
+            lamp=None,
+            busy=lambda: None,
+            load_session=lambda sid: SimpleNamespace(plan={"items": []}, results={}),
+        )
+    )
+    with pytest.raises(auto_session.AutoError, match="lamp limits: on for too long"):
+        runner.start("s")
+    assert not runner.active()
+
+
+def test_a_failed_run_save_is_not_retried_and_says_why(tmp_path, monkeypatch):
+    saves = []
+
+    def full(*args, **kwargs):
+        saves.append(1)
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(run_library, "save", full)
+    rig = Rig(tmp_path, monkeypatch)
+    rig.thread.start()
+    try:
+        sid = rig.create().json()["id"]
+        rig.post(sid, "start")
+        status = rig.wait(sid, ("waiting_operator", "paused"), 60)
+        while status["state"] == "waiting_operator":
+            rig.post(sid, "continue")
+            time.sleep(0.05)
+            status = rig.wait(sid, ("waiting_operator", "paused"), 60)
+        assert "No space left on device" in status["last_error"]
+        assert len(saves) == 1
+        rig.post(sid, "abort")
+    finally:
+        rig.stop.set()
+
+
+def test_a_failed_session_does_not_show_a_progress_message():
+    message = AutoSessionRunner._message("failed", None, 0, 1)
+    assert message.startswith("The session stopped on an error")

@@ -155,7 +155,9 @@ def main() -> None:
             etas[label].append(eta)
             traps[label].append(trapped)
             tag = "off" if period is None else str(period)
-            print(f"{tag:<9}{label:<12}{eta * 100:7.2f} %    {trapped:>3}/{len(finals)}")
+            print(
+                f"{tag:<9}{label:<12}{eta * 100:7.2f} %    {trapped:>3}/{len(finals)}", flush=True
+            )
         print()
 
     # ── Expected-loss model (derived from measurements) ──────────────────────

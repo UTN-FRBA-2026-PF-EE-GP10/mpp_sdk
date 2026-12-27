@@ -1,0 +1,181 @@
+{
+  "args": {
+    "curves": "data/bench/tuning_20261225/curves",
+    "tune": "['20261017T171347Z-base9090.json', '20261017T171911Z-base9045.json', '20261224-1834-2p-sweep-b90-before.json', '20261224-1916-2p-sweep-b90-before.json', '20261224-2039-2p-sweep-b90-before.json', '20261225T033247Z-probe2-lamp-0-45.json', '20261225T033305Z-probe2-lamp-0-30.json', '20261225T033343Z-probe2-lamp-0-20.json']",
+    "tune_shade": "20261224-2057-2p-sweep-b90-before.json",
+    "tune_fractions": "[0.3, 0.45, 0.6, 0.8]",
+    "tune_steps": "['20261225T033247Z-probe2-lamp-0-45.json,20261225T033305Z-probe2-lamp-0-30.json,20261225T033343Z-probe2-lamp-0-20.json,20261225T033247Z-probe2-lamp-0-45.json', '20261224-1916-2p-sweep-b90-before.json,20261224-2039-2p-sweep-b90-before.json,20261017T171911Z-base9045.json,20261224-1916-2p-sweep-b90-before.json']",
+    "test": "['20261225-0156-2p-sweep-b90-before.json', '20261225T032904Z-probe-lamp-0-35.json', '20261225T033009Z-probe-lamp-0-25.json', '20261225T034408Z-ref57-lamp-0-59.json', '20261225T034447Z-ref57-lamp-0-35.json', '20261225T034525Z-ref57-lamp-0-25.json']",
+    "test_shade": "20261225-0156-2p-sweep-b90-before.json",
+    "test_fractions": "[0.35, 0.55, 0.7]",
+    "test_steps": "['20261225-0156-2p-sweep-b90-before.json,20261225T032904Z-probe-lamp-0-35.json,20261225T033009Z-probe-lamp-0-25.json,20261225-0156-2p-sweep-b90-before.json', '20261225T034408Z-ref57-lamp-0-59.json,20261225T034447Z-ref57-lamp-0-35.json,20261225T034525Z-ref57-lamp-0-25.json,20261225T034408Z-ref57-lamp-0-59.json']",
+    "budget": "240",
+    "noise_seeds": "2",
+    "seed": "1",
+    "jobs": "None",
+    "only": "['Probe&Track', 'P&O', 'Scan&Track', 'PSO']",
+    "out": "docs/results/probe_and_track_tuned.json"
+  },
+  "trackers": {
+    "Probe&Track": {
+      "params": {
+        "track_step": 0.0069,
+        "restart_threshold": 0.3,
+        "restart_samples": 2
+      },
+      "tune": {
+        "default": {
+          "energy": 0.881859823228273,
+          "end": 0.9185142173880243,
+          "worst_end": 0.6150726953545346,
+          "steady": 0.9840995233500037,
+          "score": 0.881859823228273
+        },
+        "tuned": {
+          "energy": 0.8898139666173227,
+          "end": 0.915641041554524,
+          "worst_end": 0.6220169452614644,
+          "steady": 0.9794287035869977,
+          "score": 0.8898139666173227
+        }
+      },
+      "test": {
+        "default": {
+          "energy": 0.8765186956035078,
+          "end": 0.9192043778445648,
+          "worst_end": 0.6845818178154303,
+          "steady": 0.9684799655909139,
+          "score": 0.8765186956035078
+        },
+        "tuned": {
+          "energy": 0.881975514283011,
+          "end": 0.9429670817090157,
+          "worst_end": 0.7445285349541669,
+          "steady": 0.9661004325439517,
+          "score": 0.881975514283011
+        }
+      }
+    },
+    "P&O": {
+      "params": {
+        "step_size": 0.01205
+      },
+      "tune": {
+        "default": {
+          "energy": 0.7170085345144739,
+          "end": 0.8916382106029963,
+          "worst_end": 0.2768780137089855,
+          "steady": 0.9456368844539357,
+          "score": 0.6451929567841524
+        },
+        "tuned": {
+          "energy": 0.8231651184810858,
+          "end": 0.8803308688842435,
+          "worst_end": 0.6051446879256663,
+          "steady": 0.9615239305986644,
+          "score": 0.8231651184810858
+        }
+      },
+      "test": {
+        "default": {
+          "energy": 0.6762796530176995,
+          "end": 0.9021396404586657,
+          "worst_end": 0.36953383216090185,
+          "steady": 0.842043195831952,
+          "score": 0.08649563217745959
+        },
+        "tuned": {
+          "energy": 0.7873270890894783,
+          "end": 0.9057720257181394,
+          "worst_end": 0.6197410157743393,
+          "steady": 0.9431382424478364,
+          "score": 0.7030183013286605
+        }
+      }
+    },
+    "Scan&Track": {
+      "params": {
+        "scan_step": 0.09053,
+        "track_step": 0.00831,
+        "restart_threshold": 0.3,
+        "restart_samples": 2
+      },
+      "tune": {
+        "default": {
+          "energy": 0.8137273824579383,
+          "end": 0.9097353179611998,
+          "worst_end": 0.7720506994351493,
+          "steady": 0.9840995233500037,
+          "score": 0.8137273824579383
+        },
+        "tuned": {
+          "energy": 0.8732335361931587,
+          "end": 0.9143234117498542,
+          "worst_end": 0.7259471309412483,
+          "steady": 0.9748444501433952,
+          "score": 0.8732335361931587
+        }
+      },
+      "test": {
+        "default": {
+          "energy": 0.8025228625713048,
+          "end": 0.9155661819388103,
+          "worst_end": 0.7701682556484954,
+          "steady": 0.9684626783356286,
+          "score": 0.8025228625713048
+        },
+        "tuned": {
+          "energy": 0.8392875727352125,
+          "end": 0.890630785114167,
+          "worst_end": 0.7241212425988102,
+          "steady": 0.9588221468220586,
+          "score": 0.8333983068455055
+        }
+      }
+    },
+    "PSO": {
+      "params": {
+        "n_particles": 3,
+        "inertia": 0.23276,
+        "cognitive": 2.5,
+        "social": 1.9777,
+        "max_iterations": 6,
+        "track_step": 0.00797,
+        "restart_threshold": 0.3,
+        "restart_samples": 3
+      },
+      "tune": {
+        "default": {
+          "energy": 0.8619078173196768,
+          "end": 0.9167347310426026,
+          "worst_end": 0.6951131378584381,
+          "steady": 0.985576550628678,
+          "score": 0.8619078173196768
+        },
+        "tuned": {
+          "energy": 0.8890774770880567,
+          "end": 0.906375666966633,
+          "worst_end": 0.7790299775080926,
+          "steady": 0.9757164867553952,
+          "score": 0.8890774770880567
+        }
+      },
+      "test": {
+        "default": {
+          "energy": 0.8654590148738651,
+          "end": 0.9613865612662771,
+          "worst_end": 0.8956482234847718,
+          "steady": 0.9700536386323034,
+          "score": 0.8654590148738651
+        },
+        "tuned": {
+          "energy": 0.8795517315808374,
+          "end": 0.9457915253949548,
+          "worst_end": 0.7596050664676988,
+          "steady": 0.9635899393319892,
+          "score": 0.8795517315808374
+        }
+      }
+    }
+  }
+}

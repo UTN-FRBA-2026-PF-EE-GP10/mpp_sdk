@@ -11,6 +11,7 @@ Usage::
     uv run python scripts/tracker_fixes_sim.py
 """
 
+import sys
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
@@ -151,9 +152,10 @@ FAMILY_START = {label: 0.5 if label in SEARCH else 0.9 for label in CLASSES}
 def _family(job) -> str:
     """One cell: runs that end below 85 % of the best power, out of the runs judged."""
     label, extra, family = job
-    params = invariants.BENCH_TUNING["params"]
+    # The trackers of the invariant tests are built from this dict, not from BENCH_TUNING.
+    params = invariants.PARAMS
     frozen = params[label]
-    # The invariant tests read the frozen dict; add the options for this cell only.
+    # Add the options for this cell only.
     params[label] = {**frozen, **extra}
     # The checks per step assume the default search length.
     check, invariants._check_step = invariants._check_step, lambda *args: 0
@@ -263,8 +265,9 @@ def steady_table(load) -> None:
 
 
 def main() -> None:
-    families_table()
-    start_table()
+    for table in (families_table, start_table):
+        print(f"running {table.__name__}", file=sys.stderr, flush=True)
+        table()
     load = fit_load()
     cases = [*scenarios(), rising_light(), bench_case()]
     heads = [c.key for c in cases]

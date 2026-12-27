@@ -61,6 +61,7 @@ re-signaturing its public symbols breaks them.
 """
 
 import random
+from itertools import cycle
 from pathlib import Path
 
 import matplotlib
@@ -235,6 +236,7 @@ def segment_stats(powers, spans, conditions):
 
 
 def main() -> None:
+    common.warn_untuned(label for label, *_ in ALGORITHMS)
     plateaus, schedule = make_profile()
     conditions = build_conditions(schedule)
     spans = plateau_spans(schedule)
@@ -271,7 +273,7 @@ def main() -> None:
     )
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
-    for ax, (label, make_ctl), color in zip(axes, ALGORITHMS, colors, strict=False):
+    for ax, (label, make_ctl), color in zip(axes, ALGORITHMS, cycle(colors), strict=False):
         powers = run(make_ctl, schedule, conditions)
         eta = mpp_sdk.metrics.energy_efficiency(powers, p_mpp_t)
         times, finals = segment_stats(powers, spans, conditions)
@@ -284,7 +286,8 @@ def main() -> None:
         max_t = f"{max(settled):.0f} ms" if settled else "-"
         print(
             f"{label:<12}{eta * 100:6.2f} %   {successes}/{len(finals):<7}"
-            f"{len(trapped):>4}    {trap_mean:>8}   {trap_worst:>8}    {mean_t:>8}  {max_t:>8}"
+            f"{len(trapped):>4}    {trap_mean:>8}   {trap_worst:>8}    {mean_t:>8}  {max_t:>8}",
+            flush=True,
         )
 
         ax.plot(time_s, p_mpp_t, "k--", lw=1, label="global MPP")

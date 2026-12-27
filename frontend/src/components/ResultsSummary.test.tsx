@@ -42,6 +42,7 @@ const base = {
   title: 'Panel B at 57 degrees',
   headline: 'Scan&Track is the fastest.',
   reference_w: 2.9,
+  not_measured: 0,
   left_out: [],
   warnings: [],
   chart: {
@@ -145,5 +146,23 @@ describe('ResultsSummary', () => {
     expect(screen.getByText('Back at 95 % after the step to 60 % [s]')).toBeTruthy()
     expect(screen.getByText('never')).toBeTruthy()
     expect(screen.getByText('0 of 2 runs')).toBeTruthy()
+  })
+
+  it('does not show a range that leaves out the runs that never reached', async () => {
+    await show(
+      staticScenario([
+        row('P&O', { reached: 2, counted: 8, time_s: { median: null, min: 0.2, max: 0.2, n: 2 } }),
+        row('AEE', { reached: 4, counted: 7, time_s: { median: 2.7, min: 1.9, max: 2.7, n: 4 } }),
+      ]),
+    )
+    expect(screen.getByText('best 0.2')).toBeTruthy()
+    expect(screen.getByText('1.9 - never')).toBeTruthy()
+    expect(screen.queryByText('0.2 - 0.2')).toBeNull()
+    expect(screen.queryByText(/not measured/)).toBeNull()
+  })
+
+  it('says how many planned runs were not measured', async () => {
+    await show(staticScenario([row('P&O')], { not_measured: 20 }))
+    expect(screen.getByText('Planned runs that were not measured: 20.')).toBeTruthy()
   })
 })

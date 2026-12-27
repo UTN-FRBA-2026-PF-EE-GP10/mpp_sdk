@@ -77,16 +77,28 @@ where the first term is the search tax and the second is trap exposure:
 
 Minimising $L(P)$ gives the derived optimum
 
-$$P^\star = \sqrt{A / B} \approx 1035 \text{ control steps},$$
+$$P^\star = \sqrt{A / B} \approx 1271 \text{ control steps}.$$
 
-which lands on the empirical best: Scan&Track's eta energy peaks at
-**95.0 %** at period **1000** (the nearest swept value to $P^\star$).
-Over-frequent re-scanning (period 250) actually traps *more* often, not
-less. Each sweep is itself a window during which a mid-scan shading
-change can go undetected, so shortening the period below the plateau
-timescale adds risk instead of removing it. `harness/compare_rescan.py`
-regenerates this table and the accompanying figure
-(`harness/output/compare_rescan.png`).
+The sweep on the cyclic schedule (class defaults, `track_step` 0.001):
+
+| `rescan_period` | Scan&Track eta / traps | PSO eta / traps |
+| --- | --- | --- |
+| 250 | 91.47 % / 10 | 86.17 % / 14 |
+| 500 | 93.74 % / 5 | 90.92 % / 8 |
+| 1000 | 94.54 % / 6 | 93.19 % / 10 |
+| 2000 | 94.51 % / 2 | 93.37 % / 7 |
+| off | 94.57 % / 4 | 94.03 % / 5 |
+
+Traps are out of 30 plateaus. The data do not show a clear best period:
+
+- For Scan&Track, eta at 1000, 2000 and off differs by less than 0.1 points. It does not peak at 1000.
+- For PSO, eta is highest with the backstop off.
+- A period of 250 is clearly worse. Each sweep is a window in which a shading change can go undetected.
+- The model predicts a flat optimum near 1271 steps, but this schedule does not test it well.
+
+The default period stays at 1000. The reason is the bound on trapped time for a change that the detector
+cannot see, not an energy gain on this schedule. `harness/compare_rescan.py` regenerates the table and the
+figure (`harness/output/compare_rescan.png`).
 
 ## Measured behavior
 
@@ -98,11 +110,11 @@ up to ~1 s re-acquisition when only the backstop can free them.
 
 Stochastic search is measured the same way, over seeds rather than periods:
 `harness/compare_seeds.py` runs PSO (8 particles, `rescan_period=1000`) over
-30 seeds on the cyclic schedule and reports eta **93.9 % +/- 0.7** and
-**7.9 +/- 1.7** trapped plateaus, against the deterministic Scan&Track at
-**95.0 %** eta and **5** traps with zero variance. Scan&Track beats PSO's
-mean on both metrics and removes seed-to-seed variance entirely. That is
-why it is the MCU deployment candidate - see `scan_and_track.md` and
+30 seeds on the cyclic schedule and reports eta **91.3 % +/- 1.1** and
+**9.5 +/- 1.8** trapped plateaus, against the deterministic Scan&Track at
+**94.5 %** eta and **6** traps with zero variance. The best PSO seed (93.2 %)
+is below Scan&Track in eta. Scan&Track also removes the seed-to-seed variance.
+That is why it is the MCU deployment candidate - see `scan_and_track.md` and
 `particle_swarm.md` for the per-algorithm detail.
 
 ## References

@@ -15,7 +15,7 @@ from datetime import datetime
 
 from mpp_sdk.io.dimmer import lamp_power_fraction
 
-from .protocol import Plan, PlanItem
+from .protocol import Plan, PlanItem, algorithm_token
 
 # `RecordStore.slug` cuts a label at 40 characters. A longer record label
 # would lose its tail there, and two records could end up with the same stem.
@@ -36,7 +36,13 @@ _ALGORITHMS = {
     "AEE": "Ant explore-exploit",
     "AEE no memory": "Ant explore-exploit without memory",
     "AEE v2": "Ant explore-exploit, version 2",
+    "Probe&Track": "Probe and track",
 }
+
+
+def algorithm_tokens() -> list[str]:
+    """Label tokens of every named tracker. The export scan allows only these."""
+    return sorted({algorithm_token(name) for name in _ALGORITHMS})
 
 
 def session_prefix(protocol_id: str, created_at: datetime) -> str:

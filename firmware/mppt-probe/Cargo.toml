@@ -1,0 +1,11 @@
+[package]
+name = "mppt-probe"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+mppt-po = { path = "../mppt-po" }
+
+[profile.release]
+lto = "fat"
+opt-level = "z"

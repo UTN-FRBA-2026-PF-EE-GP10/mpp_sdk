@@ -19,7 +19,7 @@ photovoltaic systems. The same controller code runs in simulation and on a real 
 pvlib gives panel physics but no shared **control** library. Most MPPT comparisons use MATLAB or Simulink code
 that is rarely released [Subudhi & Pradhan 2013]. `mpp-sdk` adds:
 
-1. **One interface.** `MPPTAlgorithm.step(V, I) -> D`. A new controller is a one-file PR.
+1. **One interface.** `MPPTAlgorithm.step(V, I) -> D`. A new controller is one class ([how to add it](docs/adding_a_tracker.md)).
 2. **A hardware seam.** `SignalSource` runs the same algorithm on a `SimulatedSource` or on a real board.
 3. **An MCU target.** A Pi Pico (RP2040) drives the power stage and talks to the host over SPI.
 4. **A reproducible harness.** Dynamic irradiance profiles, shared metrics and figures made from code.
@@ -65,13 +65,16 @@ git clone https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk.git
 cd mpp_sdk
 uv sync
 uv run main.py
+uv run pytest            # tests that need an extra are skipped; add --all-extras to run all
 ```
 
 This runs P&O on the ideal panel model and plots the I-V and P-V curves, the MPP and the trajectory.
 
-One dispatcher reaches every script in `harness/`, `examples/` and `scripts/`:
+One dispatcher reaches every script in `harness/`, `examples/` and `scripts/`.
+The `compare-*` scripts need `uv sync --all-extras`:
 
 ```bash
+uv sync --all-extras
 uv run mpp-sdk --help              # list every script
 uv run mpp-sdk compare-dynamic     # harness/compare_dynamic.py
 uv run mpp-sdk animate --shade     # extra flags go to the script
@@ -86,8 +89,17 @@ See [`frontend/README.md`](frontend/README.md). Try it without hardware:
 
 ```bash
 uv sync --extra web
-uv run mpp-sdk curve-tracer-web --demo
+uv run mpp-sdk curve-tracer-web --demo   # in the UI, pick "Demo" for runs: without a board only simulated runs work
 # open http://localhost:8000/
+```
+
+The demo server listens on this machine only. To try a full session fast, put `MPP_DEMO_TIME_SCALE=0.02`
+before the command.
+
+Export a committed bench set without hardware:
+
+```bash
+uv run mpp-sdk session-export --from-dir data/bench/two_panels_50R_20261226_comparison --out /tmp/export
 ```
 
 With a Raspberry Pi and RP2040 board, add `--extra hardware` and drop `--demo`.
@@ -96,7 +108,8 @@ See [`docs/pi_setup.md`](docs/pi_setup.md) and [`docs/measurement_quickstart.md`
 ### Closed-loop runs
 
 This needs real hardware (`--extra hardware`). It sweeps a reference curve, runs the algorithm on the board
-and records `(t, V, I, D)`:
+and records `(t, V, I, D)`. It uses the default settings of each algorithm, not the tuned
+settings of the workbench (`BENCH_TUNING`), so do not compare the two:
 
 ```bash
 uv run mpp-sdk run-algorithm --algorithm "P&O" --duration-s 10 --label bench-check
@@ -109,7 +122,7 @@ uv run mpp-sdk plot-run
 mpp_sdk/
 ├── models/         # Panel I-V models (ideal, pvlib, string, tabulated, measured)
 ├── converters/     # Power-stage models (SEPICConverter)
-├── algorithms/     # MPPT controllers (P&O, adaptive P&O, InCond, fuzzy, scan, PSO, AEE)
+├── algorithms/     # MPPT controllers (P&O, adaptive P&O, InCond, fuzzy, scan, PSO, AEE, probe)
 ├── io/             # SignalSource: simulated, dynamic, noisy, bench-like, SPI to the Pico
 ├── curves/         # Captured I-V curves (CurveRecord, feeds MeasuredPanel)
 ├── runs/           # Captured closed-loop runs (RunRecord)
@@ -134,11 +147,12 @@ Panel models may use temperature, irradiance or a measured curve. The controller
 
 ## Status
 
-- **Shipped:** panel models (ideal, pvlib, string, measured), seven algorithms, the harness, the curve tracer,
+- **Shipped:** panel models (ideal, pvlib, string, measured), eight algorithms, the harness, the curve tracer,
   the web workbench, and the Pi + Pico firmware.
-- **On hardware:** curves are good. All seven trackers ran in closed loop and were compared
+- **On hardware:** curves are good. Seven trackers ran in closed loop and were compared (Probe&Track, added later, did not)
   (data in `data/bench/two_panels_50R_20261226_comparison`). AEE v2 also ran.
-- **Open:** a bench run with the tracker on the Pico. AEE is ported, but the bench data ran it on the Pi.
+- **Open:** a comparison with the tracker on the Pico. AEE ran there once, for 20 s
+  (`data/bench/aee_on_pico_20261227`). The comparison data ran it on the Pi.
 
 ## Context
 

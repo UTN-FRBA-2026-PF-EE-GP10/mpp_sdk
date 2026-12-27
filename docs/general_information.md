@@ -90,7 +90,7 @@ Under the lamp it read up to about 43 V. See the
 - Bench work: [measurement_quickstart.md](measurement_quickstart.md) and
   [measurement_procedure.md](measurement_procedure.md).
 
-Comparison scripts (install first with `uv sync --extra pvlib`):
+Comparison scripts (install first with `uv sync --all-extras`):
 
 ```bash
 uv run harness/compare_static.py              # full sun vs partial shade
@@ -98,10 +98,10 @@ uv run harness/animate.py --shade --duty 0.1  # watch the local-maximum trap
 uv run harness/compare_cyclic.py              # ranking measurement (chaotic shading)
 uv run harness/compare_bank.py                # sim-to-real test-case bank
 uv run harness/compare_noise.py               # robustness vs measurement noise
-uv run mpp-sdk compare-measured               # grade against a captured curve
+uv run mpp-sdk compare-measured               # grade against your own captured curves in data/curves
 uv run mpp-sdk compare-anova                  # two-way ANOVA (needs the stats extra)
 uv run mpp-sdk thesis-results                 # thesis figures and tables from data/bench
-uv run pytest -q
+uv run pytest
 ```
 
 Every `compare_*` script prints a guide to the metrics before its table.

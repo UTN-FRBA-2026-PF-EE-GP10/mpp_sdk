@@ -12,6 +12,7 @@ Run with::
     uv run harness/compare_dynamic.py
 """
 
+from itertools import cycle
 from pathlib import Path
 
 import matplotlib
@@ -52,6 +53,7 @@ def run(make_ctl, panel):
 
 
 def main() -> None:
+    common.warn_untuned(label for label, *_ in ALGORITHMS)
     fig, axes = plt.subplots(1, 2, figsize=(13, 5))
     fig.suptitle("Dynamic MPPT response — 2× Hissuma PSF10MONO series", fontweight="bold")
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
@@ -69,7 +71,7 @@ def main() -> None:
         panel = panel_fn()
         p_mpp = panel.mpp()[2]
         ax.axhline(p_mpp, color="k", lw=1, ls="--", label=f"global MPP = {p_mpp:.2f} W")
-        for (label, make_ctl), color in zip(ALGORITHMS, colors, strict=False):
+        for (label, make_ctl), color in zip(ALGORITHMS, cycle(colors), strict=False):
             powers = run(make_ctl, panel_fn())
             ax.plot(time_ms, powers, label=label, color=color, lw=1.2)
             m = mpp_sdk.metrics.summarize(powers, p_mpp, dt=CONTROL_PERIOD_MS, last_n=100)

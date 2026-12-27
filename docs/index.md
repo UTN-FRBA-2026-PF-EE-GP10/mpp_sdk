@@ -52,14 +52,19 @@ Each page owns its topic. Put a fact in one page and link to it from the others.
 - [Scan-and-Track](algorithms/scan_and_track.md): global.
 - [Particle Swarm](algorithms/particle_swarm.md): global.
 - [Ant Explore-Exploit](algorithms/explore_exploit.md): global, remembers peaks.
+- [Probe and Track](algorithms/probe_and_track.md): global, three probes then P&O. Simulation only.
 - [Restart policy](algorithms/restart_policy.md): when a global tracker searches again.
 - [Model checking with Quint](quint.md): formal models of the trackers.
+- [Add a tracker](adding_a_tracker.md): the simulation path, from class to shade test.
+- [Port a tracker to the Pico](porting.md): from the Python class to the RP2040.
 
 ### Results
 
 - [Two-peak curve comparison](results/two_peak_compare.md).
 - [Shade cases in simulation](results/shade_sim.md).
 - [Opt-in tracker fixes](results/tracker_fixes.md), simulation only.
+- [Sensitivity of the static comparison](results/sensitivity.md), simulation only.
+- [Probe&Track](results/probe_and_track.md): hypothesis and results, simulation only.
 - [Figures of the paper](results/paper/README.md) and its [tables](results/paper/tables.md).
 - [Hardware vs simulation](hardware_v1/hardware_vs_simulation.md).
 - [Bench session metrics](hardware_v1/bench_session_metrics.md).

@@ -90,5 +90,6 @@ def test_forwarding_subcommand_restores_argv_even_on_error(monkeypatch, slug):
 
 
 def test_all_registered_modules_importable():
+    pytest.importorskip("fastapi")  # the workbench server needs mpp-sdk[web]
     for module_path, _ in cli._COMMANDS.values():
         importlib.import_module(module_path)

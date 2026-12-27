@@ -3,13 +3,13 @@
 module po {
   import env.* from "./env"
 
-  type Cfg = { step: int, min_duty: int, max_duty: int }
-  type State = { duty: int, has_last: bool, last_v: int, last_p: int }
+  type POCfg = { step: int, min_duty: int, max_duty: int }
+  type POState = { duty: int, has_last: bool, last_v: int, last_p: int }
 
-  pure def start(cfg: Cfg, duty: int): State =
+  pure def po_start(cfg: POCfg, duty: int): POState =
     { duty: clampi(duty, cfg.min_duty, cfg.max_duty), has_last: false, last_v: 0, last_p: 0 }
 
-  pure def step(s: State, cfg: Cfg, v: int, i: int): State = {
+  pure def po_step(s: POState, cfg: POCfg, v: int, i: int): POState = {
     val p = v * i
     val direction =
       if (not(s.has_last)) 1

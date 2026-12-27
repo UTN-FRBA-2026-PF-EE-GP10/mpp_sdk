@@ -97,7 +97,7 @@ uv run mpp-sdk plot-run
 ```
 
 - It sweeps first. To reuse a curve: `--no-sweep --curve <path>`.
-- Limits: `--v-max`, `--i-max`, `--v-out-max`. SPI: `--bus`, `--device`, `--speed-hz`.
+- Limits: `--v-max`, `--i-max`, `--v-out-max`. They can only lower the board limits. SPI: `--bus`, `--device`, `--speed-hz`.
 
 ## Bench sessions
 

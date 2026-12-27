@@ -132,7 +132,7 @@ def test_sweep_and_save(capsys):
             "GET /api/data": [
                 DATA,
                 {**DATA, "active": True},
-                {**DATA, "seq": 4, "points": points, "lamp_phase": "off"},
+                {**DATA, "seq": 4, "sweep_id": 7004, "points": points, "lamp_phase": "off"},
             ],
             "POST /api/start-sweep": (204, None),
             "POST /api/save-curve": {"id": "c1"},
@@ -144,7 +144,7 @@ def test_sweep_and_save(capsys):
         "peaks (18.00 V, 7.20 W), saved c1\n"
     )
     assert ("POST", "/api/start-sweep", {"lamp": {"power": 0.59}}) in fake.calls
-    assert ("POST", "/api/save-curve", {"label": "a", "sweep_id": 4}) in fake.calls
+    assert ("POST", "/api/save-curve", {"label": "a", "sweep_id": 7004}) in fake.calls
 
 
 @pytest.mark.parametrize(
@@ -275,6 +275,15 @@ def test_campaign_start_shows_the_facts_from_the_last_session(capsys):
 def test_campaign_refused_while_running(capsys):
     fake = Fake(campaign_routes({"session_id": "s0", "state": "running"}))
     assert run(fake, "campaign", "start") == 1
+    assert all(method == "GET" for method, _, _ in fake.calls)
+
+
+def test_campaign_refused_without_lamp_mains(capsys):
+    routes = campaign_routes()
+    routes["GET /api/dimmer"] = {**LAMP, "mains": False}
+    fake = Fake(routes)
+    assert run(fake, "campaign", "start") == 1
+    assert "no mains power" in capsys.readouterr().out
     assert all(method == "GET" for method, _, _ in fake.calls)
 
 

@@ -69,7 +69,8 @@ class RecordStore[R]:
     def save_by_id(self, record: Any, directory: Path | None = None) -> tuple[R, Path]:
         """Write `{record.id}.json`, suffixing the id on collision. The id is
         part of the body, so the returned record carries the adjusted id.
-        Exclusive creation, so two racing saves cannot overwrite each other."""
+        As `write_new`: the file appears complete or not at all, and two racing
+        saves cannot overwrite each other."""
         directory = self._dir(directory)
         directory.mkdir(parents=True, exist_ok=True)
         base_id = record.id
@@ -78,14 +79,18 @@ class RecordStore[R]:
             new_id = base_id if suffix == 0 else f"{base_id}-{suffix + 1}"
             candidate = record if new_id == record.id else dataclasses.replace(record, id=new_id)
             path = directory / f"{new_id}.json"
+            fd, tmp_name = tempfile.mkstemp(dir=directory, prefix=f".{new_id}-", suffix=".tmp")
             try:
-                with path.open("x", encoding="utf-8") as f:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
                     f.write(_dump(candidate))
                     f.flush()
                     os.fsync(f.fileno())
+                os.link(tmp_name, path)
             except FileExistsError:
                 suffix += 1
                 continue
+            finally:
+                Path(tmp_name).unlink(missing_ok=True)
             sync_directory(directory)
             return candidate, path
 

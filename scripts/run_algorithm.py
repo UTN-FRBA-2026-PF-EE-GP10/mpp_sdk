@@ -111,6 +111,11 @@ def main() -> None:
         help="converter settling delay per step in seconds (default: 0.03s / 30ms)",
     )
     args = parser.parse_args()
+    # Narrow only, as the web server does: above the board values a limit can
+    # never trip, because the sensor or the ADC saturates first.
+    args.v_max = min(args.v_max, BOARD_V_MAX)
+    args.i_max = min(args.i_max, BOARD_I_MAX)
+    args.v_out_max = min(args.v_out_max, BOARD_V_OUT_MAX)
 
     spec = specs.get(args.algorithm.lower())
     if spec is None:

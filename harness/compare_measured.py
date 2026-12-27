@@ -11,9 +11,10 @@ Saves PNGs to ``harness/output/`` (does not block on a window).
 
 Run with::
 
-    uv run mpp-sdk compare-measured
+    uv run mpp-sdk compare-measured [--curves DIR]
 """
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ from mpp_sdk.models.measured import MeasuredPanel
 
 N_STEPS = 2000
 INITIAL_DUTY = 0.5
+EXAMPLE_CURVES = "data/bench/two_panels_50R_20261017"
 
 ALGORITHMS = [(s.label, s.make) for s in common.algorithm_specs()]
 
@@ -53,10 +55,23 @@ def _plot_record(ax, record, colors) -> None:
     ax.set_title(record.label, fontsize=10)
 
 
-def main() -> None:
-    records = library.load_all()
+def load_curves(directory: Path) -> list:
+    """Curves of one folder. A bench folder also holds runs, so take only its curves."""
+    named = sorted(directory.glob("curve_*.json"))
+    return [library.load(p) for p in named] if named else library.load_all(directory)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Run the trackers on measured I-V curves.")
+    parser.add_argument("--curves", type=Path, help="folder of curve files (default: data/curves)")
+    directory = parser.parse_args(argv).curves or library.default_dir()
+    common.warn_untuned(label for label, *_ in ALGORITHMS)
+    records = load_curves(directory)
     if not records:
-        print(f"No curves found under {library.default_dir()} - capture some first.")
+        print(
+            f"No curves found under {directory} - capture some first, or use a committed set: "
+            f"--curves {EXAMPLE_CURVES}"
+        )
         sys.exit(0)
 
     mpp_sdk.metrics.print_methodology_warning()

@@ -2,7 +2,7 @@
 
 Requires the ``pvlib`` optional dependency::
 
-    uv sync --extra pvlib
+    uv sync --all-extras
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ except ImportError:
 def _require_pvlib() -> None:
     if not _PVLIB_AVAILABLE:
         raise ImportError(
-            "pvlib is required for PvlibPanelModel. Install it with: uv sync --extra pvlib"
+            "pvlib is required for PvlibPanelModel. Install it with: uv sync --all-extras"
         )
 
 

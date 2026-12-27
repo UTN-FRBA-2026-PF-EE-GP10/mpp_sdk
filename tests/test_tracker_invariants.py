@@ -25,6 +25,7 @@ from mpp_sdk.algorithms import (
     IncrementalConductance,
     ParticleSwarm,
     PerturbAndObserve,
+    ProbeAndTrack,
     ScanAndTrack,
 )
 
@@ -37,9 +38,12 @@ CLASSES = {
     "PSO": ParticleSwarm,
     "AEE": AntExploreExploit,
     AEE_V2: AntExploreExploit,
+    "Probe&Track": ProbeAndTrack,
 }
 LOCAL = ("P&O", "Adaptive P&O", "InCond", "Fuzzy")
-GLOBAL = ("Scan&Track", "PSO", "AEE", AEE_V2)
+# Known defect of these trackers. A new local tracker that does not have it is not listed here.
+STUCK_AT_UPPER_LIMIT = ("P&O", "Adaptive P&O", "InCond", "Fuzzy")
+GLOBAL = ("Scan&Track", "PSO", "AEE", AEE_V2, "Probe&Track")
 PARAMS = {
     **BENCH_TUNING["params"],
     AEE_V2: {**BENCH_TUNING["params"]["AEE"], **AEE_V2_CHANGES},
@@ -100,8 +104,13 @@ def _search_bound(label):
         return math.ceil((MAX_D - MIN_D) / p["scan_step"]) + 1
     if label == "PSO":
         return p["n_particles"] * p["max_iterations"]
-    # AEE: up to 10 settle steps and two ticks for each of 20 points.
-    return 10 + 2 * 20
+    if label == "Probe&Track":
+        # Three probes, each with one settle period at most.
+        return 2 * 3 + 1
+    if label in ("AEE", AEE_V2):
+        # Up to 10 settle steps and two ticks for each of 20 points.
+        return 10 + 2 * 20
+    raise KeyError(f"no search bound for {label}")
 
 
 def _check_step(label, t, duty, run):
@@ -235,7 +244,7 @@ def _limit_cases():
     for label, target, start in product(LOCAL, (MIN_D, MAX_D), (MIN_D, 0.11, 0.5, 0.89, MAX_D)):
         marks = []
         # The first step goes up, so at the upper limit it changes nothing.
-        if target == MIN_D and start == MAX_D:
+        if target == MIN_D and start == MAX_D and label in STUCK_AT_UPPER_LIMIT:
             marks = [pytest.mark.xfail(strict=True, reason="dP == 0 at the upper limit")]
         cases.append(pytest.param(label, target, start, marks=marks))
     return cases
@@ -265,7 +274,7 @@ def test_no_restart_in_steady_light(label):
             duty = t.step(*_read(duty, light))
             began += _searching(t) and not was
             was = _searching(t)
-        # The first search of Scan&Track, PSO and AEE is already on at the start.
+        # The first search of every global tracker is already on at the start.
         assert began == 0, (light, start)
 
 
@@ -276,6 +285,7 @@ _STEP = "a light step is missed: during a search, or the restart detector does n
 _RAMP = "light in small steps is missed, with or without a new search"
 _SHADE = "a moving shade does not trigger a restart"
 _RECALL = "a remembered point is accepted away from the peak"
+_BASIN = "the best peak is in a basin that no probe falls in"
 BAD: dict[tuple[str, str, float], tuple[int, str]] = {
     ("P&O", "steps", 0.9): (723, _STUCK),
     ("Adaptive P&O", "steps", 0.9): (723, _STUCK),
@@ -298,6 +308,11 @@ BAD: dict[tuple[str, str, float], tuple[int, str]] = {
     (AEE_V2, "steps", 0.5): (318, _STEP),
     (AEE_V2, "ramps", 0.5): (3, _RAMP),
     (AEE_V2, "shade", 0.5): (24, _SHADE),
+    ("Probe&Track", "steps", 0.5): (755, _BASIN),
+    # 16 runs of the basin kind, one with no new search.
+    ("Probe&Track", "ramps", 0.5): (17, _BASIN),
+    ("Probe&Track", "shade", 0.5): (12, _BASIN),
+    ("Probe&Track", "long", 0.5): (5, _BASIN),
 }
 
 

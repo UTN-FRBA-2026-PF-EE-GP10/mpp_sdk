@@ -42,7 +42,7 @@ TAUS_S = (0.05, 0.1)
 STATIC_S = 15.0
 PLATEAU_S = 12.0
 LOCAL_D0 = (0.35, 0.5, 0.7)
-SEARCH = ("Scan&Track", "PSO", "AEE")
+SEARCH = ("Scan&Track", "PSO", "AEE", "Probe&Track")
 # The ripple rule: see the module docstring.
 STEADY_S = 5.0
 STEADY_FLOOR = 0.96
@@ -75,6 +75,8 @@ SPACES: dict[str, dict] = {
         "accept": (0.9, 0.995),
         **_RESTART,
     },
+    # The probe duties are part of the design, so they are not tuned.
+    "Probe&Track": {"track_step": _STEP, **_RESTART},
 }
 
 

@@ -48,10 +48,13 @@ uv run pytest tests/test_tracker_invariants.py tests/test_quint_replay.py tests/
   `quint/mppt/README.md`.
 - A defect that you do not fix gets a strict xfail test and a box in the issue.
 - "Holds" means that no violation was found. It is not a proof.
+- A new `.qnt` file changes the model hash, so `traces` rewrites every committed trace. This is expected.
+- The invariant counts in `BAD` are exact. Change them only after step 4 froze the settings.
 
 ## 3. Simulate
 
-- Changing shade exists only in simulation: `uv run python scripts/shade_sim.py`.
+- Changing shade exists only in simulation: `uv run python scripts/shade_sim.py --out-dir <folder>`
+  (without `--out-dir` it refuses a new tracker, to keep the published results).
 - Run clear light first and shaded first, and a case where the low-voltage peak
   is the best one. Use several seeds, with sensor noise.
 - Check the model against a measured case before you trust it. A constant load
@@ -61,8 +64,12 @@ uv run pytest tests/test_tracker_invariants.py tests/test_quint_replay.py tests/
 ## 4. Tune, then freeze
 
 ```sh
-uv run python scripts/tune_trackers.py --tune A.json B.json --test C.json D.json
+uv run python scripts/tune_trackers.py --curves <folder> --tune A.json B.json --test C.json D.json
 ```
+
+The curve names are relative to `--curves`. The command and the curve files behind
+`BENCH_TUNING` are in `data/bench/tuning_20261225/run.sh`. Use them (add `--only` and
+`--out`) to give a new tracker the same data and budget as the published ones.
 
 - Add the tracker to `SPACES` (and to `SEARCH` if it is global) in
   `scripts/tune_trackers.py`. Without this it is skipped.
@@ -72,6 +79,10 @@ uv run python scripts/tune_trackers.py --tune A.json B.json --test C.json D.json
   test set or from bench results.
 - Write the chosen settings to `BENCH_TUNING` in `harness/common.py`. From here
   they are frozen until the bench data is analysed.
+
+A firmware port is optional at this stage. Copy the pattern of `firmware/mppt-aee`: a `no_std` integer crate, a
+`scripts/gen_*_traces.py` that writes Python traces, and tests that replay them. See "Add an algorithm" in
+`AGENTS.md` for the CI entries.
 
 ## 5. Bench plan, written before the first run
 

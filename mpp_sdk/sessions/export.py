@@ -120,6 +120,10 @@ def select_session_records(
 
     Linked ones are named in the steps or in the results map, or stamped with
     the session id. A curve that a chosen run names as its reference is added.
+
+    A complete stamped run that the session does not name is left out when a
+    named run has the same label: it was measured again (for example the "done"
+    mark could not be saved), and both must not be counted.
     """
     wanted_curves = {c for s in session.steps for c in s.curve_ids}
     wanted_runs = {r for s in session.steps for r in s.run_ids}
@@ -130,7 +134,17 @@ def select_session_records(
             if isinstance(item.get("run_id"), str):
                 wanted_runs.add(item["run_id"])
     wanted_curves = {c.removesuffix(".json") for c in wanted_curves}
-    run_sel = {k: v for k, v in runs.items() if k in wanted_runs or v.session_id == session.id}
+    measured = {
+        runs[i].label
+        for item in session.results.values()
+        if isinstance(item, dict) and (i := item.get("run_id")) in runs
+    } - {""}
+    run_sel = {
+        k: v
+        for k, v in runs.items()
+        if k in wanted_runs
+        or (v.session_id == session.id and (v.aborted or v.label not in measured))
+    }
     wanted_curves |= {c.removesuffix(".json") for r in run_sel.values() if (c := r.curve_ref)}
     curve_sel = {
         k: v for k, v in curves.items() if k in wanted_curves or v.session_id == session.id
@@ -371,7 +385,10 @@ def _scrub_session(
 def _held_power(samples) -> float | None:
     if not samples:
         return None
-    tail = samples[max(0, int(len(samples) * 0.7)) :]
+    # The same tail as the report. Imported here to keep this module light.
+    from ..reports.analysis import tail_length
+
+    tail = samples[-tail_length(len(samples)) :]
     return sum(s["v"] * s["i"] for s in tail) / len(tail)
 
 
@@ -402,11 +419,11 @@ def _result_lines(summary: dict, spread_text, time_text) -> list[str]:
             for r in s["algorithms"]:
                 cells = [_cell(r["algorithm"])]
                 if static:
-                    cells += [time_text(r["time_s"]), spread_text(r["kept_pct"])]
+                    cells += [time_text(r["time_s"], r["counted"]), spread_text(r["kept_pct"])]
                 cells.append(spread_text(r["energy_pct"]))
                 if not static:
                     for x in r["levels"]:
-                        cell = time_text(x["recovery_s"]) if x["counted"] else "-"
+                        cell = time_text(x["recovery_s"], x["counted"]) if x["counted"] else "-"
                         # The time covers only the runs that got back: say how many.
                         if x["counted"] and x["recovered"] < x["counted"]:
                             cell += f", back in {x['recovered']} of {x['counted']}"

@@ -130,6 +130,7 @@ class AngleResult:
     above: dict[str, int]  # treatment -> runs above 100 % of the reference
     settled: dict[str, int]  # treatment -> runs that settled
     tests: dict[str, Tests]  # by metric key
+    censor_s: float = 0.0  # settling time given to a run that never settles
 
     @property
     def single_peak(self) -> bool:
@@ -244,6 +245,13 @@ def _summary(values: list[float]) -> Summary:
         return Summary(0, None, None, None)
     q1, med, q3 = np.percentile(values, [25, 50, 75])
     return Summary(len(values), float(med), float(q1), float(q3), min(values), max(values))
+
+
+def censored_fields(s: Summary, settled: int) -> set[str]:
+    """The settling statistics that are only lower bounds. Runs that never settle
+    sort last, so a quantile is a bound when it interpolates with one of them."""
+    ranks = {"min": 0.0, "q1": 0.25, "median": 0.5, "q3": 0.75, "max": 1.0}
+    return {name for name, q in ranks.items() if s.n and math.ceil(q * (s.n - 1)) >= settled}
 
 
 def _value(row: RunRow | None, metric: Metric, censor_s: float) -> float | None:
@@ -371,6 +379,7 @@ def analyse(
                 above,
                 settled,
                 tests,
+                censor_s,
             )
         )
     return out
@@ -456,7 +465,7 @@ def stats_csv(results: list[AngleResult]) -> str:
         "method",
         "passes_dropped", "settled", "median", "q1", "q3", "min", "max",
         "statistic", "p_value", "p_holm",
-        "estimate_a_minus_b", "ci_low", "ci_high", "confidence", "margin", "equivalent",
+        "estimate_a_minus_b", "ci_low", "ci_high", "confidence", "margin", "equivalent", "note",
     ]  # fmt: skip
     lines = []
 
@@ -476,9 +485,22 @@ def stats_csv(results: list[AngleResult]) -> str:
             key = metric.key
             for t in res.treatments:
                 s = res.summaries[key, t]
+                values = {
+                    "median": s.median,
+                    "q1": s.q1,
+                    "q3": s.q3,
+                    "min": s.low,
+                    "max": s.high,
+                }
+                if key == "settling_s":
+                    # The censor value is not a measured time, only a lower bound.
+                    bounds = censored_fields(s, res.settled[t])
+                    values = {
+                        k: f">{x:.6g}" if k in bounds and x is not None else x
+                        for k, x in values.items()
+                    }
                 add(
-                    res, key, "summary", treatment_a=t, n=s.n, median=s.median, q1=s.q1,
-                    q3=s.q3, min=s.low, max=s.high,
+                    res, key, "summary", treatment_a=t, n=s.n, **values,
                     settled=res.settled[t] if key == "settling_s" else None,
                 )  # fmt: skip
             tests = res.tests[key]
@@ -496,6 +518,13 @@ def stats_csv(results: list[AngleResult]) -> str:
                     "passes_dropped": pair.dropped,
                 }
                 d, w = pair.difference, pair.wilcoxon
+                if key == "settling_s" and any(
+                    res.settled[t] < res.hits[t][1] for t in (pair.a, pair.b)
+                ):
+                    who["note"] = (
+                        "censored: a run that never settled counts with the longest run time, "
+                        "so the estimate and the interval are not measured differences"
+                    )
                 add(
                     res, key, "wilcoxon", **who,
                     method=w.method, statistic=w.statistic, p_value=w.p_value, p_holm=pair.p_holm,

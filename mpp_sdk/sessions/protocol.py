@@ -922,11 +922,16 @@ class Plan:
         )
 
 
-def run_label(algorithm: str, block: str, d0: float | None, repeat: int) -> str:
-    """Readable, filesystem-safe label, for example `po-b45-d035-r2`."""
+def algorithm_token(algorithm: str) -> str:
+    """Short name of a tracker in a record label, for example `apo`."""
     short = {"p&o": "po", "adaptive p&o": "apo", "scan&track": "scan", "aee no memory": "aeenm"}
     algo = short.get(algorithm.lower(), algorithm.lower())
-    algo = re.sub(r"[^a-z0-9]+", "", algo)
+    return re.sub(r"[^a-z0-9]+", "", algo)
+
+
+def run_label(algorithm: str, block: str, d0: float | None, repeat: int) -> str:
+    """Readable, filesystem-safe label, for example `po-b45-d035-r2`."""
+    algo = algorithm_token(algorithm)
     parts = [algo, block]
     if d0 is not None:
         parts.append(f"d{round(d0 * 100):03d}")

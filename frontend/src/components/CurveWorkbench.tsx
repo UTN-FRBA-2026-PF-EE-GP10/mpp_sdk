@@ -245,7 +245,7 @@ export function CurveWorkbench({
   // points under the label meant for the one still in progress.
   const hasCapture = !active && points.length > 0 && !incomplete
   // A finished sweep (seq above 0) with nothing in it: dark or missing panels.
-  const noPoints = !demo && !active && (live.sweepId ?? 0) > 0 && points.length === 0
+  const noPoints = !demo && !active && (live.seq ?? 0) > 0 && points.length === 0
   const lampOption = useLampOption({ kind: 'sweep' })
   const lampPhase = demo ? null : live.lampPhase
   const otherPhase = useOtherStepPhase('sweep', !demo)

@@ -6,11 +6,13 @@ import math
 import re
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from mpp_sdk.io.dimmer import (
+    BOARD_LAMP_POWER,
     DEFAULT_LAMP_WINDOW_S,
     MAX_LAMP_WINDOW_S,
     DimmerRefused,
@@ -808,4 +810,73 @@ def test_lamp_window_names_a_version_mismatch(spi_mcu_source, fast_poll):  # noq
     with pytest.raises(DimmerRefused, match="version mismatch"), src.lamp_window(power=0.3):
         pytest.fail("the body must not run")
     assert src.dimmer_window_left_s() is None
+    src.close()
+
+
+def test_the_lamp_defaults_are_pinned():
+    # A longer window or more power is a bench decision, not a side effect.
+    assert (DEFAULT_LAMP_WINDOW_S, BOARD_LAMP_POWER) == (60.0, 0.59)
+
+
+@pytest.mark.parametrize(("flags", "field"), [(0x0E, "link_ok"), (0x0D, "mains"), (0x0B, "locked")])
+def test_parse_reads_each_status_flag(flags, field):
+    assert not getattr(parse_status_frame(_status_frame(flags=flags)), field)
+
+
+@pytest.mark.parametrize(("flags", "restarted"), [(0x00, False), (0x40, True), (0x41, True)])
+def test_parse_reads_the_restart_flag(flags, restarted):
+    assert parse_status_frame(_status_frame(flags=flags)).restarted is restarted
+
+
+def test_a_failed_lamp_command_leaves_the_source_off(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source(dimmer_keepalive_s=0.01)
+    src.set_dimmer_alpha(90.0)
+    src._spi.raise_on_xfer = OSError("bus")
+    with pytest.raises(OSError):
+        src.set_dimmer_alpha(80.0)
+    src._spi.raise_on_xfer = None
+    assert not src.is_dimmer_active
+    sent = len(src._spi.sent)
+    time.sleep(0.05)
+    assert all(f[:2] == _OFF_PREFIX for f in src._spi.sent[sent:])
+    src.close()
+
+
+def test_the_lamp_goes_off_at_the_deadline_not_at_the_next_keepalive(spi_mcu_source):  # noqa: F811
+    src = spi_mcu_source(dimmer_keepalive_s=0.3)
+    start = time.monotonic()
+    src.set_dimmer_alpha(90.0, max_on_s=0.35)
+    _wait(lambda: _off_count(src) > 0)
+    assert _off_count(src) and time.monotonic() - start < 0.5
+    src.close()
+
+
+def test_the_same_old_reply_twice_does_not_confirm_the_off(spi_mcu_source, fast_off):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_off()
+    status = parse_status_frame(_status_frame(set_cd=18000, applied=0xFFFF, age=0))
+    read_at = time.monotonic() + 0.12
+
+    def read():
+        time.sleep(max(0.0, read_at - time.monotonic()))
+        return replace(status, age_s=time.monotonic() - read_at)
+
+    src.dimmer_status = read
+    assert src.confirm_dimmer_off() is False
+    src.close()
+
+
+def test_a_lit_reply_restarts_the_off_confirmation(spi_mcu_source, fast_off):  # noqa: F811
+    src = spi_mcu_source()
+    src.dimmer_off()
+    dark = _dark()
+    lit = parse_status_frame(_status_frame(age=0))
+    reads = []
+
+    def read():
+        reads.append(1)
+        return dark() if len(reads) % 2 else lit
+
+    src.dimmer_status = read
+    assert src.confirm_dimmer_off() is False
     src.close()

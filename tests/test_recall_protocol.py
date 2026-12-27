@@ -8,7 +8,9 @@ from mpp_sdk.reports import plain
 from mpp_sdk.runs.loop import _algorithm_params
 from mpp_sdk.sessions import naming
 from mpp_sdk.sessions.protocol import Plan, get_protocol, plan_session
-from scripts.curve_tracer.run_exec import check_algorithm_params
+
+pytest.importorskip("fastapi")  # run_exec belongs to the workbench server (mpp-sdk[web])
+from scripts.curve_tracer.run_exec import check_algorithm_params  # noqa: E402
 
 LAMP = {"power": 0.59}
 

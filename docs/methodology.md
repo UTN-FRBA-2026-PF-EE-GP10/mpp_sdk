@@ -55,7 +55,8 @@ After it, a local P&O holds the peak. Two mechanisms decide when to search again
 
 On the cyclic schedule, local trackers trap in about half the shaded plateaus, at 44-66 % of available power.
 Global trackers cut traps to a handful, with up to ~1 s re-acquisition when only the backstop frees them.
-The period of 1000 steps matches an expected-loss optimum $P^\star \approx 1035$; eta peaks at 95.0 % at 1000.
+An expected-loss model gives an optimum of $P^\star \approx 1271$ steps. The measured eta is flat from 1000 steps
+to backstop off (Scan&Track 94.5 to 94.6 %), so the default of 1000 is a bound on trapped time, not an energy peak.
 See [restart policy](algorithms/restart_policy.md).
 
 ## Measurement noise
@@ -86,8 +87,18 @@ The reference $P_\text{mpp}$ comes from a calibration duty sweep at the same con
 
 `mpp_sdk.curves` captures I-V sweeps from the curve tracer (the RP2040 sweeps and streams to the Pi).
 `MeasuredPanel` implements `PanelModel`, so `mpp-sdk compare-measured` runs the algorithm bank on a real
-curve with no algorithm change. Partial-shading cases are then graded on the real P-V shape.
+curve with no algorithm change (`--curves DIR` picks another folder).
+Partial-shading cases are then graded on the real P-V shape.
 See the [measurement procedure](measurement_procedure.md) for the tilt convention and hardware runs.
+
+## Compare a new tracker on the rig
+
+1. Tune it with the same curves and the same number of trials as the other trackers
+   (`scripts/tune_trackers.py`, `data/bench/tuning_20261225/run.sh`). Then freeze it in `BENCH_TUNING`.
+2. Before the first run, write down the trackers that you compare, the main metric and the number of passes.
+3. Run the new tracker and its rivals in the same session, by passes, in random order.
+4. Use at least 6 passes per pair.
+5. Use the paired test with the Holm correction. Report the result also when the new tracker loses.
 
 ## Assumed numbers
 
@@ -106,4 +117,6 @@ These numbers are for the simulation. The bench has other panels and a 50 Ohm lo
 
 - Every random part is seeded: schedule, PSO swarm, noise. A rerun gives the same numbers.
 - Every paper figure comes from a command.
+- Expected run times on a laptop: `compare-seeds` and `tracker_fixes_sim.py` about 5 min, `compare-noise` 3 min,
+  `compare-rescan` and `compare-cyclic` 2 min, `compare-bank` and `sensitivity_sim.py` 80 s.
 - Stochastic algorithms are reported as mean ± std over 30 seeds (`compare_seeds.py`), never one seed.
