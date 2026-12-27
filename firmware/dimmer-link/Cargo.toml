@@ -8,5 +8,5 @@ edition = "2024"
 ota = ["dep:hmac", "dep:sha2"]
 
 [dependencies]
-hmac = { version = "0.12", optional = true, default-features = false }
-sha2 = { version = "0.10", optional = true, default-features = false }
+hmac = { version = "0.13", optional = true, default-features = false }
+sha2 = { version = "0.11", optional = true, default-features = false }
