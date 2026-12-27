@@ -35,7 +35,7 @@ use embassy_rp::pio::{Config, Direction, InterruptHandler, Pio, ShiftDirection, 
 use embassy_rp::{Peri, bind_interrupts};
 use embassy_time::{Duration, Instant, with_timeout};
 use portable_atomic::Ordering;
-use safety_checks::TrackerStop;
+use safety_checks::{TrackerStop, current_fields};
 
 use crate::dimmer::{self, StatusReply};
 use crate::mode_curve_tracer::{
@@ -43,7 +43,7 @@ use crate::mode_curve_tracer::{
 };
 use crate::mode_tracker::{self, TrackerReply};
 use crate::{
-    DUTY, FIRMWARE_MODE, FirmwareMode, MEAS_ADC_VOUT_MV, MEAS_I_MA, MEAS_T_CC, MEAS_V_MV,
+    DUTY, FIRMWARE_MODE, FirmwareMode, MEAS_ADC_VOUT_MV, MEAS_I_CMA, MEAS_T_CC, MEAS_V_MV,
     PACKET_COUNT,
 };
 
@@ -314,7 +314,9 @@ fn miso_checksum(bytes: &[u8; 8], ack: u8, settled: u8) -> u8 {
 /// Build a TX frame (u32 words, byte in top 8 bits for shift_out = Left).
 ///
 /// MISO layout: [ V_H | V_L | I_H | I_L | VOUT_H | VOUT_L | TEMP_H
-///   | TEMP_L | CHECKSUM | ACK | STATUS | 0 ]  (12 bytes total). `CHECKSUM` is
+///   | TEMP_L | CHECKSUM | ACK | STATUS | I_REST ]  (12 bytes total). `I_REST` is
+/// the current below 1 mA (see `safety_checks::current_fields`); it has its own
+/// parity bit, so old software can keep ignoring the byte. `CHECKSUM` is
 /// `crc8` over the 8 telemetry bytes, `ack` and the settled byte - must match
 /// `spi_mcu.py`/`spi_test.py` exactly. `ack` is the curve-tracer bulk-read
 /// handshake byte: `0x00` in normal operation, `0x80 | point_count` on the
@@ -331,12 +333,13 @@ fn miso_checksum(bytes: &[u8; 8], ack: u8, settled: u8) -> u8 {
 /// fold it in at the same point.
 fn build_tx_frame(
     v: u16,
-    i: u16,
+    i_cma: u32,
     vout: u16,
     temp_cc: i16,
     ack: u8,
     status: u8,
 ) -> [u32; FRAME_LEN] {
+    let (i, i_rest) = current_fields(i_cma);
     let data = [
         v.to_be_bytes(),
         i.to_be_bytes(),
@@ -357,7 +360,8 @@ fn build_tx_frame(
         .iter()
         .chain(core::iter::once(&checksum))
         .chain(core::iter::once(&ack))
-        .chain(core::iter::once(&status_byte));
+        .chain(core::iter::once(&status_byte))
+        .chain(core::iter::once(&i_rest));
     for (word, byte) in words.iter_mut().zip(all) {
         *word = (*byte as u32) << 24;
     }
@@ -713,7 +717,7 @@ fn build_tx_buf_for_state(state: &BulkState, config_ack: u8) -> [u32; MAX_FRAME_
         }
         BulkState::SendAck(sweep) => {
             let v = MEAS_V_MV.load(Ordering::Relaxed);
-            let i = MEAS_I_MA.load(Ordering::Relaxed);
+            let i = MEAS_I_CMA.load(Ordering::Relaxed);
             let vout = MEAS_ADC_VOUT_MV.load(Ordering::Relaxed);
             let temp = MEAS_T_CC.load(Ordering::Relaxed);
             let ack = 0x80 | (sweep.count as u8);
@@ -726,7 +730,7 @@ fn build_tx_buf_for_state(state: &BulkState, config_ack: u8) -> [u32; MAX_FRAME_
         }
         BulkState::Idle => {
             let v = MEAS_V_MV.load(Ordering::Relaxed);
-            let i = MEAS_I_MA.load(Ordering::Relaxed);
+            let i = MEAS_I_CMA.load(Ordering::Relaxed);
             let vout = MEAS_ADC_VOUT_MV.load(Ordering::Relaxed);
             let temp = MEAS_T_CC.load(Ordering::Relaxed);
             buf[..FRAME_LEN].copy_from_slice(&build_tx_frame(v, i, vout, temp, config_ack, 0));
@@ -764,7 +768,7 @@ fn build_tx_buf_for_state(state: &BulkState, config_ack: u8) -> [u32; MAX_FRAME_
 ///
 /// MOSI (RPi→Pico): [ DUTY_H | DUTY_L | CHECKSUM | CMD | 0 x 8 ]
 /// MISO (Pico→RPi): [ V_H | V_L | I_H | I_L | VOUT_H | VOUT_L | TEMP_H
-///   | TEMP_L | CHECKSUM | ACK | STATUS | 0 ]
+///   | TEMP_L | CHECKSUM | ACK | STATUS | I_REST ]
 ///
 /// After a config command, the next exchange's `ACK` says if it was
 /// applied or refused (`CONFIG_ACK`). No ack means the command was lost.

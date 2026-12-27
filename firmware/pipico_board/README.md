@@ -77,13 +77,14 @@ Pico pins 14-18 are adjacent on the left side of the board (USB connector facing
 **Frame protocol** (12 bytes, Mode 0, MSB-first, CS held low for the whole frame):
 
 - MOSI (Pi to Pico): `[ DUTY_H | DUTY_L | CHECKSUM | CMD | 0x00 x 8 ]`
-- MISO (Pico to Pi): `[ V_H | V_L | I_H | I_L | VOUT_H | VOUT_L | TEMP_H | TEMP_L | CHECKSUM | ACK | SETTLED | 0x00 ]`
+- MISO (Pico to Pi): `[ V_H | V_L | I_H | I_L | VOUT_H | VOUT_L | TEMP_H | TEMP_L | CHECKSUM | ACK | SETTLED | I_REST ]`
 
 | Field | Meaning |
 | --- | --- |
 | `DUTY` | u16: 0 = 0 %, 65535 = 100 % |
 | `V`, `VOUT` | u16 millivolts, saturating |
 | `I` | u16 milliamperes, saturating; negative current clamps to 0 |
+| `I_REST` | current below 1 mA, in bits 0-6 (0-99 hundredths of a mA); bit 7 gives odd parity. `0x00` = not sent |
 | `TEMP` | big-endian `i16` in centi-Celsius; `-32768` (`0x8000`) while the MAX31865 is disabled |
 | `CHECKSUM` | CRC-8, polynomial `0x07`, init `0xFF` |
 

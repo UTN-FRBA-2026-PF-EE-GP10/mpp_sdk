@@ -128,16 +128,17 @@ fn vbus_raw_to_mv(raw24: u32) -> u16 {
     mv.clamp(0, u16::MAX as i64) as u16
 }
 
-/// Convert a raw `CURRENT` register value to milliamps, saturating negative
-/// (reverse-flow) readings to 0.
+/// Convert a raw `CURRENT` register value to hundredths of a mA, saturating
+/// negative (reverse-flow) readings to 0. Whole mA is too coarse: at the duty
+/// floor the panel current then reads flat and Perturb and Observe stays there.
 ///
 /// `CURRENT_LSB = I_MAX_MA / 2^19` (datasheet Equation 3). Worked example at
 /// `I_MAX_MA = 1000`: register counts `262_144` (= 2^19 / 2, half of
-/// full-scale) -> `1000 * 262_144 / 524_288 = 500` mA.
-fn current_raw_to_ma(raw24: u32, i_max_ma: u32) -> u16 {
+/// full-scale) -> `100 * 1000 * 262_144 / 524_288 = 50_000` (500 mA).
+fn current_raw_to_cma(raw24: u32, i_max_ma: u32) -> u32 {
     let counts = sign_extend_20(raw24) as i64;
-    let ma = (counts * i_max_ma as i64) / (1 << 19);
-    ma.clamp(0, u16::MAX as i64) as u16
+    let cma = (counts * i_max_ma as i64 * 100) / (1 << 19);
+    cma.clamp(0, u16::MAX as i64 * 100) as u32
 }
 
 /// TI INA229 driver over the RP2040's blocking SPI0 peripheral.
@@ -241,22 +242,22 @@ impl Ina229 {
         Ok(vbus_raw_to_mv(raw))
     }
 
-    /// Read `CURRENT`, converted to milliamps (saturating negative to 0).
+    /// Read `CURRENT`, in hundredths of a mA (saturating negative to 0).
     ///
     /// Reads `SHUNT_CAL` back too. The SPI peripheral cannot report an
     /// error, so without this a dead part reads as a valid 0 V, 0 A, and a
     /// reset part gives a wrongly scaled current.
-    pub fn read_current_ma(
+    pub fn read_current_cma(
         &mut self,
         spi: &mut Spi<'_, SPI0, Blocking>,
         cs: &mut Output<'_>,
-    ) -> Result<u16, Error> {
+    ) -> Result<u32, Error> {
         let raw = self.read_reg24(spi, cs, reg::CURRENT)?;
         let cal = self.read_reg16(spi, cs, reg::SHUNT_CAL)?;
         if cal != shunt_cal(self.i_max_ma, R_SHUNT_MOHM) {
             return Err(Error::SetupLost(cal));
         }
-        Ok(current_raw_to_ma(raw, self.i_max_ma))
+        Ok(current_raw_to_cma(raw, self.i_max_ma))
     }
 }
 

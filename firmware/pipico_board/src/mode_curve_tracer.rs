@@ -5,7 +5,7 @@
 //! bleed path by the relay (`Tracer_En`, GPIO2), and `Tracer_pwm` (GPIO3)
 //! commands a linear current sink (see `TRACER_PWM_MAX`) that is stepped
 //! from zero up to this sweep's auto-ranged top (see `auto_range`) while
-//! `MEAS_V_MV`/`MEAS_I_MA` (published by `sensors_task`, `main.rs`) are
+//! `MEAS_V_MV`/`MEAS_I_CMA` (published by `sensors_task`, `main.rs`) are
 //! sampled at each step to trace the panel's I-V curve. Results are
 //! published to
 //! `LAST_SWEEP` for the Pi to fetch over SPI. The relay stays engaged
@@ -23,9 +23,9 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
 use embassy_time::{Duration, Timer, with_timeout};
 use portable_atomic::{AtomicU32, Ordering};
-use safety_checks::breach;
+use safety_checks::{breach, mean_ma};
 
-use crate::{MEAS_I_MA, MEAS_V_MV, RELAY_ENGAGED, TRACER_ACTIVE};
+use crate::{MEAS_I_CMA, MEAS_V_MV, RELAY_ENGAGED, TRACER_ACTIVE, meas_i_ma};
 
 /// Points per sweep - matches the ESP32-C3 reference device's default
 /// sample count. Raising it means resizing the SPI bulk-dump frame
@@ -130,7 +130,7 @@ const TRACER_SWEEP_DUTY_MAX_PERCENT: u32 = 20;
 /// on-target re-tuning.
 const TRACER_SETTLE_MS: u64 = 250;
 
-/// Consecutive fresh `MEAS_V_MV`/`MEAS_I_MA` samples averaged per point,
+/// Consecutive fresh `MEAS_V_MV`/`MEAS_I_CMA` samples averaged per point,
 /// gated on `INA_SAMPLE_COUNT` freshness (see that static's doc comment in
 /// `main.rs`) - not value-equality, which stalls if two consecutive INA229
 /// reads happen to match (the exact bug `mode_power_supply.rs`'s
@@ -161,7 +161,7 @@ const TRACER_AVG_SAMPLES: u32 = 40;
 /// sweep here is the fix.
 const TRACER_SAMPLE_TIMEOUT_MS: u64 = 500;
 
-/// How often to poll `MEAS_V_MV`/`MEAS_I_MA` for a safety-cutoff breach
+/// How often to poll `MEAS_V_MV`/`MEAS_I_CMA` for a safety-cutoff breach
 /// during the settle window after each duty step - not gated on sample
 /// freshness like `wait_fresh_ina_sample` (a slightly-stale reading is
 /// fine for "is this dangerously high right now", unlike the point
@@ -502,7 +502,7 @@ impl CurveTracer {
     /// rather than polled on a fixed timer. Returns `None` on
     /// `TRACER_SAMPLE_TIMEOUT_MS` timeout (see its doc comment) instead of
     /// blocking forever.
-    async fn wait_fresh_ina_sample(&mut self) -> Option<(u16, u16)> {
+    async fn wait_fresh_ina_sample(&mut self) -> Option<(u16, u32)> {
         let last_seen = &mut self.last_ina_sample_seen;
         with_timeout(Duration::from_millis(TRACER_SAMPLE_TIMEOUT_MS), async {
             loop {
@@ -511,7 +511,7 @@ impl CurveTracer {
                     *last_seen = Some(sample);
                     return (
                         MEAS_V_MV.load(Ordering::Relaxed),
-                        MEAS_I_MA.load(Ordering::Relaxed),
+                        MEAS_I_CMA.load(Ordering::Relaxed),
                     );
                 }
                 Timer::after_millis(1).await;
@@ -529,15 +529,16 @@ impl CurveTracer {
         for _ in 0..TRACER_AVG_SAMPLES {
             let (v, i) = self.wait_fresh_ina_sample().await?;
             v_sum += v as u32;
-            i_sum += i as u32;
+            i_sum += i;
         }
         Some((
             (v_sum / TRACER_AVG_SAMPLES) as u16,
-            (i_sum / TRACER_AVG_SAMPLES) as u16,
+            // Rounded, so a sweep has no offset against the run samples.
+            mean_ma(i_sum, TRACER_AVG_SAMPLES),
         ))
     }
 
-    /// Polls `MEAS_V_MV`/`MEAS_I_MA` every `TRACER_SETTLE_POLL_MS` for
+    /// Polls `MEAS_V_MV`/`MEAS_I_CMA` every `TRACER_SETTLE_POLL_MS` for
     /// `TRACER_SETTLE_MS`, returning `true` the instant the safety cutoff
     /// is breached instead of only checking after the fact - see
     /// `TRACER_SETTLE_POLL_MS`'s doc comment for why.
@@ -545,7 +546,7 @@ impl CurveTracer {
         let mut waited_ms = 0u64;
         while waited_ms < settle_ms {
             let v_mv = MEAS_V_MV.load(Ordering::Relaxed);
-            let i_ma = MEAS_I_MA.load(Ordering::Relaxed);
+            let i_ma = meas_i_ma();
             if breach(v_mv, i_ma) {
                 return true;
             }
@@ -760,7 +761,7 @@ impl CurveTracer {
 
             if self.settle_and_monitor().await {
                 let v_mv = MEAS_V_MV.load(Ordering::Relaxed);
-                let i_ma = MEAS_I_MA.load(Ordering::Relaxed);
+                let i_ma = meas_i_ma();
                 defmt::warn!(
                     "curve_tracer: safety cutoff during settle at step {} \
                      (V={} mV I={} mA), aborting sweep",
@@ -925,7 +926,7 @@ impl CurveTracer {
 /// Bumped once per `sensors_task` INA229 read (`main.rs`), independent of
 /// `ADC_SAMPLE_COUNT` (which tracks `onchip_adc_task`'s on-chip-ADC
 /// readings instead, a different task on a much slower ~100 ms cadence) -
-/// averaging `MEAS_V_MV`/`MEAS_I_MA` needs a counter on *that* data's own
+/// averaging `MEAS_V_MV`/`MEAS_I_CMA` needs a counter on *that* data's own
 /// publish rate, not a different task's.
 pub static INA_SAMPLE_COUNT: AtomicU32 = AtomicU32::new(0);
 

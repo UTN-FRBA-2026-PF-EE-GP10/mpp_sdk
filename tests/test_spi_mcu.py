@@ -1292,3 +1292,24 @@ def test_start_tracker_asks_for_v2_with_the_top_bit(spi_mcu_source):
 
     value = 0x8000 | 500
     assert source._spi.sent[0][:2] == [value >> 8, value & 0xFF]
+
+
+@pytest.mark.parametrize(
+    ("rest", "amps"),
+    [
+        (12 | 0x80, 0.25012),
+        (13, 0.25013),
+        (0x80, 0.25),
+        (0x00, 0.25),  # older firmware
+        (12, 0.25),  # wrong parity
+        (101 | 0x80, 0.25),  # not a fraction of 1 mA
+    ],
+)
+def test_read_adds_the_current_below_one_milliamp(spi_mcu_source, rest, amps):
+    src = spi_mcu_source()
+    frame = _miso_frame(v_raw=5000, i_raw=250, vout_raw=3300, temp_raw=0)
+    frame[11] = rest
+    src._spi.next_rx = frame
+    src.write(0.5)
+
+    assert src.read()[1] == pytest.approx(amps, abs=1e-9)
