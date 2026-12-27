@@ -59,10 +59,10 @@ const RETRY_MS = 3000
 /** Shown first. Each starts at one panel B angle, so the operator has to pick. */
 const MAIN_IDS = [
   'rehearsal',
-  'rehearsal-57',
+  'rehearsal-two-peaks',
   'comparison',
-  'comparison-57',
-  'comparison-recall-57',
+  'comparison-two-peaks-first',
+  'comparison-recall-two-peaks-first',
   'recall',
 ]
 

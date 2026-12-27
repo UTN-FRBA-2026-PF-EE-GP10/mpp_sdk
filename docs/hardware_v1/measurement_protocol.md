@@ -18,16 +18,29 @@ executes the plan step by step.
 | `two-panel-pilot-passes` | two in series | B at 90 degrees, P&O only, planned by passes |
 | `two-panel-angles-passes` | two in series | every panel B angle, by passes ([details](automated_session.md#angle-campaign)) |
 | `one-hour` | two in series | B at 90 degrees (S1 by passes, then S3), then 57 degrees (S2 by passes); needs a lamp ([details](automated_session.md#one-hour-session)) |
-| `one-hour-57` | two in series | the same runs as `one-hour`, with 57 degrees first |
-| `rehearsal`, `rehearsal-57` | two in series | short check of the seven trackers at one angle; run it before the comparison |
-| `comparison`, `comparison-57` | two in series | seven trackers, static and changing lamp at 90 and 57 degrees; needs a lamp ([details](automated_session.md#comparison-session)) |
+| `one-hour-two-peaks-first` | two in series | the same runs as `one-hour`, with 57 degrees first |
+| `rehearsal`, `rehearsal-two-peaks` | two in series | short check of the seven trackers at one angle; run it before the comparison |
+| `comparison`, `comparison-two-peaks-first` | two in series | seven trackers, static and changing lamp at 90 and 57 degrees; needs a lamp ([details](automated_session.md#comparison-session)) |
 | `recall` | two in series | recall test at 57 degrees: repeating light, duty floor 0.05; needs a lamp ([details](automated_session.md#recall-test)) |
-| `comparison-recall`, `comparison-recall-57` | two in series | `comparison` plus the recall test; needs a lamp |
-| `recall-new-57` | two in series | control of the recall test: no light level comes back; needs a lamp |
-| `replication-57` | two in series | AEE, PSO, Scan&Track and P&O by passes at 57 degrees; needs a lamp |
-| `aee-v2-57` | two in series | `AEE v2` against the frozen `AEE` at 57 degrees; needs a lamp |
+| `comparison-recall`, `comparison-recall-two-peaks-first` | two in series | `comparison` plus the recall test; needs a lamp |
+| `recall-new-levels` | two in series | control of the recall test: no light level comes back; needs a lamp |
+| `replication` | two in series | AEE, PSO, Scan&Track and P&O by passes at 57 degrees; needs a lamp |
+| `aee-v2` | two in series | `AEE v2` against the frozen `AEE` at 57 degrees; needs a lamp |
 
 Get one with `get_protocol(id)`. List them with `list_protocols()`.
+The old ids that end in `-57` still work (`PROTOCOL_ALIASES`).
+
+## Replicating on another rig
+
+57 degrees is the tilt of panel B on our rig. What matters is that the two panels get different
+light, so the curve has two power peaks.
+
+1. Set both panels in series. Tilt panel B and take a sweep (`scripts/bench.py sweep --lamp 0.59`).
+2. Change the tilt until the sweep shows two peaks. Write down the angle.
+3. Start the preset with that angle: `scripts/bench.py campaign start --protocol replication --two-peak-angle 50`.
+   The server API takes the same value as `two_peak_angle`.
+
+The angle replaces 57 in the block ids, record names, operator steps and title. It is an integer from 0 to 89.
 
 ## Scenarios
 
@@ -267,14 +280,14 @@ preset uses 15 s runs (150 steps) with the bench tuning.
 | `two-panel-dynamic` | 15 | 6 | 1 | about 0.5 h (with lamp warm-up and cooling) |
 | `two-panel-full` | 120 | 10 | 2 | about 1.9 h (with lamp warm-up and cooling) |
 | `two-panel-static-passes` | 120 | 26 (13 for each angle) | 2 | about 1.5 h (about 1.9 h with a lamp at 60 degrees) |
-| `one-hour`, `one-hour-57` | 40 | 14 | 2 | about 0.5 h (with lamp warm-up and cooling) |
-| `rehearsal`, `rehearsal-57` | 14 | 8 | 1 | about 15 min (with lamp warm-up and cooling) |
-| `comparison`, `comparison-57` | 196 | 36 | 2 | about 2.1 h (with lamp warm-up and cooling) |
+| `one-hour`, `one-hour-two-peaks-first` | 40 | 14 | 2 | about 0.5 h (with lamp warm-up and cooling) |
+| `rehearsal`, `rehearsal-two-peaks` | 14 | 8 | 1 | about 15 min (with lamp warm-up and cooling) |
+| `comparison`, `comparison-two-peaks-first` | 196 | 36 | 2 | about 2.1 h (with lamp warm-up and cooling) |
 | `recall` | 35 | 4 | 1 | about 23 min (with lamp warm-up and cooling) |
-| `comparison-recall`, `comparison-recall-57` | 231 | 40 | 2 | about 2.5 h (with lamp warm-up and cooling) |
-| `recall-new-57` | 28 | 10 | 1 | about 23 min (with lamp warm-up and cooling) |
-| `replication-57` | 32 | 9 | 1 | about 18 min (with lamp warm-up and cooling) |
-| `aee-v2-57` | 36 | 16 | 1 | about 25 min (with lamp warm-up and cooling) |
+| `comparison-recall`, `comparison-recall-two-peaks-first` | 231 | 40 | 2 | about 2.5 h (with lamp warm-up and cooling) |
+| `recall-new-levels` | 28 | 10 | 1 | about 23 min (with lamp warm-up and cooling) |
+| `replication` | 32 | 9 | 1 | about 18 min (with lamp warm-up and cooling) |
+| `aee-v2` | 36 | 16 | 1 | about 25 min (with lamp warm-up and cooling) |
 | `two-panel-pilot-passes` | 10 | 11 | 1 | about 0.18 h (about 0.23 h with a lamp at 60 degrees) |
 
 The sweep time (20 s) and the pause time (60 s) are planning estimates, not

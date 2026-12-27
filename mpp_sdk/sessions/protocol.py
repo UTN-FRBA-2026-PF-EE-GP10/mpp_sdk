@@ -444,7 +444,7 @@ ANGLE_PASSES_MAX = 20
 # At 90 degrees the MPP is near duty 0.21: a start at 0.20 would test nothing.
 # There is one preset for each panel B position that the rig can be in at the start.
 # Both keep the 90 degree blocks together, so the operator tilts panel B only once.
-ONE_HOUR_ANGLES = (90, 57)
+ONE_HOUR_ANGLES = (90, 57)  # 57 is TWO_PEAKS_ANGLE
 ONE_HOUR_PASSES = 3
 ONE_HOUR_RUN_S = 15.0
 ONE_HOUR_D0 = (0.35, 0.50, 0.70)
@@ -455,11 +455,14 @@ ONE_HOUR_DYNAMIC_REPEATS = 2
 ONE_HOUR_FRACTIONS = (1.0, 0.6, 0.42, 1.0)
 
 
+# Panel B tilt that gave two power peaks on our rig. The presets use it by default; another rig
+# passes its own angle (`plan_session(two_peak_angle=...)`).
+TWO_PEAKS_ANGLE = 57
+
 # Recall test: the light comes back to a level that was seen before, so a tracker
 # that remembers its old peaks has a use for them. In dim light at 57 degrees the
 # best peak needs a duty near 0.06 to 0.08, below the usual floor of 0.10.
 RECALL_ID = "S4"
-RECALL_ANGLE = 57
 RECALL_FRACTIONS = (1.0, 0.6, 1.0, 0.6, 1.0)
 RECALL_PLATEAU_S = 5.0
 RECALL_REPEATS = 7
@@ -537,7 +540,7 @@ def _recall_block() -> Block:
         RECALL_ARMS,
     )
     return Block(
-        RECALL_ANGLE,
+        TWO_PEAKS_ANGLE,
         replace(scenario, id=RECALL_ID, title="Recall test", min_duty=RECALL_MIN_DUTY, rounds=True),
     )
 
@@ -554,7 +557,7 @@ AEE_V2_ARMS = ("AEE v2", "AEE")
 
 def _aee_v2_blocks() -> tuple[Block, ...]:
     static = angle_blocks(
-        (RECALL_ANGLE,),
+        (TWO_PEAKS_ANGLE,),
         COMPARISON_PASSES,
         duration_s=COMPARISON_RUN_S,
         local=(),
@@ -575,7 +578,7 @@ def _new_levels_block() -> Block:
         RECALL_PLATEAU_S, RECALL_REPEATS, NEW_LEVELS_FRACTIONS, NEW_LEVELS_ARMS
     )
     return Block(
-        RECALL_ANGLE,
+        TWO_PEAKS_ANGLE,
         replace(
             scenario,
             id=NEW_LEVELS_ID,
@@ -606,7 +609,7 @@ def _comparison_blocks(first_angle: int = 90, recall: bool = False) -> tuple[Blo
     at = {s.b_angle: (s, Block(s.b_angle, dynamic)) for s in static}
     if recall:
         # While panel B is still at this angle, so it is tilted only once.
-        at[RECALL_ANGLE] = (*at[RECALL_ANGLE], _recall_block())
+        at[TWO_PEAKS_ANGLE] = (*at[TWO_PEAKS_ANGLE], _recall_block())
     other = next(a for a in ONE_HOUR_ANGLES if a != first_angle)
     return (*at[first_angle], *at[other])
 
@@ -684,7 +687,7 @@ _PROTOCOLS = {
                 _one_hour_blocks(angle),
                 lamp={"power": BOARD_LAMP_POWER},
             )
-            for protocol_id, angle in (("one-hour", 90), ("one-hour-57", 57))
+            for protocol_id, angle in (("one-hour", 90), ("one-hour-two-peaks-first", 57))
         ),
         *(
             Protocol(
@@ -695,26 +698,26 @@ _PROTOCOLS = {
                 _comparison_blocks(angle),
                 lamp={"power": BOARD_LAMP_POWER},
             )
-            for protocol_id, angle in (("comparison", 90), ("comparison-57", 57))
+            for protocol_id, angle in (("comparison", 90), ("comparison-two-peaks-first", 57))
         ),
         Protocol(
-            "recall-new-57",
-            f"Two panels in series, new light levels only, panel B at {RECALL_ANGLE} degrees",
+            "recall-new-levels",
+            f"Two panels in series, new light levels only, panel B at {TWO_PEAKS_ANGLE} degrees",
             1,
             TWO_PANEL_SETUP,
             (_new_levels_block(),),
             lamp={"power": BOARD_LAMP_POWER},
         ),
         Protocol(
-            "aee-v2-57",
-            f"Two panels in series, AEE v2 against AEE, panel B at {RECALL_ANGLE} degrees",
+            "aee-v2",
+            f"Two panels in series, AEE v2 against AEE, panel B at {TWO_PEAKS_ANGLE} degrees",
             1,
             TWO_PANEL_SETUP,
             _aee_v2_blocks(),
             lamp={"power": BOARD_LAMP_POWER},
         ),
         Protocol(
-            "replication-57",
+            "replication",
             "Two panels in series, AEE, PSO, Scan&Track and P&O by passes, panel B at 57 degrees",
             1,
             TWO_PANEL_SETUP,
@@ -730,7 +733,7 @@ _PROTOCOLS = {
         ),
         Protocol(
             "recall",
-            f"Two panels in series, recall test only, panel B at {RECALL_ANGLE} degrees",
+            f"Two panels in series, recall test only, panel B at {TWO_PEAKS_ANGLE} degrees",
             1,
             TWO_PANEL_SETUP,
             (_recall_block(),),
@@ -745,7 +748,10 @@ _PROTOCOLS = {
                 _comparison_blocks(angle, recall=True),
                 lamp={"power": BOARD_LAMP_POWER},
             )
-            for protocol_id, angle in (("comparison-recall", 90), ("comparison-recall-57", 57))
+            for protocol_id, angle in (
+                ("comparison-recall", 90),
+                ("comparison-recall-two-peaks-first", 57),
+            )
         ),
         *(
             Protocol(
@@ -756,9 +762,21 @@ _PROTOCOLS = {
                 _rehearsal_blocks(angle),
                 lamp={"power": BOARD_LAMP_POWER},
             )
-            for protocol_id, angle in (("rehearsal", 90), ("rehearsal-57", 57))
+            for protocol_id, angle in (("rehearsal", 90), ("rehearsal-two-peaks", 57))
         ),
     )
+}
+
+
+# Ids from before the presets were named by condition. Saved sessions still hold them.
+PROTOCOL_ALIASES = {
+    "one-hour-57": "one-hour-two-peaks-first",
+    "comparison-57": "comparison-two-peaks-first",
+    "comparison-recall-57": "comparison-recall-two-peaks-first",
+    "rehearsal-57": "rehearsal-two-peaks",
+    "recall-new-57": "recall-new-levels",
+    "replication-57": "replication",
+    "aee-v2-57": "aee-v2",
 }
 
 
@@ -768,7 +786,7 @@ def list_protocols() -> list[Protocol]:
 
 def get_protocol(protocol_id: str) -> Protocol:
     try:
-        return _PROTOCOLS[protocol_id]
+        return _PROTOCOLS[PROTOCOL_ALIASES.get(protocol_id, protocol_id)]
     except KeyError:
         raise KeyError(
             f"unknown protocol {protocol_id!r}; known: {', '.join(_PROTOCOLS)}"
@@ -1083,6 +1101,25 @@ def _pass_block(
     return items
 
 
+def _two_peak_angles(protocol: Protocol, angle: int) -> tuple[int | None, ...]:
+    """Block angles of a fixed preset with `angle` in place of our two-peak tilt."""
+    if protocol.by_angle or all(b.b_angle != TWO_PEAKS_ANGLE for b in protocol.blocks):
+        raise ValueError("this protocol takes no two-peak angle")
+    if not (isinstance(angle, int) and 0 <= angle < 90):
+        raise ValueError("the two-peak angle must be an integer from 0 to 89")
+    return tuple(angle if b.b_angle == TWO_PEAKS_ANGLE else b.b_angle for b in protocol.blocks)
+
+
+def session_title(protocol: Protocol, two_peak_angle: int | None = None) -> str:
+    """Title of a session of `protocol`, with the real tilt of panel B."""
+    if two_peak_angle is None or two_peak_angle == TWO_PEAKS_ANGLE:
+        return protocol.title
+    old, new = f"{TWO_PEAKS_ANGLE} degrees", f"{two_peak_angle} degrees"
+    if old in protocol.title:
+        return protocol.title.replace(old, new)
+    return f"{protocol.title}, two peaks at {new}"
+
+
 def plan_session(
     protocol: Protocol,
     *,
@@ -1091,6 +1128,7 @@ def plan_session(
     lamp: dict | None = None,
     passes: int | None = None,
     positions: list[dict] | None = None,
+    two_peak_angle: int | None = None,
 ) -> Plan:
     """Turn a protocol into an ordered plan. `b_angles` replaces the angle of
     each block, in order. The run order inside a block, or inside each pass
@@ -1098,7 +1136,12 @@ def plan_session(
 
     A protocol `by_angle` has one block for each value of `b_angles`, and
     only it accepts `passes`. `positions` only names the angles in the operator
-    steps."""
+    steps. `two_peak_angle` is the tilt of panel B on this rig, for the two-peak
+    blocks of a fixed preset."""
+    if two_peak_angle is not None:
+        if b_angles is not None:
+            raise ValueError("give b_angles or two_peak_angle, not both")
+        b_angles = _two_peak_angles(protocol, two_peak_angle)
     if protocol.by_angle:
         blocks = angle_blocks(
             ANGLES_DEFAULT if b_angles is None else b_angles,
@@ -1216,6 +1259,7 @@ __all__ = [
     "SETUP_FACT_KEYS",
     "SETUP_KINDS",
     "LAMP_STEP_MAX_ON_S",
+    "PROTOCOL_ALIASES",
     "AlgoPlan",
     "Block",
     "Plan",
@@ -1227,4 +1271,5 @@ __all__ = [
     "list_protocols",
     "plan_session",
     "run_label",
+    "session_title",
 ]

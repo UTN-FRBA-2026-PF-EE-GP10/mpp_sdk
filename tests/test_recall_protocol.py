@@ -25,7 +25,7 @@ def _runs(plan, block):
     ("protocol_id", "blocks"),
     [
         ("recall", ["rec57"]),
-        ("comparison-recall-57", ["b57", "dyn57", "rec57", "b90", "dyn90"]),
+        ("comparison-recall-two-peaks-first", ["b57", "dyn57", "rec57", "b90", "dyn90"]),
         ("comparison-recall", ["b90", "dyn90", "b57", "dyn57", "rec57"]),
     ],
 )
@@ -61,10 +61,14 @@ def test_comparison_recall_keeps_every_comparison_item():
             (i.id.split("-run-")[0], i.algorithm or i.kind) for i in plan.items if i.block != skip
         )
 
-    assert key(_plan("comparison-recall-57"), "rec57") == key(_plan("comparison-57"), None)
+    assert key(_plan("comparison-recall-two-peaks-first"), "rec57") == key(
+        _plan("comparison-two-peaks-first"), None
+    )
 
 
-@pytest.mark.parametrize("protocol_id", ["recall", "comparison-recall", "comparison-recall-57"])
+@pytest.mark.parametrize(
+    "protocol_id", ["recall", "comparison-recall", "comparison-recall-two-peaks-first"]
+)
 def test_record_labels_fit(protocol_id):
     prefix = naming.session_prefix(protocol_id, datetime(2026, 12, 25, 23, 59, tzinfo=UTC))
     for item in _plan(protocol_id).items:
@@ -93,7 +97,7 @@ def test_no_memory_arm_reaches_the_tracker_and_the_record():
 
 
 def test_new_levels_block_is_balanced_and_does_not_repeat_a_level():
-    plan = _plan("recall-new-57")
+    plan = _plan("recall-new-levels")
     runs = _runs(plan, "new57")
 
     assert len(runs) == 28
@@ -107,7 +111,7 @@ def test_new_levels_block_is_balanced_and_does_not_repeat_a_level():
 
 
 def test_replication_cycles_the_start_duty_of_p_and_o():
-    runs = _runs(_plan("replication-57"), "b57")
+    runs = _runs(_plan("replication"), "b57")
 
     assert len(runs) == 32
     d0 = [r.initial_duty for r in runs if r.algorithm == "P&O"]
@@ -163,7 +167,7 @@ def test_aee_v2_keeps_the_frozen_settings_but_the_two_changes():
 
 
 def test_aee_v2_preset_takes_turns_with_the_frozen_one():
-    plan = _plan("aee-v2-57")
+    plan = _plan("aee-v2")
 
     for block, rounds, duration in (("b57", 11, 15.0), ("rec57", 7, 25.0)):
         runs = _runs(plan, block)
@@ -171,7 +175,7 @@ def test_aee_v2_preset_takes_turns_with_the_frozen_one():
         assert {r.duration_s for r in runs} == {duration}
         for k in range(rounds):
             assert {r.algorithm for r in runs[2 * k : 2 * k + 2]} == {"AEE", "AEE v2"}
-    prefix = naming.session_prefix("aee-v2-57", datetime(2026, 12, 25, 23, 59, tzinfo=UTC))
+    prefix = naming.session_prefix("aee-v2", datetime(2026, 12, 25, 23, 59, tzinfo=UTC))
     for item in plan.items:
         naming.record_label(prefix, item)
 

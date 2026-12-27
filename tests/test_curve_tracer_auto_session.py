@@ -1673,3 +1673,15 @@ def test_no_operator_step_while_the_lamp_off_fails(rig, monkeypatch):
     rig.wait(sid, ("waiting_operator",))
     rig.post(sid, "continue")
     assert rig.wait(sid, ("done",))["state"] == "done"
+
+
+def test_old_preset_id_and_two_peak_angle(rig):
+    body = {"protocol_id": "replication-57", "seed": 1, "two_peak_angle": 50}
+    record = rig.client.post("/api/sessions/from-protocol", json=body).json()
+    assert record["protocol_id"] == "replication"
+    assert record["title"].endswith("panel B at 50 degrees")
+    assert {i.get("b_angle") for i in record["plan"]["items"]} == {50, None}
+    url = "/api/protocols/replication-57/estimate?two_peak_angle=50"
+    assert rig.client.get(url).status_code == 200
+    # A session stored under the old id still finds its preset.
+    assert rig.client.get("/api/setup-checks?protocol_id=replication-57").status_code == 200
