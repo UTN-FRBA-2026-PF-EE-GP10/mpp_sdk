@@ -2939,8 +2939,9 @@
 
 
 <h1 id="automated-session">Automated session<a class="headerlink" href="#automated-session" title="Permanent link">&para;</a></h1>
-<p>Status (2026-12-26): the runner has run sessions on the real board and lamp. The <code>comparison-57</code> preset ran
-with all seven trackers (data in <code>data/bench/two_panels_50R_20261226_comparison</code>). Not all
+<p>Status (2026-12-26): the runner has run sessions on the real board and lamp. The <code>comparison-57</code> preset
+(now <code>comparison-two-peaks-first</code>) ran with all seven trackers
+(data in <code>data/bench/two_panels_50R_20261226_comparison</code>). Not all
 <a href="../dimmer_bench/">dimmer bench tests</a> were run.</p>
 <h2 id="what-the-runner-does">What the runner does<a class="headerlink" href="#what-the-runner-does" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2987,8 +2988,8 @@ with all seven trackers (data in <code>data/bench/two_panels_50R_20261226_compar
 </ul>
 <h2 id="comparison-session">Comparison session<a class="headerlink" href="#comparison-session" title="Permanent link">&para;</a></h2>
 <p>Preset <code>comparison</code> measures all seven trackers in one session: P&amp;O, Adaptive P&amp;O, InCond, Fuzzy,
-Scan&amp;Track, PSO and AEE. Use <code>comparison-57</code> when panel B is at 57 degrees. Both have the same runs.</p>
-<p>Run <code>rehearsal</code> (or <code>rehearsal-57</code>) first. It has one static run and one changing lamp run of each
+Scan&amp;Track, PSO and AEE. Use <code>comparison-two-peaks-first</code> when panel B is at 57 degrees. Both have the same runs.</p>
+<p>Run <code>rehearsal</code> (or <code>rehearsal-two-peaks</code>) first. It has one static run and one changing lamp run of each
 tracker at one angle, about 15 minutes. Start the comparison only if it ends with no failed run.
 Its data is a check only.</p>
 <ul>
@@ -3042,7 +3043,7 @@ Its data is a check only.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>comparison-57</code></td>
+<td><code>comparison-two-peaks-first</code></td>
 <td>comparison only</td>
 <td>196, 36</td>
 <td>2.1 h</td>
@@ -3054,7 +3055,7 @@ Its data is a check only.</p>
 <td>23 min</td>
 </tr>
 <tr>
-<td><code>comparison-recall-57</code></td>
+<td><code>comparison-recall-two-peaks-first</code></td>
 <td>both, panel B at 57 degrees now</td>
 <td>231, 40</td>
 <td>2.5 h</td>
@@ -3085,19 +3086,19 @@ Its data is a check only.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>recall-new-57</code></td>
+<td><code>recall-new-levels</code></td>
 <td>light that does not come back</td>
 <td>28, 10</td>
 <td>23 min</td>
 </tr>
 <tr>
-<td><code>replication-57</code></td>
+<td><code>replication</code></td>
 <td>static, by passes, panel B at 57 degrees</td>
 <td>32, 9</td>
 <td>18 min</td>
 </tr>
 <tr>
-<td><code>aee-v2-57</code></td>
+<td><code>aee-v2</code></td>
 <td><code>AEE v2</code> against <code>AEE</code>, static and recall, panel B at 57 degrees</td>
 <td>36, 16</td>
 <td>25 min</td>
@@ -3105,18 +3106,18 @@ Its data is a check only.</p>
 </tbody>
 </table>
 <ul>
-<li><code>recall-new-57</code> is the control of the recall test: 1.0, 0.6, 0.8, 0.5 and 0.7 of the lamp power,
+<li><code>recall-new-levels</code> is the control of the recall test: 1.0, 0.6, 0.8, 0.5 and 0.7 of the lamp power,
   5 s each. Arms: AEE, AEE no memory, PSO and Scan&amp;Track, 7 rounds, duty floor 0.05. Every level has
   a sweep before and after.</li>
-<li><code>replication-57</code>: AEE, PSO, Scan&amp;Track and P&amp;O, 15 s runs, 8 passes, duty floor 0.10. P&amp;O takes
+<li><code>replication</code>: AEE, PSO, Scan&amp;Track and P&amp;O, 15 s runs, 8 passes, duty floor 0.10. P&amp;O takes
   its start duty from 0.12, 0.35, 0.50 and 0.70 in turn.</li>
 </ul>
 <h2 id="one-hour-session">One-hour session<a class="headerlink" href="#one-hour-session" title="Permanent link">&para;</a></h2>
 <p>Preset <code>one-hour</code> measures the static and the dynamic case in one session. Start it from its card in
 <strong>Measure</strong>, or with <code>scripts/bench.py campaign start --protocol one-hour</code>. Angles and passes are fixed.</p>
 <ul>
-<li>Use <code>one-hour</code> when panel B is at 90 degrees, and <code>one-hour-57</code> when it is at 57 degrees.</li>
-<li>Both presets have the same runs. <code>one-hour-57</code> does the 57 degree block first.</li>
+<li>Use <code>one-hour</code> when panel B is at 90 degrees, and <code>one-hour-two-peaks-first</code> when it is at 57 degrees.</li>
+<li>Both presets have the same runs. <code>one-hour-two-peaks-first</code> does the 57 degree block first.</li>
 </ul>
 <table>
 <thead>
@@ -3168,7 +3169,7 @@ Its data is a check only.</p>
 <li>These are planner estimates, not measurements. Each block row starts with a cold dimmer, so the
   rows add up to less than the session. An operator step counts as 1 min.</li>
 <li>The operator tilts panel B once. <code>one-hour</code> does 90 degrees (static, then dynamic), then 57.
-  <code>one-hour-57</code> does 57 degrees, then 90 (static, then dynamic).</li>
+  <code>one-hour-two-peaks-first</code> does 57 degrees, then 90 (static, then dynamic).</li>
 <li>P&amp;O, InCond and Fuzzy start at duty 0.35, 0.5 and 0.7 in passes 1, 2 and 3. Scan&amp;Track and PSO
   start at 0.5.</li>
 <li>Three passes are too few for a significant pair test. Use the result as a description. For
@@ -3216,11 +3217,11 @@ Its data is a check only.</p>
 </tr>
 <tr>
 <td><code>GET /api/protocols/{id}/estimate</code></td>
-<td><code>run_count</code>, <code>sweep_count</code>, <code>estimated_s</code> for <code>b_angles</code>, <code>passes</code>, <code>use_lamp</code>.</td>
+<td><code>run_count</code>, <code>sweep_count</code>, <code>estimated_s</code> for <code>b_angles</code>, <code>passes</code>, <code>two_peak_angle</code>, <code>use_lamp</code>.</td>
 </tr>
 <tr>
 <td><code>POST /api/sessions/from-protocol</code></td>
-<td>Plan a session and store it. Body: <code>protocol_id</code>, <code>seed</code>, <code>operator</code>, <code>fields</code>, <code>lamp</code>, <code>b_angles</code>, <code>passes</code>, <code>title</code>, <code>distance_cm</code>. The server fills the panel and lamp position fields that you do not send from the last session with results. The answer has <code>setup_items</code> (the checklist to show; not stored).</td>
+<td>Plan a session and store it. Body: <code>protocol_id</code>, <code>seed</code>, <code>operator</code>, <code>fields</code>, <code>lamp</code>, <code>b_angles</code>, <code>passes</code>, <code>two_peak_angle</code>, <code>title</code>, <code>distance_cm</code>. The server fills the panel and lamp position fields that you do not send from the last session with results. The answer has <code>setup_items</code> (the checklist to show; not stored).</td>
 </tr>
 <tr>
 <td><code>GET /api/sessions/{id}/setup-items</code></td>
