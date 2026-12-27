@@ -178,7 +178,7 @@ the tracked duty. They are not taken right after a search, or in very low light.
 
 `AEE v2` is the frozen AEE with `two_sided_accept` on and `track_step` x2 (0.0112).
 The frozen `AEE` does not change. The factor of 2 was picked by hand, from the results above.
-The `aee-v2-57` preset runs both arms in turns on the bench.
+The `aee-v2` preset runs both arms in turns on the bench.
 
 A retune of the other parameters, with `two_sided_accept` fixed on and the same curves, seed and budget as
 the frozen tuning, was also done. It failed 265 step runs, but it did worse than the frozen AEE in the

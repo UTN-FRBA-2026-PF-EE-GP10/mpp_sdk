@@ -27,7 +27,7 @@ def test_counts_and_order(plan):
 
 
 def test_57_first_has_the_same_work_and_one_tilt(plan):
-    other = plan_session(get_protocol("one-hour-57"), seed=1)
+    other = plan_session(get_protocol("one-hour-two-peaks-first"), seed=1)
     assert other.counts() == plan.counts()
     assert list(dict.fromkeys(i.block for i in other.items)) == ["b57", "b90", "dyn"]
     assert [i.block for i in other.items if i.kind == "operator"] == ["b57", "b90"]

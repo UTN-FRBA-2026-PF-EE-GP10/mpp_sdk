@@ -417,3 +417,14 @@ def test_action_prints_no_stale_state(capsys, command):
     fake = Fake({f"POST /api/sessions/s1/auto/{command}": snap("paused")})
     assert run(fake, command, "--session", "s1") == 0
     assert capsys.readouterr().out == f"{command}: ok\n"
+
+
+def test_campaign_start_sends_the_two_peak_angle():
+    routes = campaign_routes()
+    routes["GET /api/protocols/replication/estimate"] = {"estimated_s": 1000}
+    fake = Fake(routes)
+    args = ("campaign", "start", "--protocol", "replication", "--two-peak-angle", "50")
+    assert run(fake, *args) == 0
+    posts = {path: body for method, path, body in fake.calls if method == "POST"}
+    assert posts["/api/sessions/from-protocol"]["two_peak_angle"] == 50
+    assert any("two_peak_angle=50" in path for _, path, _ in fake.calls)

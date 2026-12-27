@@ -124,17 +124,17 @@ def test_registry():
         "two-panel-pilot-passes",
         "two-panel-angles-passes",
         "one-hour",
-        "one-hour-57",
+        "one-hour-two-peaks-first",
         "comparison",
-        "comparison-57",
+        "comparison-two-peaks-first",
         "rehearsal",
-        "rehearsal-57",
+        "rehearsal-two-peaks",
         "recall",
         "comparison-recall",
-        "comparison-recall-57",
-        "recall-new-57",
-        "aee-v2-57",
-        "replication-57",
+        "comparison-recall-two-peaks-first",
+        "recall-new-levels",
+        "aee-v2",
+        "replication",
     }
     with pytest.raises(KeyError, match="unknown protocol"):
         get_protocol("nope")
@@ -236,7 +236,7 @@ def test_s2_start_duties_balanced():
     assert set(total.values()) == {10}
 
 
-@pytest.mark.parametrize(("preset", "angle"), [("rehearsal", 90), ("rehearsal-57", 57)])
+@pytest.mark.parametrize(("preset", "angle"), [("rehearsal", 90), ("rehearsal-two-peaks", 57)])
 def test_the_rehearsal_runs_each_tracker_once_at_one_angle(preset, angle):
     plan = plan_session(get_protocol(preset), seed=1)
     runs = [i for i in plan.items if i.kind == "run"]
@@ -251,7 +251,9 @@ def test_the_rehearsal_runs_each_tracker_once_at_one_angle(preset, angle):
     assert plan.total_with_cooling_seconds < 20 * 60
 
 
-@pytest.mark.parametrize(("preset", "first"), [("comparison", 90), ("comparison-57", 57)])
+@pytest.mark.parametrize(
+    ("preset", "first"), [("comparison", 90), ("comparison-two-peaks-first", 57)]
+)
 def test_the_comparison_presets_measure_every_tracker_in_one_session(preset, first):
     plan = plan_session(get_protocol(preset), seed=1)
     runs = [i for i in plan.items if i.kind == "run"]

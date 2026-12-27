@@ -192,8 +192,8 @@ describe('MeasurementPage start and progress', () => {
     vi.mocked(autoApi.fetchProtocols).mockResolvedValue([
       { id: 'rehearsal', title: 'Short check', run_count: 14, estimated_s: 920, needs_lamp: true },
       { id: 'comparison', title: 'Hour at 90', run_count: 40, estimated_s: 3200, needs_lamp: true },
-      { id: 'comparison-57', title: 'Hour at 57', run_count: 40, estimated_s: 3200, needs_lamp: true },
-      { id: 'comparison-recall-57', title: 'Hour and recall', run_count: 54, estimated_s: 4500, needs_lamp: true },
+      { id: 'comparison-two-peaks-first', title: 'Hour at 57', run_count: 40, estimated_s: 3200, needs_lamp: true },
+      { id: 'comparison-recall-two-peaks-first', title: 'Hour and recall', run_count: 54, estimated_s: 4500, needs_lamp: true },
       { id: 'recall', title: 'Recall only', run_count: 14, estimated_s: 1200, needs_lamp: true },
       { id: 'two-panel-angles-passes', title: 'All angles', run_count: 150, estimated_s: 13000, needs_lamp: true },
     ])

@@ -1,7 +1,8 @@
 # Automated session
 
-Status (2026-12-26): the runner has run sessions on the real board and lamp. The `comparison-57` preset ran
-with all seven trackers (data in `data/bench/two_panels_50R_20261226_comparison`). Not all
+Status (2026-12-26): the runner has run sessions on the real board and lamp. The `comparison-57` preset
+(now `comparison-two-peaks-first`) ran with all seven trackers
+(data in `data/bench/two_panels_50R_20261226_comparison`). Not all
 [dimmer bench tests](dimmer_bench.md) were run.
 
 ## What the runner does
@@ -51,9 +52,9 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
 ## Comparison session
 
 Preset `comparison` measures all seven trackers in one session: P&O, Adaptive P&O, InCond, Fuzzy,
-Scan&Track, PSO and AEE. Use `comparison-57` when panel B is at 57 degrees. Both have the same runs.
+Scan&Track, PSO and AEE. Use `comparison-two-peaks-first` when panel B is at 57 degrees. Both have the same runs.
 
-Run `rehearsal` (or `rehearsal-57`) first. It has one static run and one changing lamp run of each
+Run `rehearsal` (or `rehearsal-two-peaks`) first. It has one static run and one changing lamp run of each
 tracker at one angle, about 15 minutes. Start the comparison only if it ends with no failed run.
 Its data is a check only.
 
@@ -100,9 +101,9 @@ Choose a preset (or `scripts/bench.py campaign start --protocol <id>`):
 
 | Preset | Content | Runs, sweeps | Planner estimate with cooling |
 | --- | --- | --- | --- |
-| `comparison-57` | comparison only | 196, 36 | 2.1 h |
+| `comparison-two-peaks-first` | comparison only | 196, 36 | 2.1 h |
 | `recall` | recall test only | 35, 4 | 23 min |
-| `comparison-recall-57` | both, panel B at 57 degrees now | 231, 40 | 2.5 h |
+| `comparison-recall-two-peaks-first` | both, panel B at 57 degrees now | 231, 40 | 2.5 h |
 | `comparison-recall` | both, panel B at 90 degrees now | 231, 40 | 2.5 h |
 
 - With both, the recall block runs while panel B is at 57 degrees, so you tilt it only once.
@@ -115,14 +116,14 @@ Start these from the command line (`scripts/bench.py campaign start --protocol <
 
 | Preset | Content | Runs, sweeps | Planner estimate with cooling |
 | --- | --- | --- | --- |
-| `recall-new-57` | light that does not come back | 28, 10 | 23 min |
-| `replication-57` | static, by passes, panel B at 57 degrees | 32, 9 | 18 min |
-| `aee-v2-57` | `AEE v2` against `AEE`, static and recall, panel B at 57 degrees | 36, 16 | 25 min |
+| `recall-new-levels` | light that does not come back | 28, 10 | 23 min |
+| `replication` | static, by passes, panel B at 57 degrees | 32, 9 | 18 min |
+| `aee-v2` | `AEE v2` against `AEE`, static and recall, panel B at 57 degrees | 36, 16 | 25 min |
 
-- `recall-new-57` is the control of the recall test: 1.0, 0.6, 0.8, 0.5 and 0.7 of the lamp power,
+- `recall-new-levels` is the control of the recall test: 1.0, 0.6, 0.8, 0.5 and 0.7 of the lamp power,
   5 s each. Arms: AEE, AEE no memory, PSO and Scan&Track, 7 rounds, duty floor 0.05. Every level has
   a sweep before and after.
-- `replication-57`: AEE, PSO, Scan&Track and P&O, 15 s runs, 8 passes, duty floor 0.10. P&O takes
+- `replication`: AEE, PSO, Scan&Track and P&O, 15 s runs, 8 passes, duty floor 0.10. P&O takes
   its start duty from 0.12, 0.35, 0.50 and 0.70 in turn.
 
 ## One-hour session
@@ -130,8 +131,8 @@ Start these from the command line (`scripts/bench.py campaign start --protocol <
 Preset `one-hour` measures the static and the dynamic case in one session. Start it from its card in
 **Measure**, or with `scripts/bench.py campaign start --protocol one-hour`. Angles and passes are fixed.
 
-- Use `one-hour` when panel B is at 90 degrees, and `one-hour-57` when it is at 57 degrees.
-- Both presets have the same runs. `one-hour-57` does the 57 degree block first.
+- Use `one-hour` when panel B is at 90 degrees, and `one-hour-two-peaks-first` when it is at 57 degrees.
+- Both presets have the same runs. `one-hour-two-peaks-first` does the 57 degree block first.
 
 | Block | Runs | Sweeps | Lamp on (min) | Cooling (min) | Total (min) |
 | --- | --- | --- | --- | --- | --- |
@@ -143,7 +144,7 @@ Preset `one-hour` measures the static and the dynamic case in one session. Start
 - These are planner estimates, not measurements. Each block row starts with a cold dimmer, so the
   rows add up to less than the session. An operator step counts as 1 min.
 - The operator tilts panel B once. `one-hour` does 90 degrees (static, then dynamic), then 57.
-  `one-hour-57` does 57 degrees, then 90 (static, then dynamic).
+  `one-hour-two-peaks-first` does 57 degrees, then 90 (static, then dynamic).
 - P&O, InCond and Fuzzy start at duty 0.35, 0.5 and 0.7 in passes 1, 2 and 3. Scan&Track and PSO
   start at 0.5.
 - Three passes are too few for a significant pair test. Use the result as a description. For
@@ -181,8 +182,8 @@ python scripts/notify_operator.py http://<host>:8000
 | --- | --- |
 | `GET /api/auto/current` | `{session_id, state}` of the running session, both null when none runs. |
 | `GET /api/protocols` | Presets: id, title, run count, estimated time, needs lamp. `estimated_s` is without a lamp unless the preset needs one; `estimated_s_with_lamp` is with it. |
-| `GET /api/protocols/{id}/estimate` | `run_count`, `sweep_count`, `estimated_s` for `b_angles`, `passes`, `use_lamp`. |
-| `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `passes`, `title`, `distance_cm`. The server fills the panel and lamp position fields that you do not send from the last session with results. The answer has `setup_items` (the checklist to show; not stored). |
+| `GET /api/protocols/{id}/estimate` | `run_count`, `sweep_count`, `estimated_s` for `b_angles`, `passes`, `two_peak_angle`, `use_lamp`. |
+| `POST /api/sessions/from-protocol` | Plan a session and store it. Body: `protocol_id`, `seed`, `operator`, `fields`, `lamp`, `b_angles`, `passes`, `two_peak_angle`, `title`, `distance_cm`. The server fills the panel and lamp position fields that you do not send from the last session with results. The answer has `setup_items` (the checklist to show; not stored). |
 | `GET /api/sessions/{id}/setup-items` | The setup checklist of the session protocol. 404 without a protocol. |
 | `GET /api/setup-checks` | `session_id` or `protocol_id`. `auto`: what the server read (status, value, source, note). `operator`: what only the operator knows. `last`: facts of the last session with results. Read-only, never blocks a start. |
 | `GET /api/sessions/{id}/light-check` | Peaks, Voc, Isc and Pmax per angle and lamp level, from the reference curves of the session. |

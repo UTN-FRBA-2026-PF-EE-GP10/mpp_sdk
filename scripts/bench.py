@@ -19,6 +19,17 @@ from datetime import datetime, timedelta, timezone
 
 DEFAULT_URL = "http://localhost:8000"
 CAMPAIGN_PROTOCOL = "two-panel-angles-passes"
+# Copied from mpp_sdk/sessions/protocol.py (PROTOCOL_ALIASES): this script runs without
+# the project environment. A test compares the two.
+PROTOCOL_ALIASES = {
+    "one-hour-57": "one-hour-two-peaks-first",
+    "comparison-57": "comparison-two-peaks-first",
+    "comparison-recall-57": "comparison-recall-two-peaks-first",
+    "rehearsal-57": "rehearsal-two-peaks",
+    "recall-new-57": "recall-new-levels",
+    "replication-57": "replication",
+    "aee-v2-57": "aee-v2",
+}
 
 # Exit codes. 2 is left to argparse (bad command line).
 OK = 0
@@ -121,6 +132,10 @@ def _record(api: Api, session_id: str) -> dict | None:
         return None  # deleted or damaged
 
 
+def _canonical(protocol: str | None) -> str | None:
+    return PROTOCOL_ALIASES.get(protocol, protocol)
+
+
 def _find_unfinished(api: Api, protocol: str | None = None, max_age=None) -> str | None:
     """Id of the newest unfinished session. The server lists newest first."""
     for summary in api("GET", "/api/sessions"):
@@ -129,7 +144,11 @@ def _find_unfinished(api: Api, protocol: str | None = None, max_age=None) -> str
             if age > max_age:
                 continue
         record = _record(api, summary["id"])
-        if record and _unfinished(record) and protocol in (None, record.get("protocol_id")):
+        if (
+            record
+            and _unfinished(record)
+            and protocol in (None, _canonical(record.get("protocol_id")))
+        ):
             return summary["id"]
     return None
 
@@ -330,7 +349,7 @@ def cmd_campaign_resume(api: Api, args) -> int:
 def cmd_campaign_start(api: Api, args) -> int:
     _check_can_start(api)
     if not args.new_session:
-        old = _find_unfinished(api, args.protocol, _REPEAT_GUARD)
+        old = _find_unfinished(api, _canonical(args.protocol), _REPEAT_GUARD)
         if old:
             raise BenchError(
                 f"session {old} of this protocol is not finished. "
@@ -344,6 +363,8 @@ def cmd_campaign_start(api: Api, args) -> int:
     query = [("b_angles", a) for a in angles or []]
     if passes:
         query.append(("passes", passes))
+    if args.two_peak_angle is not None:
+        query.append(("two_peak_angle", args.two_peak_angle))
     query.append(("use_lamp", "true"))
     set_ranges(api, "mid", "mid")
     estimate = api(
@@ -354,6 +375,7 @@ def cmd_campaign_start(api: Api, args) -> int:
     optional = {
         "b_angles": angles,
         "passes": passes,
+        "two_peak_angle": args.two_peak_angle,
         "title": args.title,
         "operator": args.operator,
         "distance_cm": args.distance_cm,
@@ -527,6 +549,11 @@ def parser() -> argparse.ArgumentParser:
     start = campaign.add_parser("start")
     start.add_argument("--angles", type=_angles, help="panel B angles, default 90,57")
     start.add_argument("--passes", type=int, help="default 10")
+    start.add_argument(
+        "--two-peak-angle",
+        type=int,
+        help="tilt of panel B for the two-peak blocks of a preset, default 57",
+    )
     start.add_argument("--lamp", type=float, default=0.59)
     start.add_argument("--title")
     start.add_argument("--operator")

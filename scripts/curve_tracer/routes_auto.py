@@ -33,7 +33,12 @@ from mpp_sdk.sessions import (
 from mpp_sdk.sessions import library as session_library
 from mpp_sdk.sessions.naming import readable_text, record_label, session_prefix
 from mpp_sdk.sessions.positions import load_positions
-from mpp_sdk.sessions.protocol import ANGLE_PASSES_DEFAULT, ANGLE_PASSES_MAX, SETUP_FACT_KEYS
+from mpp_sdk.sessions.protocol import (
+    ANGLE_PASSES_DEFAULT,
+    ANGLE_PASSES_MAX,
+    SETUP_FACT_KEYS,
+    session_title,
+)
 from scripts.curve_tracer.auto_session import AutoError, AutoIO, AutoSessionRunner
 from scripts.curve_tracer.lamp import LampError, checked_power
 from scripts.curve_tracer.library_paths import _curve_path, _run_path, _session_path
@@ -80,6 +85,7 @@ class _FromProtocolRequest(BaseModel):
     lamp: _LampOption | None = None
     b_angles: list[int | None] | None = None
     passes: StrictInt | None = Field(default=None, ge=1, le=ANGLE_PASSES_MAX)
+    two_peak_angle: StrictInt | None = None
     title: str | None = None
     dimmed: bool = False
     distance_cm: float | None = Field(default=None, gt=0, le=MAX_DISTANCE_CM)
@@ -353,6 +359,7 @@ def register_auto_routes(
         b_angles: Annotated[list[int] | None, Query()] = None,
         passes: int | None = None,
         use_lamp: bool = True,
+        two_peak_angle: int | None = None,
     ) -> dict:
         """Size and time of a plan for the typed angles and passes."""
         try:
@@ -362,6 +369,7 @@ def register_auto_routes(
                 seed=0,
                 b_angles=None if b_angles is None else tuple(b_angles),
                 passes=passes,
+                two_peak_angle=two_peak_angle,
                 lamp={"alpha_deg": 90} if use_lamp or protocol.needs_lamp else None,
             )
         except KeyError as exc:
@@ -404,13 +412,14 @@ def register_auto_routes(
                 lamp=lamp_opt,
                 passes=body.passes,
                 positions=positions,
+                two_peak_angle=body.two_peak_angle,
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         problems = plan.lamp_problems()
         if problems:
             raise HTTPException(422, "lamp limits: " + "; ".join(problems))
-        title = (body.title or protocol.title).strip()
+        title = (body.title or session_title(protocol, body.two_peak_angle)).strip()
         if not title or len(title) > _SESSION_TITLE_MAX_LEN:
             raise HTTPException(400, "title must be 1 to 200 characters")
         template_id = (

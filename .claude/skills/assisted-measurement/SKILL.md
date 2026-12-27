@@ -177,21 +177,21 @@ Then:
    lamp 0.59. Options: `--angles`, `--passes`, `--title`, `--operator`,
    `--distance-cm`, `--lamp-position`, `--cleaned`, `--panel-a`, `--panel-b`. It sets the
    ranges to mid/mid and prints the checks, the session id and the estimated time.
-   Before it, run `--protocol rehearsal` or `rehearsal-57` (about 15 min) and check that no run failed.
+   Before it, run `--protocol rehearsal` or `rehearsal-two-peaks` (about 15 min) and check that no run failed.
    For the comparison of all seven trackers in one session (about 2 h), use `--protocol comparison`
-   (panel B at 90) or `--protocol comparison-57` (at 57).
+   (panel B at 90) or `--protocol comparison-two-peaks-first` (at 57).
    Ask what to run: comparison, recall test, or both. Start each with `--protocol <id>`.
-   - Comparison only: `comparison` or `comparison-57`.
+   - Comparison only: `comparison` or `comparison-two-peaks-first`.
    - Recall only (about 23 min): `recall`. Panel B at 57.
-   - Both (about 2.5 h): `comparison-recall-57` (B at 57 now) or `comparison-recall` (B at 90 now).
+   - Both (about 2.5 h): `comparison-recall-two-peaks-first` (B at 57 now) or `comparison-recall` (B at 90 now).
    The recall test uses repeating light (it favours trackers that remember) and a 0.05 duty floor.
    Its numbers are not comparable with the other blocks. Tell the operator this.
-   - Control of the recall test: `recall-new-57`. Static repeat of four trackers: `replication-57`.
+   - Control of the recall test: `recall-new-levels`. Static repeat of four trackers: `replication`.
    For static and dynamic runs in less than one hour, use
    `--protocol one-hour` (no `--angles` or `--passes`): panel B at 90 (static, then dynamic), then 57.
-   If panel B is at 57, use `--protocol one-hour-57`: 57 first, then 90. Ask the operator the angle.
+   If panel B is at 57, use `--protocol one-hour-two-peaks-first`: 57 first, then 90. Ask the operator the angle.
 4. After the first sweeps, `status` shows the light check, and `watch` prints
-   `setup check warn:` without stopping. With `one-hour-57` the first 90 degree sweep is
+   `setup check warn:` without stopping. With `one-hour-two-peaks-first` the first 90 degree sweep is
    about 13 minutes in. A second peak at 90 degrees: tell the operator, who decides to go
    on or to abort and move the lamp.
 5. `watch`, with `run_in_background`. It prints nothing until it needs you.
