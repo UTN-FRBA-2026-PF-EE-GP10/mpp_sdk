@@ -59,7 +59,7 @@ def main() -> None:
 
     mpp_sdk.metrics.print_methodology_warning()
     header = (
-        f"\n{'Scenario':<26}{'Algorithm':<12}{'η energy':<10}"
+        f"\n{'Scenario':<28}{'Algorithm':<14}{'η energy':<10}"
         f"{'η final':<10}{'settle [ms]':<13}{'ripple [W]':<11}"
     )
     print(header)
@@ -75,7 +75,7 @@ def main() -> None:
             m = mpp_sdk.metrics.summarize(powers, p_mpp, dt=CONTROL_PERIOD_MS, last_n=100)
             settle = "—" if m["settling_time"] is None else f"{m['settling_time']:.0f}"
             print(
-                f"{title:<26}{label:<12}{m['tracking_efficiency'] * 100:6.2f} %  "
+                f"{title:<27} {label:<14}{m['tracking_efficiency'] * 100:6.2f} %  "
                 f"{m['final_efficiency'] * 100:6.2f} %  {settle:>9}    "
                 f"{m['steady_state_ripple']:8.3f}"
             )

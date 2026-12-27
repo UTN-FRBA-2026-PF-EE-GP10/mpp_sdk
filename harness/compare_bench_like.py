@@ -64,7 +64,7 @@ def main() -> None:
         panel = _panel()
     except ImportError as exc:
         raise SystemExit(f"{exc}") from exc
-    specs = common.algorithm_specs()[:3]
+    specs = [s for s in common.algorithm_specs() if s.label in ("P&O", "InCond", "Fuzzy")]
     cases = (
         ("plain simulated source", None),
         (f"bench-like, exchange {FAST_EXCHANGE_S * 1e3:g} ms", FAST_EXCHANGE_S),

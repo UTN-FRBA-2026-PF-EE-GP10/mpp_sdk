@@ -40,18 +40,19 @@ def main() -> None:
     colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
     mpp_sdk.metrics.print_methodology_warning()
-    print(f"\n{'Scenario':<32}{'Algorithm':<10}{'V [V]':<9}{'P [W]':<9}{'η':<8}")
-    print("-" * 68)
+    print(f"\n{'Scenario':<32}{'Algorithm':<14}{'V [V]':<9}{'P [W]':<9}{'η':<8}")
+    print("-" * 72)
 
     for ax, (title, panel_fn) in zip(axes, SCENARIOS, strict=True):
         p_mpp, results = common.plot_pv_with_final_points(
             ax, panel_fn, ALGORITHMS, colors, n_steps=N_STEPS, initial_duty=INITIAL_DUTY
         )
         for label, v_f, p_f, eta in results:
-            print(f"{title:<32}{label:<10}{v_f:<9.2f}{p_f:<9.2f}{eta * 100:5.1f} %")
+            print(f"{title:<32}{label:<14}{v_f:<9.2f}{p_f:<9.2f}{eta * 100:5.1f} %")
         ax.set_title(title)
 
     out = Path(__file__).parent / "output" / "compare_static.png"
+    out.parent.mkdir(exist_ok=True)
     fig.tight_layout()
     fig.savefig(out, dpi=120)
     print(f"\nSaved: {out}")

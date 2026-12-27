@@ -156,6 +156,7 @@ def main() -> None:
     ax2.grid(True, alpha=0.3)
 
     out = Path(__file__).parent / "output" / "compare_noise.png"
+    out.parent.mkdir(exist_ok=True)
     fig.tight_layout()
     fig.savefig(out, dpi=120)
     print(f"Saved: {out}")
