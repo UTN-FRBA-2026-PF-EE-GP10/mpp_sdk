@@ -1,0 +1,225 @@
+{
+  "scenarios": [
+    {
+      "kind": "static",
+      "angle": 57,
+      "name": "Full tilt",
+      "title": "Panel B at Full tilt (about 57 degrees)",
+      "headline": "All methods reach 95 % of the best power in about the same time (1.1 s). AEE keeps the most power afterwards (100.3 % of the best; AEE v2: 97.8 %).",
+      "peaks": 2,
+      "reference_w": 1.7421380000000002,
+      "run_s": 14.941492126497906,
+      "algorithms": [
+        {
+          "algorithm": "AEE",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 1.105241612996906,
+            "min": 1.091942464991007,
+            "max": 1.1292007389711216,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 100.34641096435708,
+            "min": 98.32486009641744,
+            "max": 101.1163208822942,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 96.5034741909606,
+            "min": 95.30107748310034,
+            "max": 97.55280618378582,
+            "n": 11
+          },
+          "by_duty": [],
+          "fastest": false,
+          "strongest": true
+        },
+        {
+          "algorithm": "AEE v2",
+          "counted": 11,
+          "left_out": 0,
+          "reached": 11,
+          "outcomes": {
+            "reached": 11,
+            "local peak": 0,
+            "lost": 0,
+            "never": 0
+          },
+          "outcome_text": "",
+          "time_s": {
+            "median": 1.127433312998619,
+            "min": 1.1023259669891559,
+            "max": 6.034050188958645,
+            "n": 11
+          },
+          "kept_pct": {
+            "median": 97.79543612227599,
+            "min": 96.79766069839975,
+            "max": 99.05258619535478,
+            "n": 11
+          },
+          "energy_pct": {
+            "median": 94.292469476625,
+            "min": 93.47459689508814,
+            "max": 95.62573077514334,
+            "n": 11
+          },
+          "by_duty": [],
+          "fastest": false,
+          "strongest": false
+        }
+      ],
+      "left_out": [],
+      "not_measured": 0,
+      "warnings": [
+        "The light changed by up to 2.1 % between the two curves around a group of runs. Do not trust smaller differences between single runs."
+      ]
+    },
+    {
+      "kind": "dynamic",
+      "angle": 57,
+      "name": null,
+      "title": "Recall test, panel B at Full tilt (about 57 degrees): lamp at 59 % and 35 % in turn, 5 s each",
+      "headline": "AEE v2 minus AEE: median -1.0 points of energy over 7 paired rounds, exact Wilcoxon p = 0.812 (main test). With a light that repeats, the median energy was 81.7 to 84.4 % of a perfect tracker. The medians alone do not compare the methods. Return visits to 35 % that got back to 95 %: AEE 2 of 7, AEE v2 1 of 7. These counts depend on the assumed lamp timing.",
+      "peaks": null,
+      "reference_w": 1.758001,
+      "run_s": 24.998588167014532,
+      "steps": [
+        {
+          "index": 2,
+          "light": "35 %",
+          "change": "first visit",
+          "start_s": 5.0,
+          "reference_w": 0.800398
+        },
+        {
+          "index": 4,
+          "light": "35 %",
+          "change": "return visits",
+          "start_s": 15.0,
+          "reference_w": 0.800398
+        }
+      ],
+      "algorithms": [
+        {
+          "algorithm": "AEE",
+          "counted": 7,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 84.43246677328571,
+            "min": 77.42197091595251,
+            "max": 86.02994460786026,
+            "n": 7
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": null,
+                "min": 1.4835756300054488,
+                "max": 1.4835756300054488,
+                "n": 1
+              },
+              "recovered": 1,
+              "counted": 7,
+              "kept_pct": {
+                "median": 90.21110211955266,
+                "min": 89.83452161121271,
+                "max": 98.49738148128449,
+                "n": 7
+              }
+            },
+            {
+              "recovery_s": {
+                "median": null,
+                "min": 2.280460555956326,
+                "max": 2.584677400028612,
+                "n": 2
+              },
+              "recovered": 2,
+              "counted": 7,
+              "kept_pct": {
+                "median": 91.01461308713202,
+                "min": 89.64107320893572,
+                "max": 100.81456796672225,
+                "n": 7
+              }
+            }
+          ],
+          "strongest": false
+        },
+        {
+          "algorithm": "AEE v2",
+          "counted": 7,
+          "left_out": 0,
+          "energy_pct": {
+            "median": 81.67405600224552,
+            "min": 75.57018914551821,
+            "max": 86.73886589433106,
+            "n": 7
+          },
+          "levels": [
+            {
+              "recovery_s": {
+                "median": null,
+                "min": 1.2921792639912102,
+                "max": 1.2921792639912102,
+                "n": 1
+              },
+              "recovered": 1,
+              "counted": 7,
+              "kept_pct": {
+                "median": 90.35704736893393,
+                "min": 89.95819222793804,
+                "max": 97.84223420276983,
+                "n": 7
+              }
+            },
+            {
+              "recovery_s": {
+                "median": null,
+                "min": 1.3652785869960677,
+                "max": 1.3652785869960677,
+                "n": 1
+              },
+              "recovered": 1,
+              "counted": 7,
+              "kept_pct": {
+                "median": 90.73710828862642,
+                "min": 90.33709301051299,
+                "max": 98.05475347443216,
+                "n": 7
+              }
+            }
+          ],
+          "strongest": false
+        }
+      ],
+      "left_out": [],
+      "not_measured": 0,
+      "warnings": [
+        "Recall test: the light repeats on purpose, which favours trackers that remember. The duty floor is 0.05. Do not compare these numbers with the other blocks. Each light lasts 5 s, so a recovery slower than about 3 s shows as never. Only the lower light is compared: first visit is the first time a run sees it, return visits pool all later times."
+      ]
+    }
+  ],
+  "how_to_read": [
+    "100 % is the best power the panels could give: the best point of the reference curve. The curve is measured before and after each group of runs, and the value is taken between the two at the time of the run.",
+    "More than 100 % does not mean a better method. The light was a little brighter in the run than when the curve was measured.",
+    "Time to 95 %: from the start until the power stays at 95 % of the best power, or more, for 2 s. Dips shorter than 0.25 s are ignored. A scan that only passes over the peak does not count. A run that stays on a lower peak has no time, even if that peak gives 95 % or more.",
+    "Power kept: the mean of the last 30 % of the run (4.5 s of a 15 s run).",
+    "Energy harvested: the energy of the whole run, start included, against a perfect tracker. A longer run hides a slow start, so compare only runs of the same length.",
+    "When the light changes, the time to be back at 95 % includes the time that the lamp itself needs to change. That part is the same for all methods.",
+    "Each number is the median of the counted runs, with the lowest and the highest run.",
+    "Methods are too close to tell apart if their medians differ by less than 1 point (power, energy) or 1 s (time). They also tie if the best run of one method reaches the median of the leader and the medians differ by less than 5 points or 5 s. This second rule does not apply to a method with runs from different start duties.",
+    "A run is left out if it was stopped early, had no light, or had a dropout: for 0.3 s or longer the panels gave less than half of the current that the curve has at that voltage. No algorithm can cause that."
+  ]
+}
