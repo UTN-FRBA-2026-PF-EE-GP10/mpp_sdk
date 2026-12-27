@@ -31,6 +31,8 @@
   5 s. The difference was not significant. Read its `GUIDE.md`.
 - `data/bench/two_panels_50R_20261226_replication/` - the static case at 57 degrees again, after panel B was
   placed again, with P&O also started near the best peak. Read its `GUIDE.md`.
+- `data/bench/two_panels_50R_20261226_aee_v2/` - a planned comparison of AEE against a revised version, AEE v2.
+  AEE v2 was not better. Read its `GUIDE.md`.
 - `data/bench/no_light_checks_20261224/` - board checks without light or mains: dimmer Test 0 and
   the SPI watchdogs.
 - `data/curves/`, `data/runs/`, `data/sessions/`: operator data, git-ignored, one JSON file per record.
