@@ -25,6 +25,7 @@ from mpp_sdk.runs import RunRecord, RunSample, default_dir, save
 
 _POLL_S = 0.02
 _TRACKER_PERIOD_S = 0.1
+_RELAY_RELEASE_S = 0.1  # the firmware takes about 20 ms
 # The settings of Config::BENCH in firmware/mppt-aee. The harness adds the limits.
 # With AEE_V2_CHANGES they are Config::BENCH_V2.
 _SETTINGS = BENCH_TUNING["params"]["AEE"] | {"min_duty": 0.1, "max_duty": 0.9}
@@ -77,6 +78,9 @@ def main() -> int:
 
     with SpiMcuSource(bus=args.bus, device=args.device) as source:
         source.configure(vin_range="mid", vout_range="mid")
+        # A sweep leaves the panel on the tracer, and the Pico then refuses to start.
+        source.release_relay()
+        time.sleep(_RELAY_RELEASE_S)
         lamp = nullcontext()
         if args.lamp_power is not None:
             lamp = source.lamp_window(
