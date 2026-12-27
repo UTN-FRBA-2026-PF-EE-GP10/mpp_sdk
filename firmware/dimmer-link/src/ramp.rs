@@ -73,4 +73,11 @@ mod tests {
         let next = ramp_step(previous, FRACTION_MIN);
         assert_eq!(next, previous - RAMP_STEP);
     }
+
+    #[test]
+    fn the_soft_start_angle_and_length_are_pinned() {
+        // A cold filament draws a large inrush: a faster ramp can blow the fuse.
+        assert_eq!(RAMP_START_ALPHA, 15_000);
+        assert_eq!(RAMP_HALF_CYCLES, 80);
+    }
 }

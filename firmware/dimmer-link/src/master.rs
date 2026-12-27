@@ -108,6 +108,14 @@ impl Gate {
         }
     }
 
+    /// Gate that starts blocked, for a Pico that restarted by itself: the host
+    /// keepalive must not relight the lamp before the host has sent an OFF.
+    pub const fn blocked_until_off() -> Self {
+        let mut gate = Self::new();
+        gate.blocked = true;
+        gate
+    }
+
     /// Returns the alpha to send now, `None` to send nothing.
     ///
     /// `requested` comes from [`alpha_to_send`], `peer` is the version of a recent status,
@@ -168,6 +176,21 @@ impl Gate {
 /// SPI reply flag: the dimmer answers with another protocol version.
 pub const SPI_VERSION_MISMATCH: u8 = 1 << 5;
 
+/// SPI reply flag: the Pico restarted by itself.
+pub const SPI_RESTARTED: u8 = 1 << 6;
+/// How long after boot the reply shows [`SPI_RESTARTED`].
+pub const RESTARTED_REPORT_MS: u64 = 60_000;
+
+/// [`SPI_RESTARTED`] for a boot from a watchdog reset, else 0. It goes by uptime, not by
+/// the gate: a host OFF must not erase it before every status reader has seen it.
+pub fn spi_restarted_flag(restarted: bool, uptime_ms: u64) -> u8 {
+    if restarted && uptime_ms < RESTARTED_REPORT_MS {
+        SPI_RESTARTED
+    } else {
+        0
+    }
+}
+
 /// Flags and budget for the SPI `0xD2` reply: `(flags, budget_s)`.
 ///
 /// The dimmer flags move up one bit (bit 0 is `link_ok`), so `TRIPPED` is
@@ -198,6 +221,22 @@ mod tests {
     use crate::exposure::Exposure;
 
     const CLEAN: Option<u16> = Some(APPLIED_NONE);
+
+    #[test]
+    fn restarted_pico_needs_a_host_off_before_the_lamp() {
+        let mut gate = Gate::blocked_until_off();
+        assert_eq!(gate.step(12_000, Some(PROTOCOL_VERSION), false, 0), None);
+        assert!(gate.blocked());
+        assert_eq!(
+            gate.step(ALPHA_OFF, Some(PROTOCOL_VERSION), true, 100),
+            Some(ALPHA_OFF)
+        );
+        assert!(!gate.blocked());
+        assert_eq!(
+            gate.step(12_000, Some(PROTOCOL_VERSION), false, 200),
+            Some(12_000)
+        );
+    }
 
     /// A gate with a host OFF whose first frame was ACKed at time 0.
     fn off_gate() -> Gate {
@@ -331,6 +370,17 @@ mod tests {
         assert_eq!((f, b), ((flags::MAINS << 1) | SPI_VERSION_MISMATCH, 0));
         // Stale data says nothing about the version.
         assert_eq!(spi_status_fields(0, 0, false, 1), (0, 0));
+    }
+
+    #[test]
+    fn the_restart_flag_is_set_only_for_a_while_after_a_watchdog_boot() {
+        assert_eq!(spi_restarted_flag(true, 0), SPI_RESTARTED);
+        assert_eq!(
+            spi_restarted_flag(true, RESTARTED_REPORT_MS - 1),
+            SPI_RESTARTED
+        );
+        assert_eq!(spi_restarted_flag(true, RESTARTED_REPORT_MS), 0);
+        assert_eq!(spi_restarted_flag(false, 0), 0);
     }
 
     const V: Option<u8> = Some(PROTOCOL_VERSION);
@@ -487,5 +537,16 @@ mod tests {
     #[test]
     fn an_out_of_range_request_never_passes() {
         assert_eq!(alpha_to_send(u16::MAX, Some(0), false), ALPHA_OFF);
+    }
+
+    #[test]
+    fn an_on_request_made_after_an_idle_link_loss_is_dropped() {
+        let mut g = Gate::new();
+        assert_eq!(g.step(ALPHA_OFF, V, false, 0), None);
+        // The dimmer goes quiet while the lamp is idle, then the host asks for light.
+        assert_eq!(g.step(ALPHA_OFF, None, false, 10), None);
+        assert_eq!(g.step(12_000, None, false, 20), None);
+        assert!(g.blocked());
+        assert_eq!(g.step(12_000, V, false, 30), None);
     }
 }

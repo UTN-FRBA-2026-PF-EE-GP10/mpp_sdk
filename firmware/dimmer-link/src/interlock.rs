@@ -156,4 +156,25 @@ mod tests {
         lock.confirm();
         assert!(lock.begin_update(true));
     }
+
+    #[test]
+    fn open_and_end_update_act_only_in_their_own_state() {
+        let mut lock = Interlock::new();
+        lock.end_update();
+        assert_eq!(lock.radio(), Radio::Off);
+        lock.open();
+        lock.close();
+        // A closing radio stays closing until it reports that it stopped.
+        lock.open();
+        assert_eq!(lock.radio(), Radio::Closing);
+        lock.end_update();
+        assert_eq!(lock.radio(), Radio::Closing);
+        assert!(!lock.begin_update(true));
+    }
+
+    #[test]
+    fn the_radio_window_and_the_trial_deadline_are_pinned() {
+        assert_eq!(WINDOW_MS, 600_000);
+        assert_eq!(CONFIRM_DEADLINE_MS, 60_000);
+    }
 }

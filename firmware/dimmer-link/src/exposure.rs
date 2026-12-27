@@ -563,4 +563,13 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn a_huge_gap_while_on_saturates_and_trips() {
+        let (mut e, _) = started();
+        e.tick(60_000, true);
+        // One ms short of a full clock turn: the sum must not wrap to a small value.
+        e.tick(59_999, true);
+        assert!(e.tripped());
+    }
 }

@@ -425,4 +425,19 @@ mod tests {
             assert_ne!(alpha_to_fraction(alpha), FRACTION_FULL, "alpha {alpha}");
         }
     }
+
+    #[test]
+    fn the_deadman_times_and_the_angle_cap_are_pinned() {
+        assert_eq!(ALPHA_MIN_APPLIED, 3_000);
+        assert_eq!(COMMAND_TIMEOUT_MS, 2_000);
+        assert_eq!(HOST_TIMEOUT_MS, 3_000);
+        assert_eq!(EXPOSURE_MAX_ON_MS, 120_000);
+    }
+
+    #[test]
+    fn a_status_request_with_an_argument_is_refused() {
+        let mut frame = [CMD_REQUEST_STATUS, 0, 1, 0];
+        frame[3] = crc8(&frame[..3]);
+        assert!(decode_command(&frame).is_err());
+    }
 }
