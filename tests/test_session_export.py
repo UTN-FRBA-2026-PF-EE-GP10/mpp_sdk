@@ -1121,3 +1121,12 @@ def test_results_table_says_how_many_runs_got_back():
     lines = _result_lines({"scenarios": [scenario], "how_to_read": []}, str, lambda x: "2.0")
 
     assert any("2.0, back in 4 of 7" in line for line in lines)
+
+
+def test_boolean_algorithm_params_are_kept(tmp_path):
+    session, curves, runs = _library()
+    params = {"two_sided_accept": True, "track_step": 0.0112}
+    runs = {k: replace(r, settings={"algorithm_params": params}) for k, r in runs.items()}
+    out = export_session_bundle(session, curves, runs, tmp_path / "b")
+    for f in out.glob("run_*.json"):
+        assert json.loads(f.read_text())["settings"]["algorithm_params"] == params

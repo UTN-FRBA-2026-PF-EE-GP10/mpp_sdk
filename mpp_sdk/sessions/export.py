@@ -43,7 +43,7 @@ _OWNED_RE = re.compile(
 # Free-form blocks keep only the keys listed here. A key that is not listed is
 # dropped, so a new field cannot leak until someone adds it on purpose.
 # A spec is "s" (scalar: number, bool, None or scrubbed string), "num" (a map of
-# numbers), a dict of nested specs, or a one-item list (list of that spec).
+# numbers and bools), a dict of nested specs, or a one-item list (list of that spec).
 _PLAN_ITEM = {
     "id": "s",
     "name": "s",
@@ -188,7 +188,7 @@ class _Scrubber:
                 return None
             out = {}
             for k, v in value.items():
-                num = isinstance(v, (int, float)) and not isinstance(v, bool)
+                num = isinstance(v, (int, float))  # bools are flags such as two_sided_accept
                 if _KEY_RE.fullmatch(str(k)) and (num or v is None or spec == "num_any"):
                     out[k] = v if not isinstance(v, str) else self.text(v, f"{where}.{k}")
                 else:
