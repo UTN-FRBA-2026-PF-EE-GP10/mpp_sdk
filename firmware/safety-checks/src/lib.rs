@@ -212,9 +212,44 @@ pub fn tracker_stop(
     }
 }
 
+/// Current fields of the telemetry frame from hundredths of a mA: whole mA, and
+/// the rest (0..=99) with an odd parity bit on top. Firmware that does not send
+/// the rest leaves the byte at 0, which has even parity.
+pub fn current_fields(cma: u32) -> (u16, u8) {
+    let ma = (cma / 100).min(u16::MAX as u32) as u16;
+    let rest = (cma % 100) as u8;
+    let parity = if rest.count_ones().is_multiple_of(2) {
+        0x80
+    } else {
+        0
+    };
+    (ma, rest | parity)
+}
+
+/// Mean of `n` current samples in hundredths of a mA, rounded to whole mA.
+pub fn mean_ma(sum_cma: u32, n: u32) -> u16 {
+    ((sum_cma / n + 50) / 100).min(u16::MAX as u32) as u16
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn current_fields_split_and_parity() {
+        assert_eq!(current_fields(4912), (49, 12 | 0x80));
+        assert_eq!(current_fields(4913), (49, 13));
+        assert_eq!(current_fields(0), (0, 0x80));
+        for cma in 0..100 {
+            assert_eq!(current_fields(cma).1.count_ones() % 2, 1);
+        }
+    }
+
+    #[test]
+    fn mean_ma_rounds_to_nearest() {
+        assert_eq!(mean_ma(4 * 3149, 4), 31);
+        assert_eq!(mean_ma(4 * 3150, 4), 32);
+    }
 
     #[test]
     fn tracker_runs_only_while_the_host_duty_drives_the_gate() {

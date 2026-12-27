@@ -16,8 +16,8 @@ use portable_atomic::Ordering;
 use safety_checks::{Misses, TrackerStop, tracker_stop};
 
 use crate::{
-    CUTOFF_TRIPPED, DUTY, FIRMWARE_MODE, FirmwareMode, MEAS_I_MA, MEAS_TRIGGER_COUNT, MEAS_V_MV,
-    MEASURED_TRIGGER, RELAY_ENGAGED, TRACER_ACTIVE, request_measurement,
+    CUTOFF_TRIPPED, DUTY, FIRMWARE_MODE, FirmwareMode, MEAS_TRIGGER_COUNT, MEAS_V_MV,
+    MEASURED_TRIGGER, RELAY_ENGAGED, TRACER_ACTIVE, meas_i_ma, request_measurement,
 };
 
 /// The control period of the host loop, so the bench settings keep their
@@ -159,7 +159,7 @@ fn step() {
             return give_up;
         }
         let v_mv = MEAS_V_MV.load(Ordering::Relaxed);
-        let i_ma = MEAS_I_MA.load(Ordering::Relaxed);
+        let i_ma = meas_i_ma();
         let duty = run.aee.step(v_mv, i_ma);
         run.trigger = command(duty);
         let searching = if run.aee.searching() { SEARCHING } else { 0 };

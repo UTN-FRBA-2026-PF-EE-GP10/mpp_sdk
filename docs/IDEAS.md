@@ -98,4 +98,25 @@ The script is `scripts/tune_trackers.py`. Keep the curve files it used with the 
   voltage and current.
 - AEE additions, each with its own with and without test: exploration that adapts, a search far from
   the stored points, coarse then fine steps.
-- Port the chosen tracker to the RP2040 firmware and check it against Python on recorded traces.
+- Run the on-board AEE with light. So far it ran on the Pico with the lamp off only.
+- A new AEE version with `two_sided_accept` and the current tracking step.
+  AEE v2 changed both, and the larger step lost power on the bench.
+
+## Deferred bench work
+
+Skipped for now. They need an oscilloscope, a lab supply or a reference meter.
+
+- Panel voltage and current against a reference meter, with the uncertainty.
+- Gate and drain waveforms at both power peaks. They also confirm continuous conduction.
+- Load power at both peaks, to report load power and not only panel power.
+- The real value of the input capacitor. The schematic says 1000 uF, and the run data point to about 300 uF or less.
+- Settling time after a duty step. It decides if the Pico must read later after a duty change.
+- Lamp power, and the part ratings for two panels in series.
+
+Before the next bench session:
+
+- Flash the Pico and update the host. The firmware now reports current to 0.01 mA.
+- Compare new runs only inside their own session.
+
+Before the next lamp session: check the TRIAC heatsink, the enclosure, the RCD, earth and the fuse.
+At the power used so far, the lamp can draw more than the board rating.

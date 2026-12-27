@@ -240,7 +240,7 @@ def run_control_loop(
                 break
             duty = next_duty
             source.write(duty)
-            sample = RunSample(t=t, voltage=voltage, current=current, duty=duty)
+            sample = RunSample(t=t, voltage=voltage, current=current, duty=duty, vout=v_out)
             samples.append(sample)
             if on_sample is not None:
                 on_sample(sample)

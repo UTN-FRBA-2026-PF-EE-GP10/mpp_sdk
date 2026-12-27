@@ -137,7 +137,13 @@ pub static INA_LIVE_COUNT: AtomicU32 = AtomicU32::new(0);
 pub static ADC_LIVE_PWR_MV: AtomicU16 = AtomicU16::new(0);
 pub static ADC_LIVE_VOUT_MV: AtomicU16 = AtomicU16::new(0);
 pub static MEAS_V_MV: AtomicU16 = AtomicU16::new(0);
-pub static MEAS_I_MA: AtomicU16 = AtomicU16::new(0);
+// Settled current in hundredths of a mA. The SPI frame carries the hundredths;
+// everything on the board uses whole mA through `meas_i_ma`.
+pub static MEAS_I_CMA: AtomicU32 = AtomicU32::new(0);
+
+pub fn meas_i_ma() -> u16 {
+    (MEAS_I_CMA.load(Ordering::Relaxed) / 100) as u16
+}
 pub static MEAS_T_CC: AtomicI16 = AtomicI16::new(spi_slave_pio::TEMP_NOT_AVAILABLE_CC);
 // On-chip ADC, in millivolts, through the bench calibration in adc_cal.rs.
 // PWR/VOUT are the terminal voltages (divider applied).
@@ -182,7 +188,7 @@ pub fn request_measurement() {
 
     // Erase old measurements so stale data is never reported to the host.
     MEAS_V_MV.store(0, Ordering::Relaxed);
-    MEAS_I_MA.store(0, Ordering::Relaxed);
+    MEAS_I_CMA.store(0, Ordering::Relaxed);
     MEAS_ADC_VOUT_MV.store(0, Ordering::Relaxed);
     MEAS_TRIGGER_COUNT.fetch_add(1, Ordering::Relaxed);
 }
@@ -222,11 +228,11 @@ async fn sensors_task(
         ina: &mut Ina229,
         spi: &mut Spi<'static, embassy_rp::peripherals::SPI0, embassy_rp::spi::Blocking>,
         cs: &mut Output<'static>,
-    ) -> Option<(u16, u16)> {
-        match (ina.read_vbus_mv(spi, cs), ina.read_current_ma(spi, cs)) {
+    ) -> Option<(u16, u32)> {
+        match (ina.read_vbus_mv(spi, cs), ina.read_current_cma(spi, cs)) {
             (Ok(v), Ok(i)) => {
                 INA_LIVE_V_MV.store(v, Ordering::Relaxed);
-                INA_LIVE_I_MA.store(i, Ordering::Relaxed);
+                INA_LIVE_I_MA.store((i / 100) as u16, Ordering::Relaxed);
                 INA_LIVE_COUNT.fetch_add(1, Ordering::Relaxed);
                 Some((v, i))
             }
@@ -255,7 +261,7 @@ async fn sensors_task(
             last_trigger = trigger;
 
             let mut v_samples = [0u16; BATCH];
-            let mut i_samples = [0u16; BATCH];
+            let mut i_samples = [0u32; BATCH];
             let mut n = 0;
             for _ in 0..BATCH_MAX_ATTEMPTS {
                 if n == BATCH {
@@ -283,14 +289,14 @@ async fn sensors_task(
 
             // 25 samples: drop 4 lowest (0..4) and 4 highest (21..25), average remaining 17 (4..21)
             let v_mean = (v_samples[4..21].iter().map(|&x| x as u32).sum::<u32>() / 17) as u16;
-            let i_mean = (i_samples[4..21].iter().map(|&x| x as u32).sum::<u32>() / 17) as u16;
+            let i_mean = (i_samples[4..21].iter().sum::<u32>() + 8) / 17;
 
             MEAS_V_MV.store(v_mean, Ordering::Relaxed);
-            MEAS_I_MA.store(i_mean, Ordering::Relaxed);
+            MEAS_I_CMA.store(i_mean, Ordering::Relaxed);
             DUTY_SETTLED.store(true, Ordering::Relaxed);
             MEASURED_TRIGGER.store(trigger, Ordering::Relaxed);
             mode_curve_tracer::INA_SAMPLE_COUNT.fetch_add(1, Ordering::Relaxed);
-            defmt::info!("settled INA: V={} mV I={} mA", v_mean, i_mean);
+            defmt::info!("settled INA: V={} mV I={} mA", v_mean, meas_i_ma());
             continue;
         }
 
@@ -299,7 +305,7 @@ async fn sensors_task(
             // keep the last settled measurement for the Pi.
             Some((v, i)) if TRACER_ACTIVE.load(Ordering::Relaxed) => {
                 MEAS_V_MV.store(v, Ordering::Relaxed);
-                MEAS_I_MA.store(i, Ordering::Relaxed);
+                MEAS_I_CMA.store(i, Ordering::Relaxed);
                 mode_curve_tracer::INA_SAMPLE_COUNT.fetch_add(1, Ordering::Relaxed);
                 failed_reads = 0;
             }
@@ -359,7 +365,7 @@ async fn sensors_task(
             // ~1 Hz at the 1 ms poll period - RTT flooding at 1 kHz stalls
             // the target.
             let v = MEAS_V_MV.load(Ordering::Relaxed);
-            let i = MEAS_I_MA.load(Ordering::Relaxed);
+            let i = meas_i_ma();
             let t = MEAS_T_CC.load(Ordering::Relaxed);
             if t == spi_slave_pio::TEMP_NOT_AVAILABLE_CC {
                 defmt::info!("V={} mV I={} mA T=n/a", v, i);
@@ -377,7 +383,7 @@ async fn sensors_task(
     }
 }
 
-/// Polls the RP2040's on-chip ADC and logs it next to MEAS_I_MA so
+/// Polls the RP2040's on-chip ADC and logs it next to MEAS_I_CMA so
 /// ADC_Input_Curr can be eyeballed against the INA229.
 #[embassy_executor::task]
 async fn onchip_adc_task(

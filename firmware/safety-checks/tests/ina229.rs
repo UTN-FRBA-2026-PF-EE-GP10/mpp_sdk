@@ -30,6 +30,8 @@ pub mod spi {
 
     pub struct Spi<'d, T, M> {
         pub chip: super::Chip,
+        /// The 20-bit `CURRENT` result, as the chip holds it.
+        pub current_counts: i32,
         _p: PhantomData<(&'d (), T, M)>,
     }
 
@@ -37,6 +39,7 @@ pub mod spi {
         pub fn new(chip: super::Chip) -> Self {
             Self {
                 chip,
+                current_counts: 0,
                 _p: PhantomData,
             }
         }
@@ -51,6 +54,13 @@ pub mod spi {
         }
 
         pub fn blocking_transfer(&mut self, read: &mut [u8], write: &[u8]) -> Result<(), Error> {
+            if let super::Chip::Powered { .. } = self.chip
+                && write[0] >> 2 == 0x07
+            {
+                let raw = self.current_counts << 4;
+                read[1..].copy_from_slice(&raw.to_be_bytes()[1..]);
+                return Ok(());
+            }
             match self.chip {
                 super::Chip::Dead { miso } => read.fill(miso),
                 super::Chip::Powered { shunt_cal } => {
@@ -101,7 +111,7 @@ fn booted() -> (ina229::Ina229, Bus, gpio::Output<'static>) {
 #[test]
 fn a_healthy_sensor_reads() {
     let (mut ina, mut bus, mut cs) = booted();
-    assert_eq!(ina.read_current_ma(&mut bus, &mut cs), Ok(0));
+    assert_eq!(ina.read_current_cma(&mut bus, &mut cs), Ok(0));
 }
 
 #[test]
@@ -109,7 +119,7 @@ fn a_dead_sensor_is_an_error_not_zero_amps() {
     for miso in [0x00, 0xFF] {
         let (mut ina, mut bus, mut cs) = booted();
         bus.chip = Chip::Dead { miso };
-        assert!(ina.read_current_ma(&mut bus, &mut cs).is_err());
+        assert!(ina.read_current_cma(&mut bus, &mut cs).is_err());
     }
 }
 
@@ -119,7 +129,17 @@ fn a_reset_sensor_is_an_error_until_init_runs_again() {
     bus.chip = Chip::Powered {
         shunt_cal: SHUNT_CAL_RESET,
     };
-    assert!(ina.read_current_ma(&mut bus, &mut cs).is_err());
+    assert!(ina.read_current_cma(&mut bus, &mut cs).is_err());
     ina.init(&mut bus, &mut cs).unwrap();
-    assert_eq!(ina.read_current_ma(&mut bus, &mut cs), Ok(0));
+    assert_eq!(ina.read_current_cma(&mut bus, &mut cs), Ok(0));
+}
+
+#[test]
+fn current_keeps_hundredths_of_a_milliamp() {
+    let (mut ina, mut bus, mut cs) = booted();
+    // 25 762 counts of 1000 mA / 2^19 are 49.137 mA.
+    bus.current_counts = 25_762;
+    assert_eq!(ina.read_current_cma(&mut bus, &mut cs), Ok(4913));
+    bus.current_counts = -25_762;
+    assert_eq!(ina.read_current_cma(&mut bus, &mut cs), Ok(0));
 }

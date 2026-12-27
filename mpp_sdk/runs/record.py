@@ -43,13 +43,19 @@ class RunSample:
     voltage: float
     current: float
     duty: float
+    #: Converter output voltage, when the source measures it. Not seen by
+    #: the algorithm.
+    vout: float | None = None
 
     def to_dict(self) -> dict:
-        return {"t": self.t, "v": self.voltage, "i": self.current, "d": self.duty}
+        d = {"t": self.t, "v": self.voltage, "i": self.current, "d": self.duty}
+        if self.vout is not None:
+            d["vo"] = self.vout
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> RunSample:
-        return cls(t=d["t"], voltage=d["v"], current=d["i"], duty=d["d"])
+        return cls(t=d["t"], voltage=d["v"], current=d["i"], duty=d["d"], vout=d.get("vo"))
 
 
 @dataclass(frozen=True)

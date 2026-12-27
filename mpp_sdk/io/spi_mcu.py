@@ -192,6 +192,16 @@ class ConfigNotApplied(RuntimeError):
     the PSU may be on."""
 
 
+def _current_rest(byte: int) -> float:
+    """Current below 1 mA from the last telemetry byte, 0 if it is not valid.
+
+    The byte is outside the CRC, so it has its own odd parity bit. Older
+    firmware sends ``0x00``, which fails it.
+    """
+    hundredths = byte & 0x7F
+    return hundredths / 100 if byte.bit_count() % 2 and hundredths < 100 else 0.0
+
+
 def _to_signed_i16(raw: int) -> int:
     return raw - 65536 if raw >= 32768 else raw
 
@@ -253,7 +263,10 @@ class SpiMcuSource(SignalSource):
 
         MOSI (RPi -> Pico): [ DUTY_H | DUTY_L | CHECKSUM | CMD | 0x00 x 8 ]
         MISO (Pico -> RPi): [ V_H | V_L | I_H | I_L | VOUT_H | VOUT_L
-                               | TEMP_H | TEMP_L | CHECKSUM | ACK | SETTLED | 0x00 ]
+                               | TEMP_H | TEMP_L | CHECKSUM | ACK | SETTLED | I_REST ]
+
+    ``I_REST`` is the current below 1 mA, in hundredths, with an odd parity bit
+    (``0x00`` from older firmware).
 
     The duty cycle is a u16 (0 = 0 %, 65535 = 100 %). V, I, and Vout are
     calibrated millivolts/milliamperes as saturating u16 (not raw ADC
@@ -425,7 +438,7 @@ class SpiMcuSource(SignalSource):
         self._consecutive_bad_frames = 0
         self._status = rx[10]
         self._settled = bool(rx[10] & _STATUS_SETTLED)
-        return rx[0:8], rx[9]
+        return rx[0:8] + [rx[11]], rx[9]
 
     def _xfer_checked(self, duty: float, cmd: int) -> tuple[list[int], int] | None:
         """Low-level full-duplex exchange shared by ``_transact()`` and
@@ -469,7 +482,10 @@ class SpiMcuSource(SignalSource):
             if result is None:
                 continue
             payload, ack = result
-            words = tuple((payload[n] << 8) | payload[n + 1] for n in (0, 2, 4, 6))
+            v_raw, i_raw, vout_raw, temp_raw = (
+                (payload[n] << 8) | payload[n + 1] for n in (0, 2, 4, 6)
+            )
+            words = (v_raw, i_raw + _current_rest(payload[8]), vout_raw, temp_raw)
             self._last_good_raw = (*words, ack)
             self._apply_telemetry(*words)
             if not status & _STATUS_CONFIG_ACK:
@@ -526,7 +542,7 @@ class SpiMcuSource(SignalSource):
             relay_released=bool(status & _STATUS_RELAY_RELEASED),
         )
 
-    def _transact(self, duty: float, cmd: int = 0) -> tuple[int, int, int, int, int]:
+    def _transact(self, duty: float, cmd: int = 0) -> tuple[int, float, int, int, int]:
         """Send *duty* (and, if given, a curve-tracer bulk-read *cmd* byte).
 
         Returns ``(v_raw, i_raw, vout_raw, temp_raw, ack)`` - ``ack`` is the
@@ -548,7 +564,7 @@ class SpiMcuSource(SignalSource):
 
         payload, ack = result
         v_raw = (payload[0] << 8) | payload[1]
-        i_raw = (payload[2] << 8) | payload[3]
+        i_raw = ((payload[2] << 8) | payload[3]) + _current_rest(payload[8])
         vout_raw = (payload[4] << 8) | payload[5]
         temp_raw = (payload[6] << 8) | payload[7]
         self._last_good_raw = (v_raw, i_raw, vout_raw, temp_raw, ack)
@@ -1157,7 +1173,7 @@ class SpiMcuSource(SignalSource):
         self._apply_telemetry(v_raw, i_raw, vout_raw, temp_raw)
         return ack
 
-    def _apply_telemetry(self, v_raw: int, i_raw: int, vout_raw: int, temp_raw: int) -> None:
+    def _apply_telemetry(self, v_raw: int, i_raw: float, vout_raw: int, temp_raw: int) -> None:
         """Update ``read()``/``vout``/``temperature_c`` state from one frame."""
         self._v = v_raw * self._v_scale + self._v_offset
         self._i = i_raw * self._i_scale + self._i_offset

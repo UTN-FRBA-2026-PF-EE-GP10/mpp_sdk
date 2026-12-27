@@ -10,6 +10,7 @@ import math
 import pytest
 
 from mpp_sdk.runs.loop import BOARD_I_MAX, run_control_loop
+from mpp_sdk.runs.record import RunSample
 
 
 class _FakeSource:
@@ -846,3 +847,23 @@ def test_run_settings_record_seed_restart_thresholds_and_initial_duty():
         _FakeSource(), ScanAndTrack(restart_threshold=None), control_period_ms=None
     )
     assert "restart_threshold" not in off["algorithm_params"]
+
+
+@pytest.mark.parametrize(("source", "vout"), [(_FakeSource, None), (_FakeSourceWithVout, 15.0)])
+def test_samples_keep_the_output_voltage_when_the_source_has_it(source, vout):
+    clock = _FakeClock()
+    samples, _, _ = run_control_loop(
+        source(),
+        _FixedDutyAlgorithm(0.25),
+        duration_s=0.3,
+        v_max=100.0,
+        i_max=100.0,
+        initial_duty=0.25,
+        period_s=0.1,
+        clock=clock,
+        sleep=clock.advance,
+    )
+
+    assert samples and all(s.vout == vout for s in samples)
+    assert RunSample.from_dict(samples[0].to_dict()) == samples[0]
+    assert ("vo" in samples[0].to_dict()) == (vout is not None)
