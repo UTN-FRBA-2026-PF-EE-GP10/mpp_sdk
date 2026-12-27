@@ -1,7 +1,7 @@
 # Automated session
 
-Status (2026-12-25): the runner has run sessions on the real board and lamp. The `comparison` and
-`rehearsal` presets, Adaptive P&O and AEE have not run on the converter. Not all
+Status (2026-12-26): the runner has run sessions on the real board and lamp. The `comparison-57` preset ran
+with all seven trackers (data in `data/bench/two_panels_50R_20261226_comparison`). Not all
 [dimmer bench tests](dimmer_bench.md) were run.
 
 ## What the runner does
@@ -40,7 +40,7 @@ Preset `two-panel-angles-passes` runs the static campaign in one session.
 - The bench server uses tuned settings for each tracker (`BENCH_TUNING["params"]` in
   `harness/common.py`). `scripts/tune_trackers.py` chose them on simulated runs of measured curves:
   240 settings for each tracker, most energy, and 96 % or more of the maximum on single-peak curves.
-  The values are not checked on the converter yet.
+  The comparison session ran with these values: see `data/bench/two_panels_50R_20261226_comparison`.
 - Each block starts with a step that asks for its angle.
 - The lamp is required, at 59 percent: about 1000 W, the board rating (estimate, not measured).
   The value is fixed for the whole plan. You can type up to the server cap.

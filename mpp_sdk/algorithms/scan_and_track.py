@@ -43,8 +43,8 @@ class ScanAndTrack(MPPTAlgorithm):
         Accepted only for interface uniformity with the local trackers (so the
         harness can construct every algorithm the same way). A global scan starts
         from its own grid and explores the whole range, so the start point does
-        not bias the result; it is merely the duty reported by ``duty`` before the
-        first ``step``.
+        not bias the result. It is not the value of ``duty`` before the first
+        ``step``: that is ``min_duty``, or mid range with ``verify_tolerance``.
     scan_step :
         Duty increment during the scan. Smaller ⇒ finer (won't miss a narrow
         peak) but a longer scan.

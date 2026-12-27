@@ -14,13 +14,6 @@ export function formatEstimate(seconds: number): string {
   return `about ${(seconds / 3600).toFixed(1)} h`
 }
 
-/** "12:05" for the time left. */
-export function formatClock(seconds: number): string {
-  const s = Math.max(0, Math.round(seconds))
-  const m = Math.floor(s / 60)
-  return `${m}:${String(s % 60).padStart(2, '0')}`
-}
-
 /** The state names the operator sees. */
 export function stateTitle(state: AutoState): string {
   switch (state) {
@@ -43,14 +36,6 @@ export function stateTitle(state: AutoState): string {
     default:
       return 'Unknown state'
   }
-}
-
-/** Share of the measurements that are finished, 0 to 1. */
-export function progressFraction(status: AutoStatus): number {
-  const c = status.counts
-  const n = status.item_count ?? 0
-  if (!c || n <= 0) return 0
-  return Math.min(1, (c.done + c.skipped) / n)
 }
 
 /** The step the stepper highlights: 1 Setup, 2 Measure, 3 Report. */

@@ -21,7 +21,7 @@
 //! 3.974 V).
 //!
 //! This line describes the RP2040's own ADC, not the divider ahead of it.
-//! Changing the divider range (jumpers + `ADC_DIVIDER_RANGE` in `main.rs`,
+//! Changing the divider range (jumpers + `ADC_VIN_DIVIDER_RANGE` / `ADC_VOUT_DIVIDER_RANGE` in `main.rs`,
 //! see `docs/hardware_v1/calibration.md`) does not move this fit: the gain
 //! and zero stay valid. Redo this fit only on a different board, or after
 //! changing the Pico.

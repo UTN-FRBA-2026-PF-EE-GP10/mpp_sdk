@@ -59,8 +59,8 @@ This was a web search, not a database or patent search. Search IEEE Xplore and S
 | The search logic | Fuzzy scales and duty limits |
 
 A real installation also differs in the load (a battery holds the output voltage), in where the
-tracker runs (only P&O is ported to the
-Pico, and the board firmware does not run it yet) and in its protections.
+tracker runs (the board firmware can run only AEE on
+the Pico) and in its protections.
 
 ## Limits to state
 
@@ -88,7 +88,7 @@ The script is `scripts/tune_trackers.py`. Keep the curve files it used with the 
 
 - Why the 96 % rule: energy over short runs alone picks very large steps, which ripple around the peak.
   Show this trade-off, it is a result by itself.
-- The tuning is in simulation, so the large steps are not checked on the converter yet.
+- The tuning is in simulation. The settings then ran on the converter: see `data/bench/two_panels_50R_20261226_comparison`.
 
 ## Future work
 

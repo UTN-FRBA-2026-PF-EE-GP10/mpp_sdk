@@ -46,12 +46,10 @@ data/step_responses/
 # Firmware build artifacts
 firmware/Cargo.lock
 target/
-**/target/
 *.cfg
 
-# KiCad backups and editor history
+# KiCad backups
 hardware/**/*-backups/
-.history/
 data/positions/
 
 # Local agent skills and research notes, not repo content

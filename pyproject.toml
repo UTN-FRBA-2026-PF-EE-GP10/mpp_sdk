@@ -12,7 +12,7 @@ dependencies = [
 [project.optional-dependencies]
 # Higher-fidelity panel models via the PvlibPanelModel adapter.
 pvlib = ["pvlib>=0.10"]
-# Hardware-side dependencies for the eventual SpiMcuSource (Phase 5a).
+# Hardware-side dependencies for the SpiMcuSource.
 hardware = ["spidev; platform_system == 'Linux'"]
 # FastAPI backend for the curve-tracer web workbench (scripts/curve_tracer_server.py)
 # - serves the built React frontend (frontend/, see its README) and the

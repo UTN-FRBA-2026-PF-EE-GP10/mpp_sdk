@@ -32,7 +32,7 @@ TOL_V_FRACTION = 0.05  # settled voltage, fraction of the curve Voc
 TOL_DUTY = 0.02  # settled duty, ten 0.002 steps
 
 # These start from a fixed duty that the operator chose. The others scan first.
-_START_FROM_D0 = ("P&O", "InCond", "Fuzzy")
+_START_FROM_D0 = ("P&O", "Adaptive P&O", "InCond", "Fuzzy")
 
 
 def settled(values) -> float:

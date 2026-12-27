@@ -10,5 +10,5 @@
 | [Bench session metrics](../hardware_v1/bench_session_metrics.md) | Metrics from bench sessions. |
 | [Metrics summary](../metrics/metrics_summary.md) | Start here for the metrics. |
 | [Metrics analysis](../metrics/metrics_analysis.md) | Detail for each metric. |
-| [Two-way ANOVA](../metrics/anova_analysis.md) | The statistical test. |
+| [Two-way ANOVA](../metrics/anova_analysis.md) | An earlier design. The campaign uses Friedman and Holm-corrected Wilcoxon tests. |
 | [MPPT standards](../metrics/mppt_standards.md) | How the standards measure MPPT. |

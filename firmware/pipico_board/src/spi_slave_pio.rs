@@ -314,7 +314,7 @@ fn miso_checksum(bytes: &[u8; 8], ack: u8, settled: u8) -> u8 {
 /// Build a TX frame (u32 words, byte in top 8 bits for shift_out = Left).
 ///
 /// MISO layout: [ V_H | V_L | I_H | I_L | VOUT_H | VOUT_L | TEMP_H
-///   | TEMP_L | CHECKSUM | ACK | 0 x 2 ]  (12 bytes total). `CHECKSUM` is
+///   | TEMP_L | CHECKSUM | ACK | STATUS | 0 ]  (12 bytes total). `CHECKSUM` is
 /// `crc8` over the 8 telemetry bytes, `ack` and the settled byte - must match
 /// `spi_mcu.py`/`spi_test.py` exactly. `ack` is the curve-tracer bulk-read
 /// handshake byte: `0x00` in normal operation, `0x80 | point_count` on the

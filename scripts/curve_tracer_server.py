@@ -97,17 +97,15 @@ except ModuleNotFoundError as exc:  # pragma: no cover
 
 # Re-exported: tests and other scripts import these names from here.
 from scripts.curve_tracer.auto_session import AutoSessionRunner
-from scripts.curve_tracer.cache import _ConfigCache, _Snapshot, _SweepCache
+from scripts.curve_tracer.cache import _ConfigCache, _SweepCache
 from scripts.curve_tracer.camera import CameraHub
 from scripts.curve_tracer.lamp import _LampController, _LampHolder
 from scripts.curve_tracer.lamp_step import _LampStepRunner
 from scripts.curve_tracer.library_paths import (
     _curve_path,
-    _delete_batch,
     _panel_path,
     _run_path,
     _session_path,
-    _validate_active_session_id,
 )
 from scripts.curve_tracer.limits import (
     _CURVE_LABEL_MAX_LEN,
@@ -162,15 +160,12 @@ __all__ = [
     "_ConfigCache",
     "_LiveRunCache",
     "_RunRequest",
-    "_Snapshot",
     "_StartRunRequest",
     "_SweepCache",
     "_apply_pico_config",
     "_curve_path",
     "_default_allowed_hosts",
-    "_delete_batch",
     "_downsample_samples",
-    "_host_allowed",
     "_make_simulated_source",
     "_panel_path",
     "_poll_loop",
@@ -178,7 +173,6 @@ __all__ = [
     "_run_path",
     "_run_simulated",
     "_session_path",
-    "_validate_active_session_id",
     "create_app",
     "get_session_template",
     "main",

@@ -48,7 +48,7 @@ def _plot_record(ax, record, colors) -> None:
         legend_fontsize=7,
     )
     for label, v_f, p_f, eta in results:
-        print(f"{record.label:<32}{label:<10}{v_f:<9.2f}{p_f:<9.3f}{eta * 100:5.1f} %")
+        print(f"{record.label:<32} {label:<14}{v_f:<9.2f}{p_f:<9.3f}{eta * 100:5.1f} %")
 
     ax.set_title(record.label, fontsize=10)
 
@@ -66,8 +66,8 @@ def main() -> None:
 
     for kind, kind_records in library.group_by_measurement(records).items():
         print(f"\n=== {kind} ({len(kind_records)} curve(s)) ===")
-        print(f"{'Record':<32}{'Algorithm':<10}{'V [V]':<9}{'P [W]':<9}{'η':<8}")
-        print("-" * 68)
+        print(f"{'Record':<33}{'Algorithm':<14}{'V [V]':<9}{'P [W]':<9}{'η':<8}")
+        print("-" * 73)
 
         fig, axes = plt.subplots(
             1, len(kind_records), figsize=(6.5 * len(kind_records), 5), squeeze=False

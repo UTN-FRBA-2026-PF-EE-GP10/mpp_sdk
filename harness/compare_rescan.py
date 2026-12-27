@@ -213,6 +213,7 @@ def main() -> None:
     ax3.legend(fontsize=9)
 
     out = Path(__file__).parent / "output" / "compare_rescan.png"
+    out.parent.mkdir(exist_ok=True)
     fig.tight_layout()
     fig.savefig(out, dpi=120)
     print(f"Saved: {out}")

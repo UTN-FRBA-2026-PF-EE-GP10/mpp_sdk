@@ -36,9 +36,7 @@ The board panicked during start-up, rebooted, and did it again, forever. The fix
 ## Kept from the session
 
 - Status output uses `log::info!`.
-- The blue LED shows three quick flashes at boot and one short flash per second, so the state is visible without a cable.
-
-The photodiode lab and remote controller firmware had the same latent bug and now log with `log::info!` too.
+- The blue LED shows three quick flashes at boot and a short flash on each I2C command or status read, so the state is visible without a cable.
 
 ## Second bug: trusting the design estimate
 

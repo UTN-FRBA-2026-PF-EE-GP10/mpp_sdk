@@ -2,13 +2,13 @@
 
 React + TypeScript curve-tracer UI, scaffolded with
 [Vite](https://vite.dev), styled with Tailwind, and using
-[shadcn/ui](https://ui.shadcn.com) components (copy-in, not an npm
-dependency - only the pieces actually used live under
+[shadcn/ui](https://ui.shadcn.com) components (copy-in source; the `shadcn`
+npm package is used only for its CSS - only the pieces actually used live under
 `src/components/ui/`).
 
 The UI talks to the FastAPI app in `scripts/curve_tracer_server.py`
 (`mpp-sdk[web]`). `src/lib/api.ts` and `src/lib/autoApi.ts` (automatic session)
-hold the API calls. `api.ts` is the one place that crosses the mA/A unit
+hold most API calls (`positions.ts` and `video.ts` also call `fetch`). `api.ts` is the one place that crosses the mA/A unit
 boundary. `scripts/curve_tracer_web/` is the build output, not source.
 
 ## The Measure page

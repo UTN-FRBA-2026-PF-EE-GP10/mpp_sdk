@@ -312,6 +312,7 @@ def main() -> None:
     axes[-1].set_xlabel("Time [s]")
 
     out = Path(__file__).parent / "output" / "compare_cyclic.png"
+    out.parent.mkdir(exist_ok=True)
     fig.tight_layout()
     fig.savefig(out, dpi=120)
     print(f"\nSaved: {out}")

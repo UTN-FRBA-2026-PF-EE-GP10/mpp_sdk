@@ -31,6 +31,9 @@ updates:
 
   - package-ecosystem: cargo
     directories:
+      - /firmware/dimmer-link
+      - /firmware/mppt-aee
+      - /firmware/mppt-po
       - /firmware/pipico_board
       - /firmware/safety-checks
     schedule:

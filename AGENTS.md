@@ -123,7 +123,7 @@ Two phases:
 
 1. **HIL (in progress).** `SpiMcuSource` (`mpp_sdk/io/`, extra `hardware`) wraps the SPI protocol.
    The firmware does the curve sweep and drives the SEPIC. The algorithm runs on the host.
-   Closed-loop runs work (Adaptive P&O and AEE not yet tried). A valid hardware comparison of all
+   Closed-loop runs work for all seven algorithms. A valid hardware comparison of all
    algorithms is open.
 2. **Deployed.** Port the validated algorithm to the firmware.
    Cross-check it against Python on recorded `(V, I, D)` traces.
