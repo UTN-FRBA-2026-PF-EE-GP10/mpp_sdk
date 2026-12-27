@@ -268,6 +268,13 @@ SINGLE_SETUP = (
         "adc_range",
         kind="auto",
     ),
+    SetupItem(
+        "range-jumpers",
+        "Range jumpers",
+        "The board does not sense them. A wrong output jumper makes the output cutoff wrong.",
+        "JP6, JP7, JP8 and JP13 shorted (Low)",
+        "The input and output jumpers match the ADC range.",
+    ),
     *_COMMON,
 )
 
@@ -313,6 +320,13 @@ TWO_PANEL_SETUP = (
         "The board reports Mid. The reading agrees with a meter within 1 percent.",
         "adc_range",
         kind="auto",
+    ),
+    SetupItem(
+        "range-jumpers",
+        "Range jumpers",
+        "The board does not sense them. A wrong output jumper makes the output cutoff wrong.",
+        "one of JP6/JP7 and one of JP8/JP13 shorted (Mid)",
+        "The input and output jumpers match the ADC range.",
     ),
     *_COMMON,
     # The reference sweeps of the session answer both light items.
