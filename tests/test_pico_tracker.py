@@ -60,6 +60,9 @@ class _Source:
     def configure(self, **_):
         pass
 
+    def release_relay(self):
+        self.calls.append("release")
+
     @contextmanager
     def lamp_window(self, **_):
         self.calls.append("lamp on")
@@ -91,4 +94,4 @@ def test_an_interrupted_run_sets_duty_0_and_the_lamp_off(script, monkeypatch):
     finally:
         signal.signal(signal.SIGTERM, old)
 
-    assert source.calls == ["lamp on", "start", "duty 0", "lamp off", "close"]
+    assert source.calls == ["release", "lamp on", "start", "duty 0", "lamp off", "close"]

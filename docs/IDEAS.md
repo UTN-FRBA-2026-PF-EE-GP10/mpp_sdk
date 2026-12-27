@@ -98,7 +98,8 @@ The script is `scripts/tune_trackers.py`. Keep the curve files it used with the 
   voltage and current.
 - AEE additions, each with its own with and without test: exploration that adapts, a search far from
   the stored points, coarse then fine steps.
-- Run the on-board AEE with light. So far it ran on the Pico with the lamp off only.
+- The on-board AEE ran once with light (20 s, lamp 59 %, two panels): 200 steps, 0 duties different from
+  Python, it stayed on the high peak. More runs and a comparison with AEE on the host are not done.
 - A new AEE version with `two_sided_accept` and the current tracking step.
   AEE v2 changed both, and the larger step lost power on the bench.
 
