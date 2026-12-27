@@ -6,7 +6,7 @@
 //! 3. Dimmer answers one `Reply` byte. After `Ok` the host sends `len` image bytes.
 //! 4. Dimmer answers one `Reply` byte. After `Ok` it reboots into the new image.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 
 pub const PORT: u16 = 3232;
