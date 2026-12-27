@@ -13,13 +13,10 @@ from __future__ import annotations
 
 import argparse
 import signal
-import sys
 import time
 from contextlib import nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from harness.common import AEE_V2_CHANGES, BENCH_TUNING
 from mpp_sdk.algorithms import AntExploreExploit

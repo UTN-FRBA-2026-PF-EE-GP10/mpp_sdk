@@ -125,6 +125,7 @@ pub const DUTY_MAX: u16 = 62258;
 // INA229 sample has landed for `safety_checks::INA_STALE_TICKS` gate-loop
 // ticks. sensors_task publishes about every 1-2 ms, so this is many missed
 // reads.
+
 // Every successful INA229 read, also between the settled measurements the
 // Pi asks for. The gate stale check and the hardware cutoffs use these:
 // MEAS_V_MV/MEAS_I_MA hold one settled value per duty step and are zeroed
@@ -139,12 +140,8 @@ pub static MEAS_V_MV: AtomicU16 = AtomicU16::new(0);
 pub static MEAS_I_MA: AtomicU16 = AtomicU16::new(0);
 pub static MEAS_T_CC: AtomicI16 = AtomicI16::new(spi_slave_pio::TEMP_NOT_AVAILABLE_CC);
 // On-chip ADC, in millivolts, through the bench calibration in adc_cal.rs.
-// PWR/VOUT are the terminal voltages (divider applied). Input_Curr (the
-// INA281 cross-check for MEAS_I_MA) is still pin mV - its gain/shunt are
-// not resolved yet.
-pub static MEAS_ADC_PWR_MV: AtomicU16 = AtomicU16::new(0);
+// PWR/VOUT are the terminal voltages (divider applied).
 pub static MEAS_ADC_VOUT_MV: AtomicU16 = AtomicU16::new(0);
-pub static MEAS_ADC_IIN_MV: AtomicU16 = AtomicU16::new(0);
 // Raw on-chip ADC codes (0..=4095) for the NeoPixel status LEDs.
 pub static ADC_RAW_PWR: AtomicU16 = AtomicU16::new(0);
 pub static ADC_RAW_VOUT: AtomicU16 = AtomicU16::new(0);
@@ -187,13 +184,10 @@ pub fn request_measurement() {
     MEAS_V_MV.store(0, Ordering::Relaxed);
     MEAS_I_MA.store(0, Ordering::Relaxed);
     MEAS_ADC_VOUT_MV.store(0, Ordering::Relaxed);
-    MEAS_ADC_PWR_MV.store(0, Ordering::Relaxed);
-    MEAS_ADC_IIN_MV.store(0, Ordering::Relaxed);
     MEAS_TRIGGER_COUNT.fetch_add(1, Ordering::Relaxed);
 }
 
-/// Polls the INA229 over SPI0 at the SDK's control period
-/// (`CONTROL_PERIOD_MS = 1.0`) and publishes `(V, I)` for the SPI-slave link.
+/// Polls the INA229 over SPI0 about every 1 ms and publishes `(V, I)` for the SPI-slave link.
 #[embassy_executor::task]
 async fn sensors_task(
     mut spi: Spi<'static, embassy_rp::peripherals::SPI0, embassy_rp::spi::Blocking>,
@@ -383,7 +377,7 @@ async fn sensors_task(
     }
 }
 
-// Polls the RP2040's on-chip ADC and logs it next to MEAS_I_MA so
+/// Polls the RP2040's on-chip ADC and logs it next to MEAS_I_MA so
 /// ADC_Input_Curr can be eyeballed against the INA229.
 #[embassy_executor::task]
 async fn onchip_adc_task(
@@ -394,7 +388,7 @@ async fn onchip_adc_task(
 ) {
     use adc_cal::raw_to_pin_mv as raw_to_mv;
 
-    // Matches the currently-shorted jumper state. The ratio numbers and the
+    // Uses the range set at run time. The ratio numbers and the
     // saturating conversion live in adc_cal.rs, next to the rest of the ADC
     // calibration.
     fn pwr_divider_to_actual_mv(adc_mv: u16) -> u16 {
@@ -485,11 +479,9 @@ async fn onchip_adc_task(
 
             let pwr_mv = pwr_divider_to_actual_mv(raw_to_mv(pwr_mean));
             let vout_mv = vout_divider_to_actual_mv(raw_to_mv(vout_mean));
-            MEAS_ADC_PWR_MV.store(pwr_mv, Ordering::Relaxed);
             MEAS_ADC_VOUT_MV.store(vout_mv, Ordering::Relaxed);
             ADC_LIVE_PWR_MV.store(pwr_mv, Ordering::Relaxed);
             ADC_LIVE_VOUT_MV.store(vout_mv, Ordering::Relaxed);
-            MEAS_ADC_IIN_MV.store(raw_to_mv(iin_mean), Ordering::Relaxed);
 
             ADC_SAMPLE_COUNT.fetch_add(1, Ordering::Relaxed);
             defmt::info!(
@@ -507,7 +499,6 @@ async fn onchip_adc_task(
             if let Some(raw) = pwr_raw {
                 ADC_RAW_PWR.store(raw, Ordering::Relaxed);
                 let mv = pwr_divider_to_actual_mv(raw_to_mv(raw));
-                MEAS_ADC_PWR_MV.store(mv, Ordering::Relaxed);
                 ADC_LIVE_PWR_MV.store(mv, Ordering::Relaxed);
             }
             let vout_raw = adc.blocking_read(&mut ch_vout).ok();
@@ -519,7 +510,6 @@ async fn onchip_adc_task(
             }
             if let Ok(raw) = adc.blocking_read(&mut ch_iin) {
                 ADC_RAW_IIN.store(raw, Ordering::Relaxed);
-                MEAS_ADC_IIN_MV.store(raw_to_mv(raw), Ordering::Relaxed);
             }
             ADC_SAMPLE_COUNT.fetch_add(1, Ordering::Relaxed);
         } else {

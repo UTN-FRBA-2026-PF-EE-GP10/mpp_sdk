@@ -166,10 +166,6 @@ def is_dynamic(item: PlanItem) -> bool:
     return item.kind == "run" and bool(item.lamp_profile)
 
 
-def has_dynamic(session: SessionRecord) -> bool:
-    return any(is_dynamic(i) for i in plan_items(session))
-
-
 def _plateaus(item: PlanItem) -> tuple[Plateau, ...]:
     out = []
     for k, p in enumerate(item.lamp_profile or (), start=1):

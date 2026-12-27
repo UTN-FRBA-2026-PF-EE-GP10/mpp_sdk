@@ -34,7 +34,6 @@ def test_staircase_efficiency_exact():
 
 def test_static_session_has_no_dynamic_part():
     session, curves, runs = load_from_directory(dyn_bench())
-    assert not dyn.has_dynamic(session)
     assert dyn.analyse_session(session, curves, runs) == []
 
 
