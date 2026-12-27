@@ -5,6 +5,10 @@
          <lastmod>2026-12-27</lastmod>
     </url>
     <url>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/adding_a_tracker/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/beaglebone_setup_guide/</loc>
          <lastmod>2026-12-27</lastmod>
     </url>
@@ -26,6 +30,10 @@
     </url>
     <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/pi_setup/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/porting/</loc>
          <lastmod>2026-12-27</lastmod>
     </url>
     <url>
@@ -62,6 +70,10 @@
     </url>
     <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/algorithms/perturb_observe/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/algorithms/probe_and_track/</loc>
          <lastmod>2026-12-27</lastmod>
     </url>
     <url>
@@ -162,6 +174,14 @@
     </url>
     <url>
          <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/results/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/results/probe_and_track/</loc>
+         <lastmod>2026-12-27</lastmod>
+    </url>
+    <url>
+         <loc>https://utn-frba-2026-pf-ee-gp10.github.io/mpp_sdk/results/sensitivity/</loc>
          <lastmod>2026-12-27</lastmod>
     </url>
     <url>

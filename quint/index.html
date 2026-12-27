@@ -16,7 +16,7 @@
         <link rel="prev" href="../algorithms/restart_policy/">
       
       
-        <link rel="next" href="../results/">
+        <link rel="next" href="../adding_a_tracker/">
       
       
         
@@ -1523,6 +1523,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1777,6 +1781,8 @@
       
         
       
+        
+      
     
     
     
@@ -1893,6 +1899,34 @@
     
   
     Ant Explore-Exploit
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../algorithms/probe_and_track/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Probe and Track
   
 
     
@@ -2031,6 +2065,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bounded-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bounded checks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#invariants-by-tracker" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2144,6 +2189,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adding_a_tracker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add a tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../porting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a tracker to the Pico
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2162,6 +2263,10 @@
       
         
           
+        
+      
+        
+      
         
       
         
@@ -2325,6 +2430,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../results/sensitivity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitivity checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../results/probe_and_track/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Probe and Track
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../results/paper/" class="md-nav__link">
         
   
@@ -2460,10 +2621,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_9" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_11" >
         
           
-          <label class="md-nav__link" for="__nav_6_9" id="__nav_6_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6_11" id="__nav_6_11_label" tabindex="0">
             
   
   
@@ -2481,8 +2642,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2661,6 +2822,17 @@
     <span class="md-ellipsis">
       
         What is checked, and how
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bounded-checks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bounded checks
       
     </span>
   </a>
@@ -2867,9 +3039,15 @@ small panel tables instead of real curves. Fuzzy logic has no model.</p>
 <td>no</td>
 </tr>
 <tr>
+<td><code>quint_mppt.py verify</code></td>
+<td>the hand-written models</td>
+<td>bounded model checking (Apalache), 10 to 20 steps</td>
+<td>no</td>
+</tr>
+<tr>
 <td><code>tests/test_quint_replay.py</code></td>
-<td>Python classes (P&amp;O also in Rust)</td>
-<td>replay of 17 saved traces</td>
+<td>Python classes (P&amp;O and Probe&amp;Track also in Rust)</td>
+<td>replay of 21 saved traces</td>
 <td>yes</td>
 </tr>
 <tr>
@@ -2890,9 +3068,66 @@ small panel tables instead of real curves. Fuzzy logic has no model.</p>
 <li>The models are a hand-written copy of the trackers. A Quint result is a result about the model.</li>
 <li>The replay links model and code only on the saved traces. It compares decisions, with small tolerances for AEE.</li>
 <li>Counterexamples are <strong>not</strong> replayed automatically. A person writes a test on the Python class.</li>
-<li>There is <strong>no exhaustive model checking</strong> (<code>quint verify</code> is not used).</li>
+<li>Only the bounded checks below cover every execution, and only for a few steps.</li>
 <li>"Exhaustive" below means every case of one small scenario set. It does not cover all states, panels or times.</li>
 <li>None of this is a proof.</li>
+</ul>
+<h2 id="bounded-checks">Bounded checks<a class="headerlink" href="#bounded-checks" title="Permanent link">&para;</a></h2>
+<p><code>uv run python scripts/quint_mppt.py verify</code> uses the Apalache checker. It needs Java. It looks at <strong>every</strong>
+execution up to the number of steps in the table. In these instances the readings are any values of a small set,
+not a panel.</p>
+<table>
+<thead>
+<tr>
+<th>Instance</th>
+<th>Trackers</th>
+<th>Invariants</th>
+<th>Steps</th>
+<th>Time on a laptop</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>local_chaos</code></td>
+<td>P&amp;O, InCond, adaptive P&amp;O</td>
+<td>duty and adaptive step in bounds</td>
+<td>10</td>
+<td>14 s</td>
+</tr>
+<tr>
+<td><code>scan_chaos</code></td>
+<td>Scan&amp;Track</td>
+<td>duty in bounds, search ends, sizes bounded</td>
+<td>12</td>
+<td>227 s</td>
+</tr>
+<tr>
+<td><code>pso_chaos</code></td>
+<td>PSO</td>
+<td>duty in bounds, search ends, sizes bounded</td>
+<td>20</td>
+<td>77 s</td>
+</tr>
+<tr>
+<td><code>probe_chaos</code></td>
+<td>Probe&amp;Track</td>
+<td>duty in bounds, search ends, sizes bounded</td>
+<td>10</td>
+<td>16 s</td>
+</tr>
+</tbody>
+</table>
+<p>No violation was found. As a test of the checker, we removed the duty limit from the P&amp;O model: it found the
+violation in about 10 s.</p>
+<p>The number of steps must be larger than what the property is about. A whole search is 10 steps in Scan&amp;Track, 18
+in PSO and 6 in Probe&amp;Track. With 10 steps, "search ends" could not fail for the first two. We broke both models
+so that the search never ends: the check fails at 12 and 20 steps and passes on the real models.</p>
+<p>Not covered:</p>
+<ul>
+<li>More steps: <code>local_chaos</code> with 20 steps did not finish in 10 minutes.</li>
+<li><code>probe_chaos</code> with 30 steps, duty limit only, did not finish in 7 minutes (29 steps checked, no violation).</li>
+<li>AEE: 3 steps of <code>aee_chaos</code> did not finish in 25 minutes. AEE has random simulation and Python tests only.</li>
+<li>The instances with a panel: <code>local_panel</code> with 10 steps did not finish in 10 minutes.</li>
 </ul>
 <h2 id="invariants-by-tracker">Invariants by tracker<a class="headerlink" href="#invariants-by-tracker" title="Permanent link">&para;</a></h2>
 <p>The results below are for the Python classes with the bench settings, from <code>tests/test_tracker_invariants.py</code>.
@@ -2920,11 +3155,13 @@ From 0.9 it cannot reach the lower limit, for the reason given below (strict xfa
 <th>Scan&amp;Track</th>
 <th>PSO</th>
 <th>AEE</th>
+<th>Probe&amp;Track</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Duty stays within its limits</td>
+<td>holds</td>
 <td>holds</td>
 <td>holds</td>
 <td>holds</td>
@@ -2942,6 +3179,7 @@ From 0.9 it cannot reach the lower limit, for the reason given below (strict xfa
 <td>-</td>
 <td>-</td>
 <td>-</td>
+<td>-</td>
 </tr>
 <tr>
 <td>A search ends in a bounded number of steps</td>
@@ -2949,6 +3187,7 @@ From 0.9 it cannot reach the lower limit, for the reason given below (strict xfa
 <td>-</td>
 <td>-</td>
 <td>-</td>
+<td>holds</td>
 <td>holds</td>
 <td>holds</td>
 <td>holds</td>
@@ -2962,6 +3201,7 @@ From 0.9 it cannot reach the lower limit, for the reason given below (strict xfa
 <td>-</td>
 <td>-</td>
 <td>holds</td>
+<td>-</td>
 </tr>
 <tr>
 <td>No restart in steady light</td>
@@ -2969,6 +3209,7 @@ From 0.9 it cannot reach the lower limit, for the reason given below (strict xfa
 <td>-</td>
 <td>-</td>
 <td>-</td>
+<td>holds</td>
 <td>holds</td>
 <td>holds</td>
 <td>holds</td>
@@ -2982,6 +3223,7 @@ From 0.9 it cannot reach the lower limit, for the reason given below (strict xfa
 <td>fails 363/2430</td>
 <td>fails 415/2430</td>
 <td>fails 412/2430</td>
+<td>fails 755/2430</td>
 </tr>
 <tr>
 <td>Near the peak after ramps</td>
@@ -2992,6 +3234,7 @@ From 0.9 it cannot reach the lower limit, for the reason given below (strict xfa
 <td>fails 8/72</td>
 <td>fails 5/72</td>
 <td>fails 2/72</td>
+<td>fails 17/72</td>
 </tr>
 <tr>
 <td>Near the peak after a moving shade</td>
@@ -3002,6 +3245,7 @@ From 0.9 it cannot reach the lower limit, for the reason given below (strict xfa
 <td>fails 24/24</td>
 <td>fails 24/24</td>
 <td>fails 24/24</td>
+<td>fails 12/24</td>
 </tr>
 <tr>
 <td>Near the peak after a long run</td>
@@ -3012,6 +3256,7 @@ From 0.9 it cannot reach the lower limit, for the reason given below (strict xfa
 <td>holds</td>
 <td>holds</td>
 <td>fails 1/20</td>
+<td>fails 5/20</td>
 </tr>
 </tbody>
 </table>
@@ -3077,6 +3322,7 @@ The tests assert each count.</p>
 <li>Ramps: light in small steps is missed. Some failed runs start no new search, some start one.</li>
 <li>Moving shade: no tracker starts a new search.</li>
 <li>Long run: AEE accepts a remembered point away from the peak.</li>
+<li>Probe&amp;Track, all sets: mostly no probe is in the basin of the best peak. This is the limit of its design.</li>
 </ul>
 <h2 id="why-we-use-it">Why we use it<a class="headerlink" href="#why-we-use-it" title="Permanent link">&para;</a></h2>
 <p>A unit test checks the sequences that a person thought of. A tracker fails on the
@@ -3222,13 +3468,13 @@ models does not replace a simulation on real curves or a bench measurement.</p>
         
         
           
-          <a href="../results/" class="md-footer__link md-footer__link--next" aria-label="Next: Results">
+          <a href="../adding_a_tracker/" class="md-footer__link md-footer__link--next" aria-label="Next: Add a tracker">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Results
+                Add a tracker
               </div>
             </div>
             <div class="md-footer__button md-icon">

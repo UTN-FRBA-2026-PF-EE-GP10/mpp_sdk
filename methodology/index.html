@@ -700,6 +700,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compare-a-new-tracker-on-the-rig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare a new tracker on the rig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#assumed-numbers" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1670,6 +1681,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1923,6 +1938,8 @@
       
         
       
+        
+      
     
     
     
@@ -2059,6 +2076,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../algorithms/probe_and_track/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Probe and Track
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../algorithms/restart_policy/" class="md-nav__link">
         
   
@@ -2116,6 +2161,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adding_a_tracker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Add a tracker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../porting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a tracker to the Pico
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2134,6 +2235,10 @@
       
         
           
+        
+      
+        
+      
         
       
         
@@ -2297,6 +2402,62 @@
   
   
     <li class="md-nav__item">
+      <a href="../results/sensitivity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sensitivity checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../results/probe_and_track/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Probe and Track
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../results/paper/" class="md-nav__link">
         
   
@@ -2432,10 +2593,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_9" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_11" >
         
           
-          <label class="md-nav__link" for="__nav_6_9" id="__nav_6_9_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_6_11" id="__nav_6_11_label" tabindex="0">
             
   
   
@@ -2453,8 +2614,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_9">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6_11">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2695,6 +2856,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compare-a-new-tracker-on-the-rig" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare a new tracker on the rig
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#assumed-numbers" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2866,7 +3038,8 @@ After it, a local P&amp;O holds the peak. Two mechanisms decide when to search a
 </ol>
 <p>On the cyclic schedule, local trackers trap in about half the shaded plateaus, at 44-66 % of available power.
 Global trackers cut traps to a handful, with up to ~1 s re-acquisition when only the backstop frees them.
-The period of 1000 steps matches an expected-loss optimum <span class="arithmatex">\(P^\star \approx 1035\)</span>; eta peaks at 95.0 % at 1000.
+An expected-loss model gives an optimum of <span class="arithmatex">\(P^\star \approx 1271\)</span> steps. The measured eta is flat from 1000 steps
+to backstop off (Scan&amp;Track 94.5 to 94.6 %), so the default of 1000 is a bound on trapped time, not an energy peak.
 See <a href="../algorithms/restart_policy/">restart policy</a>.</p>
 <h2 id="measurement-noise">Measurement noise<a class="headerlink" href="#measurement-noise" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2893,8 +3066,18 @@ The reference <span class="arithmatex">\(P_\text{mpp}\)</span> comes from a cali
 <h2 id="measured-curves">Measured curves<a class="headerlink" href="#measured-curves" title="Permanent link">&para;</a></h2>
 <p><code>mpp_sdk.curves</code> captures I-V sweeps from the curve tracer (the RP2040 sweeps and streams to the Pi).
 <code>MeasuredPanel</code> implements <code>PanelModel</code>, so <code>mpp-sdk compare-measured</code> runs the algorithm bank on a real
-curve with no algorithm change. Partial-shading cases are then graded on the real P-V shape.
+curve with no algorithm change (<code>--curves DIR</code> picks another folder).
+Partial-shading cases are then graded on the real P-V shape.
 See the <a href="../measurement_procedure/">measurement procedure</a> for the tilt convention and hardware runs.</p>
+<h2 id="compare-a-new-tracker-on-the-rig">Compare a new tracker on the rig<a class="headerlink" href="#compare-a-new-tracker-on-the-rig" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Tune it with the same curves and the same number of trials as the other trackers
+   (<code>scripts/tune_trackers.py</code>, <code>data/bench/tuning_20261225/run.sh</code>). Then freeze it in <code>BENCH_TUNING</code>.</li>
+<li>Before the first run, write down the trackers that you compare, the main metric and the number of passes.</li>
+<li>Run the new tracker and its rivals in the same session, by passes, in random order.</li>
+<li>Use at least 6 passes per pair.</li>
+<li>Use the paired test with the Holm correction. Report the result also when the new tracker loses.</li>
+</ol>
 <h2 id="assumed-numbers">Assumed numbers<a class="headerlink" href="#assumed-numbers" title="Permanent link">&para;</a></h2>
 <p>These numbers are for the simulation. The bench has other panels and a 50 Ohm load.</p>
 <table>
@@ -2942,6 +3125,8 @@ See the <a href="../measurement_procedure/">measurement procedure</a> for the ti
 <ul>
 <li>Every random part is seeded: schedule, PSO swarm, noise. A rerun gives the same numbers.</li>
 <li>Every paper figure comes from a command.</li>
+<li>Expected run times on a laptop: <code>compare-seeds</code> and <code>tracker_fixes_sim.py</code> about 5 min, <code>compare-noise</code> 3 min,
+  <code>compare-rescan</code> and <code>compare-cyclic</code> 2 min, <code>compare-bank</code> and <code>sensitivity_sim.py</code> 80 s.</li>
 <li>Stochastic algorithms are reported as mean ± std over 30 seeds (<code>compare_seeds.py</code>), never one seed.</li>
 </ul>
 
