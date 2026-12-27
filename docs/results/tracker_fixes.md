@@ -3,7 +3,7 @@
 **The results on this page are from simulation.** `AEE v2` also ran on the bench
 (`data/bench/two_panels_50R_20261226_aee_v2`). The other options did not.
 
-Four weaknesses of the trackers are in the tracker issue. Each fix is a constructor option that is off by default.
+The trackers have four known weaknesses. Each fix is a constructor option that is off by default.
 The default trackers and `BENCH_TUNING` do not change. A test compares their duty sequences with the ones made
 before this change (`tests/test_tracker_fixes.py`).
 

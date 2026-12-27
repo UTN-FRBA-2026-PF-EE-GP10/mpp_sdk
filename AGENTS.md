@@ -7,7 +7,8 @@ Read this before any structural change.
 
 - `mpp-sdk` is a Python SDK for MPPT (Maximum Power Point Tracking) algorithms for photovoltaic systems.
 - The same controller code runs in simulation and on a real **SEPIC** converter.
-- The converter is driven by a host SBC (Raspberry Pi 5 or BeagleBone Black) and an RP2040 (Pi Pico) over SPI.
+- The converter is driven by a host SBC (Raspberry Pi or BeagleBone Black; the bench uses a Pi 400)
+  and an RP2040 (Pi Pico) over SPI.
 - The RP2040 firmware is **Rust**. The chosen algorithm will run on the RP2040. That is the thesis deliverable.
 
 Read also:
@@ -15,8 +16,8 @@ Read also:
 - `docs/index.md`: the map of all pages. Each page owns one topic.
 - `docs/rationale.md`: design reasons.
 - `docs/general_information.md`: system overview and PV theory.
-- The [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/304): open work.
-  Add new work there, as a box or a linked issue. Do not add plan files to the repo.
+
+Add new work as a GitHub issue. Do not add plan files to the repo.
 
 ## Architectural pillars
 
@@ -124,7 +125,7 @@ Register it in all of these places:
   pvlib tests call `importorskip` first.
 - Run all tests with `uv run pytest` (4 workers). Run them in one process with `uv run pytest -n 0`.
   A plain `uv sync` skips the tests that need an extra. Use `uv sync --all-extras` to run all.
-- CI runs `uvx ruff check .` and `uvx ruff format --check .`.
+- CI runs `uv run ruff check .` and `uv run ruff format --check .`.
 - Rebuild the web bundle with `pnpm install && pnpm build` in `frontend/`.
 
 ## Hardware target
@@ -139,7 +140,8 @@ Two phases:
 1. **HIL (in progress).** `SpiMcuSource` (`mpp_sdk/io/`, extra `hardware`) wraps the SPI protocol.
    The firmware does the curve sweep and drives the SEPIC. The algorithm runs on the host.
    Seven algorithms have one paired comparison on the bench (`data/bench/two_panels_50R_20261226_comparison`):
-   one night, two panels, one load. P&O and AEE have `no_std` ports for the RP2040, outside that comparison.
+   one night, two panels, one load. P&O, AEE and Probe&Track have `no_std` ports,
+   outside that comparison. Only AEE ran on the board, once.
 2. **Deployed.** Port the validated algorithm to the firmware.
    Cross-check it against Python on recorded `(V, I, D)` traces.
 
@@ -164,7 +166,8 @@ A 220 Vac halogen lamp lights the panels. The chain is Pi, SPI, Pico, I2C, dimme
 Safety rules:
 
 - Wi-Fi is off: the firmware update over Wi-Fi is disabled. Flash the dimmer over USB, with mains disconnected.
-- If Wi-Fi is enabled again, it does firmware updates only. **Never add lamp or other network control of the lamp.**
+- If Wi-Fi is enabled again, it does firmware updates only. **Never add lamp control to it.**
+- The workbench server on the Pi can switch the lamp (`/api/dimmer`) and has no login. Keep it on the bench network.
 - The lamp is open loop. Idle is OFF (180 degrees; 0 degrees is full on). It is on only inside a bounded window.
 - Every lamp-on call has a deadline (`max_on_s`, at most 120 s).
 - The dimmer firmware trips at 120 s of continuous on time. It needs an explicit OFF to re-arm.

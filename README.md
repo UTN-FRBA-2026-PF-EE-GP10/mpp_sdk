@@ -10,7 +10,6 @@ A Python SDK to design, compare and deploy **Maximum Power Point Tracking** (MPP
 photovoltaic systems. The same controller code runs in simulation and on a real SEPIC converter.
 
 - Rules for contributors: [`AGENTS.md`](./AGENTS.md).
-- Open work: [project tracker issue](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/304).
 - Overview and theory: [`docs/general_information.md`](docs/general_information.md).
 - Design reasons: [`docs/rationale.md`](docs/rationale.md).
 
@@ -42,6 +41,7 @@ uv add mpp-sdk               # panel models, SEPIC, algorithms, SimulatedSource
 uv add "mpp-sdk[pvlib]"      # PvlibPanelModel
 uv add "mpp-sdk[hardware]"   # SpiMcuSource (SPI)
 uv add "mpp-sdk[web]"        # curve-tracer web backend
+uv add "mpp-sdk[stats]"      # statsmodels, for compare-anova
 uv add "mpp-sdk[all]"        # everything
 ```
 
@@ -70,7 +70,7 @@ uv run pytest            # tests that need an extra are skipped; add --all-extra
 
 This runs P&O on the ideal panel model and plots the I-V and P-V curves, the MPP and the trajectory.
 
-One dispatcher reaches every script in `harness/`, `examples/` and `scripts/`.
+One dispatcher reaches the main scripts in `harness/`, `examples/` and `scripts/`.
 The `compare-*` scripts need `uv sync --all-extras`:
 
 ```bash
@@ -102,7 +102,8 @@ Export a committed bench set without hardware:
 uv run mpp-sdk session-export --from-dir data/bench/two_panels_50R_20261226_comparison --out /tmp/export
 ```
 
-With a Raspberry Pi and RP2040 board, add `--extra hardware` and drop `--demo`.
+With a Raspberry Pi and RP2040 board, add `--extra hardware` and drop `--demo`. The server then listens on the
+network, has no login and can switch the lamp. Keep it on the bench network.
 See [`docs/pi_setup.md`](docs/pi_setup.md) and [`docs/measurement_quickstart.md`](docs/measurement_quickstart.md).
 
 ### Closed-loop runs
@@ -133,11 +134,15 @@ mpp_sdk/
 ├── nonparametric.py # Paired rank tests (Friedman, Wilcoxon, Holm)
 └── visualization.py
 
+examples/           # Small demos
 harness/            # Comparison scripts (static, dynamic, live, cyclic ranking, sim-to-real bank)
 scripts/            # Bench tools and the workbench server (FastAPI)
 frontend/           # Workbench UI (React); its build is committed to scripts/curve_tracer_web/
 firmware/           # RP2040 and ESP32-C3 dimmer firmware (Rust), shared crates, host-tested checks
 hardware/           # KiCad board; hardware/dimmer/ is the lamp dimmer board
+design_sepic/       # SEPIC design script and LTspice simulation
+quint/              # Formal models of the trackers
+tests/              # Python tests
 data/               # Bench data (see data/README.md)
 docs/               # Documentation
 ```
@@ -149,8 +154,9 @@ Panel models may use temperature, irradiance or a measured curve. The controller
 
 - **Shipped:** panel models (ideal, pvlib, string, measured), eight algorithms, the harness, the curve tracer,
   the web workbench, and the Pi + Pico firmware.
-- **On hardware:** curves are good. Seven trackers ran in closed loop and were compared (Probe&Track, added later, did not)
-  (data in `data/bench/two_panels_50R_20261226_comparison`). AEE v2 also ran.
+- **On hardware:** curves are good. Seven trackers ran in closed loop and were compared
+  (data in `data/bench/two_panels_50R_20261226_comparison`). AEE v2 also ran. Probe&Track was added later and
+  did not run on the bench.
 - **Open:** a comparison with the tracker on the Pico. AEE ran there once, for 20 s
   (`data/bench/aee_on_pico_20261227`). The comparison data ran it on the Pi.
 
@@ -242,9 +248,9 @@ Working set of cited sources.
 ### Standards and benchmarking
 
 - **[EN 50530]** CENELEC EN 50530:2010+A1:2013. *Overall efficiency of
-  grid connected photovoltaic inverters.* (Defines the MPPT
-  static- and dynamic-efficiency test profiles used as the comparison
-  harness target.)
+  grid connected photovoltaic inverters.* (Defines static and dynamic
+  MPPT efficiency. The project borrows the idea, not the test profiles:
+  see [`docs/metrics/mppt_standards.md`](docs/metrics/mppt_standards.md).)
 
 ### Statistical analysis
 

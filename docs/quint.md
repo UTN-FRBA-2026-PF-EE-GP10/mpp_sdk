@@ -128,8 +128,7 @@ The first run of the models found five defects that the tests did not show:
 | Scan&Track, PSO and AEE do not notice a light step during a search | open |
 | P&O, InCond and Adaptive P&O can stay at a duty limit (seen without noise) | open |
 
-Open defects are listed in the
-[project tracker](https://github.com/UTN-FRBA-2026-PF-EE-GP10/mpp_sdk/issues/304).
+The open ones have opt-in fixes, off by default: see [tracker fixes](results/tracker_fixes.md).
 
 ## How it works
 
